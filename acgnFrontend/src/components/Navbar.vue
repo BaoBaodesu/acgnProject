@@ -1,0 +1,292 @@
+<template>
+  <header class="navbar">
+    <!-- 左侧 logo -->
+    <div class="logo" @click="goHome">
+      <img :src="logo" alt="ACGN Logo" />
+      <span class="site-name">ACGN Station</span>
+    </div>
+
+    <!-- 菜单 -->
+    <nav class="menu">
+      <ul>
+        <li>
+          <router-link to="/home">首页</router-link>
+        </li>
+        <li>
+          <router-link to="/anime">动画</router-link>
+        </li>
+        <li>
+          <router-link to="/manga">漫画</router-link>
+        </li>
+        <li>
+          <router-link to="/game">游戏</router-link>
+        </li>
+      </ul>
+    </nav>
+
+
+    <!-- 搜索框 -->
+    <div class="search-bar">
+      <input
+          type="text"
+          v-model="searchQuery"
+          placeholder="搜索作品/作者/标签..."
+      />
+    </div>
+
+    <!-- 功能按钮 -->
+    <div class="user-actions">
+      <span class="action">历史</span>
+      <span class="action">收藏</span>
+      <span class="action">消息</span>
+
+      <!-- 用户未登录 -->
+      <button v-if="!isLogin" class="login-btn" @click="goLogin">登录</button>
+
+      <!-- 用户已登录 -->
+      <el-dropdown
+          v-else
+          trigger="hover"
+          placement="bottom-end"
+          @command="handleCommand"
+          :show-timeout="200"
+          :hide-timeout="300"
+
+      >
+        <span class="el-dropdown-link">
+          <img :src="avatar" alt="用户头像" class="avatar" />
+        </span>
+        <template #dropdown>
+          <div class="dropdown">
+            <!-- 顶部：头像 + 用户名 -->
+            <div class="dropdown-header">
+              <img :src="avatar" class="dropdown-avatar" />
+              <span class="username">{{ username }}</span>
+            </div>
+
+            <!-- 会员/点数 -->
+            <div class="dropdown-vip">
+              <button class="vip-btn" @click.stop="handleCommand('vip')">
+                {{ isVip ? "查看高级会员福利" : "购买高级会员" }}
+              </button>
+              <button class="points-btn" @click.stop="handleCommand('points')">
+                购买点数
+              </button>
+            </div>
+
+            <!-- 菜单内容 -->
+            <ul class="dropdown-list">
+              <li @click="handleCommand('profile')">个人中心</li>
+              <li @click="handleCommand('history')">历史记录</li>
+              <li @click="handleCommand('favorites')">收藏夹</li>
+              <li @click="handleCommand('settings')">设置</li>
+            </ul>
+
+            <!-- 底部：退出 -->
+            <div class="dropdown-footer" @click="handleCommand('logout')">
+              退出登录
+            </div>
+          </div>
+        </template>
+      </el-dropdown>
+    </div>
+  </header>
+</template>
+
+<script setup>
+import { ref } from "vue"
+
+const logo = "src/assets/logo.png"
+const menuItems = ["首页", "动画", "漫画", "游戏"]
+const searchQuery = ref("")
+
+// 模拟用户数据
+const isLogin = ref(true) // 是否登录
+const isVip = ref(false) // 是否是高级会员
+const username = ref("包包") // 用户名
+const avatar = ref("src/assets/avatar.png") // 用户头像
+
+// 功能函数
+const goLogin = () => console.log("跳转到登录页")
+const goProfile = () => console.log("进入个人中心")
+const goHistory = () => console.log("进入历史记录")
+const goFavorites = () => console.log("进入收藏夹")
+const goSettings = () => console.log("进入设置")
+const goVipPage = () => console.log("查看会员福利")
+const buyVip = () => console.log("购买会员")
+const buyPoints = () => console.log("购买点数")
+const logout = () => {
+  console.log("退出登录")
+  isLogin.value = false
+}
+const goHome = () => console.log("跳转到首页")
+
+// el-dropdown 的命令分发
+const handleCommand = (cmd) => {
+  switch (cmd) {
+    case "vip": isVip.value ? goVipPage() : buyVip(); break
+    case "points": buyPoints(); break
+    case "profile": goProfile(); break
+    case "history": goHistory(); break
+    case "favorites": goFavorites(); break
+    case "settings": goSettings(); break
+    case "logout": logout(); break
+  }
+}
+</script>
+
+<style scoped>
+.navbar {
+  background: #000;
+  color: #fff;
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  padding: 10px 20px;
+  gap: 20px;
+}
+
+/* logo */
+.logo {
+  display: flex;
+  align-items: center;
+  cursor: pointer;
+}
+.logo img {
+  height: 35px;
+  margin-right: 8px;
+}
+
+/* 菜单 */
+.menu ul {
+  display: flex;
+  list-style: none;
+  gap: 20px;
+  margin: 0;
+  padding: 0;
+  white-space: nowrap;
+  flex-wrap: nowrap;
+}
+
+.menu ul li a {
+  color: #fff;
+  text-decoration: none;
+}
+.menu ul li a.router-link-active {
+  font-weight: bold;
+  border-bottom: 2px solid #ffcc00;
+}
+
+
+/* 搜索框 */
+.search-bar {
+  flex: 1;
+  display: flex;
+  justify-content: center;
+}
+.search-bar input {
+  padding: 6px 12px;
+  width: 320px;
+  max-width: 80%;
+  border-radius: 4px;
+  border: none;
+}
+
+/* 用户操作区 */
+.user-actions {
+  display: flex;
+  align-items: center;
+  gap: 15px;
+  margin-right: 5%;
+  position: relative;
+}
+.user-actions .avatar {
+  width: 35px;
+  height: 35px;
+  border-radius: 50%;
+  cursor: pointer;
+}
+
+/* 登录按钮 */
+.login-btn {
+  padding: 5px 12px;
+  border: none;
+  background-color: #ffcc00;
+  border-radius: 4px;
+  cursor: pointer;
+}
+
+/* 菜单容器 */
+.dropdown {
+  width: 220px;
+  background: #fff;
+  border: 1px solid #eee;
+  border-radius: 8px;
+  box-shadow: 0 4px 10px rgba(0,0,0,0.1);
+  z-index: 100;
+  padding: 10px 0;
+  color: #000;
+}
+
+/* 顶部头像+用户名 */
+.dropdown-header {
+  display: flex;
+  align-items: center;
+  padding: 10px;
+}
+.dropdown-avatar {
+  width: 40px;
+  height: 40px;
+  border-radius: 50%;
+}
+.username {
+  margin-left: 10px;
+  font-weight: bold;
+}
+
+/* 会员/点数按钮 */
+.dropdown-vip {
+  display: flex;
+  justify-content: space-around;
+  margin: 10px 0;
+}
+.vip-btn, .points-btn {
+  padding: 5px 8px;
+  font-size: 12px;
+  border: none;
+  border-radius: 4px;
+  cursor: pointer;
+}
+.vip-btn {
+  background-color: #ffcc00;
+}
+.points-btn {
+  background-color: #f2f2f2;
+}
+
+/* 菜单列表 */
+.dropdown-list {
+  list-style: none;
+  padding: 0;
+  margin: 0;
+}
+.dropdown-list li {
+  padding: 8px 15px;
+  cursor: pointer;
+}
+.dropdown-list li:hover {
+  background-color: #f5f5f5;
+}
+
+/* 底部退出 */
+.dropdown-footer {
+  padding: 10px 15px;
+  text-align: center;
+  color: #d33;
+  cursor: pointer;
+  border-top: 1px solid #eee;
+}
+.dropdown-footer:hover {
+  background-color: #f5f5f5;
+}
+</style>
