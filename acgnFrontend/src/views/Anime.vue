@@ -139,61 +139,324 @@
         </div>
       </div>
 
+    </div>
 
+    <!-- 中间容器 -->
+    <div class="center-container">
+      <div class="module-box">
+        <!-- 所有番剧模块 -->
+        <section class="content-section">
+          <div class="section-header">
+            <h3 class="page-title">所有番剧</h3>
+          </div>
 
+          <!-- 筛选区 -->
+          <div class="filter-section">
+            <!-- 第一层：搜索框 -->
+            <div class="search-row">
+              <input
+                  type="text"
+                  v-model="keyword"
+                  class="search-input"
+                  placeholder="请输入关键词搜索..."
+              />
+            </div>
+
+            <!-- 第二层：筛选与排序 -->
+            <div class="filter-row">
+              <!-- 标签选择 -->
+              <div class="tag-selector">
+                <div class="selected-tags">
+                  <button class="add-tag-btn" @click="toggleTagMenu">标签 ▾</button>
+                  <span class="tag" v-for="tag in selectedTags" :key="tag">
+                    {{ tag }}
+                    <span class="remove-tag" @click="removeTag(tag)">×</span>
+                  </span>
+                </div>
+              </div>
+
+              <!-- 类型选择 -->
+              <div class="type-selector">
+                <div class="selected-types">
+                  <button class="add-type-btn" @click="toggleTypeMenu">类型 ▾</button>
+                  <span class="tag" v-for="type in selectedTypes" :key="type">
+                    {{ type }}
+                    <span class="remove-tag" @click="removeType(type)">×</span>
+                  </span>
+                </div>
+              </div>
+
+              <!-- 排序 -->
+              <div class="sort-buttons">
+                <span>排序：</span>
+                <!-- 其他字段 -->
+                <button
+                    v-for="field in sortFields"
+                    :key="field.value"
+                    :class="{ active: sortBy === field.value }"
+                    @click="sortBy = field.value"
+                >
+                  {{ field.label }}
+                </button>
+                <button :class="{ active: sortOrder === 'asc' }" @click="sortOrder = 'asc'">升序</button>
+                <button :class="{ active: sortOrder === 'desc' }" @click="sortOrder = 'desc'">降序</button>
+                <!-- 重置 -->
+                <button class="reset-btn" @click="resetFilters">重置</button>
+              </div>
+            </div>
+
+            <!-- 展开区域 -->
+            <div v-if="showTagMenu || showTypeMenu" class="expand-panel">
+              <!-- 标签选择 -->
+              <div v-if="showTagMenu" class="expand-section">
+                <h4>选择标签</h4>
+                <div class="options">
+                  <button v-for="tag in tags" :key="tag"
+                          :class="{ active: tempSelectedTags.includes(tag) }"
+                          @click="toggleTempTag(tag)">
+                    {{ tag }}
+                  </button>
+                </div>
+                <div class="actions">
+                  <button class="confirm-btn" @click="confirmTags">确认</button>
+                  <button class="cancel-btn" @click="cancelTags">取消</button>
+                </div>
+              </div>
+
+              <!-- 类型选择 -->
+              <div v-if="showTypeMenu" class="expand-section">
+                <h4>选择类型</h4>
+                <div class="options">
+                  <button v-for="type in types" :key="type"
+                          :class="{ active: tempSelectedTypes.includes(type) }"
+                          @click="toggleTempType(type)">
+                    {{ type }}
+                  </button>
+                </div>
+                <div class="actions">
+                  <button class="confirm-btn" @click="confirmTypes">确认</button>
+                  <button class="cancel-btn" @click="cancelTypes">取消</button>
+                </div>
+              </div>
+            </div>
+          </div>
+
+          <!-- 卡片区 -->
+          <div class="anime-list">
+            <div
+                class="anime-card"
+                v-for="anime in filteredAllAnime"
+                :key="anime.id"
+                @click="goDetail(anime.id)"
+            >
+              <img :src="anime.cover" alt="cover" class="anime-cover" />
+              <div class="anime-info">
+                <h3 class="anime-title">{{ anime.title }}</h3>
+                <p class="anime-date">{{ anime.date }}</p>
+                <p class="anime-desc">{{ anime.desc }}</p>
+              </div>
+            </div>
+          </div>
+        </section>
+      </div>
     </div>
   </div>
 </template>
 
-
 <script setup>
-import { ref, computed } from "vue"
+import { ref, computed, onMounted, onBeforeUnmount } from "vue"
 import { useRouter } from "vue-router"
-import { animeListData, scheduleListData, newRankData, hotRankData, myFollowData } from "@/js/testData.js"
+import {
+  animeListData,
+  scheduleListData,
+  newRankData,
+  hotRankData,
+  myFollowData,
+  allAnimeData
+} from "@/js/testData.js"
 
 const router = useRouter()
 
-// 数据
+// ===== 数据源 =====
 const animeList = ref(animeListData)
 const scheduleList = ref(scheduleListData)
 const myFollowList = ref(myFollowData)
-
-// 右侧排行榜
 const newRank = ref(newRankData)
 const hotRank = ref(hotRankData)
+const allAnimeList = ref(allAnimeData)
 
-// 筛选逻辑
+// ===== 周更新筛选 =====
 const weekFilters = ["最新更新", "周一", "周二", "周三", "周四", "周五", "周六", "周日"]
 const currentDay = ref("最新更新")
 
-const filteredSchedule = computed(() => {
-  if (currentDay.value === "最新更新") return scheduleList.value
-  return scheduleList.value.filter(item => item.day === currentDay.value)
+const filteredSchedule = computed(() =>
+    currentDay.value === "最新更新"
+        ? scheduleList.value
+        : scheduleList.value.filter(item => item.day === currentDay.value)
+)
+
+// ===== 我的追番横向滚动 =====
+const followList = ref(null)
+const scrollLeft = () => followList.value?.scrollBy({ left: -600, behavior: "smooth" })
+const scrollRight = () => followList.value?.scrollBy({ left: 600, behavior: "smooth" })
+
+// ===== 搜索 + 排序 =====
+const keyword = ref("")
+const sortFields = [
+  { label: "默认排序", value: "default" },
+  { label: "热度", value: "hot" },
+  { label: "播放量", value: "views" },
+  { label: "首播时间", value: "date" }
+]
+const sortBy = ref("default")
+const sortOrder = ref("desc")
+
+// ===== 筛选：标签 / 类型 =====
+const tags = ["冒险", "校园", "奇幻", "恋爱", "战斗", "治愈"]
+const types = ["TV", "OVA", "剧场版", "短篇"]
+
+const selectedTags = ref([])
+const tempSelectedTags = ref([])
+const selectedTypes = ref([])
+const tempSelectedTypes = ref([])
+
+const showTagMenu = ref(false)
+const showTypeMenu = ref(false)
+
+// 切换标签选择
+const toggleTagMenu = () => {
+  showTagMenu.value = !showTagMenu.value
+  if (showTagMenu.value) {
+    showTypeMenu.value = false
+    tempSelectedTags.value = [...selectedTags.value]
+  }
+}
+
+// 切换类型选择
+const toggleTypeMenu = () => {
+  showTypeMenu.value = !showTypeMenu.value
+  if (showTypeMenu.value) {
+    showTagMenu.value = false
+    tempSelectedTypes.value = [...selectedTypes.value]
+  }
+}
+
+// 标签选择操作
+const toggleTempTag = (tag) => {
+  tempSelectedTags.value = tempSelectedTags.value.includes(tag)
+      ? tempSelectedTags.value.filter(t => t !== tag)
+      : [...tempSelectedTags.value, tag]
+}
+const confirmTags = () => {
+  selectedTags.value = [...tempSelectedTags.value]
+  showTagMenu.value = false
+}
+const cancelTags = () => {
+  tempSelectedTags.value = []
+  showTagMenu.value = false
+}
+const removeTag = (tag) => {
+  selectedTags.value = selectedTags.value.filter(t => t !== tag)
+}
+
+// 类型选择操作
+const toggleTempType = (type) => {
+  tempSelectedTypes.value = tempSelectedTypes.value.includes(type)
+      ? tempSelectedTypes.value.filter(t => t !== type)
+      : [...tempSelectedTypes.value, type]
+}
+const confirmTypes = () => {
+  selectedTypes.value = [...tempSelectedTypes.value]
+  showTypeMenu.value = false
+}
+const cancelTypes = () => {
+  tempSelectedTypes.value = []
+  showTypeMenu.value = false
+}
+const removeType = (type) => {
+  selectedTypes.value = selectedTypes.value.filter(t => t !== type)
+}
+
+// ===== 点击空白关闭展开菜单 =====
+const handleClickOutside = (e) => {
+  const tagBtn = document.querySelector(".add-tag-btn")
+  const typeBtn = document.querySelector(".add-type-btn")
+  const expandPanel = document.querySelector(".expand-panel")
+
+  if (
+      !expandPanel?.contains(e.target) &&
+      !tagBtn?.contains(e.target) &&
+      !typeBtn?.contains(e.target)
+  ) {
+    showTagMenu.value = false
+    showTypeMenu.value = false
+  }
+}
+
+onMounted(() => {
+  document.addEventListener("click", handleClickOutside)
+})
+onBeforeUnmount(() => {
+  document.removeEventListener("click", handleClickOutside)
 })
 
-const followList = ref(null)
+// ===== 所有番剧过滤逻辑 =====
+const filteredAllAnime = computed(() => {
+  let result = [...allAnimeList.value]
 
-const scrollLeft = () => {
-  if (followList.value) {
-    followList.value.scrollBy({ left: -600, behavior: "smooth" })
+  // 搜索
+  if (keyword.value) {
+    result = result.filter(item =>
+        item.title.includes(keyword.value) || item.desc.includes(keyword.value)
+    )
   }
-}
 
-const scrollRight = () => {
-  if (followList.value) {
-    followList.value.scrollBy({ left: 600, behavior: "smooth" })
+  // 标签
+  if (selectedTags.value.length > 0) {
+    result = result.filter(item => selectedTags.value.includes(item.tag))
   }
-}
 
-// 方法
+  // 类型
+  if (selectedTypes.value.length > 0) {
+    result = result.filter(item => selectedTypes.value.includes(item.type))
+  }
+
+  // 排序
+  result.sort((a, b) => {
+    let valA, valB
+    if (sortBy.value === "hot") {
+      valA = a.hot; valB = b.hot
+    } else if (sortBy.value === "views") {
+      valA = a.views; valB = b.views
+    } else {
+      valA = new Date(a.date); valB = new Date(b.date)
+    }
+    return sortOrder.value === "asc" ? valA - valB : valB - valA
+  })
+
+  return result
+})
+
+// ===== 路由跳转 =====
 const goDetail = (id) => router.push(`/anime/${id}`)
 const goMore = () => router.push("/schedule")
 const goNewRank = () => router.push("/new-rank")
 const goHotRank = () => router.push("/hot-rank")
-const goMyFollow = () => router.push("/my-follow")
 
-
+// ===== 重置 =====
+const resetFilters = () => {
+  keyword.value = ""
+  sortBy.value = "default"
+  sortOrder.value = "desc"
+  selectedTags.value = []
+  selectedTypes.value = []
+  showTagMenu.value = false
+  showTypeMenu.value = false
+}
 </script>
+
+
+
 
 <style scoped>
 *{
@@ -208,8 +471,7 @@ h2{
 
 
 .anime-page {
-  max-width: 1600px;
-  min-width: 1200px;
+  max-width: 100%;
   margin: 0 auto;
   padding: 0 20px;
 }
@@ -219,6 +481,18 @@ h2{
   display: flex;
   gap: 20px;
   align-items: flex-start;
+  justify-content: center;
+  max-width: 1600px;
+  margin: 0 auto;
+}
+
+@media (max-width: 1000px) {
+  .main-container {
+    flex-direction: column;
+  }
+  .right-container {
+    width: 100%;
+  }
 }
 
 /* 公共模块样式 */
@@ -231,13 +505,37 @@ h2{
 }
 
 /* 左右容器 */
+
 .left-container {
   flex: 3;
-  display: flex;
-  flex-direction: column;
+  min-width: 0;
 }
 .right-container {
   flex: 1;
+  flex-shrink: 0;
+  min-width: 280px;
+}
+
+
+/* 中等屏幕：1200px 布局 */
+@media (max-width: 1400px) {
+  .main-container {
+    max-width: 1200px; /* 中屏收缩为 1200px */
+  }
+}
+
+/* 小屏：上下排列 */
+@media (max-width: 1000px) {
+  .main-container {
+    flex-direction: column;
+    align-items: center;
+    max-width: 100%; /* 撑满 */
+  }
+  .left-container,
+  .right-container {
+    width: 100%;
+    max-width: 900px;
+  }
 }
 
 /* 模块 */
@@ -282,6 +580,11 @@ h2{
   background: #fff;
   cursor: pointer;
   font-size: 13px;
+  transition: transform 0.3s ease;
+}
+.filter-bar button:hover{
+  transform: scale(1.05);
+  background: #f0f0f0;
 }
 .filter-bar button.active {
   background: #ffcc00;
@@ -521,6 +824,193 @@ h2{
 .arrow.right {
   right: -10px;
 }
+
+
+/* 中间模块容器 */
+.center-container {
+  margin-top: 20px;
+  margin: 0 auto;
+  max-width: 1600px;
+  min-width: 1200px;
+}
+/* 筛选区整体 */
+.filter-section {
+  display: flex;
+  flex-direction: column;
+  gap: 10px;
+  margin-bottom: 10px;
+}
+
+/* 第一层：搜索框 */
+.search-row {
+  display: flex;
+}
+.search-input {
+  flex: 1;
+  padding: 6px 10px;
+  border: 1px solid #ccc;
+  border-radius: 4px;
+  max-width: 200px;
+  min-width: 100px;
+}
+
+/* 第二层：筛选行 */
+.filter-row {
+  display: flex;
+  justify-content: space-between; /* 左右分布 */
+  align-items: center;
+  gap: 15px;
+}
+
+/* 排序按钮 */
+.sort-buttons {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+}
+.sort-buttons span {
+  font-size: 14px;
+  margin-right: 6px;
+}
+.sort-buttons button {
+  padding: 4px 10px;
+  border: 1px solid #ccc;
+  border-radius: 6px;
+  background: #fff;
+  cursor: pointer;
+  transition: transform 0.3s ease;
+}
+.sort-buttons button:hover {
+  transform: scale(1.05);
+  background: #f0f0f0;
+}
+.sort-buttons button.active {
+  background: #ffcc00;
+  border-color: #ffcc00;
+}
+
+/* 标签 / 类型选择器 */
+.tag-selector,
+.type-selector {
+  flex: 1;
+}
+.selected-tags,
+.selected-types {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+}
+.add-tag-btn,
+.add-type-btn {
+  padding: 4px 10px;
+  border: 1px solid #333;
+  border-radius: 6px;
+  background: #fff;
+  cursor: pointer;
+  transition: transform 0.3s ease;
+}
+.add-tag-btn:hover,
+.add-type-btn:hover {
+  transform: scale(1.05);
+  background: #f0f0f0;
+}
+
+.tag {
+  display: inline-flex;
+  align-items: center;
+  padding: 4px 8px;
+  border: 1px solid #333;
+  border-radius: 6px;
+  background: #fff;
+  font-size: 13px;
+}
+.remove-tag {
+  margin-left: 4px;
+  cursor: pointer;
+}
+
+/* 展开区域 */
+.expand-panel {
+  margin: 15px 0;
+  padding: 15px;
+  background: #f5f5f5;
+  border-radius: 6px;
+}
+.expand-section {
+  margin-bottom: 15px;
+}
+.expand-section h4 {
+  font-size: 14px;
+  margin-bottom: 8px;
+}
+.options {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 10px;
+  margin-bottom: 10px;
+}
+.options button {
+  padding: 4px 10px;
+  border: 1px solid #ccc;
+  border-radius: 6px;
+  background: #fff;
+  cursor: pointer;
+  transition: transform 0.3s ease;
+}
+.options button:hover{
+  transform: scale(1.05);
+  background: #f0f0f0;
+}
+.options button.active {
+  background: #ffcc00;
+  border-color: #ffcc00;
+}
+
+.actions {
+  display: flex;
+  gap: 10px;
+}
+
+/* 确认/取消按钮 */
+.confirm-btn,
+.cancel-btn,
+.reset-btn {
+  padding: 4px 12px;
+  border: 1px solid #999;
+  border-radius: 6px;
+  background: #fff;
+  cursor: pointer;
+  transition: all 0.2s ease;
+}
+.confirm-btn:hover {
+  background: #ffcc00;
+  border-color: #ffcc00;
+}
+.cancel-btn:hover,
+.reset-btn:hover {
+  background: #f0f0f0;
+}
+
+
+
+/* 所有番剧卡片区 */
+.anime-list {
+  display: grid;
+  grid-template-columns: repeat(4, 1fr);
+  gap: 15px;
+}
+@media (max-width: 1000px) {
+  .anime-list {
+    grid-template-columns: repeat(3, 1fr);
+  }
+}
+
+@media (max-width: 820px) {
+  .anime-list {
+    grid-template-columns: repeat(2, 1fr);
+  }
+}
+
 
 </style>
 

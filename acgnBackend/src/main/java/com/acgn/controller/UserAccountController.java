@@ -10,6 +10,7 @@ import org.springframework.util.StringUtils;
 import org.springframework.web.bind.annotation.*;
 
 import javax.servlet.http.HttpSession;
+import java.util.Date;
 import java.util.Map;
 
 /**
@@ -68,17 +69,17 @@ public class UserAccountController {
         // 存储到 Session，有效期默认依赖 Session 超时时间（可配置为 5 分钟）
         session.setAttribute("emailCode:" + email, code);
 
-        try {
-            // 发送邮件
-            sendEmailService.sendSimpleEmail(email, "登录验证码", "您的验证码是：" + code + "（5分钟内有效）");
-        } catch (Exception e) {
-            log.error("邮件发送失败", e);
-            return CustomResponse.error("验证码发送失败，请稍后再试");
-        }
+        System.out.println("【开发模式】邮箱验证码：" + code);
+//        try {
+//            // 发送邮件
+//            sendEmailService.sendSimpleEmail(email, "登录验证码", "您的验证码是：" + code + "（5分钟内有效）");
+//        } catch (Exception e) {
+//            log.error("邮件发送失败", e);
+//            return CustomResponse.error("验证码发送失败，请稍后再试");
+//        }
 
         return CustomResponse.success("验证码发送成功", null);
     }
-
 
     /**
      * 用户邮箱验证码登录接口
@@ -116,13 +117,34 @@ public class UserAccountController {
      * @param map 包含 username password confirmedPassword
      * @return 注册结果
      */
+
     @PostMapping("/register")
-    public CustomResponse register(@RequestBody Map<String, String> map) {
+    public CustomResponse register(@RequestBody Map<String, String> map, HttpSession session) {
         String username = map.get("username");
         String password = map.get("password");
         String confirmedPassword = map.get("confirmedPassword");
-        return userAccountService.register(username, password, confirmedPassword);
+        String email = map.get("email");
+        String code = map.get("code");
+
+        if (!password.equals(confirmedPassword)) {
+            return CustomResponse.error("两次输入的密码不一致");
+        }
+
+        // 从 session 中获取验证码
+        Object savedCode = session.getAttribute("emailCode:" + email);
+        if (savedCode == null || !savedCode.equals(code)) {
+            return CustomResponse.error("验证码错误或已过期");
+        }
+
+        // 调用 Service 注册（加密逻辑在 Service 层）
+        CustomResponse response = userAccountService.register(username, password, confirmedPassword);
+
+        System.out.println("【注册】验证码已使用 → " + code);
+        session.removeAttribute("emailCode:" + email); // 用完清理验证码
+
+        return response;
     }
+
 
     /**
      * 管理员登录接口

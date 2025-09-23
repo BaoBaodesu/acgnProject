@@ -44,14 +44,13 @@
                     </el-form-item>
                     <el-form-item label="验证码">
                       <div style="display: flex; gap: 10px;">
-                        <el-input v-model="loginForm.emailCode" placeholder="请输入验证码" />
-                        <el-button @click="sendEmailCode" :disabled="countdown>0">
-                          {{ countdown>0 ? countdown+'s' : '发送验证码' }}
+                        <el-input v-model="registerForm.code" placeholder="请输入验证码" />
+                        <el-button :disabled="countdown > 0" @click="sendEmailCode">
+                          {{ countdown > 0 ? countdown + "s后重试" : "获取验证码" }}
                         </el-button>
                       </div>
                     </el-form-item>
                   </template>
-
 
                   <el-form-item>
                     <el-button type="primary" @click="handleLogin">登录</el-button>
@@ -61,23 +60,32 @@
               </div>
             </el-tab-pane>
 
-
             <!-- 注册 -->
             <el-tab-pane label="用户注册" name="register">
               <div class="form-body">
-                <el-form :model="registerForm" ref="registerFormRef" label-width="80px">
+                <el-form :model="registerForm" ref="registerFormRef" label-width="100px">
+
+                  <!-- 用户名 -->
                   <el-form-item label="用户名">
                     <el-input v-model="registerForm.username" placeholder="请输入用户名" />
                   </el-form-item>
 
-                  <el-form-item label="账号">
-                    <el-input v-model="registerForm.account" placeholder="请输入账号" />
+                  <!-- 密码 -->
+                  <el-form-item label="密码">
+                    <el-input v-model="registerForm.password" type="password" placeholder="请输入密码" />
                   </el-form-item>
 
+                  <!-- 确认密码 -->
+                  <el-form-item label="确认密码">
+                    <el-input v-model="registerForm.confirmedPassword" type="password" placeholder="请再次输入密码" />
+                  </el-form-item>
+
+                  <!-- 邮箱 -->
                   <el-form-item label="邮箱">
                     <el-input v-model="registerForm.email" placeholder="请输入邮箱" />
                   </el-form-item>
 
+                  <!-- 邮箱验证码 -->
                   <el-form-item label="验证码">
                     <div style="display: flex; gap: 10px;">
                       <el-input v-model="registerForm.code" placeholder="请输入验证码" />
@@ -87,14 +95,7 @@
                     </div>
                   </el-form-item>
 
-                  <el-form-item label="手机号">
-                    <el-input v-model="registerForm.phone" placeholder="请输入手机号" />
-                  </el-form-item>
-
-                  <el-form-item label="密码">
-                    <el-input v-model="registerForm.password" type="password" placeholder="请输入密码" />
-                  </el-form-item>
-
+                  <!-- 提交按钮 -->
                   <el-form-item>
                     <el-button type="primary" @click="handleRegister">注册</el-button>
                     <el-button @click="activeTab = 'login'">登录</el-button>
@@ -102,6 +103,7 @@
                 </el-form>
               </div>
             </el-tab-pane>
+
           </el-tabs>
         </div>
       </div>
@@ -135,16 +137,23 @@ const loginForm = ref({
 // 注册表单
 const registerForm = ref({
   username: "",
-  account: "",
-  email: "",
-  phone: "",
   password: "",
-  code: "",
+  confirmedPassword: "",
+  email: "",
+  code: ""
 });
 
 // 验证码倒计时
 const countdown = ref(0);
 let timer = null;
+
+// 清理计时器
+const clearTimer = () => {
+  if (timer) {
+    clearInterval(timer);
+    timer = null;
+  }
+};
 
 // 发送邮箱验证码
 const sendEmailCode = async () => {
@@ -157,12 +166,20 @@ const sendEmailCode = async () => {
     const res = await request.post("/user/sendEmailCode", {
       email: loginForm.value.email
     });
+
     if (res.code === 200) {
       ElMessage.success(res.message || "验证码已发送");
+
+      // 先清理旧的定时器
+      clearTimer();
+
+      // 启动倒计时
       countdown.value = 60;
       timer = setInterval(() => {
         countdown.value--;
-        if (countdown.value <= 0) clearInterval(timer);
+        if (countdown.value <= 0) {
+          clearTimer();
+        }
       }, 1000);
     } else {
       ElMessage.error(res.message || "发送失败");
@@ -171,6 +188,12 @@ const sendEmailCode = async () => {
     ElMessage.error("请求失败，请稍后重试");
   }
 };
+
+// 页面卸载时清理定时器（Vue 3）
+onBeforeUnmount(() => {
+  clearTimer();
+});
+
 
 // 登录
 const handleLogin = async () => {
@@ -200,10 +223,25 @@ const handleLogin = async () => {
 };
 
 // 注册
-const handleRegister = () => {
-  ElMessage.success("注册成功");
-  activeTab.value = "login"; // 注册成功后回到登录
+const handleRegister = async () => {
+  try {
+    const res = await request.post("/user/register", {
+      username: registerForm.value.username,
+      password: registerForm.value.password,
+      confirmedPassword: registerForm.value.password, // 先简单一致
+    });
+
+    if (res.code === 200) {
+      ElMessage.success(res.message || "注册成功");
+      activeTab.value = "login"; // 回到登录页面
+    } else {
+      ElMessage.error(res.message || "注册失败");
+    }
+  } catch (e) {
+    ElMessage.error("网络异常");
+  }
 };
+
 
 // 跳转管理员登录
 const goAdminLogin = () => {

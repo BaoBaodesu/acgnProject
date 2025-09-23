@@ -14,11 +14,13 @@ const routes = [
     path: "/login",
     name: "LoginRegister",
     component: LoginRegister,
+    meta: { hideNavbar: true, hideFooter: true }
   },
   {
     path: "/admin-login",
     name: "AdminLogin",
     component: AdminLogin,
+      meta: { hideNavbar: true, hideFooter: true }
   },
 
   {
@@ -30,6 +32,7 @@ const routes = [
     path: "/admin",
     name: "Admin",
     component: () => import("@/views/Admin.vue"), // 管理员后台占位
+    meta: { hideNavbar: true, hideFooter: true }
   },
   {
     path: "/anime",

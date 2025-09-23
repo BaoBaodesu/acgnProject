@@ -7,6 +7,7 @@ import com.acgn.service.user.UserAccountService;
 import org.junit.jupiter.api.Test;
 import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.boot.test.context.SpringBootTest;
+import org.springframework.security.crypto.bcrypt.BCryptPasswordEncoder;
 
 @SpringBootTest
 public class ApplicationTests {
@@ -25,7 +26,7 @@ public class ApplicationTests {
      */
     @Test
     public void testAdminLogin() {
-        String username = "root"; // 假设数据库里已经有超级管理员
+        String username = "root";
         String password = "123456";
 
         CustomResponse response = userAccountService.adminLogin(username, password);
@@ -59,4 +60,38 @@ public class ApplicationTests {
     public void testSendMail() {
         sendEmailService.sendSimpleEmail("目标邮箱@qq.com", "测试邮件", "这是一封测试邮件");
     }
+
+    @Test
+    public void encodePassword() {
+        BCryptPasswordEncoder encoder = new BCryptPasswordEncoder();
+        String hash = encoder.encode("123456");
+        System.out.println("加密后的密码: " + hash);
+    }
+
+    /**
+     * 测试用户注册 + 删除
+     */
+    @Test
+    public void testUserRegisterAndDelete() {
+        String username = "test_user";
+        String password = "123456";
+
+        // 1. 注册用户
+        CustomResponse response = userAccountService.register(username, password, password);
+        System.out.println("注册结果：" + response);
+
+        // 2. 校验注册是否成功
+        User user = userAccountService.getByUsername(username);
+        assert user != null;
+        System.out.println("注册后的用户：" + user);
+
+        // 3. 删除该用户（清理测试数据）
+        if (user != null) {
+            userAccountService.removeById(user.getId());
+            System.out.println("测试用户已删除");
+        }
+    }
+
 }
+
+

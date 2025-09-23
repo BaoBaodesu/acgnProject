@@ -118,3 +118,11 @@ export const myFollowData = [
     { id: 11, title: "サイバーレボリューション", cover: "https://placehold.co/160x90" },
     { id: 12, title: "勇者再臨", cover: "https://placehold.co/160x90" }
 ]
+
+// 所有番剧测试数据
+export const allAnimeData = [
+    { id: 1, title: "未来探偵団", desc: "未来都市里的冒险故事", date: "2025-07-01", cover: "https://placehold.co/300x160", tag: "冒险", lang: "日语", region: "日本", hot: 95, views: 1200000 },
+    { id: 2, title: "異能学園クロニクル", desc: "超能力学生的日常", date: "2025-07-02", cover: "https://placehold.co/300x160", tag: "校园", lang: "国语", region: "中国", hot: 88, views: 950000 },
+    { id: 3, title: "サイバーレボリューション", desc: "赛博世界的革命", date: "2025-07-03", cover: "https://placehold.co/300x160", tag: "奇幻", lang: "日语", region: "日本", hot: 99, views: 2100000 },
+    { id: 4, title: "恋の旋律", desc: "青春校园恋爱故事", date: "2025-07-04", cover: "https://placehold.co/300x160", tag: "恋爱", lang: "英语", region: "欧美", hot: 70, views: 520000 }
+]

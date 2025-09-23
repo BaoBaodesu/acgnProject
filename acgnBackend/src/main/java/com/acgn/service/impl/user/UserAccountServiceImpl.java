@@ -53,12 +53,12 @@ public class UserAccountServiceImpl extends ServiceImpl<UserAccountMapper, User>
 
         User newUser = new User();
         newUser.setUsername(username);
-        // 密码加密存储
         newUser.setPassword(passwordEncoder.encode(password));
-        newUser.setRole(0); // 默认普通用户
+        newUser.setRole(0);
         newUser.setStatus(1);
         newUser.setCreateTime(new Date());
         newUser.setUpdateTime(new Date());
+
 
         this.save(newUser);
         return CustomResponse.success("注册成功", newUser);
