@@ -114,9 +114,6 @@
 
     <!-- 右侧内容 -->
     <el-container>
-      <el-header style="background: #fff; padding: 10px;">
-        <h3>{{ pageTitle }}</h3>
-      </el-header>
       <el-main style="background: #fff;">
         <component :is="currentComponent"></component>
       </el-main>
@@ -128,7 +125,7 @@
 import { ref } from "vue"
 
 // 导入子组件
-import UserList from "@/components/UserList.vue"
+import UserList from "@/components/adminList/UserList.vue"
 // import VideoList from "./components/VideoList.vue"
 // import AnimeList from "./components/AnimeList.vue"
 // import ComicList from "./components/ComicList.vue"
@@ -201,4 +198,10 @@ const handleSelect = (index) => {
   height: 60px;
   line-height: 60px;
 }
+.page-header {
+  background: #fff;
+  font-size: 18px;
+  font-weight: bold;
+}
+
 </style>

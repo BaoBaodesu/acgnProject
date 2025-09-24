@@ -95,7 +95,9 @@
 
 <script setup>
 import { ref } from "vue"
+import { useRouter } from "vue-router";
 
+const router = useRouter()
 const logo = "src/assets/logo.png"
 const menuItems = ["首页", "动画", "漫画", "游戏"]
 const searchQuery = ref("")
@@ -132,6 +134,7 @@ const handleCommand = (cmd) => {
     case "settings": goSettings(); break
     case "logout": logout(); break
   }
+  router.push("/login")
 }
 </script>
 

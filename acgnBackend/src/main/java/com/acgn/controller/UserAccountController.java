@@ -6,6 +6,7 @@ import com.acgn.service.email.SendEmailService;
 import com.acgn.service.user.UserAccountService;
 import lombok.extern.slf4j.Slf4j;
 import org.springframework.beans.factory.annotation.Autowired;
+import org.springframework.security.crypto.password.PasswordEncoder;
 import org.springframework.util.StringUtils;
 import org.springframework.web.bind.annotation.*;
 
@@ -28,6 +29,9 @@ public class UserAccountController {
     @Autowired
     private SendEmailService sendEmailService;
 
+    @Autowired
+    private PasswordEncoder passwordEncoder;
+
     /**
      * 用户登录接口（账号 + 密码）
      * @param map 包含 username password
@@ -42,9 +46,12 @@ public class UserAccountController {
         if (user == null) {
             return CustomResponse.error("用户不存在");
         }
-        if (!user.getPassword().equals(password)) {
+        if (!passwordEncoder.matches(password, user.getPassword())) {
             return CustomResponse.error("密码错误");
         }
+
+        user.setLastLoginTime(new Date());
+        userAccountService.updateById(user);
         return CustomResponse.success("登录成功", user);
     }
 
@@ -140,7 +147,7 @@ public class UserAccountController {
         CustomResponse response = userAccountService.register(username, password, confirmedPassword);
 
         System.out.println("【注册】验证码已使用 → " + code);
-        session.removeAttribute("emailCode:" + email); // 用完清理验证码
+        session.removeAttribute("emailCode:" + email);
 
         return response;
     }

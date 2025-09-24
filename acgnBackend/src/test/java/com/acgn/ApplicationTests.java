@@ -6,9 +6,15 @@ import com.acgn.service.email.SendEmailService;
 import com.acgn.service.user.UserAccountService;
 import org.junit.jupiter.api.Test;
 import org.springframework.beans.factory.annotation.Autowired;
+import org.springframework.boot.test.autoconfigure.web.servlet.AutoConfigureMockMvc;
 import org.springframework.boot.test.context.SpringBootTest;
 import org.springframework.security.crypto.bcrypt.BCryptPasswordEncoder;
+import org.springframework.test.web.servlet.MockMvc;
 
+import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.get;
+import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.status;
+
+@AutoConfigureMockMvc
 @SpringBootTest
 public class ApplicationTests {
 
@@ -87,9 +93,22 @@ public class ApplicationTests {
 
         // 3. 删除该用户（清理测试数据）
         if (user != null) {
-            userAccountService.removeById(user.getId());
+            userAccountService.removeById(user.getUid());
             System.out.println("测试用户已删除");
         }
+    }
+
+    @Autowired
+    private MockMvc mockMvc;
+
+    /** 测试获取用户列表接口 /user/list */
+    @Test
+    public void testGetUserList() throws Exception {
+        mockMvc.perform(get("/user/list")
+                        .param("page", "1")
+                        .param("size", "10"))
+                .andExpect(status().isOk())
+                .andDo(result -> System.out.println("用户列表响应: " + result.getResponse().getContentAsString()));
     }
 
 }

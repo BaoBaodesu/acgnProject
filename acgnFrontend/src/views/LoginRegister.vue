@@ -3,7 +3,7 @@
     <div class="login-register-container">
       <!-- 左侧看板娘 -->
       <div class="left-panel">
-        <img src="@/images/sakihand.jpg" alt="看板娘" class="kanban-img" />
+        <img src="@/assets/images/sakihand.jpg" alt="看板娘" class="kanban-img" />
       </div>
 
       <!-- 右侧表单区域 -->
@@ -33,7 +33,7 @@
                       <el-input v-model="loginForm.account" placeholder="请输入账号" />
                     </el-form-item>
                     <el-form-item label="密码">
-                      <el-input v-model="loginForm.password" type="password" placeholder="请输入密码" />
+                      <el-input v-model="loginForm.password" type="password" placeholder="请输入密码"  show-password />
                     </el-form-item>
                   </template>
 
@@ -72,15 +72,21 @@
 
                   <!-- 密码 -->
                   <el-form-item label="密码">
-                    <el-input v-model="registerForm.password" type="password" placeholder="请输入密码" />
+                    <el-input v-model="registerForm.password" type="password" placeholder="请输入密码" show-password />
                   </el-form-item>
 
                   <!-- 确认密码 -->
-                  <el-form-item label="确认密码">
-                    <el-input v-model="registerForm.confirmedPassword" type="password" placeholder="请再次输入密码" />
+                  <el-form-item label="确认密码" :error="confirmPasswordError">
+                    <el-input
+                        v-model="registerForm.confirmedPassword"
+                        type="password"
+                        placeholder="请再次输入密码"
+                        @blur="validateConfirmPassword"
+                        show-password
+                    />
                   </el-form-item>
 
-                  <!-- 邮箱 -->
+                  <!-- 邮箱（关闭格式校验，只校验非空） -->
                   <el-form-item label="邮箱">
                     <el-input v-model="registerForm.email" placeholder="请输入邮箱" />
                   </el-form-item>
@@ -104,6 +110,7 @@
               </div>
             </el-tab-pane>
 
+
           </el-tabs>
         </div>
       </div>
@@ -117,7 +124,7 @@
 </template>
 
 <script setup>
-import { ref } from "vue";
+import { ref, onBeforeUnmount } from "vue";
 import { useRouter } from "vue-router";
 import { ElMessage } from "element-plus";
 import request from "@/api/request";
@@ -131,7 +138,7 @@ const loginForm = ref({
   account: "",
   password: "",
   email: "",
-  emailCode: ""
+  code: ""
 })
 
 // 注册表单
@@ -143,110 +150,117 @@ const registerForm = ref({
   code: ""
 });
 
-// 验证码倒计时
-const countdown = ref(0);
-let timer = null;
+// 确认密码校验
+const confirmPasswordError = ref("")
+const validateConfirmPassword = () => {
+  if (
+      registerForm.value.confirmedPassword &&
+      registerForm.value.confirmedPassword !== registerForm.value.password
+  ) {
+    confirmPasswordError.value = "两次输入的密码不一致"
+  } else {
+    confirmPasswordError.value = ""
+  }
+}
 
-// 清理计时器
+// 验证码倒计时（公用）
+const countdown = ref(0)
+let timer = null
 const clearTimer = () => {
   if (timer) {
-    clearInterval(timer);
-    timer = null;
+    clearInterval(timer)
+    timer = null
   }
-};
+}
+onBeforeUnmount(() => clearTimer())
 
-// 发送邮箱验证码
+// 发送邮箱验证码（公用）
 const sendEmailCode = async () => {
-  if (!loginForm.value.email) {
-    ElMessage.error("请输入邮箱");
-    return;
+  const email =
+      activeTab.value === "login"
+          ? loginForm.value.email
+          : registerForm.value.email
+
+  if (!email) {
+    ElMessage.error("请输入邮箱")
+    return
   }
 
   try {
-    const res = await request.post("/user/sendEmailCode", {
-      email: loginForm.value.email
-    });
-
+    const res = await request.post("/user/sendEmailCode", { email })
     if (res.code === 200) {
-      ElMessage.success(res.message || "验证码已发送");
-
-      // 先清理旧的定时器
-      clearTimer();
-
-      // 启动倒计时
-      countdown.value = 60;
+      ElMessage.success(res.message || "验证码已发送")
+      clearTimer()
+      countdown.value = 60
       timer = setInterval(() => {
-        countdown.value--;
-        if (countdown.value <= 0) {
-          clearTimer();
-        }
-      }, 1000);
+        countdown.value--
+        if (countdown.value <= 0) clearTimer()
+      }, 1000)
     } else {
-      ElMessage.error(res.message || "发送失败");
+      ElMessage.error(res.message || "发送失败")
     }
   } catch (err) {
-    ElMessage.error("请求失败，请稍后重试");
+    ElMessage.error("请求失败，请稍后重试")
   }
-};
-
-// 页面卸载时清理定时器（Vue 3）
-onBeforeUnmount(() => {
-  clearTimer();
-});
-
+}
 
 // 登录
 const handleLogin = async () => {
   try {
-    let res;
+    let res
     if (loginForm.value.loginType === "account") {
       res = await request.post("/user/login", {
         username: loginForm.value.account,
         password: loginForm.value.password,
-      });
+      })
     } else {
       res = await request.post("/user/loginByEmail", {
         email: loginForm.value.email,
-        code: loginForm.value.emailCode,
-      });
+        code: loginForm.value.code,
+      })
     }
 
     if (res.code === 200) {
-      ElMessage.success(res.message || "登录成功");
-      router.push("/home");
+      ElMessage.success(res.message || "登录成功")
+      router.push("/home")
     } else {
-      ElMessage.error(res.message || "登录失败");
+      ElMessage.error(res.message || "登录失败")
     }
   } catch (e) {
-    ElMessage.error("网络异常");
+    ElMessage.error("网络异常")
   }
-};
+}
 
 // 注册
 const handleRegister = async () => {
+  if (confirmPasswordError.value) {
+    ElMessage.error("两次输入的密码不一致")
+    return
+  }
   try {
     const res = await request.post("/user/register", {
       username: registerForm.value.username,
       password: registerForm.value.password,
-      confirmedPassword: registerForm.value.password, // 先简单一致
-    });
-
+      confirmedPassword: registerForm.value.confirmedPassword,
+      email: registerForm.value.email,
+      code: registerForm.value.code
+    })
     if (res.code === 200) {
-      ElMessage.success(res.message || "注册成功");
-      activeTab.value = "login"; // 回到登录页面
+      ElMessage.success(res.message || "注册成功")
+      registerFormRef.value.resetFields()
+      activeTab.value = "login"
     } else {
-      ElMessage.error(res.message || "注册失败");
+      ElMessage.error(res.message || "注册失败")
     }
   } catch (e) {
-    ElMessage.error("网络异常");
+    ElMessage.error("网络异常")
   }
-};
-
+}
 
 // 跳转管理员登录
 const goAdminLogin = () => {
-  router.push("/admin-login");
-};
+  router.push("/admin-login")
+}
 </script>
 
 <style scoped>

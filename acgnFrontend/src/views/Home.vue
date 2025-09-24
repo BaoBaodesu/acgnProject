@@ -217,9 +217,9 @@ const menuItems = ["漫画", "动画", "游戏", "小说", "音乐", "商城"];
 
 // 轮播图示例
 const carouselItems = [
-  {id: 1, image: "src/images/ave mujica2233.png", link: '/detail/1',summary: 'Ave Mujica 2233 - 精彩演出'},
-  {id: 2, image: "src/images/mygo!!!!.png", link: '/detail/2',summary: 'Mygo!!!!!'},
-  {id: 2, image: "src/images/Ave Mujica123.png", link: '/detail/3',summary: 'Ave Mujica 123 - 演唱会预告'},
+  {id: 1, image: "src/assets/images/ave mujica2233.png", link: '/detail/1',summary: 'Ave Mujica 2233 - 精彩演出'},
+  {id: 2, image: "src/assets/images/mygo!!!!.png", link: '/detail/2',summary: 'Mygo!!!!!'},
+  {id: 2, image: "src/assets/images/Ave Mujica123.png", link: '/detail/3',summary: 'Ave Mujica 123 - 演唱会预告'},
 ];
 
 const goToDetail = (link) => {
@@ -232,7 +232,7 @@ const goToDetail = (link) => {
 const todayAlbum = {
   title: "孤独摇滚！专辑 - Kessoku Band",
   type: "音乐专辑",
-  cover: "src/images/guduyaogun.jpg",
+  cover: "src/assets/images/guduyaogun.jpg",
 };
 
 // 推荐内容

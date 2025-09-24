@@ -39,9 +39,12 @@ public class UserAccountServiceImpl extends ServiceImpl<UserAccountMapper, User>
         return baseMapper.getByPhone(phone);
     }
 
-    /** {@inheritDoc} */
+    /** {
+     * 用户注册
+     } */
     @Override
     public CustomResponse register(String username, String password, String confirmedPassword) {
+
         if (!password.equals(confirmedPassword)) {
             return CustomResponse.error("两次输入的密码不一致");
         }
@@ -59,6 +62,9 @@ public class UserAccountServiceImpl extends ServiceImpl<UserAccountMapper, User>
         newUser.setCreateTime(new Date());
         newUser.setUpdateTime(new Date());
 
+        if (newUser.getNickname() == null || newUser.getNickname().isEmpty()) {
+            newUser.setNickname(username);
+        }
 
         this.save(newUser);
         return CustomResponse.success("注册成功", newUser);

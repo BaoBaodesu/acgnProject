@@ -2,6 +2,7 @@ package com.acgn.entity;
 
 import com.baomidou.mybatisplus.annotation.IdType;
 import com.baomidou.mybatisplus.annotation.*;
+import com.fasterxml.jackson.annotation.JsonFormat;
 import lombok.Data;
 
 
@@ -15,10 +16,7 @@ import java.util.Date;
 public class User {
 
     /** 主键ID，自增 */
-    @TableId(type = IdType.AUTO)
-    private Integer id;
-
-    /** 对象UID，可以作为业务层的唯一识别号 */
+    @TableId(value = "uid",type = IdType.AUTO)
     @TableField("uid")
     private Integer uid;
 
@@ -75,28 +73,25 @@ public class User {
     private String ipAddress;
 
     /** 创建时间 */
-    @TableField("create_time")
+    @TableField(value = "create_time", fill = FieldFill.INSERT)
+    @JsonFormat(pattern = "yyyy-MM-dd HH:mm:ss", timezone = "GMT+8")
     private Date createTime;
 
     /** 更新时间 */
-    @TableField("update_time")
+    @TableField(value = "update_time", fill = FieldFill.INSERT_UPDATE)
+    @JsonFormat(pattern = "yyyy-MM-dd HH:mm:ss", timezone = "GMT+8")
     private Date updateTime;
 
     /** 注销时间 */
     @TableField("delete_time")
+    @JsonFormat(pattern = "yyyy-MM-dd HH:mm:ss", timezone = "GMT+8")
     private Date deleteTime;
 
     /** 最近登录时间 */
     @TableField("last_login_time")
+    @JsonFormat(pattern = "yyyy-MM-dd HH:mm:ss", timezone = "GMT+8")
     private Date lastLoginTime;
 
-    public Integer getId() {
-        return id;
-    }
-
-    public void setId(Integer id) {
-        this.id = id;
-    }
 
     public Integer getUid() {
         return uid;
