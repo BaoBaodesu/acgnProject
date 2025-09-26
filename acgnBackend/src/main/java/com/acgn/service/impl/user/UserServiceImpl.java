@@ -7,7 +7,13 @@ import com.baomidou.mybatisplus.core.conditions.query.LambdaQueryWrapper;
 import com.baomidou.mybatisplus.core.metadata.IPage;
 import com.baomidou.mybatisplus.extension.plugins.pagination.Page;
 import com.baomidou.mybatisplus.extension.service.impl.ServiceImpl;
+import org.springframework.beans.factory.annotation.Value;
 import org.springframework.stereotype.Service;
+import org.springframework.web.multipart.MultipartFile;
+
+import java.io.File;
+import java.io.IOException;
+import java.util.UUID;
 
 @Service
 public class UserServiceImpl extends ServiceImpl<UserMapper, User> implements UserService {
@@ -39,9 +45,27 @@ public class UserServiceImpl extends ServiceImpl<UserMapper, User> implements Us
     }
 
 
-
     @Override
     public boolean deleteUser(Integer uid) {
+        // 先查出用户
+        User user = this.getById(uid);
+        if (user == null) {
+            return false;
+        }
+
+        // 删除头像文件（如果存在且不是默认头像）
+        if (user.getAvatar() != null && !user.getAvatar().isEmpty()) {
+            // 头像路径可能是 /avatars/xxx.png 形式，需要拼接实际路径
+            String fileName = user.getAvatar().replace("/avatars/", "");
+            File avatarFile = new File(System.getProperty("user.dir")
+                    + "/" + avatarPath, fileName);
+
+            if (avatarFile.exists()) {
+                avatarFile.delete(); // 删除本地文件
+            }
+        }
+
+        // 删除数据库记录
         return this.removeById(uid);
     }
 
@@ -49,4 +73,61 @@ public class UserServiceImpl extends ServiceImpl<UserMapper, User> implements Us
     public boolean updateUser(User user) {
         return this.updateById(user);
     }
+
+    @Override
+    public User getByUsername(String username) {
+        return this.getOne(new LambdaQueryWrapper<User>()
+                .eq(User::getUsername, username)
+                .last("LIMIT 1"));
+    }
+
+    @Value("${file.upload.avatar-path}")
+    private String avatarPath;
+
+    @Value("${file.upload.access-path}")
+    private String accessPath;
+
+    @Override
+    public String saveUserAvatar(Integer uid, MultipartFile file) throws IOException {
+        // 本地存储路径（项目相对路径）
+        String uploadDir = System.getProperty("user.dir") + "/" + avatarPath;
+        File dir = new File(uploadDir);
+        if (!dir.exists()) {
+            dir.mkdirs();
+        }
+
+        // 生成唯一文件名
+        String originalFilename = file.getOriginalFilename();
+        String suffix = originalFilename.substring(originalFilename.lastIndexOf("."));
+        String fileName = UUID.randomUUID().toString() + suffix;
+
+        File dest = new File(uploadDir, fileName);
+        file.transferTo(dest);
+
+        // 构造访问 URL
+        String url = accessPath.replace("**", "") + fileName;
+
+        // 更新数据库用户头像
+        User user = this.getById(uid);
+        if (user != null) {
+            // 删除旧文件
+            String oldAvatar = user.getAvatar();
+            if (oldAvatar != null && !oldAvatar.isEmpty()) {
+                String oldFileName = oldAvatar.substring(oldAvatar.lastIndexOf("/") + 1);
+                File oldFile = new File(uploadDir, oldFileName);
+                if (oldFile.exists() && oldFile.isFile()) {
+                    boolean deleted = oldFile.delete();
+                    if (!deleted) {
+                        System.out.println("旧头像文件删除失败: " + oldFile.getAbsolutePath());
+                    }
+                }
+            }
+
+            user.setAvatar(url);
+            this.updateById(user);
+        }
+
+        return url;
+    }
+
 }

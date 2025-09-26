@@ -56,22 +56,34 @@ const adminRules = {
   password: [{ required: true, message: "请输入密码", trigger: "blur" }],
 };
 
+// 管理员登录
 const handleAdminLogin = async () => {
   try {
     const res = await request.post("/user/admin/login", {
       username: adminForm.value.account,
       password: adminForm.value.password
-    });
+    })
+
     if (res.code === 200) {
-      ElMessage.success("管理员登录成功");
-      router.push("/admin");
+      ElMessage.success(res.message || "管理员登录成功")
+
+      // 后端返回 token + user
+      const { token, user } = res.data
+
+      // 存储 token 和角色信息
+      localStorage.setItem("token", token)   // 统一存 JWT
+      localStorage.setItem("role", user.role)
+      localStorage.setItem("uid", user.uid)  // 可选
+
+      // 跳转后台首页
+      router.push("/admin")
     } else {
-      ElMessage.error(res.message || "登录失败");
+      ElMessage.error(res.message || "登录失败")
     }
   } catch (error) {
-    ElMessage.error("请求出错");
+    ElMessage.error("请求出错")
   }
-};
+}
 
 
 const goUserLogin = () => {

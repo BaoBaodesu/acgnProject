@@ -8,10 +8,15 @@ import org.junit.jupiter.api.Test;
 import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.boot.test.autoconfigure.web.servlet.AutoConfigureMockMvc;
 import org.springframework.boot.test.context.SpringBootTest;
+import org.springframework.http.MediaType;
+import org.springframework.mock.web.MockMultipartFile;
 import org.springframework.security.crypto.bcrypt.BCryptPasswordEncoder;
 import org.springframework.test.web.servlet.MockMvc;
 
 import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.get;
+import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.multipart;
+import static org.springframework.test.web.servlet.result.MockMvcResultHandlers.print;
+import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.jsonPath;
 import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.status;
 
 @AutoConfigureMockMvc
@@ -109,6 +114,27 @@ public class ApplicationTests {
                         .param("size", "10"))
                 .andExpect(status().isOk())
                 .andDo(result -> System.out.println("用户列表响应: " + result.getResponse().getContentAsString()));
+    }
+
+
+    @Test
+    public void testUploadAvatar() throws Exception {
+        // 构造一个模拟的图片文件
+        MockMultipartFile file = new MockMultipartFile(
+                "file",                             // 参数名，要和接口里 @RequestParam("file") 对应
+                "test-avatar.png",                  // 文件名
+                MediaType.IMAGE_PNG_VALUE,          // 文件类型
+                "fake-image-content".getBytes()     // 文件内容（这里随便写点）
+        );
+
+        // 假设要上传的用户ID是 1
+        mockMvc.perform(multipart("/user/uploadAvatar")
+                        .file(file)
+                        .param("uid", "1"))
+                .andDo(print())  // 打印请求和响应详情
+                .andExpect(status().isOk())
+                .andExpect(jsonPath("$.code").value(200))
+                .andExpect(jsonPath("$.message").value("上传成功"));
     }
 
 }

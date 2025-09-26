@@ -45,22 +45,22 @@
 
       <!-- 用户已登录 -->
       <el-dropdown
-          v-else
+          v-if="isLoggedIn"
           trigger="hover"
           placement="bottom-end"
           @command="handleCommand"
           :show-timeout="200"
           :hide-timeout="300"
-
       >
-        <span class="el-dropdown-link">
-          <img :src="avatar" alt="用户头像" class="avatar" />
-        </span>
+    <span class="el-dropdown-link">
+      <!-- 动态绑定头像 -->
+      <img :src="avatarUrl" alt="用户头像" class="avatar" />
+    </span>
         <template #dropdown>
           <div class="dropdown">
             <!-- 顶部：头像 + 用户名 -->
             <div class="dropdown-header">
-              <img :src="avatar" class="dropdown-avatar" />
+              <img :src="avatarUrl" class="dropdown-avatar" />
               <span class="username">{{ username }}</span>
             </div>
 
@@ -94,19 +94,97 @@
 </template>
 
 <script setup>
-import { ref } from "vue"
+import { ref, computed, onMounted } from "vue"
 import { useRouter } from "vue-router";
+import request, { BASE_URL } from "@/api/request.js"
+
 
 const router = useRouter()
 const logo = "src/assets/logo.png"
 const menuItems = ["首页", "动画", "漫画", "游戏"]
 const searchQuery = ref("")
 
-// 模拟用户数据
+// 状态
 const isLogin = ref(true) // 是否登录
 const isVip = ref(false) // 是否是高级会员
-const username = ref("包包") // 用户名
-const avatar = ref("src/assets/avatar.png") // 用户头像
+const username = ref("") // 用户名
+const avatar = ref("") // 用户头像
+const defaultAvatar = "/src/assets/avatar.png"
+const isLoggedIn = ref(false)
+
+// 计算拼接后的完整头像地址
+const avatarUrl = computed(() =>
+    avatar.value ? `${BASE_URL}${avatar.value}` : defaultAvatar
+)
+
+// 获取用户信息（登录后调用）
+// const fetchUserInfo = async () => {
+//   try {
+//     const uid = localStorage.getItem("uid")
+//     if (!uid) return
+//
+//     const res = await request.get("/user/info")
+//     if (res.code === 200) {
+//       avatarUrl.value = res.data.avatar
+//           ? `${BASE_URL}${res.data.avatar}`
+//           : defaultAvatar
+//     }
+//     if (res.code === 200) {
+//       const user = res.data
+//       avatar.value = user.avatar
+//       username.value = user.nickname || user.username
+//       isVip.value = user.vip === 1
+//       isLoggedIn.value = true
+//     }
+//   } catch (e) {
+//     console.error("获取用户信息失败", e)
+//   }
+// }
+
+// 获取用户信息（登录后调用）
+const fetchUserInfo = async () => {
+  try {
+    const token = localStorage.getItem("token")
+    if (!token) {
+      console.log("未登录，跳过获取用户信息")
+      return
+    }
+
+    const res = await request.get("/user/info")
+    if (res.code === 200) {
+      const user = res.data
+      avatarUrl.value = user.avatar ? `${BASE_URL}${user.avatar}` : defaultAvatar
+      avatar.value = user.avatar
+      username.value = user.nickname || user.username
+      isVip.value = user.vip === 1
+      isLoggedIn.value = true
+    }
+  } catch (e) {
+    console.error("获取用户信息失败", e)
+  }
+}
+
+
+
+// 挂载时尝试获取用户信息
+onMounted(() => {
+  fetchUserInfo()
+})
+
+// 下拉菜单事件
+const handleCommand = (command) => {
+  switch (command) {
+    case "logout":
+      localStorage.removeItem("token")
+      location.reload()
+      break
+    case "profile":
+      window.location.href = "/profile"
+      break
+    default:
+      console.log("Command:", command)
+  }
+}
 
 // 功能函数
 const goLogin = () => console.log("跳转到登录页")
@@ -124,18 +202,21 @@ const logout = () => {
 const goHome = () => console.log("跳转到首页")
 
 // el-dropdown 的命令分发
-const handleCommand = (cmd) => {
-  switch (cmd) {
-    case "vip": isVip.value ? goVipPage() : buyVip(); break
-    case "points": buyPoints(); break
-    case "profile": goProfile(); break
-    case "history": goHistory(); break
-    case "favorites": goFavorites(); break
-    case "settings": goSettings(); break
-    case "logout": logout(); break
-  }
-  router.push("/login")
-}
+// const handleCommand = (cmd) => {
+//   switch (cmd) {
+//     case "vip": isVip.value ? goVipPage() : buyVip(); break
+//     case "points": buyPoints(); break
+//     case "profile": goProfile(); break
+//     case "history": goHistory(); break
+//     case "favorites": goFavorites(); break
+//     case "settings": goSettings(); break
+//     case "logout": logout(); break
+//   }
+//   router.push("/login")
+// }
+
+
+
 </script>
 
 <style scoped>
@@ -245,6 +326,17 @@ const handleCommand = (cmd) => {
 .username {
   margin-left: 10px;
   font-weight: bold;
+}
+
+.avatar {
+  width: 36px;
+  height: 36px;
+  border-radius: 50%;
+}
+.dropdown-avatar {
+  width: 60px;
+  height: 60px;
+  border-radius: 50%;
 }
 
 /* 会员/点数按钮 */

@@ -7,7 +7,7 @@
     <el-dropdown trigger="click">
     <span class="el-dropdown-link" style="cursor: pointer; display: flex; align-items: center;">
       <el-avatar
-          src="https://cube.elemecdn.com/0/88/03b0d39583f48206768a7534e55bcpng.png"
+          :src="avatarUrl || defaultAvatar"
           size="medium"
       />
     </span>
@@ -54,8 +54,7 @@
             <span>用户管理</span>
           </template>
           <el-menu-item index="1-1">用户列表</el-menu-item>
-          <el-menu-item index="1-2">添加用户</el-menu-item>
-          <el-menu-item index="1-3">用户统计</el-menu-item>
+          <el-menu-item index="1-2">用户统计</el-menu-item>
         </el-sub-menu>
 
         <!-- 视频管理 -->
@@ -122,7 +121,8 @@
 </template>
 
 <script setup>
-import { ref } from "vue"
+import { ref, onMounted } from "vue"
+import request, { BASE_URL } from "@/api/request.js"
 
 // 导入子组件
 import UserList from "@/components/adminList/UserList.vue"
@@ -146,6 +146,28 @@ import UserList from "@/components/adminList/UserList.vue"
 const activeMenu = ref("1-1")
 const pageTitle = ref("用户列表")
 const currentComponent = ref(UserList)
+
+const avatarUrl = ref("") // 管理员头像
+const defaultAvatar = "/src/assets/avatar.png"
+
+// 获取管理员信息
+const fetchAdminInfo = async () => {
+  try {
+    const uid = localStorage.getItem("uid")
+    if (!uid) return
+
+    const res = await request.get("/user/info", { params: { uid } })
+    if (res.code === 200) {
+      avatarUrl.value = res.data.avatar
+          ? `${BASE_URL}${res.data.avatar}`
+          : defaultAvatar
+    }
+  } catch (e) {
+    console.error("获取管理员信息失败", e)
+    avatarUrl.value = defaultAvatar
+  }
+}
+
 
 // 退出登录
 const logout = () => {
@@ -182,6 +204,7 @@ const handleSelect = (index) => {
 
 
     case "1-1": pageTitle.value = "用户列表"; currentComponent.value = UserList; break
+    case "1-2": pageTitle.value = "用户统计"; currentComponent.value = AddUser; break
     case "2-1": pageTitle.value = "视频列表"; currentComponent.value = VideoList; break
     case "3-1": pageTitle.value = "番剧列表"; currentComponent.value = AnimeList; break
     case "4-1": pageTitle.value = "漫画列表"; currentComponent.value = ComicList; break
@@ -190,6 +213,10 @@ const handleSelect = (index) => {
     default: pageTitle.value = "管理后台"; currentComponent.value = null
   }
 }
+
+onMounted(() => {
+  fetchAdminInfo()
+})
 </script>
 
 <style scoped>

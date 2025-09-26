@@ -1,9 +1,11 @@
 package com.acgn.controller;
 
+import com.acgn.Utils.JwtUtil;
 import com.acgn.common.CustomResponse;
 import com.acgn.entity.User;
 import com.acgn.service.email.SendEmailService;
 import com.acgn.service.user.UserAccountService;
+import io.jsonwebtoken.Claims;
 import lombok.extern.slf4j.Slf4j;
 import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.security.crypto.password.PasswordEncoder;
@@ -12,6 +14,7 @@ import org.springframework.web.bind.annotation.*;
 
 import javax.servlet.http.HttpSession;
 import java.util.Date;
+import java.util.HashMap;
 import java.util.Map;
 
 /**
@@ -31,6 +34,9 @@ public class UserAccountController {
 
     @Autowired
     private PasswordEncoder passwordEncoder;
+
+    @Autowired
+    private JwtUtil jwtUtil;
 
     /**
      * 用户登录接口（账号 + 密码）
@@ -52,7 +58,15 @@ public class UserAccountController {
 
         user.setLastLoginTime(new Date());
         userAccountService.updateById(user);
-        return CustomResponse.success("登录成功", user);
+
+        // 用 JwtUtil 生成 token
+        String token = jwtUtil.generateToken(user.getUid().toString());
+
+        Map<String, Object> data = new HashMap<>();
+        data.put("token", token);
+        data.put("user", user);
+
+        return CustomResponse.success("登录成功", data);
     }
 
     /**
@@ -87,6 +101,26 @@ public class UserAccountController {
 
         return CustomResponse.success("验证码发送成功", null);
     }
+
+    /**
+     * 获取用户信息
+     */
+    @GetMapping("/info")
+    public CustomResponse getUserInfo(@RequestHeader("Authorization") String token) {
+        try {
+            Claims claims = jwtUtil.parseToken(token.replace("Bearer ", ""));
+            Integer uid = Integer.valueOf(claims.getSubject());
+
+            User user = userAccountService.getById(uid);
+            if (user == null) {
+                return CustomResponse.error("用户不存在");
+            }
+            return CustomResponse.success("获取成功", user);
+        } catch (Exception e) {
+            return CustomResponse.error("Token无效或已过期");
+        }
+    }
+
 
     /**
      * 用户邮箱验证码登录接口
@@ -162,6 +196,23 @@ public class UserAccountController {
     public CustomResponse adminLogin(@RequestBody Map<String, String> map) {
         String username = map.get("username");
         String password = map.get("password");
-        return userAccountService.adminLogin(username, password);
+
+        User admin = userAccountService.getByUsername(username);
+        if (admin == null || !passwordEncoder.matches(password, admin.getPassword())) {
+            return CustomResponse.error("用户名或密码错误");
+        }
+        if (admin.getRole() != 1 && admin.getRole() != 2) { // 只允许管理员或超级管理员
+            return CustomResponse.error("没有管理员权限");
+        }
+
+        // 生成 JWT
+        String token = jwtUtil.generateToken(admin.getUid().toString());
+
+        Map<String, Object> data = new HashMap<>();
+        data.put("token", token);
+        data.put("user", admin);
+
+        return CustomResponse.success("管理员登录成功", data);
     }
+
 }

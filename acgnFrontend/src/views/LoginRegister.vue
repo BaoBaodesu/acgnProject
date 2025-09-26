@@ -222,7 +222,14 @@ const handleLogin = async () => {
 
     if (res.code === 200) {
       ElMessage.success(res.message || "登录成功")
+      const { token, user } = res.data
+
+      localStorage.setItem("token", token)   // 存 JWT
+      localStorage.setItem("role", user.role)
+      localStorage.setItem("uid", user.uid)  // 可选
+
       router.push("/home")
+
     } else {
       ElMessage.error(res.message || "登录失败")
     }

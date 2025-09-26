@@ -33,15 +33,17 @@ public class UserAccountServiceImpl extends ServiceImpl<UserAccountMapper, User>
         return baseMapper.getByMail(mail);
     }
 
-    /** {@inheritDoc} */
+    /**
+     * 根据手机号查询用户
+     * */
     @Override
     public User getByPhone(String phone) {
         return baseMapper.getByPhone(phone);
     }
 
-    /** {
+    /**
      * 用户注册
-     } */
+     */
     @Override
     public CustomResponse register(String username, String password, String confirmedPassword) {
 
@@ -70,7 +72,9 @@ public class UserAccountServiceImpl extends ServiceImpl<UserAccountMapper, User>
         return CustomResponse.success("注册成功", newUser);
     }
 
-    /** {@inheritDoc} */
+    /**
+     * 管理员登录
+     * */
     @Override
     public CustomResponse adminLogin(String username, String password) {
         User admin = baseMapper.getAdminByUsername(username);
@@ -83,4 +87,5 @@ public class UserAccountServiceImpl extends ServiceImpl<UserAccountMapper, User>
         }
         return CustomResponse.success("管理员登录成功", admin);
     }
+
 }

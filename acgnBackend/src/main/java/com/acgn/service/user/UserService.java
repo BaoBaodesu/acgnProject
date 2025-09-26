@@ -3,6 +3,9 @@ package com.acgn.service.user;
 import com.acgn.entity.User;
 import com.baomidou.mybatisplus.extension.service.IService;
 import com.baomidou.mybatisplus.core.metadata.IPage;
+import org.springframework.web.multipart.MultipartFile;
+
+import java.io.IOException;
 
 public interface UserService extends IService<User> {
 
@@ -29,4 +32,14 @@ public interface UserService extends IService<User> {
      * 更新用户信息
      */
     boolean updateUser(User user);
+
+    /**
+     * 根据用户名查询
+     */
+    User getByUsername(String username);
+
+    /**
+     * 保存用户头像并返回可访问的路径
+     */
+    String saveUserAvatar(Integer uid, MultipartFile file) throws IOException;
 }

@@ -37,70 +37,85 @@
         >超级管理员</el-button>
       </div>
 
+      <!-- 添加用户按钮 -->
+      <el-button type="success" @click="openAddDialog">添加用户</el-button>
 
     </div>
 
-
     <!-- 用户表格 -->
-    <el-table :data="userList" border stripe style="width: 100%;">
-      <el-table-column prop="uid" label="UID" width="80" />
-      <el-table-column prop="roleId" label="管理员ID" width="100" />
-      <el-table-column prop="username" label="账号" width="140" />
-      <el-table-column prop="nickname" label="昵称" width="120" />
-      <el-table-column prop="mail" label="邮箱" width="200" />
-      <el-table-column prop="phone" label="手机号" width="120" />
-      <el-table-column prop="gender" label="性别" width="80">
-        <template #default="scope">
-          <span v-if="scope.row.gender === 0">女</span>
-          <span v-else-if="scope.row.gender === 1">男</span>
-          <span v-else>未知</span>
-        </template>
-      </el-table-column>
-      <el-table-column prop="role" label="角色" width="120">
-        <template #default="scope">
-          <el-tag v-if="scope.row.role === 0">普通用户</el-tag>
-          <el-tag type="warning" v-else-if="scope.row.role === 1">管理员</el-tag>
-          <el-tag type="danger" v-else>超级管理员</el-tag>
-        </template>
-      </el-table-column>
-      <el-table-column prop="vip" label="会员" width="100">
-        <template #default="scope">
-          <el-tag type="info" v-if="scope.row.vip === 0">普通</el-tag>
-          <el-tag type="success" v-else>会员</el-tag>
-        </template>
-      </el-table-column>
-      <el-table-column prop="status" label="状态" width="100">
-        <template #default="scope">
-          <el-tag type="success" v-if="scope.row.status === 1">正常</el-tag>
-          <el-tag type="danger" v-else>禁用</el-tag>
-        </template>
-      </el-table-column>
-      <el-table-column prop="createTime" label="创建时间" width="180" />
-      <el-table-column prop="lastLoginTime" label="最近登录" width="180" />
-      <el-table-column label="操作" width="220" fixed="right">
-        <template #default="scope">
-          <el-button type="primary" size="small" @click="editUser(scope.row)">编辑</el-button>
-          <el-button
-              type="warning"
-              size="small"
-              @click="disableUser(scope.row)"
-              v-if="scope.row.status === 1"
-          >
-            禁用
-          </el-button>
-          <el-button
-              type="success"
-              size="small"
-              @click="enableUser(scope.row)"
-              v-else
-          >
-            启用
-          </el-button>
-          <el-button type="danger" size="small" @click="deleteUser(scope.row.uid)">删除</el-button>
-        </template>
-      </el-table-column>
+    <div class="table-wrapper">
+      <el-table :data="userList" border stripe style="width: 100%;" class="el-table">
+        <el-table-column prop="uid" label="UID" min-width="50" />
+        <el-table-column prop="roleId" label="管理员ID" width="90" />
+        <el-table-column prop="username" label="账号" width="100" />
+        <el-table-column prop="nickname" label="昵称" width="100" />
+        <el-table-column label="头像" min-width="100">
+          <template #default="scope">
+            <el-avatar
+                :src="scope.row.avatar ? `${BASE_URL}${scope.row.avatar}` : defaultAvatar"
+                size="large"
+                shape="circle"
+                style="cursor: pointer"
+                @click="openAvatarDialog(scope.row)"
+            />
+          </template>
+        </el-table-column>
+        <el-table-column prop="mail" label="邮箱" width="160" />
+        <el-table-column prop="phone" label="手机号" width="120" />
+        <el-table-column prop="gender" label="性别" width="80">
+          <template #default="scope">
+            <span v-if="scope.row.gender === 0">女</span>
+            <span v-else-if="scope.row.gender === 1">男</span>
+            <span v-else>未知</span>
+          </template>
+        </el-table-column>
+        <el-table-column prop="role" label="角色" width="120">
+          <template #default="scope">
+            <el-tag v-if="scope.row.role === 0">普通用户</el-tag>
+            <el-tag type="warning" v-else-if="scope.row.role === 1">管理员</el-tag>
+            <el-tag type="danger" v-else>超级管理员</el-tag>
+          </template>
+        </el-table-column>
+        <el-table-column prop="vip" label="会员" width="80">
+          <template #default="scope">
+            <el-tag type="info" v-if="scope.row.vip === 0">普通</el-tag>
+            <el-tag type="success" v-else>会员</el-tag>
+          </template>
+        </el-table-column>
+        <el-table-column prop="status" label="状态" width="80">
+          <template #default="scope">
+            <el-tag type="success" v-if="scope.row.status === 1">正常</el-tag>
+            <el-tag type="danger" v-else>禁用</el-tag>
+          </template>
+        </el-table-column>
+        <el-table-column prop="createTime" label="创建时间" width="160" />
+        <el-table-column prop="lastLoginTime" label="最近登录" width="160" />
+        <el-table-column label="操作" width="220" fixed="right">
+          <template #default="scope">
+            <el-button type="primary" size="small" @click="editUser(scope.row)">编辑</el-button>
+            <el-button
+                type="warning"
+                size="small"
+                @click="disableUser(scope.row)"
+                v-if="scope.row.status === 1"
+            >
+              禁用
+            </el-button>
+            <el-button
+                type="success"
+                size="small"
+                @click="enableUser(scope.row)"
+                v-else
+            >
+              启用
+            </el-button>
+            <el-button type="danger" size="small" @click="deleteUser(scope.row.uid)">删除</el-button>
+          </template>
+        </el-table-column>
 
-    </el-table>
+      </el-table>
+
+    </div>
 
     <!-- 分页 -->
     <div style="margin-top: 16px; text-align: right;">
@@ -113,7 +128,12 @@
       />
     </div>
 
-    <!--编辑弹窗-->
+    <!-- 添加用户弹窗 -->
+    <el-dialog v-model="addDialogVisible" title="添加用户" width="600px" destroy-on-close>
+      <AddUser @success="handleAddSuccess" />
+    </el-dialog>
+
+    <!--编辑用户弹窗-->
     <el-dialog v-model="dialogVisible" title="编辑用户" width="500px">
       <el-form :model="editForm" label-width="100px">
         <el-form-item label="账号">
@@ -162,13 +182,40 @@
     </el-dialog>
 
 
+    <!-- 头像上传弹窗 -->
+    <el-dialog v-model="avatarDialogVisible" title="更换头像" width="400px">
+      <el-upload
+          ref="uploadRef"
+          class="avatar-uploader"
+          action="/api/user/upload/avatar"
+          :data="{ uid: currentUser.uid }"
+          :auto-upload="false"
+          :show-file-list="false"
+          :before-upload="beforeAvatarUpload"
+          :on-change="handleAvatarChange"
+          :on-success="handleAvatarSuccess"
+      >
+      <!-- 选择后显示预览 -->
+      <img v-if="previewAvatar" :src="previewAvatar" class="avatar-preview" />
+      <el-icon v-else class="avatar-uploader-icon"><Plus /></el-icon>
+      </el-upload>
+
+      <template #footer>
+        <el-button @click="avatarDialogVisible = false">取消</el-button>
+        <el-button type="primary" @click="confirmUpload">确定</el-button>
+      </template>
+    </el-dialog>
+
+
+
   </div>
 </template>
 
 <script setup>
 import { ref, onMounted } from "vue"
 import { ElMessage, ElMessageBox } from "element-plus"
-import request from "@/api/request.js"
+import request,{ BASE_URL } from "@/api/request.js"
+import AddUser from "@/components/adminList/AddUser.vue"
 
 const userList = ref([])
 const searchText = ref("")
@@ -178,8 +225,14 @@ const total = ref(0)
 const dialogVisible = ref(false)
 const editForm = ref({})
 const roleFilter = ref(null)
+const defaultAvatar = "/src/assets/avatar.png"
+const currentUser = ref(null)
+const avatarDialogVisible = ref(false)
+const previewAvatar = ref("")
+const oldAvatar = ref("")
+const uploadRef = ref(null)
 
-// 当前登录用户的角色（这里假设你在登录时存到 localStorage 了）
+// 当前登录用户的角色
 const currentUserRole = parseInt(localStorage.getItem("role") || "2")
 
 
@@ -224,6 +277,22 @@ const editUser = (row) => {
   editForm.value = { ...row }
   dialogVisible.value = true
 }
+
+// 数据和方法同之前，额外添加：
+const addDialogVisible = ref(false)
+
+// 打开添加用户弹窗
+const openAddDialog = () => {
+  addDialogVisible.value = true
+}
+
+// 监听 AddUser 添加成功
+const handleAddSuccess = () => {
+  ElMessage.success("用户添加成功")
+  addDialogVisible.value = false
+  fetchUsers() // 刷新用户列表
+}
+
 
 // 保存修改
 const saveUser = async () => {
@@ -293,7 +362,68 @@ const enableUser = async (row) => {
   }
 }
 
+// 打开弹窗
+const openAvatarDialog = (row) => {
+  currentUser.value = row
+  oldAvatar.value = row.avatar   // 记住旧的头像
+  previewAvatar.value = row.avatar ? BASE_URL + row.avatar : ""
+  avatarDialogVisible.value = true
+}
 
+// 选择文件后预览
+const handleAvatarChange = (file) => {
+  previewAvatar.value = URL.createObjectURL(file.raw)
+}
+
+// 上传前校验
+const beforeAvatarUpload = (file) => {
+  const isImage = file.type.startsWith("image/")
+  const isLt2M = file.size / 1024 / 1024 < 2
+  if (!isImage) {
+    ElMessage.error("只能上传图片文件！")
+  }
+  if (!isLt2M) {
+    ElMessage.error("图片大小不能超过 2MB！")
+  }
+  return isImage && isLt2M
+}
+
+// 确认上传
+const confirmUpload = () => {
+  if (!uploadRef.value) return
+  uploadRef.value.submit()   // 手动触发上传
+}
+
+// 上传成功
+const handleAvatarSuccess = async (response) => {
+  const newAvatarUrl = response.data
+
+  try {
+    // 更新数据库
+    const res = await request.put("/user/update", {
+      ...currentUser.value,
+      avatar: newAvatarUrl
+    })
+
+    if (res.code === 200) {
+      ElMessage.success("头像更新成功")
+      avatarDialogVisible.value = false
+
+      // 删除旧头像
+      if (oldAvatar.value) {
+        await request.delete("/user/delete/avatar", {
+          params: { path: oldAvatar.value }
+        })
+      }
+
+      fetchUsers() // 刷新用户列表
+    } else {
+      ElMessage.error(res.message || "头像更新失败")
+    }
+  } catch (e) {
+    ElMessage.error("网络异常")
+  }
+}
 onMounted(() => {
   fetchUsers()
 })
@@ -305,4 +435,49 @@ onMounted(() => {
   background: #fff;
   border-radius: 8px;
 }
+
+.table-wrapper {
+  width: 100%;
+  overflow-x: auto;
+}
+
+.el-table {
+  table-layout: auto !important;
+}
+
+@media (max-width: 1100px) {
+  .el-table {
+    font-size: 12px;
+  }
+  .el-avatar {
+    width: 32px;
+    height: 32px;
+  }
+}
+.avatar-uploader {
+  display: flex;
+  justify-content: center;
+  align-items: center;
+  cursor: pointer;
+}
+
+.avatar-preview {
+  width: 120px;
+  height: 120px;
+  border-radius: 50%;
+  display: block;
+  border: 1px solid #bfbfbf;
+}
+
+.avatar-uploader-icon {
+  font-size: 28px;
+  color: #8c939d;
+  width: 120px;
+  height: 120px;
+  line-height: 120px;
+  text-align: center;
+  border: 1px dashed #d9d9d9;
+  border-radius: 50%;
+}
+
 </style>
