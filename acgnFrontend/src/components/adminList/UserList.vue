@@ -44,7 +44,32 @@
 
     <!-- 用户表格 -->
     <div class="table-wrapper">
-      <el-table :data="userList" border stripe style="width: 100%;" class="el-table">
+      <el-skeleton
+          v-if="isLoading"
+          :rows="6"
+          animated
+          style="width: 100%;"
+      />
+      <el-alert
+          v-else-if="loadError"
+          :title="loadError"
+          type="error"
+          show-icon
+          :closable="false"
+          class="status-alert"
+      />
+      <el-empty
+          v-else-if="!userList.length"
+          description="暂无用户数据"
+      />
+      <el-table
+          v-else
+          :data="userList"
+          border
+          stripe
+          style="width: 100%;"
+          class="el-table"
+      >
         <el-table-column prop="uid" label="UID" min-width="50" />
         <el-table-column prop="roleId" label="管理员ID" width="90" />
         <el-table-column prop="username" label="账号" width="100" />
@@ -218,6 +243,8 @@ import request,{ BASE_URL } from "@/api/request.js"
 import AddUser from "@/components/adminList/AddUser.vue"
 
 const userList = ref([])
+const isLoading = ref(false)
+const loadError = ref(null)
 const searchText = ref("")
 const currentPage = ref(1)
 const pageSize = ref(10)
@@ -244,6 +271,8 @@ const setRoleFilter = (role) => {
 
 // 获取用户数据
 const fetchUsers = async () => {
+  isLoading.value = true
+  loadError.value = null
   try {
     const res = await request.get("/user/list", {
       params: {
@@ -256,11 +285,22 @@ const fetchUsers = async () => {
     if (res.code === 200) {
       userList.value = res.data.records
       total.value = res.data.total
+      loadError.value = null
     } else {
-      ElMessage.error(res.message || "获取用户失败")
+      userList.value = []
+      total.value = 0
+      const message = res.message || "获取用户失败"
+      loadError.value = message
+      ElMessage.error(message)
     }
   } catch (e) {
-    ElMessage.error("网络异常")
+    userList.value = []
+    total.value = 0
+    const message = e?.message || "网络异常"
+    loadError.value = message
+    ElMessage.error(message)
+  } finally {
+    isLoading.value = false
   }
 }
 
@@ -439,6 +479,10 @@ onMounted(() => {
 .table-wrapper {
   width: 100%;
   overflow-x: auto;
+}
+
+.status-alert {
+  margin-bottom: 16px;
 }
 
 .el-table {
