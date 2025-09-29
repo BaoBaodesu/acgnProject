@@ -86,17 +86,23 @@ public class ApplicationTests {
     public void testUserRegisterAndDelete() {
         String username = "test_user";
         String password = "123456";
+        String email = "test_user@example.com";
+        Integer role = 0; // 普通用户
 
         // 1. 注册用户
-        CustomResponse response = userAccountService.register(username, password, password);
+        CustomResponse response = userAccountService.register(username, password, password, email, role);
         System.out.println("注册结果：" + response);
 
         // 2. 校验注册是否成功
         User user = userAccountService.getByUsername(username);
-        assert user != null;
+        assert user != null : "注册失败，未找到用户";
         System.out.println("注册后的用户：" + user);
 
-        // 3. 删除该用户（清理测试数据）
+        // 3. 再次尝试用相同邮箱注册（应失败）
+        CustomResponse duplicateResponse = userAccountService.register("test_user2", password, password, email, role);
+        System.out.println("重复注册结果：" + duplicateResponse);
+
+        // 4. 删除该用户（清理测试数据）
         if (user != null) {
             userAccountService.removeById(user.getUid());
             System.out.println("测试用户已删除");

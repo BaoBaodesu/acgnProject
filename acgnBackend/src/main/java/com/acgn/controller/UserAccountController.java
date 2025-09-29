@@ -2,9 +2,11 @@ package com.acgn.controller;
 
 import com.acgn.Utils.JwtUtil;
 import com.acgn.common.CustomResponse;
+import com.acgn.config.RedisConfig;
 import com.acgn.entity.User;
 import com.acgn.service.email.SendEmailService;
 import com.acgn.service.user.UserAccountService;
+import com.acgn.service.user.UserService;
 import io.jsonwebtoken.Claims;
 import lombok.extern.slf4j.Slf4j;
 import org.springframework.beans.factory.annotation.Autowired;
@@ -27,6 +29,9 @@ import java.util.Map;
 public class UserAccountController {
 
     @Autowired
+    private UserService userService;
+
+    @Autowired
     private UserAccountService userAccountService;
 
     @Autowired
@@ -34,6 +39,9 @@ public class UserAccountController {
 
     @Autowired
     private PasswordEncoder passwordEncoder;
+
+    @Autowired
+    private RedisConfig redisConfig;
 
     @Autowired
     private JwtUtil jwtUtil;
@@ -70,120 +78,122 @@ public class UserAccountController {
     }
 
     /**
-     * 发送邮箱验证码接口
-     *
-     * @param map     包含 email 的请求参数
-     * @param session HttpSession，用于存储验证码
-     * @return 发送验证码结果响应对象
+     * 发送邮箱验证码
+     * 验证码会存储到 Redis（有效期 5 分钟）
+     * @param map 包含 email, scene(register/login)
+     * @return 发送结果
      */
     @PostMapping("/sendEmailCode")
-    public CustomResponse sendEmailCode(@RequestBody Map<String, String> map, HttpSession session) {
+    public CustomResponse sendEmailCode(@RequestBody Map<String, String> map) {
         String email = map.get("email");
+        String type = map.get("type"); // login 或 register
+        Integer role = map.get("role") != null ? Integer.valueOf(map.get("role")) : 0;
+
+
         if (StringUtils.isEmpty(email)) {
             return CustomResponse.error("邮箱不能为空");
         }
 
-        // 生成随机 6 位数字验证码
-        String code = String.valueOf((int) ((Math.random() * 9 + 1) * 100000));
-        log.info("邮箱验证码发送到 {} ，验证码为 {}", email, code);
+        if (StringUtils.isEmpty(email)) {
+            return CustomResponse.error("邮箱不能为空");
+        }
 
-        // 存储到 Session，有效期默认依赖 Session 超时时间（可配置为 5 分钟）
-        session.setAttribute("emailCode:" + email, code);
+        // 登录 → 邮箱必须存在
+        if ("login".equalsIgnoreCase(type)) {
+            User exist = userAccountService.getByMail(email);
+            if (exist == null) {
+                return CustomResponse.error("邮箱未注册");
+            }
+        }
 
+        // 注册 → 邮箱在同一角色下不能重复
+        if ("register".equalsIgnoreCase(type)) {
+            User exist = userService.getByEmailAndRole(email, role);
+            if (exist != null) {
+                return CustomResponse.error("该角色下邮箱已存在");
+            }
+        }
+
+
+
+        String code = String.valueOf((int)((Math.random() * 9 + 1) * 100000));
+        redisConfig.saveCode(email, code); // 存到 Redis
         System.out.println("【开发模式】邮箱验证码：" + code);
-//        try {
-//            // 发送邮件
-//            sendEmailService.sendSimpleEmail(email, "登录验证码", "您的验证码是：" + code + "（5分钟内有效）");
-//        } catch (Exception e) {
-//            log.error("邮件发送失败", e);
-//            return CustomResponse.error("验证码发送失败，请稍后再试");
-//        }
+
+        //        try {
+        //            // 发送邮件
+        //            sendEmailService.sendSimpleEmail(email, "登录验证码", "您的验证码是：" + code + "（5分钟内有效）");
+        //        } catch (Exception e) {
+        //            log.error("邮件发送失败", e);
+        //            return CustomResponse.error("验证码发送失败，请稍后再试");
+        //        }
 
         return CustomResponse.success("验证码发送成功", null);
     }
 
-    /**
-     * 获取用户信息
-     */
-    @GetMapping("/info")
-    public CustomResponse getUserInfo(@RequestHeader("Authorization") String token) {
-        try {
-            Claims claims = jwtUtil.parseToken(token.replace("Bearer ", ""));
-            Integer uid = Integer.valueOf(claims.getSubject());
-
-            User user = userAccountService.getById(uid);
-            if (user == null) {
-                return CustomResponse.error("用户不存在");
-            }
-            return CustomResponse.success("获取成功", user);
-        } catch (Exception e) {
-            return CustomResponse.error("Token无效或已过期");
-        }
-    }
-
 
     /**
-     * 用户邮箱验证码登录接口
-     * @param map 包含 email code
-     * @return 登录结果
+     * 用户邮箱验证码登录
+     * @param map 包含 email, code
      */
     @PostMapping("/loginByEmail")
-    public CustomResponse loginByEmail(@RequestBody Map<String, String> map, HttpSession session) {
+    public CustomResponse loginByEmail(@RequestBody Map<String, String> map) {
         String email = map.get("email");
         String code = map.get("code");
 
-        // 从 session 中获取验证码
-        Object savedCode = session.getAttribute("emailCode:" + email);
-
-        if (savedCode == null) {
-            return CustomResponse.error("验证码已过期，请重新获取");
+        // 校验验证码
+        String savedCode = redisConfig.getCode(email);
+        if (savedCode == null || !savedCode.equals(code)) {
+            return CustomResponse.error("验证码错误或已过期");
         }
-        if (!savedCode.equals(code)) {
-            return CustomResponse.error("验证码错误");
-        }
+        redisConfig.removeCode(email);
 
+        // 校验邮箱必须存在
         User user = userAccountService.getByMail(email);
         if (user == null) {
             return CustomResponse.error("用户不存在");
         }
 
-        // 清理验证码，避免重复使用
-        session.removeAttribute("emailCode:" + email);
+        String token = jwtUtil.generateToken(user.getUid().toString());
+        Map<String, Object> data = new HashMap<>();
+        data.put("token", token);
+        data.put("user", user);
 
-        return CustomResponse.success("登录成功", user);
+        return CustomResponse.success("登录成功", data);
     }
+
 
     /**
      * 用户注册接口
-     * @param map 包含 username password confirmedPassword
-     * @return 注册结果
+     * 校验验证码 + 邮箱唯一（按角色）
      */
-
     @PostMapping("/register")
-    public CustomResponse register(@RequestBody Map<String, String> map, HttpSession session) {
+    public CustomResponse register(@RequestBody Map<String, String> map) {
         String username = map.get("username");
         String password = map.get("password");
         String confirmedPassword = map.get("confirmedPassword");
         String email = map.get("email");
         String code = map.get("code");
+        Integer role = map.get("role") != null ? Integer.valueOf(map.get("role")) : 0;
 
         if (!password.equals(confirmedPassword)) {
             return CustomResponse.error("两次输入的密码不一致");
         }
 
-        // 从 session 中获取验证码
-        Object savedCode = session.getAttribute("emailCode:" + email);
+        // 校验验证码
+        String savedCode = redisConfig.getCode(email);
         if (savedCode == null || !savedCode.equals(code)) {
             return CustomResponse.error("验证码错误或已过期");
         }
+        redisConfig.removeCode(email);
 
-        // 调用 Service 注册（加密逻辑在 Service 层）
-        CustomResponse response = userAccountService.register(username, password, confirmedPassword);
+        // 校验邮箱唯一（同一角色下）
+        User existByEmail = userService.getByEmailAndRole(email, role);
+        if (existByEmail != null) {
+            return CustomResponse.error("该角色下邮箱已存在");
+        }
 
-        System.out.println("【注册】验证码已使用 → " + code);
-        session.removeAttribute("emailCode:" + email);
-
-        return response;
+        return userAccountService.register(username, password, confirmedPassword, email, role);
     }
 
 
@@ -215,4 +225,23 @@ public class UserAccountController {
         return CustomResponse.success("管理员登录成功", data);
     }
 
+
+    /**
+     * 获取用户信息
+     */
+    @GetMapping("/info")
+    public CustomResponse getUserInfo(@RequestHeader("Authorization") String token) {
+        try {
+            Claims claims = jwtUtil.parseToken(token.replace("Bearer ", ""));
+            Integer uid = Integer.valueOf(claims.getSubject());
+
+            User user = userAccountService.getById(uid);
+            if (user == null) {
+                return CustomResponse.error("用户不存在");
+            }
+            return CustomResponse.success("获取成功", user);
+        } catch (Exception e) {
+            return CustomResponse.error("Token无效或已过期");
+        }
+    }
 }

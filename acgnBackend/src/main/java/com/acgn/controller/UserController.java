@@ -66,6 +66,15 @@ public class UserController {
             return CustomResponse.error("用户名已存在");
         }
 
+        // 邮箱唯一性校验（仅在相同角色下）
+        if (user.getRole() != null) {
+            User existByEmail = userService.getByEmailAndRole(user.getEmail(), user.getRole());
+            if (existByEmail != null) {
+                return CustomResponse.error("该角色下邮箱已存在");
+            }
+        }
+
+
         // 加密密码
         user.setPassword(passwordEncoder.encode(user.getPassword()));
 

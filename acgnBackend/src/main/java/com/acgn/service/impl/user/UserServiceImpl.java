@@ -33,7 +33,7 @@ public class UserServiceImpl extends ServiceImpl<UserMapper, User> implements Us
                 // 非数字 → 模糊搜索 username / nickname / mail
                 wrapper.like(User::getUsername, keyword)
                         .or().like(User::getNickname, keyword)
-                        .or().like(User::getMail, keyword);
+                        .or().like(User::getEmail, keyword);
             }
         }
 
@@ -128,6 +128,14 @@ public class UserServiceImpl extends ServiceImpl<UserMapper, User> implements Us
         }
 
         return url;
+    }
+
+    @Override
+    public User getByEmailAndRole(String email, Integer role) {
+        return lambdaQuery()
+                .eq(User::getEmail, email)
+                .eq(User::getRole, role)
+                .one();
     }
 
 }

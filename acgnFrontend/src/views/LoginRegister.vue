@@ -44,9 +44,9 @@
                     </el-form-item>
                     <el-form-item label="验证码">
                       <div style="display: flex; gap: 10px;">
-                        <el-input v-model="registerForm.code" placeholder="请输入验证码" />
-                        <el-button :disabled="countdown > 0" @click="sendEmailCode">
-                          {{ countdown > 0 ? countdown + "s后重试" : "获取验证码" }}
+                        <el-input v-model="loginForm.code" placeholder="请输入验证码" />
+                        <el-button type="primary" class="code-btn" :disabled="codeCountdown > 0" @click="sendEmailCode">
+                          {{ codeCountdown > 0 ? codeCountdown + 's后重试' : '获取验证码' }}
                         </el-button>
                       </div>
                     </el-form-item>
@@ -54,7 +54,7 @@
 
                   <el-form-item>
                     <el-button type="primary" @click="handleLogin">登录</el-button>
-                    <el-button @click="activeTab = 'register'">注册</el-button>
+                    <el-button @click="activeTab = 'register'">去注册</el-button>
                   </el-form-item>
                 </el-form>
               </div>
@@ -95,7 +95,7 @@
                   <el-form-item label="验证码">
                     <div style="display: flex; gap: 10px;">
                       <el-input v-model="registerForm.code" placeholder="请输入验证码" />
-                      <el-button :disabled="codeCountdown > 0" @click="sendEmailCode">
+                      <el-button type="primary" class="code-btn" :disabled="codeCountdown > 0" @click="sendEmailCode">
                         {{ codeCountdown > 0 ? codeCountdown + 's后重试' : '获取验证码' }}
                       </el-button>
                     </div>
@@ -104,7 +104,7 @@
                   <!-- 提交按钮 -->
                   <el-form-item>
                     <el-button type="primary" @click="handleRegister">注册</el-button>
-                    <el-button @click="activeTab = 'login'">登录</el-button>
+                    <el-button @click="activeTab = 'login'">去登录</el-button>
                   </el-form-item>
                 </el-form>
               </div>
@@ -124,7 +124,7 @@
 </template>
 
 <script setup>
-import { ref, onBeforeUnmount } from "vue";
+import { ref, onBeforeUnmount, watch } from "vue";
 import { useRouter } from "vue-router";
 import { ElMessage } from "element-plus";
 import request from "@/api/request";
@@ -150,6 +150,24 @@ const registerForm = ref({
   code: ""
 });
 
+watch(activeTab, (newVal) => {
+  if (newVal === "login") {
+    // 切换到登录时清空注册表单
+    registerForm.value.username = ""
+    registerForm.value.password = ""
+    registerForm.value.confirmedPassword = ""
+    registerForm.value.email = ""
+    registerForm.value.code = ""
+  } else if (newVal === "register") {
+    // 切换到注册时清空登录表单
+    loginForm.value.account = ""
+    loginForm.value.password = ""
+    loginForm.value.email = ""
+    loginForm.value.code = ""
+    loginForm.value.loginType = "account" // 重置登录方式
+  }
+})
+
 // 确认密码校验
 const confirmPasswordError = ref("")
 const validateConfirmPassword = () => {
@@ -163,8 +181,8 @@ const validateConfirmPassword = () => {
   }
 }
 
-// 验证码倒计时（公用）
-const countdown = ref(0)
+// 验证码倒计时
+const codeCountdown = ref(0)
 let timer = null
 const clearTimer = () => {
   if (timer) {
@@ -174,12 +192,11 @@ const clearTimer = () => {
 }
 onBeforeUnmount(() => clearTimer())
 
-// 发送邮箱验证码（公用）
+// 发送邮箱验证码
 const sendEmailCode = async () => {
-  const email =
-      activeTab.value === "login"
-          ? loginForm.value.email
-          : registerForm.value.email
+  const isLogin = activeTab.value === "login"
+  const email = isLogin ? loginForm.value.email : registerForm.value.email
+  const role = isLogin ? 0 : 0  // 普通用户注册 role=0，如果是管理员注册要传 1/2
 
   if (!email) {
     ElMessage.error("请输入邮箱")
@@ -187,14 +204,18 @@ const sendEmailCode = async () => {
   }
 
   try {
-    const res = await request.post("/user/sendEmailCode", { email })
+    const res = await request.post("/user/sendEmailCode", {
+      email,
+      type: isLogin ? "login" : "register",
+      role
+    })
     if (res.code === 200) {
       ElMessage.success(res.message || "验证码已发送")
       clearTimer()
-      countdown.value = 60
+      codeCountdown.value = 60
       timer = setInterval(() => {
-        countdown.value--
-        if (countdown.value <= 0) clearTimer()
+        codeCountdown.value--
+        if (codeCountdown.value <= 0) clearTimer()
       }, 1000)
     } else {
       ElMessage.error(res.message || "发送失败")
@@ -204,37 +225,68 @@ const sendEmailCode = async () => {
   }
 }
 
-// 登录
-const handleLogin = async () => {
+
+// 公共登录逻辑
+const doLogin = async ({ username, password, email, code, loginType = "account" }) => {
   try {
     let res
-    if (loginForm.value.loginType === "account") {
-      res = await request.post("/user/login", {
-        username: loginForm.value.account,
-        password: loginForm.value.password,
-      })
+    if (loginType === "account") {
+      res = await request.post("/user/login", { username, password })
     } else {
-      res = await request.post("/user/loginByEmail", {
-        email: loginForm.value.email,
-        code: loginForm.value.code,
-      })
+      res = await request.post("/user/loginByEmail", { email, code })
     }
 
-    if (res.code === 200) {
-      ElMessage.success(res.message || "登录成功")
+    if (res.code === 200 && res.data) {
       const { token, user } = res.data
 
-      localStorage.setItem("token", token)   // 存 JWT
+      if (!token || !user) {
+        console.error("登录接口返回缺少 token 或 user", res.data)
+        ElMessage.error("登录数据异常")
+        return false
+      }
+
+      // 存储用户信息
+      localStorage.setItem("token", token)
       localStorage.setItem("role", user.role)
-      localStorage.setItem("uid", user.uid)  // 可选
+      localStorage.setItem("uid", user.uid)
 
+      ElMessage.success(res.message || "登录成功")
       router.push("/home")
-
+      return true
     } else {
       ElMessage.error(res.message || "登录失败")
+      return false
     }
   } catch (e) {
+    console.error("doLogin error:", e)
     ElMessage.error("网络异常")
+    return false
+  }
+}
+
+// 登录
+const handleLogin = async () => {
+  let success = false
+  if (loginForm.value.loginType === "account") {
+    success = await doLogin({
+      username: loginForm.value.account,
+      password: loginForm.value.password,
+      loginType: "account"
+    })
+  } else {
+    success = await doLogin({
+      email: loginForm.value.email,
+      code: loginForm.value.code,
+      loginType: "email"
+    })
+  }
+
+  if (success) {
+    // 登录成功后清空表单
+    loginForm.value.account = ""
+    loginForm.value.password = ""
+    loginForm.value.email = ""
+    loginForm.value.code = ""
   }
 }
 
@@ -244,6 +296,7 @@ const handleRegister = async () => {
     ElMessage.error("两次输入的密码不一致")
     return
   }
+
   try {
     const res = await request.post("/user/register", {
       username: registerForm.value.username,
@@ -252,17 +305,30 @@ const handleRegister = async () => {
       email: registerForm.value.email,
       code: registerForm.value.code
     })
+
     if (res.code === 200) {
       ElMessage.success(res.message || "注册成功")
-      registerFormRef.value.resetFields()
-      activeTab.value = "login"
+
+      // 注册成功后自动登录
+      const success = await doLogin({
+        username: registerForm.value.username,
+        password: registerForm.value.password,
+        loginType: "account"
+      })
+
+      if (success) {
+        registerFormRef.value.resetFields()
+      }
     } else {
       ElMessage.error(res.message || "注册失败")
     }
   } catch (e) {
+    console.error("handleRegister error:", e)
     ElMessage.error("网络异常")
   }
 }
+
+
 
 // 跳转管理员登录
 const goAdminLogin = () => {
@@ -335,6 +401,21 @@ const goAdminLogin = () => {
   border-radius: 4px;
   object-fit: cover;
 }
+
+/* 验证码按钮 */
+.code-btn {
+  min-width: 120px;
+  transition: all 0.3s ease;
+}
+
+/* 禁用状态下样式 */
+.code-btn.is-disabled {
+  background-color: #dcdfe6 !important;
+  border-color: #dcdfe6 !important;
+  color: #999 !important;
+  cursor: not-allowed;
+}
+
 
 /* 管理员按钮固定右下角 */
 .admin-btn {

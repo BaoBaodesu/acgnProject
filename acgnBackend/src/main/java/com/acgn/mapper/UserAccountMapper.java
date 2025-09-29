@@ -23,11 +23,11 @@ public interface UserAccountMapper extends BaseMapper<User> {
 
     /**
      * 根据邮箱查询用户
-     * @param mail 邮箱
+     * @param email 邮箱
      * @return 用户对象，如果不存在返回 null
      */
-    @Select("SELECT * FROM user WHERE mail = #{mail} LIMIT 1")
-    User getByMail(String mail);
+    @Select("SELECT * FROM user WHERE email = #{mail} LIMIT 1")
+    User getByMail(String email);
 
     /**
      * 根据手机号查询用户

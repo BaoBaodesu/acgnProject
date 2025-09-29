@@ -41,8 +41,8 @@ public class User {
     private String phone;
 
     /** 邮箱 */
-    @TableField("mail")
-    private String mail;
+    @TableField("email")
+    private String email;
 
     /** 性别：0女 1男 2未知 */
     @TableField("gender")
@@ -141,12 +141,12 @@ public class User {
         this.phone = phone;
     }
 
-    public String getMail() {
-        return mail;
+    public String getEmail() {
+        return email;
     }
 
-    public void setMail(String mail) {
-        this.mail = mail;
+    public void setEmail(String email) {
+        this.email = email;
     }
 
     public Integer getGender() {

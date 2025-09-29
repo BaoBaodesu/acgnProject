@@ -71,9 +71,9 @@ const handleAdminLogin = async () => {
       const { token, user } = res.data
 
       // 存储 token 和角色信息
-      localStorage.setItem("token", token)   // 统一存 JWT
+      localStorage.setItem("token", token)
       localStorage.setItem("role", user.role)
-      localStorage.setItem("uid", user.uid)  // 可选
+      localStorage.setItem("uid", user.uid)
 
       // 跳转后台首页
       router.push("/admin")

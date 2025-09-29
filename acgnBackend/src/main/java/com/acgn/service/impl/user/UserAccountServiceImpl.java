@@ -45,8 +45,7 @@ public class UserAccountServiceImpl extends ServiceImpl<UserAccountMapper, User>
      * 用户注册
      */
     @Override
-    public CustomResponse register(String username, String password, String confirmedPassword) {
-
+    public CustomResponse register(String username, String password, String confirmedPassword, String email, Integer role) {
         if (!password.equals(confirmedPassword)) {
             return CustomResponse.error("两次输入的密码不一致");
         }
@@ -59,7 +58,8 @@ public class UserAccountServiceImpl extends ServiceImpl<UserAccountMapper, User>
         User newUser = new User();
         newUser.setUsername(username);
         newUser.setPassword(passwordEncoder.encode(password));
-        newUser.setRole(0);
+        newUser.setEmail(email);
+        newUser.setRole(role);
         newUser.setStatus(1);
         newUser.setCreateTime(new Date());
         newUser.setUpdateTime(new Date());

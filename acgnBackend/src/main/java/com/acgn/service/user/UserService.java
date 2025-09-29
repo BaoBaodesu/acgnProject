@@ -42,4 +42,13 @@ public interface UserService extends IService<User> {
      * 保存用户头像并返回可访问的路径
      */
     String saveUserAvatar(Integer uid, MultipartFile file) throws IOException;
+
+    /**
+     * 根据邮箱和角色查询
+     * 用于保证邮箱在相同角色下唯一
+     * @param email 邮箱
+     * @param role 角色（0 普通用户，1 管理员，2 超级管理员）
+     * @return 用户对象
+     */
+    User getByEmailAndRole(String email, Integer role);
 }

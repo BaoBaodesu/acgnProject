@@ -97,7 +97,7 @@
 import { ref, computed, onMounted } from "vue"
 import { useRouter } from "vue-router";
 import request, { BASE_URL } from "@/api/request.js"
-
+import { ElMessageBox, ElMessage } from "element-plus"
 
 const router = useRouter()
 const logo = "src/assets/logo.png"
@@ -172,11 +172,27 @@ onMounted(() => {
 })
 
 // 下拉菜单事件
-const handleCommand = (command) => {
+const handleCommand = async (command) => {
   switch (command) {
     case "logout":
-      localStorage.removeItem("token")
-      location.reload()
+      try {
+        await ElMessageBox.confirm(
+            "确定要退出登录吗？",
+            "提示",
+            {
+              confirmButtonText: "确定",
+              cancelButtonText: "取消",
+              type: "warning",
+            }
+        )
+        // 点击确定才会执行下面
+        localStorage.removeItem("token")
+        ElMessage.success("已退出登录")
+        window.location.href = "/login"
+      } catch {
+        // 点击取消
+        ElMessage.info("已取消退出")
+      }
       break
     case "profile":
       window.location.href = "/profile"
