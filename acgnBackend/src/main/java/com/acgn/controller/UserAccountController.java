@@ -244,4 +244,15 @@ public class UserAccountController {
             return CustomResponse.error("Token无效或已过期");
         }
     }
+
+    @GetMapping("/{uid}")
+    public CustomResponse getUserById(@PathVariable Integer uid) {
+        User user = userService.getById(uid);
+        if (user == null) {
+            return CustomResponse.error("用户不存在");
+        }
+        return CustomResponse.success("获取成功", user);
+    }
+
+
 }

@@ -50,6 +50,18 @@ public class UserController {
         }
     }
 
+    @PutMapping("/{uid}")
+    public CustomResponse updateUser(@PathVariable Integer uid, @RequestBody User user) {
+        user.setUid(uid);
+        boolean updated = userService.updateById(user);
+        if (updated) {
+            return CustomResponse.success("更新成功", user);
+        } else {
+            return CustomResponse.error("更新失败");
+        }
+    }
+
+
     /**
      * 添加用户
      */

@@ -126,3 +126,75 @@ export const allAnimeData = [
     { id: 3, title: "サイバーレボリューション", desc: "赛博世界的革命", date: "2025-07-03", cover: "https://placehold.co/300x160", tag: "奇幻", lang: "日语", region: "日本", hot: 99, views: 2100000 },
     { id: 4, title: "恋の旋律", desc: "青春校园恋爱故事", date: "2025-07-04", cover: "https://placehold.co/300x160", tag: "恋爱", lang: "英语", region: "欧美", hot: 70, views: 520000 }
 ]
+
+
+// src/testData.js
+export const testData = {
+    dynamic: [
+        {
+            id: 1,
+            type: "番剧",
+            category: "anime",
+            title: "咒术回战-死灭回游篇",
+            descr: "会赢的！",
+            episodes: 24,
+            updateTime: "2025-09-28",
+            cover: "https://placehold.co/400x225"
+        },
+        {
+            id: 2,
+            type: "漫画",
+            category: "comic",
+            title: "海贼王 第1086话",
+            descr: "草帽团的冒险继续！",
+            episodes: 1086,
+            updateTime: "2025-09-27",
+            cover: "https://placehold.co/400x225"
+        },
+        {
+            id: 3,
+            type: "小说",
+            category: "novel",
+            title: "刀剑神域 Alicization",
+            descr: "桐人和亚丝娜的新冒险",
+            episodes: 10,
+            updateTime: "2025-09-25",
+            cover: "https://placehold.co/400x225"
+        }
+    ],
+    favorite: [
+        {
+            id: 101,
+            type: "番剧收藏",
+            category: "anime",
+            title: "进击的巨人 Final",
+            descr: "人类最后的反击",
+            episodes: 12,
+            updateTime: "2025-09-26",
+            cover: "https://placehold.co/400x225"
+        },
+        {
+            id: 102,
+            type: "漫画收藏",
+            category: "comic",
+            title: "火影忍者",
+            descr: "忍者世界的故事",
+            episodes: 700,
+            updateTime: "2025-09-20",
+            cover: "https://placehold.co/400x225"
+        }
+    ],
+    history: [
+        {
+            id: 201,
+            type: "历史记录",
+            category: "anime",
+            title: "鬼灭之刃 锻刀村篇",
+            descr: "炭治郎新的修炼",
+            episodes: 11,
+            updateTime: "2025-09-15",
+            cover: "https://placehold.co/400x225"
+        }
+    ],
+    settings: [] // 设置模块一般不需要测试卡片
+}

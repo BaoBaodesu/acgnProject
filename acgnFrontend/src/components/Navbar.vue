@@ -52,14 +52,13 @@
           :show-timeout="200"
           :hide-timeout="300"
       >
-    <span class="el-dropdown-link">
-      <!-- 动态绑定头像 -->
-      <img :src="avatarUrl" alt="用户头像" class="avatar" />
-    </span>
+      <span class="el-dropdown-link" @click="goUserProfile">
+        <img :src="avatarUrl" alt="用户头像" class="avatar" />
+      </span>
         <template #dropdown>
           <div class="dropdown">
             <!-- 顶部：头像 + 用户名 -->
-            <div class="dropdown-header">
+            <div class="dropdown-header" >
               <img :src="avatarUrl" class="dropdown-avatar" />
               <span class="username">{{ username }}</span>
             </div>
@@ -118,30 +117,6 @@ const avatarUrl = computed(() =>
 )
 
 // 获取用户信息（登录后调用）
-// const fetchUserInfo = async () => {
-//   try {
-//     const uid = localStorage.getItem("uid")
-//     if (!uid) return
-//
-//     const res = await request.get("/user/info")
-//     if (res.code === 200) {
-//       avatarUrl.value = res.data.avatar
-//           ? `${BASE_URL}${res.data.avatar}`
-//           : defaultAvatar
-//     }
-//     if (res.code === 200) {
-//       const user = res.data
-//       avatar.value = user.avatar
-//       username.value = user.nickname || user.username
-//       isVip.value = user.vip === 1
-//       isLoggedIn.value = true
-//     }
-//   } catch (e) {
-//     console.error("获取用户信息失败", e)
-//   }
-// }
-
-// 获取用户信息（登录后调用）
 const fetchUserInfo = async () => {
   try {
     const token = localStorage.getItem("token")
@@ -164,12 +139,16 @@ const fetchUserInfo = async () => {
   }
 }
 
-
-
 // 挂载时尝试获取用户信息
 onMounted(() => {
   fetchUserInfo()
 })
+
+const goUserProfile = () => {
+  const uid = localStorage.getItem("uid") || user.value?.uid || "0";
+  router.push(`/user/${uid}`);
+};
+
 
 // 下拉菜单事件
 const handleCommand = async (command) => {
@@ -195,7 +174,8 @@ const handleCommand = async (command) => {
       }
       break
     case "profile":
-      window.location.href = "/profile"
+      const uid = localStorage.getItem("uid")
+      router.push(`/user/${uid}`)
       break
     default:
       console.log("Command:", command)

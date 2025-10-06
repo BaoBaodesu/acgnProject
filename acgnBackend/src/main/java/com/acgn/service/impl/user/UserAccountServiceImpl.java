@@ -21,13 +21,16 @@ public class UserAccountServiceImpl extends ServiceImpl<UserAccountMapper, User>
     @Autowired
     private PasswordEncoder passwordEncoder;
 
-    /** {@inheritDoc} */
+    /**
+     * 根据用户名查询用户
+     * */
     @Override
     public User getByUsername(String username) {
         return baseMapper.getByUsername(username);
     }
-
-    /** {@inheritDoc} */
+    /**
+     * 根据邮箱查询用户
+     * */
     @Override
     public User getByMail(String mail) {
         return baseMapper.getByMail(mail);
