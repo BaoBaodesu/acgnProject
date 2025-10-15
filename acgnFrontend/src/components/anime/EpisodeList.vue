@@ -1,0 +1,79 @@
+<template>
+  <div class="eps">
+    <div class="head">
+      <h3>选集</h3>
+      <div class="filters">
+        <button v-for="s in segs" :key="s" :class="{active:seg===s}" @click="seg=s">{{ s }}</button>
+      </div>
+    </div>
+    <div class="grid">
+      <router-link v-for="ep in view" :key="ep.id" class="ep" :to="`/player/${ep.id}`">
+        <div class="num">#{{ ep.epNo }}</div>
+        <div class="title">{{ ep.title }}</div>
+        <div class="meta">{{ Math.round(ep.duration/60) }} 分钟</div>
+      </router-link>
+    </div>
+  </div>
+</template>
+
+<script setup>
+import { ref, computed } from 'vue';
+const props = defineProps({ episodes: { type:Array, default:()=>[] }});
+const segs = ['1-12','13-24','全部'];
+const seg = ref('全部');
+const view = computed(() => {
+  if (seg.value==='全部') return props.episodes;
+  const [a,b] = seg.value.split('-').map(Number);
+  return props.episodes.filter(e => e.epNo>=a && e.epNo<=b);
+});
+</script>
+
+<style scoped>
+/* 头部与筛选 */
+.head {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  margin: 10px 0;
+}
+h3 { margin: 0; }
+.filters button {
+  padding: 4px 10px;
+  border: 1px solid #ccc;
+  border-radius: 6px;
+  background: #fff;
+  cursor: pointer;
+}
+.filters .active {
+  background: #ffcc00;
+  border-color: #ffcc00;
+}
+
+/* 网格 */
+.grid {
+  display: grid;
+  grid-template-columns: repeat(6, 1fr);
+  gap: 10px;
+}
+.ep {
+  background: #fff;
+  border: 1px solid #eee;
+  border-radius: 12px;
+  padding: 8px;
+  color: #333;
+}
+.num { font-weight: 700; color: #e9a100; }
+.title {
+  margin-top: 4px;
+  color: #222;
+  display: -webkit-box;
+  -webkit-line-clamp: 1;
+  -webkit-box-orient: vertical;
+  overflow: hidden;
+}
+.meta { font-size: 12px; color: #888; margin-top: 4px; }
+
+@media (max-width: 1024px) { .grid { grid-template-columns: repeat(3, 1fr); } }
+@media (max-width: 600px)  { .grid { grid-template-columns: repeat(2, 1fr); } }
+
+</style>

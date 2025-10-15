@@ -56,6 +56,30 @@ const routes = [
         component: () => import("@/views/EditUser.vue"),
         meta: { requiresAuth: true }, // 受保护
     },
+    // 番剧列表
+    {
+        path: "/anime-list",
+        name: "AnimeList",
+        component: () => import("@/views/AnimeList.vue"),
+    },
+
+// 番剧详情（受保护可按需加 meta）
+    {
+        path: "/anime/:id",
+        name: "AnimeDetail",
+        component: () => import("@/views/AnimeDetail.vue"),
+        props: true,
+    },
+
+// 播放页（隐藏导航可选）
+    {
+        path: "/player/:id",
+        name: "Player",
+        component: () => import("@/views/Player.vue"),
+        props: true,
+        meta: { hideNavbar: true, hideFooter: true },
+    }
+
 ];
 
 const router = createRouter({
