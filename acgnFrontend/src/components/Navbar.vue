@@ -16,7 +16,7 @@
           <router-link to="/anime">动画</router-link>
         </li>
         <li>
-          <router-link to="/manga">漫画</router-link>
+          <router-link to="/comic">漫画</router-link>
         </li>
         <li>
           <router-link to="/game">游戏</router-link>
@@ -97,24 +97,42 @@ import { ref, computed, onMounted } from "vue"
 import { useRouter } from "vue-router";
 import request, { BASE_URL } from "@/api/request.js"
 import { ElMessageBox, ElMessage } from "element-plus"
+import { useUserStore } from "@/js/user.js"
 
 const router = useRouter()
-const logo = "src/assets/logo.png"
 const menuItems = ["首页", "动画", "漫画", "游戏"]
 const searchQuery = ref("")
+const userStore = useUserStore()
+
+// 静态资源建议用 URL 解析，避免在生产环境下相对路径失效
+const logo = new URL("@/assets/logo.png", import.meta.url).href
+const defaultAvatar = new URL("@/assets/avatar.png", import.meta.url).href
 
 // 状态
 const isLogin = ref(true) // 是否登录
-const isVip = ref(false) // 是否是高级会员
-const username = ref("") // 用户名
 const avatar = ref("") // 用户头像
-const defaultAvatar = "/src/assets/avatar.png"
-const isLoggedIn = ref(false)
 
-// 计算拼接后的完整头像地址
-const avatarUrl = computed(() =>
-    avatar.value ? `${BASE_URL}${avatar.value}` : defaultAvatar
-)
+// 由 Pinia 驱动的状态
+const isLoggedIn = computed(() => userStore.isLoggedIn || !!localStorage.getItem("token"))
+const isVip = computed(() => userStore.user?.vip === 1)
+const username = computed(() => userStore.user?.nickname || userStore.user?.username || "")
+
+// 头像完整地址：支持 http/https 或相对路径拼 BASE_URL
+const avatarUrl = computed(() => {
+  const a = userStore.user?.avatar
+  if (!a) return defaultAvatar
+  return /^https?:\/\//i.test(a) ? a : `${BASE_URL}${a}`
+})
+
+// 首次挂载时尝试拉取用户信息
+onMounted(async () => {
+  const token = localStorage.getItem("token")
+  const uid = localStorage.getItem("uid")
+  if (token && uid && !userStore.isLoggedIn) {
+    await userStore.fetchByUid(uid)
+  }
+})
+
 
 // 获取用户信息（登录后调用）
 const fetchUserInfo = async () => {
@@ -139,10 +157,7 @@ const fetchUserInfo = async () => {
   }
 }
 
-// 挂载时尝试获取用户信息
-onMounted(() => {
-  fetchUserInfo()
-})
+
 
 const goUserProfile = () => {
   const uid = localStorage.getItem("uid") || user.value?.uid || "0";

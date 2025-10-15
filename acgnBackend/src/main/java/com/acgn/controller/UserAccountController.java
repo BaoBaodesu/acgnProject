@@ -93,10 +93,7 @@ public class UserAccountController {
         if (StringUtils.isEmpty(email)) {
             return CustomResponse.error("邮箱不能为空");
         }
-
-        if (StringUtils.isEmpty(email)) {
-            return CustomResponse.error("邮箱不能为空");
-        }
+        email = email.trim().toLowerCase();
 
         // 登录 → 邮箱必须存在
         if ("login".equalsIgnoreCase(type)) {
@@ -113,8 +110,6 @@ public class UserAccountController {
                 return CustomResponse.error("该角色下邮箱已存在");
             }
         }
-
-
 
         String code = String.valueOf((int)((Math.random() * 9 + 1) * 100000));
         redisConfig.saveCode(email, code); // 存到 Redis
@@ -252,6 +247,87 @@ public class UserAccountController {
             return CustomResponse.error("用户不存在");
         }
         return CustomResponse.success("获取成功", user);
+    }
+
+    /**
+     * 根据邮箱查询用户
+     */
+    @GetMapping("/getByEmail")
+    public CustomResponse getByEmail(@RequestParam String email) {
+        if (!StringUtils.hasText(email)) {
+            return CustomResponse.error("邮箱不能为空");
+        }
+        email = email.trim().toLowerCase();
+        User user = userAccountService.getByMail(email);
+        if (user == null) {
+            return CustomResponse.error("用户不存在");
+        }
+        Map<String, Object> data = new HashMap<>();
+        data.put("uid", user.getUid());
+        data.put("username", user.getUsername());
+        data.put("email", user.getEmail());
+        return CustomResponse.success("获取成功", data);
+    }
+
+
+
+    /**
+     * 重置密码
+     */
+    @PostMapping("/resetPassword")
+    public CustomResponse resetPassword(@RequestBody Map<String, String> map) {
+        String email = map.get("email");
+        String code = map.get("code");
+        String newPassword = map.get("newPassword");
+
+        if (!StringUtils.hasText(email) || !StringUtils.hasText(newPassword)) {
+            return CustomResponse.error("参数不完整");
+        }
+        email = email.trim().toLowerCase();
+
+        User user = userAccountService.getByMail(email);
+        if (user == null) {
+            return CustomResponse.error("用户不存在");
+        }
+
+        String savedCode = redisConfig.getCode(email);
+        if (savedCode == null || !savedCode.equals(code)) {
+            return CustomResponse.error("验证码错误或已过期");
+        }
+
+        user.setPassword(passwordEncoder.encode(newPassword));
+        userAccountService.updateById(user);
+
+        redisConfig.removeCode(email);
+
+        return CustomResponse.success("密码已重置");
+    }
+
+    // UserAccountController.java
+    @PostMapping("/changePassword")
+    public CustomResponse changePassword(@RequestHeader("Authorization") String token,
+                                         @RequestBody Map<String, String> map) {
+        String newPassword = map.get("newPassword");
+        if (!StringUtils.hasText(newPassword)) {
+            return CustomResponse.error("新密码不能为空");
+        }
+
+        try {
+            // 从 JWT 取 uid（你的 /user/info 已经这么做了）
+            Claims claims = jwtUtil.parseToken(token.replace("Bearer ", ""));
+            Integer uid = Integer.valueOf(claims.getSubject());
+
+            User user = userAccountService.getById(uid);
+            if (user == null) {
+                return CustomResponse.error("用户不存在");
+            }
+
+            user.setPassword(passwordEncoder.encode(newPassword));
+            userAccountService.updateById(user);
+            return CustomResponse.success("密码已重置");
+        } catch (Exception e) {
+            return CustomResponse.error("Token无效或已过期");
+        }
     }
 
 

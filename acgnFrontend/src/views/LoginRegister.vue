@@ -35,6 +35,10 @@
                     <el-form-item label="密码">
                       <el-input v-model="loginForm.password" type="password" placeholder="请输入密码"  show-password />
                     </el-form-item>
+                    <div style="text-align:right; margin-top:8px;">
+                      <el-button link type="primary" @click="forgotVisible = true">忘记密码?</el-button>
+                    </div>
+                    <ForgotPasswordWizard v-model="forgotVisible" />
                   </template>
 
                   <!-- 邮箱验证码登录 -->
@@ -128,7 +132,10 @@ import { ref, onBeforeUnmount, watch } from "vue";
 import { useRouter } from "vue-router";
 import { ElMessage } from "element-plus";
 import request from "@/api/request";
+import ForgotPasswordWizard from "@/components/auth/ForgotPasswordWizard.vue"
+import { saveAuth } from '@/js/auth';
 
+const forgotVisible = ref(false)
 const router = useRouter();
 const activeTab = ref("login");
 
@@ -244,14 +251,12 @@ const doLogin = async ({ username, password, email, code, loginType = "account" 
         ElMessage.error("登录数据异常")
         return false
       }
-
       // 存储用户信息
-      localStorage.setItem("token", token)
-      localStorage.setItem("role", user.role)
-      localStorage.setItem("uid", user.uid)
+      saveAuth({ token, user });
 
       ElMessage.success(res.message || "登录成功")
-      router.push("/home")
+      const redirect = router.currentRoute.value.query.redirect || '/home';
+      router.replace(redirect);
       return true
     } else {
       ElMessage.error(res.message || "登录失败")

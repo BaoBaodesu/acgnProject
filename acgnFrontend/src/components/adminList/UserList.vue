@@ -181,32 +181,25 @@
       </template>
     </el-dialog>
 
+    <!-- 头像上传&裁剪弹窗（外链式 + 裁剪 1:1，统一转PNG） -->
+    <el-dialog v-model="cropperVisible" title="更换头像" width="600px" :close-on-click-modal="false"
+               @open=""
+               @closed="destroyCropper">
+      <div style="margin-bottom:12px;">
+        <el-button type="primary" @click="triggerSelectFile">选择图片</el-button>
+        <input ref="fileInputRef" type="file" accept="image/*" class="hidden-file" @change="onFileChange" />
+      </div>
 
-    <!-- 头像上传弹窗 -->
-    <el-dialog v-model="avatarDialogVisible" title="更换头像" width="400px">
-      <el-upload
-          ref="uploadRef"
-          class="avatar-uploader"
-          action="/api/user/upload/avatar"
-          :data="{ uid: currentUser.uid }"
-          :auto-upload="false"
-          :show-file-list="false"
-          :before-upload="beforeAvatarUpload"
-          :on-change="handleAvatarChange"
-          :on-success="handleAvatarSuccess"
-      >
-      <!-- 选择后显示预览 -->
-      <img v-if="previewAvatar" :src="previewAvatar" class="avatar-preview" />
-      <el-icon v-else class="avatar-uploader-icon"><Plus /></el-icon>
-      </el-upload>
+      <div class="cropper-wrap" v-if="cropperPreviewUrl">
+        <img ref="cropperImgRef" :src="cropperPreviewUrl" alt="to-crop" class="cropper-img" @load="initCropper" />
+      </div>
+      <div v-else class="cropper-placeholder">请选择一张图片进行裁剪</div>
 
       <template #footer>
-        <el-button @click="avatarDialogVisible = false">取消</el-button>
-        <el-button type="primary" @click="confirmUpload">确定</el-button>
+        <el-button @click="cancelCrop">取消</el-button>
+        <el-button type="primary" @click="confirmUploadFromDialog">确定</el-button>
       </template>
     </el-dialog>
-
-
 
   </div>
 </template>
@@ -216,6 +209,9 @@ import { ref, onMounted } from "vue"
 import { ElMessage, ElMessageBox } from "element-plus"
 import request,{ BASE_URL } from "@/api/request.js"
 import AddUser from "@/components/adminList/AddUser.vue"
+import { useAvatarCropper } from "@/js/useAvatarCropper.js"
+import { Plus } from "@element-plus/icons-vue"
+
 
 const userList = ref([])
 const searchText = ref("")
@@ -227,14 +223,39 @@ const editForm = ref({})
 const roleFilter = ref(null)
 const defaultAvatar = "/src/assets/avatar.png"
 const currentUser = ref(null)
-const avatarDialogVisible = ref(false)
 const previewAvatar = ref("")
-const oldAvatar = ref("")
 const uploadRef = ref(null)
+const avatarDialogVisible = ref(false)
+const oldAvatar = ref("")
+
+// ===== 头像裁剪上传：使用外链式组合函数 =====
+const {
+  fileInputRef,
+  cropperVisible,
+  cropperImgRef,
+  cropperPreviewUrl,
+  triggerSelectFile,
+  onFileChange,     // 选择文件后会弹窗并准备裁剪
+  initCropper,
+  destroyCropper,
+  cancelCrop,
+  confirmCrop       // 真正执行：裁剪 -> 上传 -> 删除旧图 -> setNewPath
+} = useAvatarCropper({
+  getUid: () => currentUser.value?.uid,
+  getOldPath: () => oldAvatar.value,
+  setNewPath: (url) => {
+    // 更新表格里当前行的头像字段
+    if (currentUser.value) currentUser.value.avatar = url
+  },
+  uploadUrl: "/user/upload/avatar",   // 按你的后端路由调整；若走代理可写 /api/user/upload/avatar
+  deleteUrl: "/user/delete/avatar",   // 同上
+  size: 400,
+  toPNG: true                         // 统一导出为 PNG
+})
+
 
 // 当前登录用户的角色
 const currentUserRole = parseInt(localStorage.getItem("role") || "2")
-
 
 // 设置筛选
 const setRoleFilter = (role) => {
@@ -365,15 +386,34 @@ const enableUser = async (row) => {
 // 打开弹窗
 const openAvatarDialog = (row) => {
   currentUser.value = row
-  oldAvatar.value = row.avatar   // 记住旧的头像
-  previewAvatar.value = row.avatar ? BASE_URL + row.avatar : ""
-  avatarDialogVisible.value = true
+  oldAvatar.value = row.avatar || ""   // 记住旧图路径
+  // 每次打开先重置 上一次选择的预览
+  if (cropperPreviewUrl.value) {
+    cropperPreviewUrl.value = ""
+    destroyCropper()
+  }
+  cropperVisible.value = true
 }
 
 // 选择文件后预览
 const handleAvatarChange = (file) => {
   previewAvatar.value = URL.createObjectURL(file.raw)
 }
+
+const confirmUploadFromDialog = async () => {
+  try {
+    const newUrl = await confirmCrop() // 内部：裁剪->PNG->上传->删旧图->setNewPath
+    if (newUrl) {
+      // 如果你的后端 uploadAvatar 已经写入 DB（从你给的 Java 看就是如此），这里无需再额外 put /user/update
+      ElMessage.success("头像更新成功")
+      cropperVisible.value = false
+      fetchUsers() // 刷新列表
+    }
+  } catch (e) {
+    ElMessage.error(e?.message || "头像更新失败")
+  }
+}
+
 
 // 上传前校验
 const beforeAvatarUpload = (file) => {
@@ -479,5 +519,18 @@ onMounted(() => {
   border: 1px dashed #d9d9d9;
   border-radius: 50%;
 }
+
+.hidden-file { display: none; }
+.cropper-wrap { width: 100%; max-height: 60vh; overflow: hidden; }
+.cropper-img { display: block; max-width: 100%; }
+.cropper-placeholder {
+  width: 100%;
+  height: 240px;
+  border: 1px dashed #d9d9d9;
+  border-radius: 8px;
+  display: flex; align-items: center; justify-content: center;
+  color: #909399;
+}
+
 
 </style>

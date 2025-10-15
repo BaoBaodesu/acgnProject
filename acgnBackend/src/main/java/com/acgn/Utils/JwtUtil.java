@@ -10,24 +10,21 @@ import java.util.Date;
 
 @Component
 public class JwtUtil {
-
     @Value("${jwt.secret}")
     private String secretKey;
 
-    @Value("${jwt.expiration}")
+    @Value("${jwt.expiration}") // 单位：毫秒
     private long expiration;
 
-    // 生成 Token
     public String generateToken(String subject) {
         return Jwts.builder()
-                .setSubject(subject) // 这里存 uid
+                .setSubject(subject)
                 .setIssuedAt(new Date())
                 .setExpiration(new Date(System.currentTimeMillis() + expiration))
                 .signWith(SignatureAlgorithm.HS256, secretKey)
                 .compact();
     }
 
-    // 解析 Token
     public Claims parseToken(String token) {
         return Jwts.parser()
                 .setSigningKey(secretKey)
@@ -35,4 +32,7 @@ public class JwtUtil {
                 .getBody();
     }
 
+    public long getExpiration() {
+        return expiration;
+    }
 }
