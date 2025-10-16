@@ -3,13 +3,11 @@
     <img :src="cover" :alt="title" class="cover" loading="lazy" />
     <div class="body">
       <div class="row">
-<!--        <span class="badge" v-if="tag">{{ tag }}</span>-->
         <span class="score" v-if="score">评分 {{ score }}</span>
       </div>
       <h4 class="title">{{ title }}</h4>
       <div class="meta">
         <span v-if="date">{{ date }}</span>
-<!--        <span v-if="region">· {{ region }}</span>-->
       </div>
       <p v-if="desc" class="desc">{{ desc }}</p>
     </div>
