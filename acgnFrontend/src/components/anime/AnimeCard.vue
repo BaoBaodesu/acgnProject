@@ -1,15 +1,15 @@
 <template>
-  <div class="card" @click="$emit('click')">
-    <img :src="cover" :alt="title" class="cover" />
+  <div class="card" @click="emit('click')">
+    <img :src="cover" :alt="title" class="cover" loading="lazy" />
     <div class="body">
       <div class="row">
-        <span class="badge" v-if="tag">{{ tag }}</span>
+<!--        <span class="badge" v-if="tag">{{ tag }}</span>-->
         <span class="score" v-if="score">评分 {{ score }}</span>
       </div>
       <h4 class="title">{{ title }}</h4>
       <div class="meta">
         <span v-if="date">{{ date }}</span>
-        <span v-if="region">· {{ region }}</span>
+<!--        <span v-if="region">· {{ region }}</span>-->
       </div>
       <p v-if="desc" class="desc">{{ desc }}</p>
     </div>
@@ -17,14 +17,15 @@
 </template>
 
 <script setup>
+const emit = defineEmits(["click"]);
 defineProps({
-  cover: String,
-  title: String,
-  date: String,
-  region: String,
-  desc: String,
-  tag: String,
-  score: [String, Number]
+  cover: { type: String, default: "" },
+  title: { type: String, default: "" },
+  date: { type: String, default: "" },
+  region: { type: String, default: "" },
+  desc: { type: String, default: "" },
+  tag: { type: String, default: "" },
+  score: { type: [String, Number], default: "" }
 });
 </script>
 

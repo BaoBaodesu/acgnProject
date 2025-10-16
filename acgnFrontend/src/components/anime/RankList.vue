@@ -2,27 +2,43 @@
   <div class="module-box">
     <div class="section-header">
       <h3>{{ title }}</h3>
-      <button class="more-btn" @click="$emit('more')">▷ 更多</button>
+      <button class="more-btn" type="button" @click="emit('more')">▷ 更多</button>
     </div>
+
     <ul class="rank-list">
-      <li v-for="(item,idx) in items.slice(0, limit)" :key="item.id" class="rank-item" @click="$emit('enter', item.id)">
-        <span class="rank-num">{{ idx+1 }}</span>
-        <img :src="item.cover" class="rank-cover" />
+      <li
+          v-for="(item, idx) in safeItems.slice(0, limit)"
+          :key="item.id ?? idx"
+          class="rank-item"
+          @click="emit('enter', item.id)"
+      >
+        <span class="rank-num">{{ idx + 1 }}</span>
+        <img :src="item.cover" class="rank-cover" loading="lazy" alt="" />
         <div class="rank-info">
           <p class="rank-title">{{ item.title }}</p>
           <p class="rank-extra">{{ item.extra }}</p>
         </div>
+      </li>
+
+      <!-- 无数据占位 -->
+      <li v-if="!safeItems.length" class="rank-item" style="justify-content:center;color:#888">
+        暂无数据
       </li>
     </ul>
   </div>
 </template>
 
 <script setup>
-defineProps({
-  title: { type:String, default:'' },
-  items: { type:Array, default:()=>[] },
-  limit: { type:Number, default:5 }
+import { computed } from "vue";
+
+const props = defineProps({
+  title: { type: String, default: "" },
+  items: { type: Array, default: () => [] },
+  limit: { type: Number, default: 5 }
 });
+const emit = defineEmits(["more", "enter"]);
+
+const safeItems = computed(() => Array.isArray(props.items) ? props.items : []);
 </script>
 
 <style scoped>
@@ -78,5 +94,4 @@ defineProps({
 }
 .rank-title { font-size: 13px; font-weight: 700; }
 .rank-extra { font-size: 12px; color: #888; }
-
 </style>

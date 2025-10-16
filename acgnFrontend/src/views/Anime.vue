@@ -4,37 +4,10 @@
       <!-- 左侧容器 -->
       <div class="left-container">
         <div class="module-box">
-          <!-- 我的追番模块 -->
-          <section class="content-section">
-            <div class="section-header">
-              <h2 class="page-title">我的追番</h2>
-            </div>
-
-            <div class="follow-wrapper">
-              <!-- 左箭头 -->
-              <button class="arrow left" @click="scrollLeft">‹</button>
-
-              <!-- 横向滚动区 -->
-              <div class="follow-list" ref="followList">
-                <div
-                    class="follow-card"
-                    v-for="item in myFollowList"
-                    :key="item.id"
-                    @click="goDetail(item.id)"
-                >
-                  <img :src="item.cover" class="follow-cover" />
-                  <div class="card-info">
-                    <span class="card-title">{{ item.title }}</span>
-                  </div>
-                </div>
-              </div>
-
-              <!-- 右箭头 -->
-              <button class="arrow right" @click="scrollRight">›</button>
-            </div>
-          </section>
-        </div>
+          <FollowCarousel :list="myFollowList" @enter="goDetail" />
+          </div>
         <div class="module-box">
+
           <!-- 新番更新表模块 -->
           <section class="content-section">
             <h2 class="page-title">新番更新表</h2>
@@ -49,7 +22,7 @@
                   {{ day }}
                 </button>
               </div>
-              <button class="more-btn" @click="goMore">▷ 更多</button>
+              <button type="button" class="more-btn" @click="goMore">▷ 更多</button>
             </div>
             <div class="card-grid grid-6">
               <div
@@ -66,9 +39,10 @@
             </div>
           </section>
         </div>
+
         <div class="module-box">
           <!-- 十月新番模块 -->
-          <section class="content-section">
+          <section class="content-section anime-section">
             <div class="section-header">
               <h2 class="page-title">2025十月新番</h2>
               <button class="more-btn" @click="goMore">▷ 更多</button>
@@ -91,174 +65,19 @@
               </div>
             </div>
           </section>
+
         </div>
       </div>
-
       <!-- 右侧容器 -->
       <div class="right-container">
-        <!-- 新番排行榜 -->
-        <div class="module-box">
-          <div class="section-header">
-            <h3>新番排行榜</h3>
-            <button class="more-btn" @click="goNewRank">▷ 更多</button>
-          </div>
-          <ul class="rank-list">
-            <li v-for="item in newRank.slice(0, 5)"
-                :key="item.id"
-                class="rank-item"
-                @click="goDetail(item.id)">
-              <span class="rank-num">{{ item.id }}</span>
-              <img :src="item.cover" class="rank-cover" />
-              <div class="rank-info">
-                <p class="rank-title">{{ item.title }}</p>
-                <p class="rank-extra">{{ item.extra }}</p>
-              </div>
-            </li>
-          </ul>
-        </div>
-
-        <!-- 热门番剧榜 -->
-        <div class="module-box">
-          <div class="section-header">
-            <h3>热门番剧榜</h3>
-            <button class="more-btn" @click="goHotRank">▷ 更多</button>
-          </div>
-          <ul class="rank-list">
-            <li v-for="item in hotRank.slice(0, 5)"
-                :key="item.id"
-                class="rank-item"
-                @click="goDetail(item.id)">
-              <span class="rank-num">{{ item.id }}</span>
-              <img :src="item.cover" class="rank-cover" />
-              <div class="rank-info">
-                <p class="rank-title">{{ item.title }}</p>
-                <p class="rank-extra">{{ item.extra }}</p>
-              </div>
-            </li>
-          </ul>
-        </div>
+        <RankList title="新番排行榜" :items="newRank" @more="goNewRank" @enter="goDetail" />
+        <RankList title="热门番剧榜" :items="hotRank" @more="goHotRank" @enter="goDetail" />
       </div>
-
     </div>
 
     <!-- 中间容器 -->
     <div class="center-container">
-      <div class="module-box">
-        <!-- 所有番剧模块 -->
-        <section class="content-section">
-          <div class="section-header">
-            <h3 class="page-title">所有番剧</h3>
-          </div>
-
-          <!-- 筛选区 -->
-          <div class="filter-section">
-            <!-- 第一层：搜索框 -->
-            <div class="search-row">
-              <input
-                  type="text"
-                  v-model="keyword"
-                  class="search-input"
-                  placeholder="请输入关键词搜索..."
-              />
-            </div>
-
-            <!-- 第二层：筛选与排序 -->
-            <div class="filter-row">
-              <!-- 标签选择 -->
-              <div class="tag-selector">
-                <div class="selected-tags">
-                  <button class="add-tag-btn" @click="toggleTagMenu">标签 ▾</button>
-                  <span class="tag" v-for="tag in selectedTags" :key="tag">
-                    {{ tag }}
-                    <span class="remove-tag" @click="removeTag(tag)">×</span>
-                  </span>
-                </div>
-              </div>
-
-              <!-- 类型选择 -->
-              <div class="type-selector">
-                <div class="selected-types">
-                  <button class="add-type-btn" @click="toggleTypeMenu">类型 ▾</button>
-                  <span class="tag" v-for="type in selectedTypes" :key="type">
-                    {{ type }}
-                    <span class="remove-tag" @click="removeType(type)">×</span>
-                  </span>
-                </div>
-              </div>
-
-              <!-- 排序 -->
-              <div class="sort-buttons">
-                <span>排序：</span>
-                <!-- 其他字段 -->
-                <button
-                    v-for="field in sortFields"
-                    :key="field.value"
-                    :class="{ active: sortBy === field.value }"
-                    @click="sortBy = field.value"
-                >
-                  {{ field.label }}
-                </button>
-                <button :class="{ active: sortOrder === 'asc' }" @click="sortOrder = 'asc'">升序</button>
-                <button :class="{ active: sortOrder === 'desc' }" @click="sortOrder = 'desc'">降序</button>
-                <!-- 重置 -->
-                <button class="reset-btn" @click="resetFilters">重置</button>
-              </div>
-            </div>
-
-            <!-- 展开区域 -->
-            <div v-if="showTagMenu || showTypeMenu" class="expand-panel">
-              <!-- 标签选择 -->
-              <div v-if="showTagMenu" class="expand-section">
-                <h4>选择标签</h4>
-                <div class="options">
-                  <button v-for="tag in tags" :key="tag"
-                          :class="{ active: tempSelectedTags.includes(tag) }"
-                          @click="toggleTempTag(tag)">
-                    {{ tag }}
-                  </button>
-                </div>
-                <div class="actions">
-                  <button class="confirm-btn" @click="confirmTags">确认</button>
-                  <button class="cancel-btn" @click="cancelTags">取消</button>
-                </div>
-              </div>
-
-              <!-- 类型选择 -->
-              <div v-if="showTypeMenu" class="expand-section">
-                <h4>选择类型</h4>
-                <div class="options">
-                  <button v-for="type in types" :key="type"
-                          :class="{ active: tempSelectedTypes.includes(type) }"
-                          @click="toggleTempType(type)">
-                    {{ type }}
-                  </button>
-                </div>
-                <div class="actions">
-                  <button class="confirm-btn" @click="confirmTypes">确认</button>
-                  <button class="cancel-btn" @click="cancelTypes">取消</button>
-                </div>
-              </div>
-            </div>
-          </div>
-
-          <!-- 卡片区 -->
-          <div class="anime-list">
-            <div
-                class="anime-card"
-                v-for="anime in filteredAllAnime"
-                :key="anime.id"
-                @click="goDetail(anime.id)"
-            >
-              <img :src="anime.cover" alt="cover" class="anime-cover" />
-              <div class="anime-info">
-                <h3 class="anime-title">{{ anime.title }}</h3>
-                <p class="anime-date">{{ anime.date }}</p>
-                <p class="anime-desc">{{ anime.desc }}</p>
-              </div>
-            </div>
-          </div>
-        </section>
-      </div>
+        <AnimeList />
     </div>
   </div>
 </template>
@@ -266,24 +85,31 @@
 <script setup>
 import { ref, computed, onMounted, onBeforeUnmount } from "vue"
 import { useRouter } from "vue-router"
-import {
-  animeListData,
-  scheduleListData,
-  newRankData,
-  hotRankData,
-  myFollowData,
-  allAnimeData
-} from "@/js/testData.js"
+import FollowCarousel from "@/components/anime/FollowCarousel.vue";
+import RankList from "@/components/anime/RankList.vue";
+import AnimeCard from '@/components/anime/AnimeCard.vue'
+import AnimeList from "@/views/AnimeList.vue";
+import { animeListData, scheduleListData, newRankData, hotRankData, myFollowData } from "@/js/animeApi.js";
+
+// import {
+//   animeListData,
+//   scheduleListData,
+//   newRankData,
+//   hotRankData,
+//   myFollowData,
+//   allAnimeData
+// } from "@/js/testData.js"
+
 
 const router = useRouter()
 
-// ===== 数据源 =====
-const animeList = ref(animeListData)
-const scheduleList = ref(scheduleListData)
-const myFollowList = ref(myFollowData)
-const newRank = ref(newRankData)
-const hotRank = ref(hotRankData)
-const allAnimeList = ref(allAnimeData)
+// ===== 数据源（先置空，运行时填充） =====
+const animeList = ref(animeListData)        // 十月新番区块的数据源
+const scheduleList = ref(scheduleListData)     // 周更新表（你可另行填充）
+const myFollowList = ref(myFollowData)     // 我的追番（你可另行填充）
+const newRank = ref(newRankData)          // 新番排行榜（你可另行填充）
+const hotRank = ref(hotRankData)          // 热门番剧榜（你可另行填充）
+const allAnimeList = ref([])     // 所有番剧（用于筛选区）
 
 // ===== 周更新筛选 =====
 const weekFilters = ["最新更新", "周一", "周二", "周三", "周四", "周五", "周六", "周日"]
@@ -393,8 +219,26 @@ const handleClickOutside = (e) => {
   }
 }
 
+async function loadAllAnime() {
+  const { items } = await getAnimeList({ page: 1, pageSize: 48, order: 'trending' })
+
+  const mapped = items.map(it => ({
+    ...it,
+    date: `${it.seasonYear}-${it.seasonQuarter}`,
+    tag: Array.isArray(it.tags) && it.tags.length ? it.tags[0] : '',
+    type: ['TV','OVA','剧场版','短篇'][it.id % 4]
+  }))
+
+  allAnimeList.value = mapped
+  // 十月新番（示例按 2025-Q4 过滤，否则回退前 8 条）
+  const q4 = mapped.filter(it => it.seasonYear === 2025 && it.seasonQuarter === 'Q4')
+  animeList.value = q4.length ? q4 : mapped.slice(0, 8)
+}
+
+
 onMounted(() => {
   document.addEventListener("click", handleClickOutside)
+  loadAllAnime()
 })
 onBeforeUnmount(() => {
   document.removeEventListener("click", handleClickOutside)
@@ -413,7 +257,10 @@ const filteredAllAnime = computed(() => {
 
   // 标签
   if (selectedTags.value.length > 0) {
-    result = result.filter(item => selectedTags.value.includes(item.tag))
+    result = result.filter(item =>
+        (item.tags && item.tags.some(t => selectedTags.value.includes(t))) ||
+        (item.tag && selectedTags.value.includes(item.tag))
+    )
   }
 
   // 类型
@@ -439,7 +286,7 @@ const filteredAllAnime = computed(() => {
 
 // ===== 路由跳转 =====
 const goDetail = (id) => router.push(`/anime/${id}`)
-const goMore = () => router.push("/schedule")
+const goMore = () => router.push("/anime-list")
 const goNewRank = () => router.push("/new-rank")
 const goHotRank = () => router.push("/hot-rank")
 
@@ -454,8 +301,6 @@ const resetFilters = () => {
   showTypeMenu.value = false
 }
 </script>
-
-
 
 
 <style scoped>

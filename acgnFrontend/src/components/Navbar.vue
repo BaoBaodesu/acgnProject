@@ -13,7 +13,7 @@
           <router-link to="/home">首页</router-link>
         </li>
         <li>
-          <router-link to="/anime">动画</router-link>
+          <router-link to="/anime">番剧</router-link>
         </li>
         <li>
           <router-link to="/comic">漫画</router-link>

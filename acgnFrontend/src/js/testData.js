@@ -196,5 +196,5 @@ export const testData = {
             cover: "https://placehold.co/400x225"
         }
     ],
-    settings: [] // 设置模块一般不需要测试卡片
+    settings: []
 }
