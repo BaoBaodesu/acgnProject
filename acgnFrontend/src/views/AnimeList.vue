@@ -3,17 +3,24 @@
     <div class="section-header">
       <h2 class="page-title">所有番剧</h2>
       <div class="right">
-        <input v-model.trim="kw" class="search" placeholder="搜索番剧/原名" @keyup.enter="reload(1)" />
-        <select v-model="order" @change="reload(1)">
+        <input v-model.trim="kw" class="search" placeholder="搜索番剧/原名" @keyup.enter="applyFilters" />
+        <select v-model="order" @change="applyFilters">
           <option value="trending">热度</option>
           <option value="score">评分</option>
         </select>
-        <button class="more-btn" @click="reload(1)">筛选</button>
+        <button class="more-btn" type="button" @click="applyFilters">筛选</button>
       </div>
     </div>
 
     <div class="tags">
-      <button v-for="t in allTags" :key="t" :class="{on: tag===t}" @click="tag = (tag===t?'':t); reload(1)">{{ t }}</button>
+      <button
+          v-for="t in allTags"
+          :key="t"
+          type="button"
+          :class="{on: tag===t}"
+          @click="toggleTag(t)">
+        {{ t }}
+      </button>
     </div>
 
     <div class="grid">
@@ -47,10 +54,23 @@ const allTags = ['冒险','校园','奇幻','恋爱','战斗','治愈','搞笑',
 async function reload(p=1){
   page.value = p;
   const { items, total:tt } = await getAnimeList({ page:page.value, pageSize:pageSize.value, kw:kw.value, order:order.value, tag:tag.value });
-  list.value = items.map(x => ({ ...x, date:`${x.seasonYear} ${x.seasonQuarter}` }));
+  list.value = items.map(x => ({
+    ...x,
+    date: `${x.seasonYear} ${x.seasonQuarter}`,
+    tag: Array.isArray(x.tags) ? x.tags[0] ?? '' : (x.tag ?? '')
+  }));
   total.value = tt;
 }
 function goDetail(id){ router.push(`/anime/${id}`); }
+
+function applyFilters(){
+  reload(1);
+}
+
+function toggleTag(t){
+  tag.value = tag.value === t ? '' : t;
+  reload(1);
+}
 
 onMounted(() => reload(1));
 </script>
