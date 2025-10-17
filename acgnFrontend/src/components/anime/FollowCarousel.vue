@@ -33,12 +33,15 @@
 import { ref, onMounted } from "vue"
 
 // 接收父组件传入的数据（Anime.vue 中 :list="myFollowList"）
-defineProps({
+const props = defineProps({
   list: {
     type: Array,
     default: () => []
   }
 })
+
+// 声明事件，模板里用 $emit('enter', id) 也会生效，这里声明可消除告警并利于类型推导
+defineEmits(['enter'])
 
 // 定义 followList 引用，用于控制横向滚动
 const followList = ref(null)
@@ -56,10 +59,11 @@ const scrollRight = () => {
 }
 
 onMounted(() => {
-  // 可以在这里打印看看数据是否正确传入
-  console.log("FollowCarousel mounted, list length:", props?.list?.length)
+  // 这里可以安全访问 props
+  console.log("FollowCarousel mounted, list length:", props.list?.length ?? 0)
 })
 </script>
+
 
 <style scoped>
 .follow-wrapper {

@@ -35,13 +35,23 @@ const routes = [
         path: "/admin",
         name: "Admin",
         component: () => import("@/views/Admin.vue"),
-        meta: { hideNavbar: true, hideFooter: true, requiresAuth: true }, // 受保护
+        meta: { hideNavbar: true, hideFooter: true, requiresAuth: true },
     },
     {
         path: "/anime",
         name: "Anime",
         component: () => import("@/views/Anime.vue"),
         meta: { requiresAuth: true }, // 受保护
+    },
+    {
+        path: "/comic",
+        name: "Comic",
+        component: () => import("@/views/Comic.vue"), // 你可以先建个占位页面
+    },
+    {
+        path: "/game",
+        name: "Game",
+        component: () => import("@/views/Game.vue"),
     },
     {
         path: "/user/:uid",
