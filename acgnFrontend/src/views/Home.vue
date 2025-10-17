@@ -148,7 +148,7 @@
     <!-- 游戏列表 -->
     <div class="game-grid">
   <div
-    v-for="game in showGames.slice(0, 6)"
+    v-for="game in showGames"
     :key="game.id"
     class="game-card"
     @click="goToGame(game)"
@@ -167,14 +167,14 @@
 <div class="game-right content-section">
   <div class="news-header">
     <h3>游戏资讯</h3>
-    <button class="more-btn" @click="goToNews">▷ 更多</button>
+    <button class="more-btn" @click="goToNewsList">▷ 更多</button>
   </div>
 
   <ul class="news-list">
     <li
       v-for="news in gameNews.slice(0, 8)"
       :key="news.id"
-      @click="goToNews(news)"
+      @click="goToNewsDetail(news)"
     >
       <span class="news-title">{{ news.title }}</span>
       <span class="news-date">{{ news.date }}</span>
@@ -199,44 +199,27 @@
 </template>
 
 <script setup>
-import { ref, computed } from "vue";
+import { computed, ref } from "vue";
 import { useRouter } from "vue-router";
-import logo from "@/assets/logo.png";
-import avatar from "@/assets/avatar.png";
-import { id } from "element-plus/es/locales.mjs";
 
 const router = useRouter();
-
 const activeTab = ref("hot");
 
-// 搜索
-const searchQuery = ref("");
+const asset = (fileName) => new URL(`../assets/images/${fileName}`, import.meta.url).href;
 
-// 导航菜单
-const menuItems = ["漫画", "动画", "游戏", "小说", "音乐", "商城"];
+const carouselItems = Object.freeze([
+  { id: 1, image: asset("ave mujica2233.png"), link: "/detail/1", summary: "Ave Mujica 2233 - 精彩演出" },
+  { id: 2, image: asset("mygo!!!!.png"), link: "/detail/2", summary: "Mygo!!!!!" },
+  { id: 3, image: asset("Ave Mujica123.png"), link: "/detail/3", summary: "Ave Mujica 123 - 演唱会预告" },
+]);
 
-// 轮播图示例
-const carouselItems = [
-  {id: 1, image: "src/assets/images/ave mujica2233.png", link: '/detail/1',summary: 'Ave Mujica 2233 - 精彩演出'},
-  {id: 2, image: "src/assets/images/mygo!!!!.png", link: '/detail/2',summary: 'Mygo!!!!!'},
-  {id: 2, image: "src/assets/images/Ave Mujica123.png", link: '/detail/3',summary: 'Ave Mujica 123 - 演唱会预告'},
-];
-
-const goToDetail = (link) => {
-  router.push(link); 
-};
-
-
-
-// 今日推荐专辑
-const todayAlbum = {
+const todayAlbum = Object.freeze({
   title: "孤独摇滚！专辑 - Kessoku Band",
   type: "音乐专辑",
-  cover: "src/assets/images/guduyaogun.jpg",
-};
+  cover: asset("guduyaogun.jpg"),
+});
 
-// 推荐内容
-const recommendList = [
+const recommendList = Object.freeze([
   { id: 1, title: "初音未来演唱会", type: "音乐", cover: "https://placehold.co/400x225" },
   { id: 2, title: "Re:从零开始的异世界生活 第二季", type: "动画", cover: "https://placehold.co/400x225" },
   { id: 3, title: "鬼灭之刃 无限列车篇", type: "漫画", cover: "https://placehold.co/400x225" },
@@ -245,60 +228,56 @@ const recommendList = [
   { id: 6, title: "JOJO的奇妙冒险 石之海", type: "漫画", cover: "https://placehold.co/400x225" },
   { id: 7, title: "孤独摇滚！全新专辑", type: "音乐", cover: "https://placehold.co/400x225" },
   { id: 8, title: "最终幻想16", type: "游戏", cover: "https://placehold.co/400x225" },
-];
+]);
 
-// 最新
-const latestList = [
+const latestList = Object.freeze([
   { id: 1, title: "咒术回战 - 第 25 话", type: "漫画", cover: "https://placehold.co/300x180" },
   { id: 2, title: "链锯人 - 第 102 话", type: "漫画", cover: "https://placehold.co/300x180" },
   { id: 3, title: "孤独摇滚 - 最新专辑", type: "音乐", cover: "https://placehold.co/300x180" },
   { id: 4, title: "鬼灭之刃 特别篇", type: "动画", cover: "https://placehold.co/300x180" },
   { id: 5, title: "原神 须弥新剧情", type: "游戏", cover: "https://placehold.co/300x180" },
   { id: 6, title: "JOJO的奇妙冒险 石之海", type: "漫画", cover: "https://placehold.co/300x180" },
-];
+]);
 
-// 动画数据
-const animeList = [
+const animeList = Object.freeze([
   { id: 1, title: "鬼灭之刃 锻刀村篇", type: "动画", cover: "https://placehold.co/300x180" },
   { id: 2, title: "咒术回战 第二季", type: "动画", cover: "https://placehold.co/300x180" },
   { id: 3, title: "孤独摇滚 特典", type: "动画", cover: "https://placehold.co/300x180" },
   { id: 4, title: "我的英雄学院 第六季", type: "动画", cover: "https://placehold.co/300x180" },
   { id: 5, title: "新世纪福音战士", type: "动画", cover: "https://placehold.co/300x180" },
   { id: 6, title: "进击的巨人 完结篇", type: "动画", cover: "https://placehold.co/300x180" },
-];
+]);
 
-// 漫画数据
-const comicsList = [
+const comicsList = Object.freeze([
   { id: 1, title: "鬼灭之刃", type: "漫画", cover: "https://placehold.co/180x300" },
   { id: 2, title: "咒术回战", type: "漫画", cover: "https://placehold.co/180x300" },
   { id: 3, title: "孤独摇滚", type: "漫画", cover: "https://placehold.co/180x300" },
   { id: 4, title: "我的英雄学", type: "漫画", cover: "https://placehold.co/180x300" },
-];
+]);
 
-// 小说数据
-const novelsList = [
+const novelsList = Object.freeze([
   { id: 1, title: "魔法禁书目录", type: "小说", cover: "https://placehold.co/180x300" },
   { id: 2, title: "刀剑神域", type: "小说", cover: "https://placehold.co/180x300" },
-];
-
-// 游戏数据
-const hotGames = ref([
-  { id: 1, title: "黑神话：悟空", type : "ARPG", cover: "src/images/Black_Myth_Wukong_cover_art.jpg", releaseDate: "2024-08-20" },
-  { id: 2, title: "艾尔登法环", type : "ARPG", cover: "/img/game2.jpg", releaseDate: "2022-02-25" },
-  { id: 3, title: "只狼", type : "ARPG", cover: "/img/game3.jpg", releaseDate: "2019-03-22" },
-  { id: 4, title: "巫师3", type : "ARPG", cover: "/img/game4.jpg", releaseDate: "2015-05-19" },
-  { id: 5, title: "赛博朋克2077", type : "ARPG", cover: "/img/game5.jpg", releaseDate: "2020-12-10" },
 ]);
 
-const upcomingGames = ref([
-  { id: 6, title: "GTA 6", type : "ARPG", cover: "/img/game6.jpg", releaseDate: "2025-10-01" },
-  { id: 7, title: "死亡搁浅2", type : "ARPG", cover: "src/images/Death_Stranding_2_Icon.jpg", releaseDate: "2025-06-12" },
-  { id: 8, title: "寂静岭 新作", type : "ARPG", cover: "/img/game8.jpg", releaseDate: "2025-09-20" },
-  { id: 9, title: "如龙9", type : "ARPG", cover: "/img/game9.jpg", releaseDate: "2025-11-30" },
-  { id: 10, title: "生化危机9", type : "ARPG", cover: "/img/game10.jpg", releaseDate: "2026-01-15" },
-]);
+const gamesByTab = Object.freeze({
+  hot: [
+    { id: 1, title: "黑神话：悟空", type: "ARPG", cover: asset("Black_Myth_Wukong_cover_art.jpg"), releaseDate: "2024-08-20" },
+    { id: 2, title: "艾尔登法环", type: "ARPG", cover: "https://placehold.co/300x180", releaseDate: "2022-02-25" },
+    { id: 3, title: "只狼", type: "ARPG", cover: "https://placehold.co/300x180", releaseDate: "2019-03-22" },
+    { id: 4, title: "巫师3", type: "ARPG", cover: "https://placehold.co/300x180", releaseDate: "2015-05-19" },
+    { id: 5, title: "赛博朋克2077", type: "ARPG", cover: "https://placehold.co/300x180", releaseDate: "2020-12-10" },
+  ],
+  upcoming: [
+    { id: 6, title: "GTA 6", type: "ARPG", cover: "https://placehold.co/300x180", releaseDate: "2025-10-01" },
+    { id: 7, title: "死亡搁浅2", type: "ARPG", cover: asset("Death_Stranding_2_Icon.jpg"), releaseDate: "2025-06-12" },
+    { id: 8, title: "寂静岭 新作", type: "ARPG", cover: "https://placehold.co/300x180", releaseDate: "2025-09-20" },
+    { id: 9, title: "如龙9", type: "ARPG", cover: "https://placehold.co/300x180", releaseDate: "2025-11-30" },
+    { id: 10, title: "生化危机9", type: "ARPG", cover: "https://placehold.co/300x180", releaseDate: "2026-01-15" },
+  ],
+});
 
-const gameNews = ref([
+const gameNews = Object.freeze([
   { id: 1, title: "GTA 6 确认 2025 年发售", date: "2025-09-10" },
   { id: 2, title: "《黑神话：悟空》销量突破 1000 万", date: "2025-09-05" },
   { id: 3, title: "索尼公布新一代主机消息", date: "2025-09-01" },
@@ -310,55 +289,48 @@ const gameNews = ref([
   { id: 9, title: "暴雪嘉年华宣布多款新作", date: "2025-07-25" },
 ]);
 
-
-const showGames = computed(() => {
-  return activeTab.value === 'hot'
-    ? hotGames.value.slice(0, 6)
-    : upcomingGames.value.slice(0, 6);
-});
-
-6
-// 模块配置
 const sections = [
   { title: "最新更新", type: "grid6", list: latestList, onMore: () => router.push("/latest") },
   { title: "热门动画", type: "grid6", list: animeList, onMore: () => router.push("/anime") },
 ];
 
-// 排行榜
-const rankingList = [
+const rankingList = Object.freeze([
   { id: 1, title: "刀剑神域" },
   { id: 2, title: "JOJO的奇妙冒险" },
   { id: 3, title: "进击的巨人" },
-];
+]);
 
-// 每日一卦
+const fortuneMessages = Object.freeze([
+  "大吉：今日欧气爆棚！",
+  "中吉：有小惊喜",
+  "小吉：一切平顺",
+  "凶：小心网购剁手",
+]);
+
 const fortune = ref("点击抽签获取今日运势~");
 const getFortune = () => {
-  const fortunes = [
-    "大吉：今日欧气爆棚！",
-    "中吉：有小惊喜",
-    "小吉：一切平顺",
-    "凶：小心网购剁手",
-  ];
-  fortune.value = fortunes[Math.floor(Math.random() * fortunes.length)];
+  fortune.value = fortuneMessages[Math.floor(Math.random() * fortuneMessages.length)];
 };
 
-// 日期
+const showGames = computed(() => {
+  const games = gamesByTab[activeTab.value] ?? [];
+  return games.slice(0, 6);
+});
+
 const date = new Date().toLocaleDateString();
 
-// 路由跳转函数
-const goToAlbum = (album) => router.push(`/album/${album.title}`);
+const goToDetail = (link) => router.push(link);
+const goToAlbum = (album) => router.push(`/album/${encodeURIComponent(album.title)}`);
 const goToComics = () => router.push("/comics");
 const goToNovels = () => router.push("/novels");
 const goToGames = () => router.push("/game");
-const goToNews = () => router.push("/news");
-const goToNewsDetail = (news) => router.push(`/news/${news.id}`);
-const goHome = () => {
-  router.push("/home");
-  recommendList.sort(() => Math.random() - 0.5); // 模拟刷新推荐
+const goToGame = (game) => {
+  if (!game?.id) return;
+  router.push(`/game/${game.id}`);
 };
+const goToNewsList = () => router.push("/news");
+const goToNewsDetail = (news) => router.push(`/news/${news.id}`);
 
-// 返回顶部
 const scrollToTop = () => {
   window.scrollTo({ top: 0, behavior: "smooth" });
 };
