@@ -393,8 +393,6 @@ h2{
   padding: 0 20px;     
 }
 
-
-
 /* 第一层布局 */
 .top-section {
   display: flex;

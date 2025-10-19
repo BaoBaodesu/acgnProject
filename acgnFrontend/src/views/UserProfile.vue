@@ -3,7 +3,7 @@
     <div class="user-Profile-container" v-if="user">
       <!-- 用户基本信息 -->
       <div class="user-header">
-        <img :src="user.avatar ? BASE_URL + user.avatar : defaultAvatar" alt="avatar" class="avatar" />
+        <img :src="user.avatar ? joinUrl(BASE_URL, user.avatar) : defaultAvatar" alt="avatar" class="avatar" />
         <div class="user-info">
           <!-- 用户名 -->
           <h2 class="username">{{ user.username }}</h2>
@@ -45,7 +45,7 @@
               @select="handleSubSelect"
               class="sub-menu"
           >
-            <el-menu-item v-for="item in subTabs[activeTab]" :key="item.key" :index="item.key">
+            <el-menu-item v-for="item in currentSubTabs" :key="item.key" :index="item.key">
               {{ item.label }}
             </el-menu-item>
           </el-menu>
@@ -53,78 +53,57 @@
 
         <!-- 右侧主要内容 -->
         <div class="main-content">
-          <!-- 加载中 -->
-          <el-skeleton
-              v-if="isLoading"
-              rows="4"
-              animated
-              style="width: 100%;"
-          />
 
-          <!-- 加载失败 -->
-          <div v-else-if="loadError" class="error-box">
-            <el-result
-                icon="error"
-                title="加载失败"
-                :sub-title="loadError"
-            >
-              <template #extra>
-                <el-button type="primary" @click="loadContent">重试</el-button>
-              </template>
-            </el-result>
-          </div>
-
-          <!-- 空状态 -->
-          <el-empty
-              v-else-if="contentList.length === 0"
-              description="暂无数据"
-              style="margin-top: 20px;"
-          />
-          <template v-else>
-            <!-- 内容卡片 -->
-            <el-card
-                v-for="card in contentList"
-                :key="card.id"
-                class="content-card"
-                shadow="hover"
-            >
-              <div class="card-content">
-                <!-- 左侧封面 -->
-                <div class="cover-wrapper">
-                  <span class="tag">{{ card.type }}</span>
-                  <img :src="card.cover" alt="cover" class="cover" />
-                </div>
-
-                <!-- 右侧信息 -->
-                <div class="detail">
-                  <!-- 标题 + 操作按钮 -->
-                  <div class="detail-header">
-                    <h3 class="title">{{ card.title }}</h3>
-                    <el-dropdown trigger="click">
-                      <span class="more-btn">⋮</span>
-                      <template #dropdown>
-                        <el-dropdown-menu>
-                          <el-dropdown-item>收藏</el-dropdown-item>
-                          <el-dropdown-item>分享</el-dropdown-item>
-                          <el-dropdown-item divided>举报</el-dropdown-item>
-                        </el-dropdown-menu>
-                      </template>
-                    </el-dropdown>
+          <ContentState
+              :loading="isLoading"
+              :error="loadError"
+              :empty="contentList.length === 0"
+              @retry="loadContent"
+          >
+            <template #default>
+              <!-- 内容卡片 -->
+              <el-card
+                  v-for="card in contentList"
+                  :key="card.id"
+                  class="content-card"
+                  shadow="hover"
+              >
+                <div class="card-content">
+                  <!-- 左侧封面 -->
+                  <div class="cover-wrapper">
+                    <span class="tag">{{ card.type }}</span>
+                    <img :src="card.cover" alt="cover" class="cover" />
                   </div>
+                  <!-- 右侧信息 -->
+                  <div class="detail">
+                    <!-- 标题 + 操作按钮 -->
+                    <div class="detail-header">
+                      <h3 class="title">{{ card.title }}</h3>
+                      <el-dropdown trigger="click">
+                        <span class="more-btn">⋮</span>
+                        <template #dropdown>
+                          <el-dropdown-menu>
+                            <el-dropdown-item>收藏</el-dropdown-item>
+                            <el-dropdown-item>分享</el-dropdown-item>
+                            <el-dropdown-item divided>举报</el-dropdown-item>
+                          </el-dropdown-menu>
+                        </template>
+                      </el-dropdown>
+                    </div>
 
-                  <!-- 内容信息 -->
-                  <p v-if="card.episodes">集数: {{ card.episodes }}</p>
-                  <p v-if="card.updateTime">更新时间: {{ card.updateTime }}</p>
-                  <p class="descr">{{ card.descr }}</p>
+                    <!-- 内容信息 -->
+                    <p v-if="card.episodes">集数: {{ card.episodes }}</p>
+                    <p v-if="card.updateTime">更新时间: {{ card.updateTime }}</p>
+                    <p class="descr">{{ card.descr }}</p>
+                  </div>
                 </div>
-              </div>
-            </el-card>
-          </template>
+              </el-card>
+            </template>
+          </ContentState>
         </div>
       </div>
     </div>
   </div>
-
 </template>
 
 <script setup>
@@ -133,12 +112,20 @@ import { useRoute, useRouter } from "vue-router";
 import { ElMessage } from "element-plus";
 import request, { BASE_URL } from "@/api/request.js";
 import { testData } from "@/js/testData.js"
+import ContentState from "@/components/ContentState.vue";
 
 const route = useRoute();
 const router = useRouter();
 
-const defaultAvatar = "/assets/default-avatar.png";
+import defaultAvatar from "@/assets/avatar.png"
 const user = ref(null);
+
+const joinUrl = (base, path) => {
+  if (!path) return base
+  return `${base.replace(/\/+$/, '')}/${String(path).replace(/^\/+/, '')}`
+}
+const currentSubTabs = computed(() => subTabs[activeTab.value] || [{ key: "all", label: "全部" }])
+
 
 // 性别文字
 const genderText = computed(() => {
@@ -204,35 +191,30 @@ function loadContent() {
   isLoading.value = true
   loadError.value = null
 
-  try {
-    // 模拟请求延迟
-    setTimeout(() => {
-      // 从 testData.js 拿数据
+  setTimeout(() => {
+    try {
       const allData = testData[activeTab.value] || []
-      if (activeSubTab.value === "all") {
-        contentList.value = allData
-      } else {
-        contentList.value = allData.filter(item => item.category === activeSubTab.value)
-      }
-
-      // 模拟错误测试
-      // throw new Error("服务器挂了")
+      contentList.value = activeSubTab.value === "all"
+          ? allData
+          : allData.filter(item => item.category === activeSubTab.value)
 
       isLoading.value = false
-    }, 500)
-  } catch (e) {
-    console.error("加载失败", e)
-    loadError.value = e.message || "未知错误"
-    isLoading.value = false
-  }
+    } catch (e) {
+      console.error("加载失败", e)
+      loadError.value = e?.message || "未知错误"
+      isLoading.value = false
+    }
+  }, 500)
 }
 
 // 事件
 function handleSelect(tab) {
-  activeTab.value = tab;
-  activeSubTab.value = subTabs[tab][0].key;
-  loadContent();
+  activeTab.value = tab
+  const list = subTabs[tab] || [{ key: "all", label: "全部" }]
+  activeSubTab.value = list[0]?.key || "all"
+  loadContent()
 }
+
 function handleSubSelect(sub) {
   activeSubTab.value = sub;
   loadContent();
@@ -262,6 +244,7 @@ onMounted(() => {
   padding: 20px;
   max-width: 1600px;
   min-width: 1200px;
+
 }
 .user-header {
   display: flex;

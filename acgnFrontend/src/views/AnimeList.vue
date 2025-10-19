@@ -132,7 +132,7 @@
 import { ref, computed, onMounted, onBeforeUnmount } from 'vue'
 import { useRouter } from 'vue-router'
 import AnimeCard from '@/components/anime/AnimeCard.vue'
-import { allAnimeData } from '@/js/animeApi.js'
+import { allAnimeData, getAnimeList } from '@/js/animeApi.js'
 
 const router = useRouter()
 

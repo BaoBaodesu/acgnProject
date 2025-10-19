@@ -37,12 +37,21 @@ const view = computed(() => {
   margin: 10px 0;
 }
 h3 { margin: 0; }
+.filters{
+  display: flex;
+  gap: 10px;
+}
 .filters button {
+  left: 10%;
   padding: 4px 10px;
   border: 1px solid #ccc;
   border-radius: 6px;
   background: #fff;
   cursor: pointer;
+  transition: all 0.2s ease;
+}
+.filters button:hover{
+  transform: scale(1.05);
 }
 .filters .active {
   background: #ffcc00;
@@ -54,13 +63,20 @@ h3 { margin: 0; }
   display: grid;
   grid-template-columns: repeat(6, 1fr);
   gap: 10px;
+  margin: 5px auto;
 }
+
 .ep {
   background: #fff;
   border: 1px solid #eee;
   border-radius: 12px;
   padding: 8px;
   color: #333;
+  text-decoration: none;
+  transition: all 0.2s ease;
+}
+.ep:hover{
+  transform: scale(1.05);
 }
 .num { font-weight: 700; color: #e9a100; }
 .title {
