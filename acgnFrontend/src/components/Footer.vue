@@ -1,4 +1,6 @@
 <template>
+  <div class="footer-wrapper">
+    <div class="footer-spacer" aria-hidden="true"></div>
     <footer class="footer">
       <div class="footer-left">
         <p>&copy; 2025 ACGN</p>
@@ -22,25 +24,35 @@
         </a>
       </div>
     </footer>
+  </div>
   </template>
 
   <script setup>
-  // 底部不需要逻辑，直接静态展示
+
   </script>
 
   <style scoped>
+  .footer-wrapper {
+    --footer-height: 64px;
+  }
   .footer {
     background: #000;
     color: #fff;
     display: flex;
     align-items: center;
     justify-content: space-between;
-    padding: 12px 20px;
+    padding: 16px 32px;
     gap: 20px;
-    font-size: 14px;
     width: 100%;
-    min-width: 100%;
+    font-size: 14px;
     box-sizing: border-box;
+    min-height: var(--footer-height);
+    z-index: 1000;
+  }
+
+  .footer-spacer {
+    height: var(--footer-height);
+    pointer-events: none;
   }
 
   /* 左边版权 */

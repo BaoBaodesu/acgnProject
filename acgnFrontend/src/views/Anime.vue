@@ -1,12 +1,12 @@
 <template>
-  <div class="anime-page">
-    <div class="main-container">
+  <div class="anime-page page-wrapper">
+    <div class="main-container page-container">
       <!-- 左侧容器 -->
       <div class="left-container">
-        <div class="module-box">
-          <FollowCarousel :list="myFollowList" @enter="goDetail" />
-          </div>
-        <div class="module-box">
+        <div class="module-box section-card">
+          <FollowCarousel :list="myFollowList" @enter="goDetail"/>
+        </div>
+        <div class="module-box section-card">
 
           <!-- 新番更新表模块 -->
           <section class="content-section">
@@ -30,7 +30,7 @@
                   :key="item.id"
                   class="card"
               >
-                <img :src="item.cover" class="card-cover" />
+                <img :src="item.cover" class="card-cover"/>
                 <div class="card-info">
                   <span class="card-type">{{ item.day }}</span>
                   <span class="card-title">{{ item.title }}</span>
@@ -40,7 +40,7 @@
           </section>
         </div>
 
-        <div class="module-box">
+        <div class="module-box section-card">
           <!-- 十月新番模块 -->
           <section class="content-section anime-section">
             <div class="section-header">
@@ -56,7 +56,7 @@
                   @click="goDetail(anime.id)"
               >
                 <div class="anime-tag" :class="anime.tagClass">{{ anime.tag }}</div>
-                <img :src="anime.cover" alt="cover" class="anime-cover" />
+                <img :src="anime.cover" alt="cover" class="anime-cover"/>
                 <div class="anime-info">
                   <h3 class="anime-title">{{ anime.title }}</h3>
                   <p class="anime-date">{{ anime.date }}</p>
@@ -70,26 +70,26 @@
       </div>
       <!-- 右侧容器 -->
       <div class="right-container">
-        <RankList title="新番排行榜" :items="newRank" @more="goNewRank" @enter="goDetail" />
-        <RankList title="热门番剧榜" :items="hotRank" @more="goHotRank" @enter="goDetail" />
+        <RankList title="新番排行榜" :items="newRank" @more="goNewRank" @enter="goDetail"/>
+        <RankList title="热门番剧榜" :items="hotRank" @more="goHotRank" @enter="goDetail"/>
       </div>
     </div>
 
     <!-- 中间容器 -->
-    <div class="center-container">
-        <AnimeList />
+    <div class="center-container page-container">
+      <AnimeList/>
     </div>
   </div>
 </template>
 
 <script setup>
-import { ref, computed, onMounted, onBeforeUnmount } from "vue"
-import { useRouter } from "vue-router"
+import {ref, computed, onMounted, onBeforeUnmount} from "vue"
+import {useRouter} from "vue-router"
 import FollowCarousel from "@/components/anime/FollowCarousel.vue";
 import RankList from "@/components/anime/RankList.vue";
 import AnimeCard from '@/components/anime/AnimeCard.vue'
 import AnimeList from "@/views/AnimeList.vue";
-import { animeListData, scheduleListData, newRankData, hotRankData, myFollowData } from "@/js/animeApi.js";
+import {animeListData, scheduleListData, newRankData, hotRankData, myFollowData} from "@/js/animeApi.js";
 
 // import {
 //   animeListData,
@@ -123,16 +123,16 @@ const filteredSchedule = computed(() =>
 
 // ===== 我的追番横向滚动 =====
 const followList = ref(null)
-const scrollLeft = () => followList.value?.scrollBy({ left: -600, behavior: "smooth" })
-const scrollRight = () => followList.value?.scrollBy({ left: 600, behavior: "smooth" })
+const scrollLeft = () => followList.value?.scrollBy({left: -600, behavior: "smooth"})
+const scrollRight = () => followList.value?.scrollBy({left: 600, behavior: "smooth"})
 
 // ===== 搜索 + 排序 =====
 const keyword = ref("")
 const sortFields = [
-  { label: "默认排序", value: "default" },
-  { label: "热度", value: "hot" },
-  { label: "播放量", value: "views" },
-  { label: "首播时间", value: "date" }
+  {label: "默认排序", value: "default"},
+  {label: "热度", value: "hot"},
+  {label: "播放量", value: "views"},
+  {label: "首播时间", value: "date"}
 ]
 const sortBy = ref("default")
 const sortOrder = ref("desc")
@@ -220,13 +220,13 @@ const handleClickOutside = (e) => {
 }
 
 async function loadAllAnime() {
-  const { items } = await getAnimeList({ page: 1, pageSize: 48, order: 'trending' })
+  const {items} = await getAnimeList({page: 1, pageSize: 48, order: 'trending'})
 
   const mapped = items.map(it => ({
     ...it,
     date: `${it.seasonYear}-${it.seasonQuarter}`,
     tag: Array.isArray(it.tags) && it.tags.length ? it.tags[0] : '',
-    type: ['TV','OVA','剧场版','短篇'][it.id % 4]
+    type: ['TV', 'OVA', '剧场版', '短篇'][it.id % 4]
   }))
 
   allAnimeList.value = mapped
@@ -272,11 +272,14 @@ const filteredAllAnime = computed(() => {
   result.sort((a, b) => {
     let valA, valB
     if (sortBy.value === "hot") {
-      valA = a.hot; valB = b.hot
+      valA = a.hot;
+      valB = b.hot
     } else if (sortBy.value === "views") {
-      valA = a.views; valB = b.views
+      valA = a.views;
+      valB = b.views
     } else {
-      valA = new Date(a.date); valB = new Date(b.date)
+      valA = new Date(a.date);
+      valB = new Date(b.date)
     }
     return sortOrder.value === "asc" ? valA - valB : valB - valA
   })
@@ -304,14 +307,9 @@ const resetFilters = () => {
 
 
 <style scoped>
-*{
+* {
   margin: 0;
   padding: 0;
-}
-
-h2{
-  margin: 5px 0;
-  color: #333;
 }
 
 
@@ -319,25 +317,21 @@ h2{
   max-width: 100%;
   margin: 0 auto;
   padding: 0 20px;
+  flex: 1 0 auto;
 }
 
 /* 主容器：左右布局 */
 .main-container {
-  display: flex;
-  gap: 20px;
   align-items: flex-start;
   justify-content: center;
   max-width: 1600px;
   margin: 0 auto;
-}
+  display: grid;
+  grid-template-columns: minmax(0, 2.2fr) minmax(0, 1fr);
+  gap: var(--two-column-gap);
+  align-items: start;
+  padding-block: var(--section-spacing);
 
-@media (max-width: 1000px) {
-  .main-container {
-    flex-direction: column;
-  }
-  .right-container {
-    width: 100%;
-  }
 }
 
 /* 公共模块样式 */
@@ -351,89 +345,79 @@ h2{
 
 /* 左右容器 */
 
-.left-container {
-  flex: 3;
-  min-width: 0;
-}
+.left-container,
 .right-container {
-  flex: 1;
-  flex-shrink: 0;
-  min-width: 280px;
+  display: flex;
+  flex-direction: column;
+  gap: var(--section-spacing);
 }
 
-
-/* 中等屏幕：1200px 布局 */
-@media (max-width: 1400px) {
-  .main-container {
-    max-width: 1200px; /* 中屏收缩为 1200px */
-  }
+.module-box {
+  display: flex;
+  flex-direction: column;
+  gap: 5px;
 }
-
-/* 小屏：上下排列 */
-@media (max-width: 1000px) {
-  .main-container {
-    flex-direction: column;
-    align-items: center;
-    max-width: 100%; /* 撑满 */
-  }
-  .left-container,
-  .right-container {
-    width: 100%;
-    max-width: 900px;
-  }
-}
-
 /* 模块 */
 .content-section {
-  margin-bottom: 20px;
+  display: flex;
+  flex-direction: column;
+  gap: 10px;
 }
+
 .section-header {
   display: flex;
   justify-content: space-between;
   align-items: center;
-  margin-bottom: 10px;
+  gap: 16px;
+  flex-wrap: wrap;
 }
+
 .page-title {
-  font-size: 22px;
-  font-weight: bold;
+  font-size: clamp(1.4rem, 1.2rem + 0.3vw, 1.8rem);
+  font-weight: 700;
+  color: #1f2933;
 }
+
 .more-btn {
-  background: #fff;
-  color: #333;
-  border: 1px solid #ccc;
   border-radius: 999px;
+  border: 1px solid rgba(15, 23, 42, 0.15);
+  background: transparent;
+  color: #1f2933;
   padding: 6px 16px;
-  font-size: 14px;
   cursor: pointer;
-  transition: all 0.2s ease;
+  transition: background var(--transition-default), border-color var(--transition-default)
 }
+
 .more-btn:hover {
-  background: #f0f0f0;
-  border-color: #999;
-  transform: scale(1.05);
+  background: rgba(15, 23, 42, 0.08);
+  border-color: rgba(15, 23, 42, 0.3);
 }
 
 /* 筛选按钮 */
 .filter-bar {
   display: flex;
-  gap: 8px;
+  gap: 10px;
+  flex-wrap: wrap;
 }
+
 .filter-bar button {
-  padding: 4px 10px;
-  border: 1px solid #ccc;
-  border-radius: 4px;
-  background: #fff;
+  padding: 6px 12px;
+  border-radius: 999px;
+  border: 1px solid rgba(15, 23, 42, 0.18);
+  background: transparent;
   cursor: pointer;
-  font-size: 13px;
-  transition: transform 0.3s ease;
+  transition: background var(--transition-default), border-color var(--transition-default), color var(--transition-default);
 }
-.filter-bar button:hover{
-  transform: scale(1.05);
-  background: #f0f0f0;
+
+.filter-bar button:hover {
+  background: rgba(15, 23, 42, 0.08);
+  border-color: rgba(15, 23, 42, 0.32);
 }
+
 .filter-bar button.active {
-  background: #ffcc00;
-  border-color: #ffcc00;
+  background: #1f2933;
+  color: #fff;
+  border-color: #1f2933;
 }
 
 /* 网格 */
@@ -442,20 +426,30 @@ h2{
   display: grid;
   gap: 15px;
 }
+
 .anime-list {
   grid-template-columns: repeat(4, 1fr);
 }
+
 .card-grid.grid-6 {
   grid-template-columns: repeat(6, 1fr);
 }
-@media (max-width: 1300px) {
+
+@media (max-width: 1200px) {
   .anime-list {
     grid-template-columns: repeat(3, 1fr);
   }
+  .card-grid.grid-6 {
+    grid-template-columns: repeat(5, 1fr);
+  }
 }
+
 @media (max-width: 1000px) {
   .anime-list {
     grid-template-columns: repeat(2, 1fr);
+  }
+  .card-grid.grid-6 {
+    grid-template-columns: repeat(4, 1fr);
   }
 }
 
@@ -468,37 +462,45 @@ h2{
   overflow: hidden;
   background: #fff;
   cursor: pointer;
-  transition: all 0.2s ease;
+  transition: transform var(--transition-default), box-shadow var(--transition-default);
 }
+
 .anime-card:hover,
 .card:hover {
   transform: translateY(-5px);
+  box-shadow: 0 22px 48px rgba(15, 23, 42, 0.18);
 }
+
 .anime-cover,
 .card-cover {
   width: 100%;
   aspect-ratio: 16 / 9;
   object-fit: cover;
 }
+
 .anime-info,
 .card-info {
   padding: 10px;
   font-size: 12px;
 }
+
 .card-title,
 .anime-title {
   font-weight: bold;
   display: block;
 }
+
 .anime-date {
   font-size: 13px;
   color: #666;
   margin: 5px 0;
 }
+
 .anime-desc {
   font-size: 14px;
   color: #333;
 }
+
 .anime-tag {
   position: absolute;
   top: 8px;
@@ -508,9 +510,11 @@ h2{
   color: #fff;
   border-radius: 4px;
 }
+
 .tag-new {
   background: #e74c3c;
 }
+
 .tag-continue {
   background: #3498db;
 }
@@ -520,15 +524,18 @@ h2{
   font-size: 16px;
   margin-bottom: 10px;
 }
+
 .latest-list {
   list-style: none;
   padding: 0;
   margin: 0;
 }
+
 .latest-list li {
   display: flex;
   margin-bottom: 10px;
 }
+
 .latest-cover {
   width: 80px;
   height: 45px;
@@ -536,20 +543,24 @@ h2{
   margin-right: 8px;
   border-radius: 4px;
 }
+
 .latest-title {
   font-size: 13px;
   font-weight: bold;
 }
+
 .latest-time {
   font-size: 12px;
   color: #888;
 }
+
 /* 排行榜 */
 .rank-list {
   list-style: none;
   padding: 0;
   margin: 0;
 }
+
 .rank-item {
   display: flex;
   align-items: center;
@@ -559,9 +570,11 @@ h2{
   background: #fff;
   cursor: pointer;
 }
-.rank-item:hover{
+
+.rank-item:hover {
   transform: scale(1.02);
 }
+
 .rank-num {
   font-weight: bold;
   font-size: 14px;
@@ -569,6 +582,7 @@ h2{
   text-align: center;
   color: #ff4d4f;
 }
+
 .rank-cover {
   width: 80px;
   height: 50px;
@@ -576,13 +590,16 @@ h2{
   margin: 0 8px;
   border-radius: 4px;
 }
+
 .rank-info {
   flex: 1;
 }
+
 .rank-title {
   font-size: 13px;
   font-weight: bold;
 }
+
 .rank-extra {
   font-size: 12px;
   color: #888;
@@ -605,9 +622,11 @@ h2{
   margin-right: 25px;
   max-width: 1200px;
 }
+
 .follow-list::-webkit-scrollbar {
   height: 8px;
 }
+
 .follow-list::-webkit-scrollbar-thumb {
   background: #ccc;
   border-radius: 4px;
@@ -624,17 +643,21 @@ h2{
   background: #fff;
   transition: transform 0.2s ease;
 }
+
 .follow-card:hover {
   transform: translateY(-5px);
 }
+
 .follow-cover {
   width: 100%;
   height: 90px;
   object-fit: cover;
 }
+
 .card-info {
   padding: 8px;
 }
+
 .card-title {
   font-size: 14px;
   font-weight: bold;
@@ -645,7 +668,7 @@ h2{
   position: absolute;
   top: 40%;
   transform: translateY(-50%);
-  background: rgba(255,255,255,0.9);
+  background: rgba(255, 255, 255, 0.9);
   border: 1px solid #ddd;
   border-radius: 50%;
   width: 40px;
@@ -666,6 +689,7 @@ h2{
 .arrow.left {
   left: -10px;
 }
+
 .arrow.right {
   right: -10px;
 }
@@ -675,9 +699,8 @@ h2{
 .center-container {
   margin-top: 20px;
   margin: 0 auto;
-  max-width: 1600px;
-  min-width: 1200px;
 }
+
 /* 筛选区整体 */
 .filter-section {
   display: flex;
@@ -690,6 +713,7 @@ h2{
 .search-row {
   display: flex;
 }
+
 .search-input {
   flex: 1;
   padding: 6px 10px;
@@ -713,38 +737,45 @@ h2{
   align-items: center;
   gap: 8px;
 }
+
 .sort-buttons span {
   font-size: 14px;
   margin-right: 6px;
 }
+
 .sort-buttons button {
   padding: 4px 10px;
   border: 1px solid #ccc;
   border-radius: 6px;
   background: #fff;
   cursor: pointer;
-  transition: transform 0.3s ease;
+  transition: transform var(--transition-default), box-shadow var(--transition-default);
 }
+
 .sort-buttons button:hover {
-  transform: scale(1.05);
   background: #f0f0f0;
 }
+
 .sort-buttons button.active {
-  background: #ffcc00;
-  border-color: #ffcc00;
+  background: #1f2933;
+  color: #fff;
+  border-color: #1f2933;
 }
+
 
 /* 标签 / 类型选择器 */
 .tag-selector,
 .type-selector {
   flex: 1;
 }
+
 .selected-tags,
 .selected-types {
   display: flex;
   align-items: center;
   gap: 8px;
 }
+
 .add-tag-btn,
 .add-type-btn {
   padding: 4px 10px;
@@ -754,6 +785,7 @@ h2{
   cursor: pointer;
   transition: transform 0.3s ease;
 }
+
 .add-tag-btn:hover,
 .add-type-btn:hover {
   transform: scale(1.05);
@@ -769,6 +801,7 @@ h2{
   background: #fff;
   font-size: 13px;
 }
+
 .remove-tag {
   margin-left: 4px;
   cursor: pointer;
@@ -781,34 +814,41 @@ h2{
   background: #f5f5f5;
   border-radius: 6px;
 }
+
 .expand-section {
   margin-bottom: 15px;
 }
+
 .expand-section h4 {
   font-size: 14px;
   margin-bottom: 8px;
 }
+
 .options {
   display: flex;
   flex-wrap: wrap;
   gap: 10px;
   margin-bottom: 10px;
 }
+
 .options button {
   padding: 4px 10px;
   border: 1px solid #ccc;
   border-radius: 6px;
   background: #fff;
   cursor: pointer;
-  transition: transform 0.3s ease;
+  transition: transform var(--transition-default), box-shadow var(--transition-default);
 }
-.options button:hover{
+
+.options button:hover {
   transform: scale(1.05);
   background: #f0f0f0;
 }
+
 .options button.active {
-  background: #ffcc00;
-  border-color: #ffcc00;
+  background: #1f2933;
+  color: #fff;
+  border-color: #1f2933;
 }
 
 .actions {
@@ -827,15 +867,17 @@ h2{
   cursor: pointer;
   transition: all 0.2s ease;
 }
+
 .confirm-btn:hover {
-  background: #ffcc00;
-  border-color: #ffcc00;
+  background: #1f2933;
+  color: #fff;
+  border-color: #1f2933;
 }
+
 .cancel-btn:hover,
 .reset-btn:hover {
   background: #f0f0f0;
 }
-
 
 
 /* 所有番剧卡片区 */
@@ -844,10 +886,11 @@ h2{
   grid-template-columns: repeat(4, 1fr);
   gap: 15px;
 }
-@media (max-width: 1000px) {
+
+@media (max-width: 1200px) {
   .anime-list {
     grid-template-columns: repeat(3, 1fr);
-  }
+    }
 }
 
 @media (max-width: 820px) {
@@ -856,6 +899,10 @@ h2{
   }
 }
 
-
+@media (max-width: 720px) {
+  .filter-bar {
+    width: 100%;
+  }
+}
 </style>
 

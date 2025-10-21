@@ -1,95 +1,97 @@
 <template>
-  <header class="navbar">
-    <!-- 左侧 logo -->
-    <div class="logo" @click="goHome">
-      <img :src="logo" alt="ACGN Logo" />
-      <span class="site-name">ACGN Station</span>
-    </div>
+  <div class="navbar-wrapper">
+    <header class="navbar">
+      <!-- 左侧 logo -->
+      <div class="logo" @click="goHome">
+        <img :src="logo" alt="ACGN Logo" />
+        <span class="site-name">ACGN Station</span>
+      </div>
 
-    <!-- 菜单 -->
-    <nav class="menu">
-      <ul>
-        <li>
-          <router-link to="/home">首页</router-link>
-        </li>
-        <li>
-          <router-link to="/anime">番剧</router-link>
-        </li>
-        <li>
-          <router-link to="/comic">漫画</router-link>
-        </li>
-        <li>
-          <router-link to="/game">游戏</router-link>
-        </li>
-      </ul>
-    </nav>
+      <!-- 菜单 -->
+      <nav class="menu">
+        <ul>
+          <li>
+            <router-link to="/home">首页</router-link>
+          </li>
+          <li>
+            <router-link to="/anime">番剧</router-link>
+          </li>
+          <li>
+            <router-link to="/comic">漫画</router-link>
+          </li>
+          <li>
+            <router-link to="/game">游戏</router-link>
+          </li>
+        </ul>
+      </nav>
 
 
-    <!-- 搜索框 -->
-    <div class="search-bar">
-      <input
-          type="text"
-          v-model="searchQuery"
-          placeholder="搜索作品/作者/标签..."
-      />
-    </div>
+      <!-- 搜索框 -->
+      <div class="search-bar">
+        <input
+            type="text"
+            v-model="searchQuery"
+            placeholder="搜索作品/作者/标签..."
+        />
+      </div>
 
-    <!-- 功能按钮 -->
-    <div class="user-actions">
-      <span class="action">历史</span>
-      <span class="action">收藏</span>
-      <span class="action">消息</span>
+      <!-- 功能按钮 -->
+      <div class="user-actions">
+        <span class="action">历史</span>
+        <span class="action">收藏</span>
+        <span class="action">消息</span>
 
-      <!-- 用户未登录 -->
-      <button v-if="!isLoggedIn" class="login-btn" @click="goLogin">登录</button>
+        <!-- 用户未登录 -->
+        <button v-if="!isLoggedIn" class="login-btn" @click="goLogin">登录</button>
 
-      <!-- 用户已登录 -->
-      <el-dropdown
-          v-if="isLoggedIn"
-          trigger="hover"
-          placement="bottom-end"
-          @command="handleCommand"
-          :show-timeout="200"
-          :hide-timeout="300"
-      >
+        <!-- 用户已登录 -->
+        <el-dropdown
+            v-if="isLoggedIn"
+            trigger="hover"
+            placement="bottom-end"
+            @command="handleCommand"
+            :show-timeout="200"
+            :hide-timeout="300"
+        >
       <span class="el-dropdown-link" @click="goUserProfile">
         <img :src="avatarUrl" alt="用户头像" class="avatar" />
       </span>
-        <template #dropdown>
-          <div class="dropdown">
-            <!-- 顶部：头像 + 用户名 -->
-            <div class="dropdown-header" >
-              <img :src="avatarUrl" class="dropdown-avatar" />
-              <span class="username">{{ username }}</span>
-            </div>
+          <template #dropdown>
+            <div class="dropdown">
+              <!-- 顶部：头像 + 用户名 -->
+              <div class="dropdown-header" >
+                <img :src="avatarUrl" class="dropdown-avatar" />
+                <span class="username">{{ username }}</span>
+              </div>
 
-            <!-- 会员/点数 -->
-            <div class="dropdown-vip">
-              <button class="vip-btn" @click.stop="handleCommand('vip')">
-                {{ isVip ? "查看高级会员福利" : "购买高级会员" }}
-              </button>
-              <button class="points-btn" @click.stop="handleCommand('points')">
-                购买点数
-              </button>
-            </div>
+              <!-- 会员/点数 -->
+              <div class="dropdown-vip">
+                <button class="vip-btn" @click.stop="handleCommand('vip')">
+                  {{ isVip ? "查看高级会员福利" : "购买高级会员" }}
+                </button>
+                <button class="points-btn" @click.stop="handleCommand('points')">
+                  购买点数
+                </button>
+              </div>
 
-            <!-- 菜单内容 -->
-            <ul class="dropdown-list">
-              <li @click="handleCommand('profile')">个人中心</li>
-              <li @click="handleCommand('history')">历史记录</li>
-              <li @click="handleCommand('favorites')">收藏夹</li>
-              <li @click="handleCommand('settings')">设置</li>
-            </ul>
+              <!-- 菜单内容 -->
+              <ul class="dropdown-list">
+                <li @click="handleCommand('profile')">个人中心</li>
+                <li @click="handleCommand('history')">历史记录</li>
+                <li @click="handleCommand('favorites')">收藏夹</li>
+                <li @click="handleCommand('settings')">设置</li>
+              </ul>
 
-            <!-- 底部：退出 -->
-            <div class="dropdown-footer" @click="handleCommand('logout')">
-              退出登录
+              <!-- 底部：退出 -->
+              <div class="dropdown-footer" @click="handleCommand('logout')">
+                退出登录
+              </div>
             </div>
-          </div>
-        </template>
-      </el-dropdown>
-    </div>
-  </header>
+          </template>
+        </el-dropdown>
+      </div>
+    </header>
+  </div>
 </template>
 
 <script setup>
@@ -233,6 +235,12 @@ const goHome = () => router.push("/home")
 </script>
 
 <style scoped>
+.navbar-wrapper {
+  --navbar-height: 76px;
+  position: relative;
+  display: block;
+  width: 100%;
+}
 .navbar {
   background: #000;
   color: #fff;
@@ -244,7 +252,10 @@ const goHome = () => router.push("/home")
   width: 100%;
   min-width: 100%;
   box-sizing: border-box;
+  min-height: var(--navbar-height);
+  z-index: 800;
 }
+
 
 /* logo */
 .logo {

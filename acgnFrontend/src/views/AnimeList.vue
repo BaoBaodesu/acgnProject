@@ -1,8 +1,8 @@
 <!-- src/views/AnimeList.vue -->
 <template>
-  <div class="anime-page">
-    <div class="center-container">
-      <div class="module-box">
+  <div class="anime-page page-wrapper">
+    <div class="center-container page-wrapper">
+      <div class="module-box page-wrapper">
         <!-- 所有番剧模块 -->
         <section class="content-section">
           <div class="section-header">

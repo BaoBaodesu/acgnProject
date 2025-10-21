@@ -1,11 +1,11 @@
 <template>
-  <div class="home-page">
+  <div class="home-page page-wrapper">
     <!-- 核心区域 -->
-    <main class="main-content">
+    <main class="main-content page-container">
       <!-- 第一层：轮播图 + 今日推荐专辑 + 天气 -->
-      <section class="top-section">
+      <section class="top-section section-spacing">
         <!-- 左侧轮播图 -->
-        <div class="carousel-wrapper">
+        <div class="carousel-wrapper section-card">
           <el-carousel height="400px">
             <el-carousel-item
               v-for="item in carouselItems"
@@ -22,7 +22,7 @@
         </div>
 
         <!-- 今日推荐专辑 -->
-        <section class="today-album">
+        <section class="today-album section-card">
           <h2>今日推荐专辑</h2>
           <div class="album-card" @click="goToAlbum(todayAlbum)">
             <div class="album-cover-wrapper">
@@ -39,7 +39,7 @@
         </section>
 
         <!-- 右侧 widgets -->
-        <div class="right-widgets">
+        <div class="right-widgets section-card">
           <div class="widget fortune">
             <h3>每日一卦</h3>
             <p>{{ fortune }}</p>
@@ -56,7 +56,7 @@
       </section>
 
         <!-- 推荐区 -->
-        <section class="recommend-section">
+        <section class="recommend-section section-card section-spacing">
           <h2>今日推荐</h2>
           <div class="recommend-grid">
             <div v-for="item in recommendList.slice(0, 8)" :key="item.id" class="card">
@@ -70,7 +70,7 @@
         </section>
 
         <!-- 通用模块 -->
-        <section class="content-section" v-for="section in sections" :key="section.title">
+        <section class="content-section section-card" v-for="section in sections" :key="section.title">
           <div class="section-header">
             <h2>{{ section.title }}</h2>
             <button class="more-btn" @click="section.onMore">▷ 更多</button>
@@ -90,7 +90,7 @@
         </section>
 
         <!-- 漫画 + 小说 -->
-        <section class="comics-novels">
+        <section class="comics-novels section-spacing">
           <!-- 漫画 -->
           <div class="module">
             <div class="module-header">
@@ -109,7 +109,7 @@
           </div>
 
           <!-- 小说 -->
-          <div class="module">
+          <div class="module section-card">
             <div class="module-header">
               <h2>热门小说</h2>
               <button class="more-btn" @click="goToNovels">▷ 更多</button>
@@ -126,9 +126,9 @@
           </div>
         </section>
 
-<section class="game-section">
+<section class="game-section section-spacing">
   <!-- 左边：热门/即将发售 -->
-  <div class="game-left content-section">
+  <div class="game-left content-section section-card">
     <div class="tabs">
       <button
         :class="{ active: activeTab === 'hot' }"
@@ -164,7 +164,7 @@
 
   </div>
 <!-- 右边：游戏资讯 -->
-<div class="game-right content-section">
+<div class="game-right content-section section-card">
   <div class="news-header">
     <h3>游戏资讯</h3>
     <button class="more-btn" @click="goToNews">▷ 更多</button>
