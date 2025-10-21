@@ -223,7 +223,7 @@ const carouselItems = [
 ];
 
 const goToDetail = (link) => {
-  router.push(link); 
+  router.push(link);
 };
 
 
@@ -388,9 +388,9 @@ h2{
 /* 核心内容居中 */
 .main-content {
   max-width: 1600px;
-  min-width: 1200px;   
-  margin: 0 auto;      
-  padding: 0 20px;     
+  min-width: 1200px;
+  margin: 0 auto;
+  padding: 0 20px;
 }
 
 /* 第一层布局 */
@@ -416,10 +416,10 @@ h2{
   min-width: 650px;
 }
 .carousel-img {
-  display: block;      
+  display: block;
   width: 100%;
   height: 100%;
-  object-fit: cover;     
+  object-fit: cover;
   object-position: center top;
 }
 
@@ -451,7 +451,7 @@ h2{
   border-radius: 8px;
   box-shadow: 0 4px 12px rgba(0, 0, 0, 0.08);
   max-width: 1000px;
-  flex: 2; 
+  flex: 2;
 }
 
 .album-card {
@@ -537,7 +537,7 @@ h2{
 }
 
 .widget {
-  flex: 1; 
+  flex: 1;
   background: #fff;
   padding: 10px;
   border: 1px solid #ddd;
@@ -553,7 +553,7 @@ h2{
 
 .widget-button{
   background: #fff;
-  color: #333;  
+  color: #333;
   border: 1px solid #ccc;
   border-radius: 999px;
   padding: 0px 20px;
@@ -633,7 +633,7 @@ h2{
 }
 .more-btn {
   background: #fff;
-  color: #333;  
+  color: #333;
   border: 1px solid #ccc;
   border-radius: 999px;
   padding: 6px 16px;
@@ -641,6 +641,7 @@ h2{
   cursor: pointer;
   transition: all 0.2s ease;
 }
+
 .more-btn:hover {
   background: #f0f0f0;
   border-color: #999;
@@ -773,7 +774,7 @@ h2{
 .tabs .more-btn{
   margin-left: auto;
   background: #fff;
-  color: #333;  
+  color: #333;
   border: 1px solid #ccc;
   border-radius: 999px;
   padding: 6px 16px;

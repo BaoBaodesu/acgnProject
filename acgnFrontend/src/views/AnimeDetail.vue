@@ -284,6 +284,12 @@ h1 {
 }
 
 /* —— 响应式 —— */
+@media (max-width: 1600px) {
+  .page-wrap {
+    max-width: 1400px;
+    padding: 16px 20px;
+  }
+}
 /* <= 1200px：封面和摘要收紧，网格降到 4 列 */
 @media (max-width: 1200px) {
   .cover { max-width: 500px; }

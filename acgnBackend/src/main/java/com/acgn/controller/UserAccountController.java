@@ -5,6 +5,7 @@ import com.acgn.common.CustomResponse;
 import com.acgn.config.RedisConfig;
 import com.acgn.entity.User;
 import com.acgn.service.email.SendEmailService;
+import com.acgn.service.token.TokenStore;
 import com.acgn.service.user.UserAccountService;
 import com.acgn.service.user.UserService;
 import io.jsonwebtoken.Claims;
@@ -46,6 +47,10 @@ public class UserAccountController {
     @Autowired
     private JwtUtil jwtUtil;
 
+    @Autowired
+    private TokenStore tokenStore;
+
+
     /**
      * 用户登录接口（账号 + 密码）
      * @param map 包含 username password
@@ -69,6 +74,7 @@ public class UserAccountController {
 
         // 用 JwtUtil 生成 token
         String token = jwtUtil.generateToken(user.getUid().toString());
+        tokenStore.storeToken(token, jwtUtil.getExpiration());
 
         Map<String, Object> data = new HashMap<>();
         data.put("token", token);
@@ -212,6 +218,7 @@ public class UserAccountController {
 
         // 生成 JWT
         String token = jwtUtil.generateToken(admin.getUid().toString());
+        tokenStore.storeToken(token, jwtUtil.getExpiration());
 
         Map<String, Object> data = new HashMap<>();
         data.put("token", token);
@@ -226,8 +233,13 @@ public class UserAccountController {
      */
     @GetMapping("/info")
     public CustomResponse getUserInfo(@RequestHeader("Authorization") String token) {
+
+        String rawToken = extractToken(token);
+        if (!tokenStore.isTokenValid(rawToken)) {
+            return CustomResponse.error("Token无效或已过期");
+        }
         try {
-            Claims claims = jwtUtil.parseToken(token.replace("Bearer ", ""));
+            Claims claims = jwtUtil.parseToken(rawToken);
             Integer uid = Integer.valueOf(claims.getSubject());
 
             User user = userAccountService.getById(uid);
@@ -236,6 +248,7 @@ public class UserAccountController {
             }
             return CustomResponse.success("获取成功", user);
         } catch (Exception e) {
+            tokenStore.removeToken(rawToken);
             return CustomResponse.error("Token无效或已过期");
         }
     }
@@ -313,7 +326,13 @@ public class UserAccountController {
         }
 
         try {
-            // 从 JWT 取 uid（你的 /user/info 已经这么做了）
+
+            String rawToken = extractToken(token);
+            if (!tokenStore.isTokenValid(rawToken)) {
+                return CustomResponse.error("Token无效或已过期");
+            }
+
+            // 从 JWT 取 uid
             Claims claims = jwtUtil.parseToken(token.replace("Bearer ", ""));
             Integer uid = Integer.valueOf(claims.getSubject());
 
@@ -326,9 +345,27 @@ public class UserAccountController {
             userAccountService.updateById(user);
             return CustomResponse.success("密码已重置");
         } catch (Exception e) {
+            String rawToken = extractToken(token);
+            tokenStore.removeToken(rawToken);
             return CustomResponse.error("Token无效或已过期");
         }
     }
 
+    @PostMapping("/logout")
+    public CustomResponse logout(@RequestHeader("Authorization") String token) {
+        String rawToken = extractToken(token);
+        tokenStore.removeToken(rawToken);
+        return CustomResponse.success("退出成功");
+    }
+
+    private String extractToken(String headerToken) {
+        if (!StringUtils.hasText(headerToken)) {
+            return null;
+        }
+        if (headerToken.startsWith("Bearer ")) {
+            return headerToken.substring(7);
+        }
+        return headerToken;
+    }
 
 }

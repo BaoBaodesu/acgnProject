@@ -42,7 +42,7 @@ import { ref } from "vue";
 import { useRouter } from "vue-router";
 import { ElMessage } from "element-plus";
 import request from "@/api/request";
-import axios from "axios";
+import { saveAuth } from "@/js/auth";
 
 const router = useRouter();
 
@@ -65,18 +65,17 @@ const handleAdminLogin = async () => {
     })
 
     if (res.code === 200) {
+      const { token, user } = res.data || {}
+
+      if (!token || !user) {
+        ElMessage.error("登录数据异常，请稍后重试")
+        return
+      }
+      saveAuth({ token, user })
       ElMessage.success(res.message || "管理员登录成功")
 
-      // 后端返回 token + user
-      const { token, user } = res.data
-
-      // 存储 token 和角色信息
-      localStorage.setItem("token", token)
-      localStorage.setItem("role", user.role)
-      localStorage.setItem("uid", user.uid)
-
       // 跳转后台首页
-      router.push("/admin")
+      router.replace("/admin")
     } else {
       ElMessage.error(res.message || "登录失败")
     }

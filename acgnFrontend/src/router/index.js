@@ -87,7 +87,6 @@ const routes = [
         name: "Player",
         component: () => import("@/views/Player.vue"),
         props: true,
-        meta: { hideNavbar: true, hideFooter: true },
     }
 
 ];

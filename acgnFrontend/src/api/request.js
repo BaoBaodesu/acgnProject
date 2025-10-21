@@ -2,7 +2,8 @@ import axios from "axios";
 import { authHeader, isTokenValid, clearAuth } from '@/js/auth';
 import router from '@/router';
 import { ElMessage } from 'element-plus';
-
+import { useUserStore } from '@/js/user';
+import { getActivePinia } from 'pinia';
 
 const request = axios.create({
     baseURL: "/api",
@@ -11,16 +12,25 @@ const request = axios.create({
 });
 
 // 请求拦截器
-request.interceptors.request.use(config => {
-    // const token = localStorage.getItem("token")
-    // if (token) {
-    //     config.headers["Authorization"] = `Bearer ${token}`
-    // }
+const clearSession = () => {
+    clearAuth();
+    if (getActivePinia()) {
+        const userStore = useUserStore();
+        userStore.clear();
+    }
+};
 
-    if(isTokenValid()){
-        config.header = {
-            ...(config.header || {}),
-            ...authHeader(),
+
+request.interceptors.request.use(config => {
+    const header = authHeader();
+    if (header.Authorization) {
+        config.headers = {
+            ...(config.headers || {}),
+            ...header,
+        };
+
+        if (!isTokenValid()) {
+            clearSession();
         }
     }
 
@@ -31,10 +41,10 @@ request.interceptors.request.use(config => {
 request.interceptors.response.use(
 
     (resp) => {
-        // 你的后端格式 { code, message, data }
+        // 后端格式 { code, message, data }
         if (resp?.data?.code === 401) {
             ElMessage.error(resp.data.message || '登录已过期，请重新登录');
-            clearAuth();
+            clearSession();
             router.replace({ name: 'LoginRegister', query: { redirect: router.currentRoute.value.fullPath } });
         }
         return resp.data ?? resp;
@@ -43,7 +53,7 @@ request.interceptors.response.use(
         const status = error?.response?.status;
         if (status === 401) {
             ElMessage.error('登录已过期，请重新登录');
-            clearAuth();
+            clearSession();
             router.replace({ name: 'LoginRegister', query: { redirect: router.currentRoute.value.fullPath } });
         }
         return Promise.reject(error);

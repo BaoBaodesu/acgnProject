@@ -41,7 +41,7 @@
       <span class="action">消息</span>
 
       <!-- 用户未登录 -->
-      <button v-if="!isLogin" class="login-btn" @click="goLogin">登录</button>
+      <button v-if="!isLoggedIn" class="login-btn" @click="goLogin">登录</button>
 
       <!-- 用户已登录 -->
       <el-dropdown
@@ -98,6 +98,7 @@ import { useRouter } from "vue-router";
 import request, { BASE_URL } from "@/api/request.js"
 import { ElMessageBox, ElMessage } from "element-plus"
 import { useUserStore } from "@/js/user.js"
+import { getToken, clearAuth } from "@/js/auth.js"
 
 const router = useRouter()
 const menuItems = ["首页", "动画", "漫画", "游戏"]
@@ -108,12 +109,8 @@ const userStore = useUserStore()
 const logo = new URL("@/assets/logo.png", import.meta.url).href
 const defaultAvatar = new URL("@/assets/avatar.png", import.meta.url).href
 
-// 状态
-const isLogin = ref(true) // 是否登录
-const avatar = ref("") // 用户头像
-
 // 由 Pinia 驱动的状态
-const isLoggedIn = computed(() => userStore.isLoggedIn || !!localStorage.getItem("token"))
+const isLoggedIn = computed(() => userStore.isLoggedIn || !!getToken())
 const isVip = computed(() => userStore.user?.vip === 1)
 const username = computed(() => userStore.user?.nickname || userStore.user?.username || "")
 
@@ -126,41 +123,40 @@ const avatarUrl = computed(() => {
 
 // 首次挂载时尝试拉取用户信息
 onMounted(async () => {
-  const token = localStorage.getItem("token")
+  const token = getToken()
   const uid = localStorage.getItem("uid")
   if (token && uid && !userStore.isLoggedIn) {
     await userStore.fetchByUid(uid)
   }
 })
 
-
-// 获取用户信息（登录后调用）
-const fetchUserInfo = async () => {
-  try {
-    const token = localStorage.getItem("token")
-    if (!token) {
-      console.log("未登录，跳过获取用户信息")
-      return
-    }
-
-    const res = await request.get("/user/info")
-    if (res.code === 200) {
-      const user = res.data
-      avatarUrl.value = user.avatar ? `${BASE_URL}${user.avatar}` : defaultAvatar
-      avatar.value = user.avatar
-      username.value = user.nickname || user.username
-      isVip.value = user.vip === 1
-      isLoggedIn.value = true
-    }
-  } catch (e) {
-    console.error("获取用户信息失败", e)
-  }
-}
+// // 获取用户信息（登录后调用）
+// const fetchUserInfo = async () => {
+//   try {
+//     const token = localStorage.getItem("token")
+//     if (!token) {
+//       console.log("未登录，跳过获取用户信息")
+//       return
+//     }
+//
+//     const res = await request.get("/user/info")
+//     if (res.code === 200) {
+//       const user = res.data
+//       avatarUrl.value = user.avatar ? `${BASE_URL}${user.avatar}` : defaultAvatar
+//       avatar.value = user.avatar
+//       username.value = user.nickname || user.username
+//       isVip.value = user.vip === 1
+//       isLoggedIn.value = true
+//     }
+//   } catch (e) {
+//     console.error("获取用户信息失败", e)
+//   }
+// }
 
 
 
 const goUserProfile = () => {
-  const uid = localStorage.getItem("uid") || user.value?.uid || "0";
+  const uid = localStorage.getItem("uid") || userStore.user?.uid || "0";
   router.push(`/user/${uid}`);
 };
 
@@ -180,9 +176,17 @@ const handleCommand = async (command) => {
             }
         )
         // 点击确定才会执行下面
-        localStorage.removeItem("token")
+
+        try {
+          await request.post("/user/logout")
+        } catch (error) {
+          console.warn("调用注销接口失败", error)
+        }
+
+        clearAuth()
+        userStore.clear()
         ElMessage.success("已退出登录")
-        window.location.href = "/login"
+        router.replace({ name: "LoginRegister" })
       } catch {
         // 点击取消
         ElMessage.info("已取消退出")
@@ -198,7 +202,9 @@ const handleCommand = async (command) => {
 }
 
 // 功能函数
-const goLogin = () => console.log("跳转到登录页")
+const goLogin = () => {
+  router.push({ name: "LoginRegister", query: { redirect: router.currentRoute.value.fullPath } })
+}
 const goProfile = () => console.log("进入个人中心")
 const goHistory = () => console.log("进入历史记录")
 const goFavorites = () => console.log("进入收藏夹")
@@ -206,11 +212,7 @@ const goSettings = () => console.log("进入设置")
 const goVipPage = () => console.log("查看会员福利")
 const buyVip = () => console.log("购买会员")
 const buyPoints = () => console.log("购买点数")
-const logout = () => {
-  console.log("退出登录")
-  isLogin.value = false
-}
-const goHome = () => console.log("跳转到首页")
+const goHome = () => router.push("/home")
 
 // el-dropdown 的命令分发
 // const handleCommand = (cmd) => {
@@ -239,6 +241,9 @@ const goHome = () => console.log("跳转到首页")
   justify-content: space-between;
   padding: 10px 20px;
   gap: 20px;
+  width: 100%;
+  min-width: 100%;
+  box-sizing: border-box;
 }
 
 /* logo */

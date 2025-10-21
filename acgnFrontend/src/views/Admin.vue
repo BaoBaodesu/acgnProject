@@ -122,7 +122,10 @@
 
 <script setup>
 import { ref, onMounted } from "vue"
+import { useRouter } from "vue-router"
+import { ElMessage } from "element-plus"
 import request, { BASE_URL } from "@/api/request.js"
+import { clearAuth } from "@/js/auth.js"
 
 // 导入子组件
 import UserList from "@/components/adminList/UserList.vue"
@@ -142,6 +145,7 @@ import UserList from "@/components/adminList/UserList.vue"
 // import HotGame from "@/components/home/HotGame.vue"
 // import GameNews from "@/components/home/GameNews.vue"
 
+const router = useRouter()
 
 const activeMenu = ref("1-1")
 const pageTitle = ref("用户列表")
@@ -170,12 +174,16 @@ const fetchAdminInfo = async () => {
 
 
 // 退出登录
-const logout = () => {
-  // 清理本地存储的 token / 用户信息
-  localStorage.removeItem("token")
-  // 跳转到登录页
-  window.location.href = "/login"
-}
+const logout = async () => {
+  try {
+    await request.post("/user/logout")
+  } catch (error) {
+    console.warn("注销失败", error)
+  } finally {
+    clearAuth()
+    ElMessage.success("已退出登录")
+    router.replace({ name: "LoginRegister" })
+  }
 
 // 其他导航
 const goHome = () => {
