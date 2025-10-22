@@ -4,7 +4,6 @@ import com.baomidou.mybatisplus.annotation.IdType;
 import com.baomidou.mybatisplus.annotation.TableField;
 import com.baomidou.mybatisplus.annotation.TableId;
 import com.baomidou.mybatisplus.annotation.TableName;
-import com.baomidou.mybatisplus.annotation.Version;
 import lombok.Data;
 
 @Data
@@ -30,6 +29,68 @@ public class AnimeDetail {
 
     private String tags;
 
-    @Version
-    private Integer version;
+    public Long getAnimeId() {
+        return animeId;
+    }
+
+    public void setAnimeId(Long animeId) {
+        this.animeId = animeId;
+    }
+
+    public String getSummary() {
+        return summary;
+    }
+
+    public void setSummary(String summary) {
+        this.summary = summary;
+    }
+
+    public String getDirector() {
+        return director;
+    }
+
+    public void setDirector(String director) {
+        this.director = director;
+    }
+
+    public String getProducer() {
+        return producer;
+    }
+
+    public void setProducer(String producer) {
+        this.producer = producer;
+    }
+
+    public String getStudio() {
+        return studio;
+    }
+
+    public void setStudio(String studio) {
+        this.studio = studio;
+    }
+
+    public String getMainCharacters() {
+        return mainCharacters;
+    }
+
+    public void setMainCharacters(String mainCharacters) {
+        this.mainCharacters = mainCharacters;
+    }
+
+    public String getMainCv() {
+        return mainCv;
+    }
+
+    public void setMainCv(String mainCv) {
+        this.mainCv = mainCv;
+    }
+
+    public String getTags() {
+        return tags;
+    }
+
+    public void setTags(String tags) {
+        this.tags = tags;
+    }
+
 }

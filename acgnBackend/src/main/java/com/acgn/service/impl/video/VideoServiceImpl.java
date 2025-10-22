@@ -55,6 +55,7 @@ public class VideoServiceImpl extends ServiceImpl<VideoMapper, Video> implements
         return c.getId();
     }
 
+
     @Override
     @Transactional
     public boolean updateWithContent(Video v, String title, String coverUrl, Integer status) {

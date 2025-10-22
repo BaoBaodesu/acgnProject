@@ -78,7 +78,6 @@ public class AnimeServiceImpl extends ServiceImpl<AnimeMapper, Anime> implements
             if (existing == null) {
                 detailMapper.insert(detail);
             } else {
-                detail.setVersion(existing.getVersion());
                 detailMapper.updateById(detail);
             }
         }

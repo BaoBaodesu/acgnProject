@@ -4,6 +4,7 @@ import com.baomidou.mybatisplus.core.handlers.MetaObjectHandler;
 import org.apache.ibatis.reflection.MetaObject;
 import org.springframework.stereotype.Component;
 
+import java.time.LocalDateTime;
 import java.util.Date;
 
 /**
@@ -12,18 +13,42 @@ import java.util.Date;
 @Component
 public class MyMetaObjectHandler implements MetaObjectHandler {
 
-    /** 插入时填充 */
     @Override
     public void insertFill(MetaObject metaObject) {
-        this.strictInsertFill(metaObject, "createTime", Date.class, new Date());
-        this.strictInsertFill(metaObject, "updateTime", Date.class, new Date());
-        this.strictInsertFill(metaObject, "lastLoginTime", Date.class, new Date());
+        // 只对声明了 fill 的字段生效
+        fillInsertIfAbsent(metaObject, "createTime");
+        fillInsertIfAbsent(metaObject, "updateTime");
+        fillInsertIfAbsent(metaObject, "uploadTime");
+        fillInsertIfAbsent(metaObject, "lastLoginTime");
     }
 
-    /** 更新时填充 */
     @Override
     public void updateFill(MetaObject metaObject) {
-        this.strictUpdateFill(metaObject, "updateTime", Date.class, new Date());
-        this.strictUpdateFill(metaObject, "lastLoginTime", Date.class, new Date());
+        fillUpdate(metaObject, "updateTime");
+        fillUpdate(metaObject, "lastLoginTime"); // 若有业务需要
+    }
+
+    private void fillInsertIfAbsent(MetaObject metaObject, String fieldName) {
+        if (!metaObject.hasGetter(fieldName)) return;
+        Object current = this.getFieldValByName(fieldName, metaObject);
+        if (current != null) return;
+
+        Class<?> type = metaObject.getGetterType(fieldName);
+        if (LocalDateTime.class.equals(type)) {
+            this.strictInsertFill(metaObject, fieldName, LocalDateTime.class, LocalDateTime.now());
+        } else if (Date.class.equals(type)) {
+            this.strictInsertFill(metaObject, fieldName, Date.class, new Date());
+        }
+    }
+
+    private void fillUpdate(MetaObject metaObject, String fieldName) {
+        if (!metaObject.hasGetter(fieldName)) return;
+
+        Class<?> type = metaObject.getGetterType(fieldName);
+        if (LocalDateTime.class.equals(type)) {
+            this.strictUpdateFill(metaObject, fieldName, LocalDateTime.class, LocalDateTime.now());
+        } else if (Date.class.equals(type)) {
+            this.strictUpdateFill(metaObject, fieldName, Date.class, new Date());
+        }
     }
 }
