@@ -4,7 +4,11 @@ package com.acgn.service.impl.anime;
 import com.baomidou.mybatisplus.core.conditions.query.LambdaQueryWrapper;
 import com.baomidou.mybatisplus.extension.plugins.pagination.Page;
 import com.baomidou.mybatisplus.extension.service.impl.ServiceImpl;
-import com.acgn.entity.*;
+import com.acgn.common.ContentType;
+import com.acgn.entity.Anime;
+import com.acgn.entity.AnimeDetail;
+import com.acgn.entity.Content;
+import com.acgn.entity.ContentStats;
 import com.acgn.mapper.AnimeDetailMapper;
 import com.acgn.mapper.AnimeMapper;
 import com.acgn.service.content.ContentService;
@@ -24,22 +28,23 @@ public class AnimeServiceImpl extends ServiceImpl<AnimeMapper, Anime> implements
 
     @Override
     @Transactional
-    public Long createWithContent(Anime base, AnimeDetail detail, String title, String coverUrl, Integer status, String region) {
+    public Long createWithContent(Anime base, AnimeDetail detail, String title, String coverUrl, Integer status) {
         // 1) 写入 content，生成 ID
         Content c = new Content();
         c.setTitle(title);
         c.setCoverUrl(coverUrl);
-        c.setType(1); // 1=ANIME
+        c.setContentType(ContentType.ANIME.getCode());
         c.setStatus(status);
-        c.setRegion(region);
         contentService.save(c);
 
         // 2) 默认统计
         ContentStats s = new ContentStats();
         s.setContentId(c.getId());
-        s.setPlayCount(0L);
+        s.setContentType(ContentType.ANIME.getCode());
+        s.setViewCount(0L);
         s.setLikeCount(0L);
-        s.setFavoriteCount(0L);
+        s.setCollectCount(0L);
+        s.setShareCount(0L);
         s.setCommentCount(0L);
         statsService.save(s);
 
@@ -55,14 +60,13 @@ public class AnimeServiceImpl extends ServiceImpl<AnimeMapper, Anime> implements
 
     @Override
     @Transactional
-    public boolean updateWithDetail(Anime base, AnimeDetail detail, String title, String coverUrl, Integer status, String region) {
+    public boolean updateWithDetail(Anime base, AnimeDetail detail, String title, String coverUrl, Integer status) {
         // 同步更新 content
         Content c = new Content();
         c.setId(base.getId());
         c.setTitle(title);
         c.setCoverUrl(coverUrl);
         c.setStatus(status);
-        c.setRegion(region);
         contentService.updateById(c);
 
         // 更新 anime
@@ -70,10 +74,11 @@ public class AnimeServiceImpl extends ServiceImpl<AnimeMapper, Anime> implements
 
         if (detail != null) {
             detail.setAnimeId(base.getId());
-            // 乐观锁生效（version）
-            if (detailMapper.selectById(base.getId()) == null) {
+            AnimeDetail existing = detailMapper.selectById(base.getId());
+            if (existing == null) {
                 detailMapper.insert(detail);
             } else {
+                detail.setVersion(existing.getVersion());
                 detailMapper.updateById(detail);
             }
         }
@@ -103,7 +108,9 @@ public class AnimeServiceImpl extends ServiceImpl<AnimeMapper, Anime> implements
     public boolean removeAll(Long id) {
         detailMapper.deleteById(id);
         // 逻辑或物理删除 content 与 stats（按你的全局逻辑删除策略选择）
-        statsService.removeById(id);
+        statsService.remove(new LambdaQueryWrapper<ContentStats>()
+                .eq(ContentStats::getContentId, id)
+                .eq(ContentStats::getContentType, ContentType.ANIME.getCode()));
         contentService.removeById(id);
         return removeById(id);
     }

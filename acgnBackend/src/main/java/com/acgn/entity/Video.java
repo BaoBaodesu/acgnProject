@@ -1,107 +1,45 @@
 package com.acgn.entity;
 
-import com.baomidou.mybatisplus.annotation.*;
+import com.baomidou.mybatisplus.annotation.FieldFill;
+import com.baomidou.mybatisplus.annotation.IdType;
+import com.baomidou.mybatisplus.annotation.TableField;
+import com.baomidou.mybatisplus.annotation.TableId;
+import com.baomidou.mybatisplus.annotation.TableLogic;
+import com.baomidou.mybatisplus.annotation.TableName;
 import lombok.Data;
+
 import java.time.LocalDateTime;
 
 @Data
 @TableName("video")
 public class Video {
-    @TableId(type = IdType.INPUT) // = content.id
+
+    @TableId(value = "id", type = IdType.INPUT)
     private Long id;
 
-    private Integer sourceType;       // 1原创等
-    private Integer seriesType;       // 0新作/1续作
-    private Integer durationSeconds;
-    private String resolution;
-    private String videoUrl;
-    private Integer status;           // 0审核中/1已过审/2未通过/3已删除
+    @TableField("source_type")
+    private Integer sourceType;
 
-    @TableField(fill = FieldFill.INSERT)
+    @TableField("series_type")
+    private Integer seriesType;
+
+    @TableField("duration_seconds")
+    private Integer durationSeconds;
+
+    private String resolution;
+
+    @TableField("video_url")
+    private String videoUrl;
+
+    private Integer status;
+
+    @TableField(value = "upload_time", fill = FieldFill.INSERT)
     private LocalDateTime uploadTime;
-    @TableField(fill = FieldFill.UPDATE)
+
+    @TableField(value = "update_time", fill = FieldFill.UPDATE)
     private LocalDateTime updateTime;
 
-    @TableLogic
-    private Integer isDeleted; // 0/1
-
-    public Long getId() {
-        return id;
-    }
-
-    public void setId(Long id) {
-        this.id = id;
-    }
-
-    public LocalDateTime getUploadTime() {
-        return uploadTime;
-    }
-
-    public void setUploadTime(LocalDateTime uploadTime) {
-        this.uploadTime = uploadTime;
-    }
-
-    public Integer getSourceType() {
-        return sourceType;
-    }
-
-    public void setSourceType(Integer sourceType) {
-        this.sourceType = sourceType;
-    }
-
-    public Integer getSeriesType() {
-        return seriesType;
-    }
-
-    public void setSeriesType(Integer seriesType) {
-        this.seriesType = seriesType;
-    }
-
-    public Integer getDurationSeconds() {
-        return durationSeconds;
-    }
-
-    public void setDurationSeconds(Integer durationSeconds) {
-        this.durationSeconds = durationSeconds;
-    }
-
-    public String getResolution() {
-        return resolution;
-    }
-
-    public void setResolution(String resolution) {
-        this.resolution = resolution;
-    }
-
-    public String getVideoUrl() {
-        return videoUrl;
-    }
-
-    public void setVideoUrl(String videoUrl) {
-        this.videoUrl = videoUrl;
-    }
-
-    public Integer getStatus() {
-        return status;
-    }
-
-    public void setStatus(Integer status) {
-        this.status = status;
-    }
-
-    public LocalDateTime getUpdateTime() {
-        return updateTime;
-    }
-
-    public void setUpdateTime(LocalDateTime updateTime) {
-        this.updateTime = updateTime;
-    }
-
-    public Integer getIsDeleted() {
-        return isDeleted;
-    }
-
-    public void setIsDeleted(Integer isDeleted) {
-        this.isDeleted = isDeleted;
-    }
+    @TableLogic(value = "0", delval = "1")
+    @TableField("is_deleted")
+    private Integer isDeleted;
 }

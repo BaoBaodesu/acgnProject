@@ -1,57 +1,37 @@
-// entity/ContentStats.java
 package com.acgn.entity;
 
-import com.baomidou.mybatisplus.annotation.*;
+import com.baomidou.mybatisplus.annotation.TableField;
+import com.baomidou.mybatisplus.annotation.TableId;
+import com.baomidou.mybatisplus.annotation.TableName;
 import lombok.Data;
+
+import java.time.LocalDateTime;
 
 @Data
 @TableName("content_stats")
 public class ContentStats {
-    @TableId(type = IdType.INPUT)     // 与 content.id 相同
+
+    @TableId(value = "content_id")
     private Long contentId;
 
-    private Long playCount;
+    @TableField("content_type")
+    private Integer contentType;
+
+    @TableField("view_count")
+    private Long viewCount;
+
+    @TableField("like_count")
     private Long likeCount;
-    private Long favoriteCount;
+
+    @TableField("collect_count")
+    private Long collectCount;
+
+    @TableField("share_count")
+    private Long shareCount;
+
+    @TableField("comment_count")
     private Long commentCount;
 
-    public Long getContentId() {
-        return contentId;
-    }
-
-    public void setContentId(Long contentId) {
-        this.contentId = contentId;
-    }
-
-    public Long getPlayCount() {
-        return playCount;
-    }
-
-    public void setPlayCount(Long playCount) {
-        this.playCount = playCount;
-    }
-
-    public Long getLikeCount() {
-        return likeCount;
-    }
-
-    public void setLikeCount(Long likeCount) {
-        this.likeCount = likeCount;
-    }
-
-    public Long getFavoriteCount() {
-        return favoriteCount;
-    }
-
-    public void setFavoriteCount(Long favoriteCount) {
-        this.favoriteCount = favoriteCount;
-    }
-
-    public Long getCommentCount() {
-        return commentCount;
-    }
-
-    public void setCommentCount(Long commentCount) {
-        this.commentCount = commentCount;
-    }
+    @TableField("last_flush_time")
+    private LocalDateTime lastFlushTime;
 }

@@ -20,14 +20,14 @@ public class AnimeController {
     public Long create(@RequestBody CreateAnimeReq req) {
         Anime a = req.toAnime();
         AnimeDetail d = req.toDetail();
-        return animeService.createWithContent(a, d, req.getTitle(), req.getCoverUrl(), req.getStatus(), req.getRegion());
+        return animeService.createWithContent(a, d, req.getTitle(), req.getCoverUrl(), req.getStatus());
     }
 
     @PutMapping("/{id}")
     public boolean update(@PathVariable Long id, @RequestBody UpdateAnimeReq req) {
         Anime a = req.toAnime(); a.setId(id);
         AnimeDetail d = req.toDetail();
-        return animeService.updateWithDetail(a, d, req.getTitle(), req.getCoverUrl(), req.getStatus(), req.getRegion());
+        return animeService.updateWithDetail(a, d, req.getTitle(), req.getCoverUrl(), req.getStatus());
     }
 
     @GetMapping("/{id}")
