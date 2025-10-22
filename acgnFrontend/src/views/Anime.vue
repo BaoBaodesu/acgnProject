@@ -329,7 +329,6 @@ const resetFilters = () => {
   display: grid;
   grid-template-columns: minmax(0, 2.2fr) minmax(0, 1fr);
   gap: var(--two-column-gap);
-  align-items: start;
   padding-block: var(--section-spacing);
 
 }
@@ -468,7 +467,7 @@ const resetFilters = () => {
 .anime-card:hover,
 .card:hover {
   transform: translateY(-5px);
-  box-shadow: 0 22px 48px rgba(15, 23, 42, 0.18);
+  box-shadow: 0 4px 12px rgba(0, 0, 0, 0.1);
 }
 
 .anime-cover,

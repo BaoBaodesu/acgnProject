@@ -331,7 +331,9 @@ h2{ margin:5px 0; color:#333; }
 .sort-buttons span { font-size:14px; margin-right:6px; }
 .sort-buttons button { padding:4px 10px; border:1px solid #ccc; border-radius:6px; background:#fff; cursor:pointer; transition:transform .3s; }
 .sort-buttons button:hover { transform:scale(1.05); background:#f0f0f0; }
-.sort-buttons button.active { background:#ffcc00; border-color:#ffcc00; }
+.sort-buttons button.active {   background: #1f2933;
+  color: #fff;
+  border-color: #1f2933; }
 
 /* 标签 / 类型选择器 */
 .tag-selector, .type-selector { flex:1; }
@@ -349,11 +351,18 @@ h2{ margin:5px 0; color:#333; }
 .options { display:flex; flex-wrap:wrap; gap:10px; margin-bottom:10px; }
 .options button { padding:4px 10px; border:1px solid #ccc; border-radius:6px; background:#fff; cursor:pointer; transition:transform .3s; }
 .options button:hover{ transform:scale(1.05); background:#f0f0f0; }
-.options button.active { background:#ffcc00; border-color:#ffcc00; }
+.options button.active {
+  background: #1f2933;
+  color: #fff;
+  border-color: #1f2933; }
 
 .actions { display:flex; gap:10px; }
 .confirm-btn, .cancel-btn, .reset-btn { padding:4px 12px; border:1px solid #999; border-radius:6px; background:#fff; cursor:pointer; transition:.2s; }
-.confirm-btn:hover { background:#ffcc00; border-color:#ffcc00; }
+.confirm-btn:hover {
+  background: #1f2933;
+  color: #fff;
+  border-color: #1f2933;
+}
 .cancel-btn:hover, .reset-btn:hover { background:#f0f0f0; }
 
 /* 卡片区 */
