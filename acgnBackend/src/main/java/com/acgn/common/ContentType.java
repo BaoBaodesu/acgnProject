@@ -1,0 +1,23 @@
+package com.acgn.common;
+
+import lombok.Getter;
+
+/**
+ * 内容类型枚举，与 content.content_type 保持一致。
+ */
+@Getter
+public enum ContentType {
+
+    ANIME(1),
+    VIDEO(2),
+    COMIC(3),
+    NOVEL(4),
+    GAME(5),
+    MUSIC(6);
+
+    private final int code;
+
+    ContentType(int code) {
+        this.code = code;
+    }
+}
