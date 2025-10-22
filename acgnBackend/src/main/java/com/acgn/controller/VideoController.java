@@ -5,8 +5,9 @@ import com.baomidou.mybatisplus.extension.plugins.pagination.Page;
 import com.acgn.entity.Video;
 import com.acgn.entity.VideoEpisode;
 import com.acgn.entity.VideoMedia;
+import com.acgn.service.video.VideoEpisodeService;
+import com.acgn.service.video.VideoMediaService;
 import com.acgn.service.video.VideoService;
-import com.baomidou.mybatisplus.extension.service.IService;
 import lombok.RequiredArgsConstructor;
 import org.springframework.web.bind.annotation.*;
 
@@ -18,19 +19,19 @@ import java.util.List;
 public class VideoController {
 
     private final VideoService videoService;
-    private final IService<VideoEpisode> episodeService; // 直接用通用 IService
-    private final IService<VideoMedia> mediaService;
+    private final VideoEpisodeService episodeService;
+    private final VideoMediaService mediaService;
 
     @PostMapping
     public Long create(@RequestBody CreateVideoReq req) {
         Video v = req.toVideo();
-        return videoService.createWithContent(v, req.getTitle(), req.getCoverUrl(), req.getStatus(), req.getRegion());
+        return videoService.createWithContent(v, req.getTitle(), req.getCoverUrl(), req.getStatus());
     }
 
     @PutMapping("/{id}")
     public boolean update(@PathVariable Long id, @RequestBody UpdateVideoReq req) {
         Video v = req.toVideo(); v.setId(id);
-        return videoService.updateWithContent(v, req.getTitle(), req.getCoverUrl(), req.getStatus(), req.getRegion());
+        return videoService.updateWithContent(v, req.getTitle(), req.getCoverUrl(), req.getStatus());
     }
 
     @GetMapping("/{id}")
@@ -95,7 +96,7 @@ public class VideoController {
     // 简单请求体
     @lombok.Data
     public static class CreateVideoReq {
-        private String title; private String coverUrl; private Integer status; private String region;
+        private String title; private String coverUrl; private Integer status;
         private Integer sourceType; private Integer seriesType; private Integer durationSeconds;
         private String resolution; private String videoUrl;
 

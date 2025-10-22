@@ -4,6 +4,7 @@ package com.acgn.service.impl.video;
 import com.baomidou.mybatisplus.core.conditions.query.LambdaQueryWrapper;
 import com.baomidou.mybatisplus.extension.plugins.pagination.Page;
 import com.baomidou.mybatisplus.extension.service.impl.ServiceImpl;
+import com.acgn.common.ContentType;
 import com.acgn.entity.Content;
 import com.acgn.entity.ContentStats;
 import com.acgn.entity.Video;
@@ -15,6 +16,10 @@ import lombok.RequiredArgsConstructor;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
 
+import java.util.Collections;
+import java.util.List;
+import java.util.stream.Collectors;
+
 @Service
 @RequiredArgsConstructor
 public class VideoServiceImpl extends ServiceImpl<VideoMapper, Video> implements VideoService {
@@ -24,22 +29,23 @@ public class VideoServiceImpl extends ServiceImpl<VideoMapper, Video> implements
 
     @Override
     @Transactional
-    public Long createWithContent(Video v, String title, String coverUrl, Integer status, String region) {
+    public Long createWithContent(Video v, String title, String coverUrl, Integer status) {
         // 1) content
         Content c = new Content();
         c.setTitle(title);
         c.setCoverUrl(coverUrl);
-        c.setType(2); // 2=VIDEO
+        c.setContentType(ContentType.VIDEO.getCode());
         c.setStatus(status);
-        c.setRegion(region);
         contentService.save(c);
 
         // 2) stats
         ContentStats s = new ContentStats();
         s.setContentId(c.getId());
-        s.setPlayCount(0L);
+        s.setContentType(ContentType.VIDEO.getCode());
+        s.setViewCount(0L);
         s.setLikeCount(0L);
-        s.setFavoriteCount(0L);
+        s.setCollectCount(0L);
+        s.setShareCount(0L);
         s.setCommentCount(0L);
         statsService.save(s);
 
@@ -51,13 +57,12 @@ public class VideoServiceImpl extends ServiceImpl<VideoMapper, Video> implements
 
     @Override
     @Transactional
-    public boolean updateWithContent(Video v, String title, String coverUrl, Integer status, String region) {
+    public boolean updateWithContent(Video v, String title, String coverUrl, Integer status) {
         Content c = new Content();
         c.setId(v.getId());
         c.setTitle(title);
         c.setCoverUrl(coverUrl);
         c.setStatus(status);
-        c.setRegion(region);
         contentService.updateById(c);
 
         return updateById(v);
@@ -68,6 +73,24 @@ public class VideoServiceImpl extends ServiceImpl<VideoMapper, Video> implements
         LambdaQueryWrapper<Video> qw = new LambdaQueryWrapper<>();
         qw.eq(status != null, Video::getStatus, status)
                 .eq(sourceType != null, Video::getSourceType, sourceType);
+
+        if (keyword != null && !keyword.trim().isEmpty()) {
+            List<Long> contentIds = contentService.lambdaQuery()
+                    .select(Content::getId)
+                    .eq(Content::getContentType, ContentType.VIDEO.getCode())
+                    .like(Content::getTitle, keyword)
+                    .list()
+                    .stream()
+                    .map(Content::getId)
+                    .collect(Collectors.toList());
+
+            if (contentIds.isEmpty()) {
+                page.setRecords(Collections.emptyList());
+                page.setTotal(0);
+                return page;
+            }
+            qw.in(Video::getId, contentIds);
+        }
         return page(page, qw);
     }
 
@@ -76,7 +99,9 @@ public class VideoServiceImpl extends ServiceImpl<VideoMapper, Video> implements
     public boolean removeAll(Long id) {
         // 先删业务表，再删 content/stats
         boolean ok = removeById(id);
-        statsService.removeById(id);
+        statsService.remove(new LambdaQueryWrapper<ContentStats>()
+                .eq(ContentStats::getContentId, id)
+                .eq(ContentStats::getContentType, ContentType.VIDEO.getCode()));
         contentService.removeById(id);
         return ok;
     }
