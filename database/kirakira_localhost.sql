@@ -33,6 +33,7 @@ CREATE TABLE `anime` (
   `type` varchar(50) DEFAULT NULL COMMENT 'TV/OVA等',
   `status` tinyint unsigned NOT NULL DEFAULT '0',
   `create_time` datetime NOT NULL DEFAULT CURRENT_TIMESTAMP,
+  `update_time` datetime NOT NULL DEFAULT CURRENT_TIMESTAMP ON UPDATE CURRENT_TIMESTAMP COMMENT '更新时间',
   PRIMARY KEY (`id`),
   KEY `idx_release` (`release_date`),
   FULLTEXT KEY `ft_titles` (`title_cn`,`title_jp`,`title_en`)
@@ -45,6 +46,7 @@ CREATE TABLE `anime` (
 
 LOCK TABLES `anime` WRITE;
 /*!40000 ALTER TABLE `anime` DISABLE KEYS */;
+INSERT INTO `anime` VALUES (1981327265066491905,'元祖！BanG Dream醬','元祖バンドリちゃん','BanG Dream-chan',NULL,'日本',12,'TV',1,'2025-10-23 19:50:06','2025-10-24 00:53:28');
 /*!40000 ALTER TABLE `anime` ENABLE KEYS */;
 UNLOCK TABLES;
 
@@ -64,7 +66,6 @@ CREATE TABLE `anime_detail` (
   `main_characters` varchar(500) DEFAULT NULL,
   `main_cv` varchar(500) DEFAULT NULL,
   `tags` varchar(255) DEFAULT NULL,
-  `version` int unsigned NOT NULL DEFAULT '0' COMMENT '乐观锁',
   PRIMARY KEY (`anime_id`)
 ) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_0900_ai_ci COMMENT='番剧扩展';
 /*!40101 SET character_set_client = @saved_cs_client */;
@@ -75,6 +76,7 @@ CREATE TABLE `anime_detail` (
 
 LOCK TABLES `anime_detail` WRITE;
 /*!40000 ALTER TABLE `anime_detail` DISABLE KEYS */;
+INSERT INTO `anime_detail` VALUES (1981236987102064600,NULL,NULL,NULL,NULL,NULL,NULL,NULL),(1981327265066491905,'少女香澄一直寻找着幼年时在欣赏星空时所感受到的那股星之鼓动……直至高中入学后不久，香澄在古物商仓库中偶然看见了一把星型吉他、她心中那股封闭已久的情感就此流露而出。以此为契机、香澄与4位同样在寻找光辉之所的女孩们相遇，一同演奏出了单凭一人无法表现出的音乐，共同朝着梦想迈进！','宮嶋星矢、森井ケンシロウ','BanG Dream! Project','株式会社AtoriE','','','原创，校园，音乐');
 /*!40000 ALTER TABLE `anime_detail` ENABLE KEYS */;
 UNLOCK TABLES;
 
@@ -320,6 +322,7 @@ CREATE TABLE `content` (
 
 LOCK TABLES `content` WRITE;
 /*!40000 ALTER TABLE `content` DISABLE KEYS */;
+INSERT INTO `content` VALUES (1981229379431526402,1,'元祖！BanG Dream醬','/covers/anime/元祖!BanGDream醬-20251023132108.png',1,'2025-10-23 13:21:08','2025-10-23 19:48:50',1),(1981232815954817025,1,'元祖！BanG Dream醬','/covers/anime/元祖!BanGDream醬-20251023133447.png',1,'2025-10-23 13:34:47','2025-10-23 19:48:48',1),(1981236987102064641,1,'123','/covers/anime/123-20251023135121.png',1,'2025-10-23 13:51:21','2025-10-23 19:31:49',1),(1981327265066491905,1,'123','/covers/video/20251023230532_123.png',1,'2025-10-23 19:50:05','2025-10-23 23:05:32',0);
 /*!40000 ALTER TABLE `content` ENABLE KEYS */;
 UNLOCK TABLES;
 
@@ -377,6 +380,7 @@ CREATE TABLE `content_stats` (
 
 LOCK TABLES `content_stats` WRITE;
 /*!40000 ALTER TABLE `content_stats` DISABLE KEYS */;
+INSERT INTO `content_stats` VALUES (1981327265066491905,1,0,0,0,0,0,NULL);
 /*!40000 ALTER TABLE `content_stats` ENABLE KEYS */;
 UNLOCK TABLES;
 
@@ -788,7 +792,7 @@ CREATE TABLE `user` (
 
 LOCK TABLES `user` WRITE;
 /*!40000 ALTER TABLE `user` DISABLE KEYS */;
-INSERT INTO `user` VALUES (1,NULL,'baobao','$2a$10$NmRjCF8EeDpq3ooFMmn9qeBhKqQgZeUOl3l3YwdvNKxmF2yvqSCSu','bao','123321','1034452732@qq.com',2,'/avatars/0ade8d51-734a-46d5-85bc-cbd707baed54.png',NULL,1,1,0,NULL,'2025-09-25 00:03:22','2025-09-25 00:31:26',NULL,'2025-10-18 22:39:36'),(2,1,'root','$2a$10$KU/FD.E0KQLERGLIObHAqeWyBKQG5VpMVqtsJ58NWvPTr87dU0QCm','超级管理员',NULL,'1034452732@qq.com',2,'/avatars/6b8988ef-93cc-4b9a-9f03-a95b9f100a20.png',NULL,0,1,2,NULL,'2025-09-25 00:05:41','2025-09-25 00:08:43',NULL,NULL),(3,NULL,'kirakira','$2a$10$vcTcUA3TVsq8em/KKHrUIeq5/mrUMsOOfurT62Anedp9P0MyYNaJG','kira','123123123','123@qq.com',1,'/avatars/c19245a2-5d25-4a9c-bb3d-16a7ddc4fa54.png',NULL,1,1,0,NULL,'2025-09-25 00:13:38','2025-09-25 00:24:40',NULL,'2025-10-14 08:46:24'),(27,NULL,'test_user2','$2a$10$BrbF7v2nbAL/BTV21bo6yePmOHxeAUxk3QhuCK/p4RmxocFhiTz9S','test_user2',NULL,'test_user@example.com',2,'/avatars/dca9bd96-2cf7-401e-8cd8-62c73fb0e845.png',NULL,0,1,0,NULL,'2025-09-28 10:25:46','2025-09-28 10:25:46',NULL,'2025-10-10 15:21:43');
+INSERT INTO `user` VALUES (1,NULL,'baobao','$2a$10$NmRjCF8EeDpq3ooFMmn9qeBhKqQgZeUOl3l3YwdvNKxmF2yvqSCSu','bao','123321','1034452732@qq.com',2,'/avatars/0ade8d51-734a-46d5-85bc-cbd707baed54.png',NULL,1,1,0,NULL,'2025-09-25 00:03:22','2025-09-25 00:31:26',NULL,'2025-10-24 00:53:56'),(2,1,'root','$2a$10$KU/FD.E0KQLERGLIObHAqeWyBKQG5VpMVqtsJ58NWvPTr87dU0QCm','超级管理员',NULL,'1034452732@qq.com',2,'/avatars/6b8988ef-93cc-4b9a-9f03-a95b9f100a20.png',NULL,0,1,2,NULL,'2025-09-25 00:05:41','2025-09-25 00:08:43',NULL,'2025-10-23 23:56:15'),(3,NULL,'kirakira','$2a$10$vcTcUA3TVsq8em/KKHrUIeq5/mrUMsOOfurT62Anedp9P0MyYNaJG','kira','123123123','123@qq.com',1,'/avatars/c19245a2-5d25-4a9c-bb3d-16a7ddc4fa54.png',NULL,1,1,0,NULL,'2025-09-25 00:13:38','2025-09-25 00:24:40',NULL,'2025-10-23 23:41:14'),(27,NULL,'test_user2','$2a$10$BrbF7v2nbAL/BTV21bo6yePmOHxeAUxk3QhuCK/p4RmxocFhiTz9S','test_user12',NULL,'test_user@example.com',2,'/avatars/dca9bd96-2cf7-401e-8cd8-62c73fb0e845.png',NULL,0,1,0,NULL,'2025-09-28 10:25:46','2025-09-28 10:25:46',NULL,'2025-10-10 15:21:43');
 /*!40000 ALTER TABLE `user` ENABLE KEYS */;
 UNLOCK TABLES;
 
@@ -853,6 +857,7 @@ CREATE TABLE `video` (
 
 LOCK TABLES `video` WRITE;
 /*!40000 ALTER TABLE `video` DISABLE KEYS */;
+INSERT INTO `video` VALUES (1981327265066491905,0,0,0,'','',1,'2025-10-23 23:05:32','2025-10-23 23:05:32',0);
 /*!40000 ALTER TABLE `video` ENABLE KEYS */;
 UNLOCK TABLES;
 
@@ -885,6 +890,7 @@ CREATE TABLE `video_episode` (
 
 LOCK TABLES `video_episode` WRITE;
 /*!40000 ALTER TABLE `video_episode` DISABLE KEYS */;
+INSERT INTO `video_episode` VALUES (1981373183866236929,1981327265066491905,1,'元祖！BanG Dream醬 - 第1集',NULL,NULL,1,'2025-10-23 22:52:34','2025-10-23 22:52:33');
 /*!40000 ALTER TABLE `video_episode` ENABLE KEYS */;
 UNLOCK TABLES;
 
@@ -918,6 +924,7 @@ CREATE TABLE `video_media` (
 
 LOCK TABLES `video_media` WRITE;
 /*!40000 ALTER TABLE `video_media` DISABLE KEYS */;
+INSERT INTO `video_media` VALUES (1981373183979483137,1981327265066491905,1981373183866236929,'1080P',NULL,NULL,'/videos/1981327265066491905/ep1/20251023225233_新片头104.mp4',8466757,1,'2025-10-23 22:52:34'),(1981373555016003586,1981327265066491905,1981373183866236929,'1080P',NULL,NULL,'/videos/1981327265066491905/ep1/20251023225402_新片头104.mp4',8466757,1,'2025-10-23 22:54:02'),(1981376442437804033,1981327265066491905,1981373183866236929,'1080P',NULL,NULL,'/videos/1981327265066491905/ep1/20251023230530_新片头104.mp4',8466757,1,'2025-10-23 23:05:31');
 /*!40000 ALTER TABLE `video_media` ENABLE KEYS */;
 UNLOCK TABLES;
 /*!40103 SET TIME_ZONE=@OLD_TIME_ZONE */;
@@ -930,4 +937,4 @@ UNLOCK TABLES;
 /*!40101 SET COLLATION_CONNECTION=@OLD_COLLATION_CONNECTION */;
 /*!40111 SET SQL_NOTES=@OLD_SQL_NOTES */;
 
--- Dump completed on 2025-10-19 23:17:37
+-- Dump completed on 2025-10-24  7:37:50

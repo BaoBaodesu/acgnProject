@@ -30,7 +30,7 @@ public class LocalStaticResourceConfig implements WebMvcConfigurer {
     @Value("${file.upload.access-path:/avatars/**}")
     private String avatarAccess;
 
-    // 你的“本地伪服务器”根目录，用于回退到 E 盘
+    // 回退到 E 盘
     private static final String FALLBACK_ROOT = "E:/springBootProject/acgnProject/";
 
     @Override
