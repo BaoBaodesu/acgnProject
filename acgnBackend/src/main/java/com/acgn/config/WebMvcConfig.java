@@ -1,3 +1,4 @@
+// src/main/java/com/acgn/config/WebMvcConfig.java
 package com.acgn.config;
 
 import org.springframework.beans.factory.annotation.Value;
@@ -5,47 +6,56 @@ import org.springframework.context.annotation.Configuration;
 import org.springframework.web.servlet.config.annotation.ResourceHandlerRegistry;
 import org.springframework.web.servlet.config.annotation.WebMvcConfigurer;
 
+import java.nio.file.Path;
 import java.nio.file.Paths;
 
 @Configuration
 public class WebMvcConfig implements WebMvcConfigurer {
 
     @Value("${file.upload.avatar-path}")
-    private String avatarPath;
-
+    private String avatarPath;           // e.g. FileData/images/assets/
     @Value("${file.upload.access-path}")
-    private String accessPath;
+    private String accessPath;           // e.g. /avatars/**
 
     @Value("${file.upload.cover-path}")
-    private String coverPath;
-
+    private String coverPath;            // e.g. FileData/images/covers/
     @Value("${file.upload.cover-access-path}")
-    private String coverAccessPath;
+    private String coverAccessPath;      // e.g. /covers/**
 
     @Value("${file.upload.video-path}")
-    private String videoPath;
-
+    private String videoPath;            // e.g. FileData/videos/
     @Value("${file.upload.video-access-path}")
-    private String videoAccessPath;
+    private String videoAccessPath;      // e.g. /videos/**
 
     @Override
     public void addResourceHandlers(ResourceHandlerRegistry registry) {
-        registerStaticResource(registry, accessPath, avatarPath);
-        registerStaticResource(registry, coverAccessPath, coverPath);
+        // 使用配置值进行注册（不再硬编码）
         registerStaticResource(registry, videoAccessPath, videoPath);
+        registerStaticResource(registry, coverAccessPath, coverPath);
+        registerStaticResource(registry, accessPath,     avatarPath);
     }
 
-    private void registerStaticResource(ResourceHandlerRegistry registry, String accessPattern, String relativePath) {
-        if (accessPattern == null || relativePath == null) {
-            return;
-        }
-        String trimmedPattern = accessPattern.trim();
-        String trimmedPath = relativePath.trim();
-        if (trimmedPattern.isEmpty() || trimmedPath.isEmpty()) {
-            return;
-        }
-        String absolutePath = Paths.get(System.getProperty("user.dir"), trimmedPath).toAbsolutePath().toString();
-        registry.addResourceHandler(trimmedPattern)
-                .addResourceLocations("file:" + absolutePath + "/");
+    /**
+     * 将形如 "/videos/**" 的访问模式映射到本地目录（相对/绝对都可）
+     * @param registry      Spring MVC 资源注册器
+     * @param accessPattern 访问模式（支持以 /** 结尾）
+     * @param basePath      本地基础目录（相对或绝对路径均可）
+     */
+    private void registerStaticResource(ResourceHandlerRegistry registry,
+                                        String accessPattern,
+                                        String basePath) {
+        if (accessPattern == null || basePath == null) return;
+        String pattern = accessPattern.trim();
+        String pathStr = basePath.trim();
+        if (pattern.isEmpty() || pathStr.isEmpty()) return;
+
+        // 将相对路径转为绝对路径，并规范化
+        Path abs = Paths.get(pathStr).toAbsolutePath().normalize();
+
+        // 注意：addResourceHandler 接受的模式可直接使用 "/xxx/**"
+        // addResourceLocations 要求以 "file:" 协议开头，末尾保留 "/" 方便拼接静态资源
+        String location = "file:" + abs.toString().replace("\\", "/") + "/";
+        registry.addResourceHandler(pattern)
+                .addResourceLocations(location);
     }
 }

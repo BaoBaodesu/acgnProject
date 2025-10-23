@@ -8,31 +8,33 @@ import org.springframework.stereotype.Component;
 
 import java.util.Date;
 
+// 在 JwtUtil 中把 secretKey 实际使用值变为 baseSecret + bootNonce
 @Component
 public class JwtUtil {
     @Value("${jwt.secret}")
-    private String secretKey;
-
-    @Value("${jwt.expiration}") // 单位：毫秒
+    private String baseSecret;
+    @Value("${jwt.expiration}")
     private long expiration;
+    // 每次应用启动随机生成一次
+    private final String bootNonce = java.util.UUID.randomUUID().toString();
+
+    private String secret() {
+        return baseSecret + ":" + bootNonce;
+    }
 
     public String generateToken(String subject) {
         return Jwts.builder()
                 .setSubject(subject)
                 .setIssuedAt(new Date())
                 .setExpiration(new Date(System.currentTimeMillis() + expiration))
-                .signWith(SignatureAlgorithm.HS256, secretKey)
+                .signWith(SignatureAlgorithm.HS256, secret())
                 .compact();
     }
 
     public Claims parseToken(String token) {
-        return Jwts.parser()
-                .setSigningKey(secretKey)
-                .parseClaimsJws(token)
-                .getBody();
+        return Jwts.parser().setSigningKey(secret()).parseClaimsJws(token).getBody();
     }
 
-    public long getExpiration() {
-        return expiration;
-    }
+    public long getExpiration() { return expiration; }
 }
+

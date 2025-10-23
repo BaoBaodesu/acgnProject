@@ -1,69 +1,6 @@
 // src/js/animeApi.js
 // 统一模拟接口，后续把这里的 Promise 改成 axios 请求你的后端即可。
 // =================== 测试数据部分 ===================
-
-// 动漫卡片数据（首页新番用）
-export const animeListData = [
-    { id: 1, tag: "新作", tagClass: "tag-new", title: "雨と君と", date: "2025年7月放送予定", cover: "https://placehold.co/300x160", desc: "温馨的狗狗与少年的夏日物语。" },
-    { id: 2, tag: "新作", tagClass: "tag-new", title: "異世界転生したらドゲンジャーズだった件", date: "2025年7月放送予定", cover: "https://placehold.co/300x160", desc: "异世界的英雄们展开冒险。" },
-    { id: 3, tag: "续作", tagClass: "tag-continue", title: "ウィッチウォッチ", date: "2025年4月放送予定", cover: "https://placehold.co/300x160", desc: "魔女与守护者的奇妙日常。" },
-    { id: 4, tag: "新作", tagClass: "tag-new", title: "マイノグーラ～破滅の文明～", date: "2025年7月放送予定", cover: "https://placehold.co/300x160", desc: "从破灭的文明中重建的故事。" },
-    { id: 5, tag: "新作", tagClass: "tag-new", title: "未来探偵団", date: "2025年7月放送予定", cover: "https://placehold.co/300x160", desc: "一群年轻的侦探在未来都市解谜冒险。" },
-    { id: 6, tag: "续作", tagClass: "tag-continue", title: "勇者再臨", date: "2025年7月放送予定", cover: "https://placehold.co/300x160", desc: "经典勇者故事的续章。" },
-    { id: 7, tag: "新作", tagClass: "tag-new", title: "異能学園クロニクル", date: "2025年7月放送予定", cover: "https://placehold.co/300x160", desc: "超能力学生们的校园战斗故事。" },
-    { id: 8, tag: "续作", tagClass: "tag-continue", title: "サイバーレボリューション", date: "2025年7月放送予定", cover: "https://placehold.co/300x160", desc: "赛博世界的革命与希望。" }
-];
-
-// 每周更新表
-export const scheduleListData = [
-    { id: 1, day: "周一", title: "异能学园クロニクル", cover: "https://placehold.co/120x160" },
-    { id: 2, day: "周二", title: "勇者再臨", cover: "https://placehold.co/120x160" },
-    { id: 3, day: "周三", title: "サイバーレボリューション", cover: "https://placehold.co/120x160" },
-    { id: 4, day: "周四", title: "マイノグーラ", cover: "https://placehold.co/120x160" },
-    { id: 5, day: "周五", title: "異世界転生したらドゲンジャーズだった件", cover: "https://placehold.co/120x160" },
-    { id: 6, day: "周六", title: "未来探偵団", cover: "https://placehold.co/120x160" },
-    { id: 7, day: "周日", title: "雨と君と", cover: "https://placehold.co/120x160" }
-];
-
-// 新番排行榜
-export const newRankData = [
-    { id: 1, title: "雨と君と", extra: "播放量 120万", cover: "https://placehold.co/80x45" },
-    { id: 2, title: "異能学園クロニクル", extra: "播放量 98万", cover: "https://placehold.co/80x45" },
-    { id: 3, title: "未来探偵団", extra: "播放量 85万", cover: "https://placehold.co/80x45" },
-    { id: 4, title: "サイバーレボリューション", extra: "播放量 72万", cover: "https://placehold.co/80x45" },
-    { id: 5, title: "勇者再臨", extra: "播放量 60万", cover: "https://placehold.co/80x45" }
-];
-
-// 热门番剧榜
-export const hotRankData = [
-    { id: 1, title: "進撃の巨人", extra: "收藏 200万", cover: "https://placehold.co/80x45" },
-    { id: 2, title: "鬼滅の刃", extra: "收藏 180万", cover: "https://placehold.co/80x45" },
-    { id: 3, title: "呪術廻戦", extra: "收藏 150万", cover: "https://placehold.co/80x45" },
-    { id: 4, title: "ワンピース", extra: "收藏 140万", cover: "https://placehold.co/80x45" },
-    { id: 5, title: "NARUTO -ナルト-", extra: "收藏 130万", cover: "https://placehold.co/80x45" }
-];
-
-// 我的追番
-export const myFollowData = [
-    { id: 1, title: "雨と君と", cover: "https://placehold.co/160x90" },
-    { id: 2, title: "異世界転生したらドゲンジャーズだった件", cover: "https://placehold.co/160x90" },
-    { id: 3, title: "ウィッチウォッチ", cover: "https://placehold.co/160x90" },
-    { id: 4, title: "未来探偵団", cover: "https://placehold.co/160x90" },
-    { id: 5, title: "異能学園クロニクル", cover: "https://placehold.co/160x90" },
-    { id: 6, title: "サイバーレボリューション", cover: "https://placehold.co/160x90" },
-    { id: 7, title: "勇者再臨", cover: "https://placehold.co/160x90" }
-];
-
-// 所有番剧数据
-export const allAnimeData = [
-    { id: 1, title: "未来探偵団", desc: "未来都市里的冒险故事", date: "2025-07-01", cover: "https://placehold.co/300x160", tag: "冒险", region: "日本", hot: 95, views: 1200000 },
-    { id: 2, title: "異能学園クロニクル", desc: "超能力学生的日常", date: "2025-07-02", cover: "https://placehold.co/300x160", tag: "校园", region: "中国", hot: 88, views: 950000 },
-    { id: 3, title: "サイバーレボリューション", desc: "赛博世界的革命", date: "2025-07-03", cover: "https://placehold.co/300x160", tag: "奇幻", region: "日本", hot: 99, views: 2100000 },
-    { id: 4, title: "恋の旋律", desc: "青春校园恋爱故事", date: "2025-07-04", cover: "https://placehold.co/300x160", tag: "恋爱", region: "欧美", hot: 70, views: 520000 }
-];
-
-// =====================================================
-
 import request, { BASE_URL } from "@/api/request.js"
 
 const PLACEHOLDER_COVER = "/covers/demo.jpg"
@@ -190,6 +127,7 @@ export async function getAnimeList(params = {}) {
         region,
         status,
     } = params
+
     const query = {
         pageNum: page,
         pageSize,
@@ -197,23 +135,52 @@ export async function getAnimeList(params = {}) {
         region,
         status,
     }
+
+    // 兼容后端返回 { data: { records, total, ... } } 或 { records, total, ... }
     const res = await request.get("/anime", { params: query })
-    const records = Array.isArray(res?.records) ? res.records : []
+    const records = Array.isArray(res?.records)
+        ? res.records
+        : Array.isArray(res?.data?.records)
+            ? res.data.records
+            : []
+
+    // content 元信息（拿标题/封面/内容状态）
     const metas = await Promise.all(records.map(r => fetchContentMeta(r.id)))
-    const items = records.map((record, idx) => ({
-        ...mapAnimeBase(record, metas[idx]),
-        tags: [],
-        summary: "",
-        score: null,
-        stats: {},
-    })).filter(Boolean)
+
+    const items = records.map((record, idx) => {
+        // 关键：后端是 { anime:{...} } 结构时取 anime；否则取自身
+        const base = record.anime ?? record
+        const det  = record.detail
+
+        // 如果后端还把 region/type/... 放在顶层，也做一次兜底合并
+        const mergedBase = {
+            ...base,
+            region: base?.region ?? record.region ?? "",
+            type: base?.type ?? record.type ?? "",
+            totalEpisodes: base?.totalEpisodes ?? record.totalEpisodes ?? 0,
+            releaseDate: base?.releaseDate ?? record.releaseDate ?? "",
+            status: base?.status ?? record.status ?? null,
+        }
+
+        // 用 detail 的信息兜底可选字段（非必须）
+        const mergedDetail = det || {}
+
+        return {
+            ...mapAnimeBase(mergedBase, metas[idx]),
+            // 下面这些用于后续弹窗编辑时可直接复用
+            summary: mergedDetail.summary || "",
+            tags: parseTags(mergedDetail.tags),
+        }
+    }).filter(Boolean)
+
     return {
         items,
-        total: res?.total ?? records.length,
-        page: res?.current ?? page,
-        pageSize: res?.size ?? pageSize,
+        total: res?.total ?? res?.data?.total ?? records.length,
+        page: res?.current ?? res?.data?.current ?? page,
+        pageSize: res?.size ?? res?.data?.size ?? pageSize,
     }
 }
+
 
 export async function getAnimeDetail(id) {
     if (!id) throw new Error("缺少番剧ID")
@@ -317,6 +284,17 @@ export async function reportPlayProgress() {
     return { ok: true }
 }
 
+
+// === 新增：统一把后端可能返回 {code,data} 或直接 data 两种情况，压成数据本体 ===
+function unwrap(res) {
+    // 兼容 { code:200, data:... } | { records:... } | 纯数组/对象
+    if (res && typeof res === "object" && "code" in res) {
+        if (res.code !== 200) throw new Error(res.message || "服务器返回异常")
+        return res.data
+    }
+    return res
+}
+
 export async function getVideoDetail(id) {
     if (!id) throw new Error("缺少视频ID")
     const [video, meta] = await Promise.all([
@@ -339,6 +317,7 @@ export async function getVideoDetail(id) {
     }
 }
 
+// === 替换：getVideoList，容错不同后端分页字段 ===
 export async function getVideoList(params = {}) {
     const {
         page = 1,
@@ -347,6 +326,7 @@ export async function getVideoList(params = {}) {
         status,
         sourceType,
     } = params
+
     const res = await request.get("/video", {
         params: {
             pageNum: page,
@@ -356,11 +336,15 @@ export async function getVideoList(params = {}) {
             sourceType,
         },
     })
-    const records = Array.isArray(res?.records) ? res.records : []
+    const body = unwrap(res)
+    const records = Array.isArray(body?.records) ? body.records
+        : Array.isArray(res?.records) ? res.records
+            : Array.isArray(body) ? body
+                : []
     const metas = await Promise.all(records.map(r => fetchContentMeta(r.id)))
     const items = records.map((record, idx) => ({
         id: record.id,
-        animeId: record.id,
+        animeId: record.id, // 后端 video.id == content.id 的设计
         title: pickTitle(metas[idx], record),
         cover: metas[idx]?.coverUrl || PLACEHOLDER_COVER,
         status: statusLabelMap.get(metas[idx]?.status ?? record.status ?? -1) || "",
@@ -373,11 +357,12 @@ export async function getVideoList(params = {}) {
         uploadTime: record.uploadTime,
         raw: record,
     }))
+
     return {
         items,
-        total: res?.total ?? records.length,
-        page: res?.current ?? page,
-        pageSize: res?.size ?? pageSize,
+        total: body?.total ?? res?.total ?? records.length,
+        page: body?.current ?? res?.current ?? page,
+        pageSize: body?.size ?? res?.size ?? pageSize,
     }
 }
 
@@ -429,13 +414,16 @@ export async function deleteVideoMedia(mediaId) {
     return request.delete(`/video/media/${mediaId}`)
 }
 
+// === 替换：getVideoMediaList，兼容 {code,data} 包装 ===
 export async function getVideoMediaList(contentId, episodeId) {
     const res = await request.get(`/video/${contentId}/media`, { params: { episodeId } })
-    return Array.isArray(res) ? res : []
+    const data = unwrap(res)
+    return Array.isArray(data) ? data : []
 }
 
 export { fetchContentMeta as getContentMeta, toAbsoluteUrl }
 
+// === 替换：uploadCover，返回 data 字段（字符串URL或相对路径） ===
 export async function uploadCover({ file, type, contentId, title }) {
     if (!file) throw new Error("缺少上传文件")
     const formData = new FormData()
@@ -443,25 +431,33 @@ export async function uploadCover({ file, type, contentId, title }) {
     if (type) formData.append("type", type)
     if (contentId) formData.append("contentId", contentId)
     if (title) formData.append("title", title)
-    const res = await request.post("/content/upload/cover", formData)
-    if (res?.code && res.code !== 200) {
-        throw new Error(res.message || "上传失败")
-    }
-    return res?.data ? res : { code: 200, message: "OK", data: res }
+    const res = await request.post("/content/upload/cover", formData, {
+        headers: { "Content-Type": "multipart/form-data" },
+    })
+    const data = unwrap(res)
+    // 允许后端返回相对路径，前端回显时用 toAbsoluteUrl 再转绝对
+    return { code: 200, message: "OK", data }
 }
 
-export async function uploadVideoFile({ file, animeId, episodeNo, quality }) {
+// === 替换：uploadVideoFile，支持进度 onProgress 回调 ===
+export async function uploadVideoFile({ file, animeId, episodeNo, quality, onProgress }) {
     if (!file) throw new Error("缺少上传文件")
     if (!animeId) throw new Error("缺少番剧ID")
     if (!episodeNo) throw new Error("缺少集数")
     const formData = new FormData()
     formData.append("file", file)
-    formData.append("animeId", animeId)
+    formData.append("animeId", animeId)   // 后端参数名保留
     formData.append("episodeNo", episodeNo)
     if (quality) formData.append("quality", quality)
-    const res = await request.post("/video/upload/file", formData)
-    if (res?.code && res.code !== 200) {
-        throw new Error(res.message || "上传失败")
-    }
-    return res?.data ? res : { code: 200, message: "OK", data: res }
+
+    const res = await request.post("/video/upload/file", formData, {
+        headers: { "Content-Type": "multipart/form-data" },
+        onUploadProgress: (e) => {
+            if (onProgress && e?.total) {
+                onProgress(Math.round((e.loaded / e.total) * 100))
+            }
+        },
+    })
+    const data = unwrap(res)
+    return { code: 200, message: "OK", data }  // data 应该是 /videos/... 的相对路径
 }

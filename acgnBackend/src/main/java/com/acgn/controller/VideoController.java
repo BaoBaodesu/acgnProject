@@ -36,7 +36,8 @@ public class VideoController {
     public Long create(@RequestBody CreateVideoReq req) {
         Video v = req.toVideo();
         try {
-            return videoService.createWithContent(v, req.getContentId(), req.getTitle(), req.getCoverUrl(), req.getStatus());
+            return videoService.createWithContent(
+                    v, req.getContentId(), req.getTitle(), req.getCoverUrl(), req.getStatus());
         } catch (IllegalArgumentException ex) {
             throw new ResponseStatusException(HttpStatus.BAD_REQUEST, ex.getMessage(), ex);
         }
@@ -46,7 +47,8 @@ public class VideoController {
     public boolean update(@PathVariable Long id, @RequestBody UpdateVideoReq req) {
         Video v = req.toVideo();
         v.setId(id);
-        return videoService.updateWithContent(v, req.getContentId(), req.getTitle(), req.getCoverUrl(), req.getStatus());
+        return videoService.updateWithContent(
+                v, req.getContentId(), req.getTitle(), req.getCoverUrl(), req.getStatus());
     }
 
     @GetMapping("/{id}")
@@ -64,7 +66,7 @@ public class VideoController {
     @DeleteMapping("/{id}")
     public boolean delete(@PathVariable Long id) { return videoService.removeAll(id); }
 
-    // 分集
+    // -------- 分集 --------
     @GetMapping("/{contentId}/episodes")
     public List<VideoEpisode> listEpisodes(@PathVariable Long contentId) {
         return episodeService.lambdaQuery().eq(VideoEpisode::getContentId, contentId)
@@ -88,7 +90,7 @@ public class VideoController {
         return episodeService.removeById(episodeId);
     }
 
-    // 媒资
+    // -------- 媒资 --------
     @GetMapping("/{contentId}/media")
     public List<VideoMedia> listMedia(@PathVariable Long contentId,
                                       @RequestParam(required = false) Long episodeId) {
@@ -114,6 +116,24 @@ public class VideoController {
         return mediaService.removeById(mediaId);
     }
 
+    // -------- 上传封面（新增）--------
+    @PostMapping("/upload/cover")
+    public CustomResponse<String> uploadCover(@RequestPart("file") MultipartFile file,
+                                              @RequestParam("category") String category,
+                                              @RequestParam(value = "contentId", required = false) Long contentId,
+                                              @RequestParam(value = "fileNameHint", required = false) String fileNameHint) {
+        if (file == null || file.isEmpty()) {
+            return CustomResponse.error("上传文件为空");
+        }
+        try {
+            String url = storageService.saveCover(file, category, contentId, fileNameHint);
+            return CustomResponse.success("上传成功", url);
+        } catch (Exception e) {
+            return CustomResponse.error("上传失败: " + e.getMessage());
+        }
+    }
+
+    // -------- 上传视频（增强：自动确保分集存在）--------
     @PostMapping("/upload/file")
     public CustomResponse<String> uploadVideo(@RequestParam("file") MultipartFile file,
                                               @RequestParam("animeId") Long animeId,
@@ -127,15 +147,41 @@ public class VideoController {
             return CustomResponse.error("关联番剧不存在");
         }
         try {
+            // 1) 自动确保分集存在（若不存在则补建）
+            ensureEpisodeExists(animeId, episodeNo, content.getTitle());
+
+            // 2) 调用存储服务：本地落盘 + 写入 video_media
             String title = StringUtils.hasText(content.getTitle()) ? content.getTitle() : "";
             String url = storageService.saveVideo(file, animeId, title, episodeNo, quality);
+
             return CustomResponse.success("上传成功", url);
         } catch (Exception e) {
             return CustomResponse.error("上传失败: " + e.getMessage());
         }
     }
 
-    // 简单请求体
+    /** 若 contentId + episodeNo 对应的分集不存在，则自动创建一条 */
+    private void ensureEpisodeExists(Long contentId, Integer episodeNo, String contentTitle) {
+        if (episodeNo == null || episodeNo < 1) episodeNo = 1;
+        VideoEpisode exists = episodeService.lambdaQuery()
+                .eq(VideoEpisode::getContentId, contentId)
+                .eq(VideoEpisode::getEpNo, episodeNo)
+                .one();
+        if (exists == null) {
+            VideoEpisode ep = new VideoEpisode();
+            ep.setContentId(contentId);
+            ep.setEpNo(episodeNo);
+            // 分集标题：内容标题优先，否则“第X集”
+            String title = StringUtils.hasText(contentTitle)
+                    ? contentTitle + " - 第" + episodeNo + "集"
+                    : "第" + episodeNo + "集";
+            ep.setTitle(title);
+            // 其他字段（durationSeconds/publishTime/status）可按需在前端或后续接口补充
+            episodeService.save(ep);
+        }
+    }
+
+    // -------- DTO --------
     @lombok.Data
     public static class CreateVideoReq {
         private Long contentId;

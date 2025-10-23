@@ -1,4 +1,4 @@
-// service/impl/anime/AnimeServiceImpl.java
+// src/main/java/com/acgn/service/impl/anime/AnimeServiceImpl.java
 package com.acgn.service.impl.anime;
 
 import com.baomidou.mybatisplus.core.conditions.query.LambdaQueryWrapper;
@@ -11,9 +11,10 @@ import com.acgn.entity.Content;
 import com.acgn.entity.ContentStats;
 import com.acgn.mapper.AnimeDetailMapper;
 import com.acgn.mapper.AnimeMapper;
+import com.acgn.service.anime.AnimeService;
 import com.acgn.service.content.ContentService;
 import com.acgn.service.content.ContentStatsService;
-import com.acgn.service.anime.AnimeService;
+import com.acgn.service.storage.StorageService;
 import lombok.RequiredArgsConstructor;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
@@ -26,10 +27,14 @@ public class AnimeServiceImpl extends ServiceImpl<AnimeMapper, Anime> implements
     private final ContentService contentService;
     private final ContentStatsService statsService;
 
+    // 用于删除旧封面文件
+    private final StorageService storageService;
+    private final TxCallbacks txCallbacks; // 若项目中没有，见文末最小实现
+
     @Override
     @Transactional
     public Long createWithContent(Anime base, AnimeDetail detail, String title, String coverUrl, Integer status) {
-        // 1) 写入 content，生成 ID
+        // 1) content
         Content c = new Content();
         c.setTitle(title);
         c.setCoverUrl(coverUrl);
@@ -37,7 +42,7 @@ public class AnimeServiceImpl extends ServiceImpl<AnimeMapper, Anime> implements
         c.setStatus(status);
         contentService.save(c);
 
-        // 2) 默认统计
+        // 2) 初始化统计
         ContentStats s = new ContentStats();
         s.setContentId(c.getId());
         s.setContentType(ContentType.ANIME.getCode());
@@ -48,9 +53,9 @@ public class AnimeServiceImpl extends ServiceImpl<AnimeMapper, Anime> implements
         s.setCommentCount(0L);
         statsService.save(s);
 
-        // 3) 写入 anime + detail（复用 content.id）
+        // 3) anime + detail（复用 content.id）
         base.setId(c.getId());
-        save(base);
+        this.save(base);
         if (detail != null) {
             detail.setAnimeId(c.getId());
             detailMapper.insert(detail);
@@ -61,27 +66,56 @@ public class AnimeServiceImpl extends ServiceImpl<AnimeMapper, Anime> implements
     @Override
     @Transactional
     public boolean updateWithDetail(Anime base, AnimeDetail detail, String title, String coverUrl, Integer status) {
-        // 同步更新 content
+        final Long id = base.getId();
+        // 0) 读取旧封面
+        Content old = contentService.getById(id);
+        final String oldCover = (old != null) ? old.getCoverUrl() : null;
+
+        // 1) 更新 content
         Content c = new Content();
-        c.setId(base.getId());
+        c.setId(id);
         c.setTitle(title);
         c.setCoverUrl(coverUrl);
         c.setStatus(status);
         contentService.updateById(c);
 
-        // 更新 anime
-        updateById(base);
+        // 2) 更新 anime
+        this.updateById(base);
 
+        // 3) upsert detail
         if (detail != null) {
-            detail.setAnimeId(base.getId());
-            AnimeDetail existing = detailMapper.selectById(base.getId());
-            if (existing == null) {
+            detail.setAnimeId(id);
+            AnimeDetail exist = detailMapper.selectById(id);
+            if (exist == null) {
                 detailMapper.insert(detail);
             } else {
                 detailMapper.updateById(detail);
             }
         }
+
+        // 4) 提交后删除旧封面（引用校验）
+        final String newCover = coverUrl;
+        if (shouldDeleteOldCover(oldCover, newCover)) {
+            boolean stillReferenced = contentService.lambdaQuery()
+                    .eq(Content::getCoverUrl, oldCover)
+                    .ne(Content::getId, id)
+                    .count() > 0;
+            if (!stillReferenced) {
+                txCallbacks.runAfterCommit(new Runnable() {
+                    @Override
+                    public void run() {
+                        storageService.deleteCoverByUrl(oldCover);
+                    }
+                });
+            }
+        }
         return true;
+    }
+
+    private boolean shouldDeleteOldCover(String oldCover, String newCover) {
+        return oldCover != null && !oldCover.isEmpty()
+                && newCover != null && !newCover.isEmpty()
+                && !oldCover.equals(newCover);
     }
 
     @Override
@@ -91,26 +125,52 @@ public class AnimeServiceImpl extends ServiceImpl<AnimeMapper, Anime> implements
 
     @Override
     public Page<Anime> pageQuery(Page<Anime> page, String keyword, Integer status, String region) {
-        LambdaQueryWrapper<Anime> qw = new LambdaQueryWrapper<>();
+        LambdaQueryWrapper<Anime> qw = new LambdaQueryWrapper<Anime>();
         boolean hasKeyword = keyword != null && !keyword.trim().isEmpty();
         boolean hasRegion = region != null && !region.trim().isEmpty();
 
-        // 这里只按 anime 表的字段筛；若需按 content.title 模糊，请在 Controller 层做联合查询或在搜索层处理
         qw.like(hasKeyword, Anime::getTitleCn, keyword)
                 .eq(status != null, Anime::getStatus, status)
                 .eq(hasRegion, Anime::getRegion, region);
-        return page(page, qw);
+
+        return this.page(page, qw);
     }
 
     @Override
     @Transactional
     public boolean removeAll(Long id) {
+        // 0) 记录旧封面
+        Content content = contentService.getById(id);
+        final String oldCover = (content != null) ? content.getCoverUrl() : null;
+
+        // 1) 删 detail
         detailMapper.deleteById(id);
-        // 逻辑或物理删除 content 与 stats（按你的全局逻辑删除策略选择）
+
+        // 2) 删统计
         statsService.remove(new LambdaQueryWrapper<ContentStats>()
                 .eq(ContentStats::getContentId, id)
                 .eq(ContentStats::getContentType, ContentType.ANIME.getCode()));
+
+        // 3) 删 content
         contentService.removeById(id);
-        return removeById(id);
+
+        // 4) 删 anime
+        boolean ok = this.removeById(id);
+
+        // 5) 提交后删物理文件（若无其他引用）
+        if (ok && oldCover != null && !oldCover.isEmpty()) {
+            boolean stillReferenced = contentService.lambdaQuery()
+                    .eq(Content::getCoverUrl, oldCover)
+                    .count() > 0;
+            if (!stillReferenced) {
+                txCallbacks.runAfterCommit(new Runnable() {
+                    @Override
+                    public void run() {
+                        storageService.deleteCoverByUrl(oldCover);
+                    }
+                });
+            }
+        }
+        return ok;
     }
 }

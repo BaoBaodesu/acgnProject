@@ -156,6 +156,8 @@ public class UserAccountController {
         }
 
         String token = jwtUtil.generateToken(user.getUid().toString());
+        tokenStore.storeToken(token, jwtUtil.getExpiration());
+
         Map<String, Object> data = new HashMap<>();
         data.put("token", token);
         data.put("user", user);

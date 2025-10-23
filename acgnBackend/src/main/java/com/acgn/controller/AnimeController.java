@@ -28,19 +28,42 @@ public class AnimeController {
     private final VideoEpisodeService episodeService;
     private final VideoMediaService mediaService;
 
+    // ============ CRUD ============
+
     @PostMapping
     public Long create(@RequestBody CreateAnimeReq req) {
-        Anime a = req.toAnime();
-        AnimeDetail d = req.toDetail();
-        return animeService.createWithContent(a, d, req.getTitle(), req.getCoverUrl(), req.getStatus());
+        // 前端按照 { anime:{...}, detail:{...}, title, coverUrl, status } 发送
+        if (req.getAnime() == null || req.getDetail() == null) {
+            throw new IllegalArgumentException("anime/detail 不能为空");
+        }
+        // Service 内部会生成 content.id，并复用为 anime.id / anime_detail.anime_id
+        return animeService.createWithContent(
+                req.getAnime(),
+                req.getDetail(),
+                req.getTitle(),
+                req.getCoverUrl(),
+                req.getStatus()
+        );
     }
 
     @PutMapping("/{id}")
     public boolean update(@PathVariable Long id, @RequestBody UpdateAnimeReq req) {
-        Anime a = req.toAnime();
+        if (req.getAnime() == null || req.getDetail() == null) {
+            throw new IllegalArgumentException("anime/detail 不能为空");
+        }
+        // 关键：把 path 里的 id 设置到 Anime/AnimeDetail 上
+        Anime a = req.getAnime();
         a.setId(id);
-        AnimeDetail d = req.toDetail();
-        return animeService.updateWithDetail(a, d, req.getTitle(), req.getCoverUrl(), req.getStatus());
+
+        AnimeDetail d = req.getDetail();
+        d.setAnimeId(id);
+
+        return animeService.updateWithDetail(
+                a, d,
+                req.getTitle(),
+                req.getCoverUrl(),
+                req.getStatus()
+        );
     }
 
     @GetMapping("/{id}")
@@ -48,10 +71,28 @@ public class AnimeController {
         Anime base = animeService.getById(id);
         AnimeDetail detail = animeService.getDetail(id);
         AnimeWithDetail vo = new AnimeWithDetail();
+        String sid = String.format("%06d", Math.floorMod(id, 1_000_000L));
         vo.setBase(base);
         vo.setDetail(detail);
         return vo;
     }
+
+    @GetMapping
+    public Page<Anime> page(@RequestParam(defaultValue = "1") long pageNum,
+                            @RequestParam(defaultValue = "10") long pageSize,
+                            @RequestParam(required = false) String keyword,
+                            @RequestParam(required = false) Integer status,
+                            @RequestParam(required = false) String region) {
+        // 返回 Page<Anime>，前端再通过 /content/{id} 补标题/封面/内容状态
+        return animeService.pageQuery(new Page<>(pageNum, pageSize), keyword, status, region);
+    }
+
+    @DeleteMapping("/{id}")
+    public boolean delete(@PathVariable Long id) {
+        return animeService.removeAll(id);
+    }
+
+    // ============ Episodes / Media（原样保留） ============
 
     @GetMapping("/{id}/episodes")
     public List<EpisodeWithSources> listEpisodes(@PathVariable Long id) {
@@ -59,9 +100,7 @@ public class AnimeController {
                 .eq(VideoEpisode::getContentId, id)
                 .orderByAsc(VideoEpisode::getEpNo)
                 .list();
-        if (episodes.isEmpty()) {
-            return Collections.emptyList();
-        }
+        if (episodes.isEmpty()) return Collections.emptyList();
 
         List<Long> episodeIds = episodes.stream().map(VideoEpisode::getId).collect(Collectors.toList());
         Map<Long, List<VideoMedia>> mediaMap = mediaService.lambdaQuery()
@@ -100,75 +139,25 @@ public class AnimeController {
         return info;
     }
 
-    @GetMapping
-    public Page<Anime> page(@RequestParam(defaultValue = "1") long pageNum,
-                            @RequestParam(defaultValue = "10") long pageSize,
-                            @RequestParam(required = false) String keyword,
-                            @RequestParam(required = false) Integer status,
-                            @RequestParam(required = false) String region) {
-        return animeService.pageQuery(new Page<Anime>(pageNum, pageSize), keyword, status, region);
-    }
-
-    @DeleteMapping("/{id}")
-    public boolean delete(@PathVariable Long id) {
-        return animeService.removeAll(id);
-    }
+    // ============ DTOs ============
 
     @Data
     public static class CreateAnimeReq {
+        // Content 用
         private String title;
         private String coverUrl;
         private Integer status;
-        private String region;
-        private String titleCn;
-        private String titleJp;
-        private String titleEn;
-        private String type;
-        private Integer totalEpisodes;
-        private String releaseDate; // yyyy-MM-dd
-
-        private String summary;
-        private String director;
-        private String producer;
-        private String studio;
-        private String mainCharacters;
-        private String mainCv;
-        private String tags;
-
-        public Anime toAnime() {
-            Anime a = new Anime();
-            a.setTitleCn(titleCn);
-            a.setTitleJp(titleJp);
-            a.setTitleEn(titleEn);
-            a.setType(type);
-            a.setTotalEpisodes(totalEpisodes);
-            a.setRegion(region);
-            a.setStatus(status);
-            if (releaseDate != null && !releaseDate.trim().isEmpty()) {
-                a.setReleaseDate(java.time.LocalDate.parse(releaseDate));
-            }
-            return a;
-        }
-
-        public AnimeDetail toDetail() {
-            AnimeDetail d = new AnimeDetail();
-            d.setSummary(summary);
-            d.setDirector(director);
-            d.setProducer(producer);
-            d.setStudio(studio);
-            d.setMainCharacters(mainCharacters);
-            d.setMainCv(mainCv);
-            d.setTags(tags);
-            return d;
-        }
+        // 关键：与前端保持一致的嵌套实体
+        private Anime anime;         // com.acgn.entity.Anime  (IdType.INPUT, releaseDate: LocalDate)
+        private AnimeDetail detail;  // com.acgn.entity.AnimeDetail (PK: anime_id)
     }
-
     public static class UpdateAnimeReq extends CreateAnimeReq {}
 
     @Data
     public static class AnimeWithDetail {
         private Anime base;
         private AnimeDetail detail;
+        private String shortId;
     }
 
     @Data

@@ -57,31 +57,13 @@
         </div>
 
         <div class="module-box section-card">
-          <!-- 十月新番模块 -->
-          <section class="content-section anime-section">
-            <div class="section-header">
-              <h2 class="page-title">2025十月新番</h2>
-              <button class="more-btn" @click="goMore">▷ 更多</button>
-            </div>
-
-            <div class="anime-list">
-              <div
-                  class="anime-card"
-                  v-for="anime in animeList"
-                  :key="anime.id"
-                  @click="goDetail(anime.id)"
-              >
-                <div class="anime-tag" :class="anime.tagClass">{{ anime.tag }}</div>
-                <img :src="anime.cover" alt="cover" class="anime-cover"/>
-                <div class="anime-info">
-                  <h3 class="anime-title">{{ anime.title }}</h3>
-                  <p class="anime-date">{{ anime.date }}</p>
-                  <p class="anime-desc">{{ anime.desc }}</p>
-                </div>
-              </div>
-            </div>
-          </section>
-
+          <!-- 新番模块 -->
+          <NewSeasonSection
+              :title="seasonTitle"
+              :list="animeList"
+              @more="goMore"
+              @enter="goDetail"
+          />
         </div>
       </div>
       <!-- 右侧容器 -->
@@ -103,6 +85,7 @@ import { ref, computed, onMounted } from "vue"
 import { useRouter } from "vue-router"
 import FollowCarousel from "@/components/anime/FollowCarousel.vue"
 import RankList from "@/components/anime/RankList.vue"
+import NewSeasonSection from "@/components/anime/NewSeasonSection.vue"
 import AnimeList from "@/views/AnimeList.vue"
 import {
   getAnimeList,
@@ -152,6 +135,14 @@ const filteredSchedule = computed(() =>
         ? scheduleList.value
         : scheduleList.value.filter(item => item.day === currentDay.value)
 )
+
+
+function getSeasonTitleByMonth(d = new Date()) {
+  const y = d.getFullYear()
+  const m = d.getMonth() + 1
+  return `${y}年${m.toString().padStart(2, "0")}月新番`
+}
+const seasonTitle = ref(getSeasonTitleByMonth())
 
 // ===== 路由跳转 =====
 const goDetail = (id) => router.push(`/anime/${id}`)

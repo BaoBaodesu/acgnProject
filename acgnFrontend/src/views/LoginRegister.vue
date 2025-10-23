@@ -133,7 +133,10 @@ import { useRouter } from "vue-router";
 import { ElMessage } from "element-plus";
 import request from "@/api/request";
 import ForgotPasswordWizard from "@/components/auth/ForgotPasswordWizard.vue"
-import { saveAuth } from '@/js/auth';
+
+// 新增：引入认证与用户仓库工具
+import { saveAuth, scheduleAutoLogout, clearAuth } from '@/js/auth';
+import { useUserStore } from '@/js/user';
 
 const forgotVisible = ref(false)
 const router = useRouter();
@@ -244,15 +247,31 @@ const doLogin = async ({ username, password, email, code, loginType = "account" 
     }
 
     if (res.code === 200 && res.data) {
-      const { token, user } = res.data
+      const { token, user, expiresAt } = res.data
 
       if (!token || !user) {
         console.error("登录接口返回缺少 token 或 user", res.data)
         ElMessage.error("登录数据异常")
         return false
       }
-      // 存储用户信息
-      saveAuth({ token, user });
+
+      // 1) 保存认证信息（expiresAt 后端若未返回，会从 JWT exp 解出）
+      saveAuth({ token, expiresAt, user });
+
+      // 2) 同步到 Pinia，便于全局使用
+      const store = useUserStore();
+      store.setUser(user);
+
+      // 3) 安排自动登出：到期或被服务端判为无效时自动清理并回跳登录
+      scheduleAutoLogout(() => {
+        ElMessage.error('登录已过期，请重新登录');
+        clearAuth();
+        store.clear();
+        router.replace({
+          name: 'LoginRegister',
+          query: { redirect: router.currentRoute.value.fullPath },
+        });
+      });
 
       ElMessage.success(res.message || "登录成功")
       const redirect = router.currentRoute.value.query.redirect || '/home';
@@ -296,6 +315,7 @@ const handleLogin = async () => {
 }
 
 // 注册
+const registerFormRef = ref(null)
 const handleRegister = async () => {
   if (confirmPasswordError.value) {
     ElMessage.error("两次输入的密码不一致")
@@ -322,7 +342,7 @@ const handleRegister = async () => {
       })
 
       if (success) {
-        registerFormRef.value.resetFields()
+        registerFormRef.value?.resetFields?.()
       }
     } else {
       ElMessage.error(res.message || "注册失败")
@@ -333,13 +353,12 @@ const handleRegister = async () => {
   }
 }
 
-
-
 // 跳转管理员登录
 const goAdminLogin = () => {
   router.push("/admin-login")
 }
 </script>
+
 
 <style scoped>
 /* 最外层：整体居中 */

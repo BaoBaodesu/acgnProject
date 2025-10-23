@@ -37,12 +37,16 @@
     </div>
   </div>
 </template>
+
 <script setup>
 import { ref } from "vue";
 import { useRouter } from "vue-router";
 import { ElMessage } from "element-plus";
 import request from "@/api/request";
-import { saveAuth } from "@/js/auth";
+
+// 新增：引入认证与用户仓库
+import { saveAuth, scheduleAutoLogout, clearAuth } from "@/js/auth";
+import { useUserStore } from "@/js/user";
 
 const router = useRouter();
 
@@ -61,34 +65,55 @@ const handleAdminLogin = async () => {
   try {
     const res = await request.post("/user/admin/login", {
       username: adminForm.value.account,
-      password: adminForm.value.password
-    })
+      password: adminForm.value.password,
+    });
 
     if (res.code === 200) {
-      const { token, user } = res.data || {}
-
+      const { token, user, expiresAt } = res.data || {};
       if (!token || !user) {
-        ElMessage.error("登录数据异常，请稍后重试")
-        return
+        ElMessage.error("登录数据异常，请稍后重试");
+        return;
       }
-      saveAuth({ token, user })
-      ElMessage.success(res.message || "管理员登录成功")
 
+      // 1) 保存认证信息（expiresAt 若后端未返回，会从 JWT exp 解出）
+      saveAuth({ token, expiresAt, user });
+
+      // 2) 同步到 Pinia
+      const store = useUserStore();
+      store.setUser(user);
+
+      // 3) 校验管理员角色（后端返回的 user.role 自行约定：1/2 表示管理员）
+      if (!(user.role === 1 || user.role === 2)) {
+        ElMessage.error("非管理员账号，无法进入后台");
+        clearAuth();
+        store.clear();
+        return;
+      }
+
+      // 4) 安排自动登出：到期或被服务端判为无效时自动清理并回登录
+      scheduleAutoLogout(() => {
+        ElMessage.error("登录已过期，请重新登录");
+        clearAuth();
+        store.clear();
+        router.replace({ name: "LoginRegister", query: { redirect: "/admin" } });
+      });
+
+      ElMessage.success(res.message || "管理员登录成功");
       // 跳转后台首页
-      router.replace("/admin")
+      router.replace("/admin");
     } else {
-      ElMessage.error(res.message || "登录失败")
+      ElMessage.error(res.message || "登录失败");
     }
   } catch (error) {
-    ElMessage.error("请求出错")
+    ElMessage.error("请求出错");
   }
-}
-
+};
 
 const goUserLogin = () => {
   router.push("/login");
 };
 </script>
+
 
 <style scoped>
 /* 整体居中 */

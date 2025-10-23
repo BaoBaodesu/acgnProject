@@ -22,7 +22,7 @@
       <el-table-column prop="id" label="ID" width="80" />
       <el-table-column label="封面" width="120">
         <template #default="scope">
-          <el-image :src="scope.row.cover" fit="cover" style="width: 80px; height: 110px;" />
+          <el-image :src="scope.row.cover" fit="cover" style="width: 160px; height: 90px;" />
         </template>
       </el-table-column>
       <el-table-column prop="title" label="标题" min-width="180" />
@@ -162,6 +162,7 @@ import { ref, reactive, watch, onBeforeUnmount } from 'vue'
 import { ElMessage, ElMessageBox } from 'element-plus'
 import { getAnimeList, getAnimeDetail, createAnime, updateAnime, deleteAnime, getContentMeta, uploadCover, toAbsoluteUrl } from '@/js/animeApi.js'
 import { useAvatarCropper } from '@/js/useAvatarCropper.js'
+import dayjs from 'dayjs'
 
 const keyword = ref('')
 const statusFilter = ref()
@@ -377,30 +378,49 @@ async function openEditDialog(row) {
 }
 
 async function saveAnime() {
-  const payload = {
-    title: form.title || form.titleCn,
-    coverUrl: form.coverUrl,
-    status: form.status,
-    region: form.region,
+  // 1) 组装 anime/detail 对象
+  const anime = {
+    // Anime 表字段
     titleCn: form.titleCn,
     titleJp: form.titleJp,
     titleEn: form.titleEn,
+    region: form.region,
     type: form.type,
     totalEpisodes: form.totalEpisodes,
-    releaseDate: form.releaseDate || null,
+    // LocalDate 用 YYYY-MM-DD，空值传 null
+    releaseDate: form.releaseDate ? dayjs(form.releaseDate).format('YYYY-MM-DD') : null,
+    status: form.status,
+    // 如果后端 Anime 表没有 cover 字段，这里不要传
+  }
+
+  const detail = {
+    // AnimeDetail 扩展字段
     summary: form.summary,
     director: form.director,
     producer: form.producer,
     studio: form.studio,
     mainCharacters: form.mainCharacters,
     mainCv: form.mainCv,
-    tags: form.tags,
+    // tags 如果后端是字符串，就传字符串；如果是数组，这里要 split
+    tags: form.tags, // 或者：form.tags?.split(',').map(s => s.trim()).filter(Boolean)
   }
+
+  // 2) 外层 content 用的字段
+  const dto = {
+    anime,
+    detail,
+    title: form.title || form.titleCn,      // content.title
+    coverUrl: form.coverUrl,                // content.coverUrl
+    status: form.status                     // content.status
+  }
+
   try {
-    if (!payload.title) {
+    if (!dto.title) {
       ElMessage.warning('请填写标题信息')
       return
     }
+
+    // 如有本地裁剪的封面，先上传拿到 URL，再回填 dto.coverUrl（你已有这段逻辑）
     if (coverBlob.value) {
       const blob = coverBlob.value
       const ext = blob.type === 'image/png' ? 'png' : 'jpg'
@@ -410,31 +430,33 @@ async function saveAnime() {
         file,
         type: 'anime',
         contentId: form.id || undefined,
-        title: form.title || form.titleCn,
+        title: dto.title,
       })
-      if (res?.code && res.code !== 200) {
-        throw new Error(res.message || '封面上传失败')
-      }
+      if (res?.code && res.code !== 200) throw new Error(res.message || '封面上传失败')
       const url = res?.data ?? ''
       if (url) {
         form.coverUrl = url
-        payload.coverUrl = url
+        dto.coverUrl = url
         setCoverPreview(url)
       }
       coverBlob.value = null
     }
+
     if (dialogMode.value === 'create') {
-      await createAnime(payload)
+      await createAnime(dto)          // POST /api/anime  { anime, detail, title, coverUrl, status }
       ElMessage.success('添加成功')
     } else {
-      await updateAnime(form.id, payload)
+      // 更新时，很多后端接口仍然要求相同 DTO 结构；如果你的后端是 PUT /api/anime/{id} 也收 DTO，就传 dto
+      await updateAnime(form.id, dto) // PUT /api/anime/{id}  { anime, detail, title, coverUrl, status }
       ElMessage.success('更新成功')
     }
+
     dialogVisible.value = false
     fetchAnimes()
   } catch (error) {
-    console.error('保存番剧失败', error)
-    ElMessage.error(error?.message || '保存失败')
+    const msg = error?.response?.data?.message || error?.message || '保存番剧失败'
+    console.error('保存番剧失败：payload(dto)=', dto, '\nbackend=', error?.response?.data)
+    ElMessage.error(msg)
   }
 }
 

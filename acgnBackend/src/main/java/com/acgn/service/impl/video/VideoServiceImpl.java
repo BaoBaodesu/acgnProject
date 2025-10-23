@@ -28,6 +28,7 @@ public class VideoServiceImpl extends ServiceImpl<VideoMapper, Video> implements
     private final ContentService contentService;
     private final ContentStatsService statsService;
 
+
     @Override
     @Transactional
     public Long createWithContent(Video v, Long contentId, String title, String coverUrl, Integer status) {

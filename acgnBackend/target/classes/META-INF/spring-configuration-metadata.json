@@ -1,0 +1,48 @@
+{
+  "groups": [
+    {
+      "name": "file.upload",
+      "type": "com.acgn.config.FileUploadProperties",
+      "sourceType": "com.acgn.config.FileUploadProperties"
+    }
+  ],
+  "properties": [
+    {
+      "name": "file.upload.access-path",
+      "type": "java.lang.String",
+      "description": "\/avatars\/**",
+      "sourceType": "com.acgn.config.FileUploadProperties"
+    },
+    {
+      "name": "file.upload.avatar-path",
+      "type": "java.lang.String",
+      "description": "FileData\/images\/assets\/",
+      "sourceType": "com.acgn.config.FileUploadProperties"
+    },
+    {
+      "name": "file.upload.cover-access-path",
+      "type": "java.lang.String",
+      "description": "\/covers\/**",
+      "sourceType": "com.acgn.config.FileUploadProperties"
+    },
+    {
+      "name": "file.upload.cover-path",
+      "type": "java.lang.String",
+      "description": "FileData\/images\/covers\/",
+      "sourceType": "com.acgn.config.FileUploadProperties"
+    },
+    {
+      "name": "file.upload.video-access-path",
+      "type": "java.lang.String",
+      "description": "\/videos\/**",
+      "sourceType": "com.acgn.config.FileUploadProperties"
+    },
+    {
+      "name": "file.upload.video-path",
+      "type": "java.lang.String",
+      "description": "FileData\/videos\/",
+      "sourceType": "com.acgn.config.FileUploadProperties"
+    }
+  ],
+  "hints": []
+}
