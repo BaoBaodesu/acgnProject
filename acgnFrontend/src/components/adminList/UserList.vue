@@ -1,6 +1,13 @@
 <template>
   <div class="user-list">
     <h3 class="list-title">用户列表</h3>
+    <el-alert
+        v-if="!isSuperAdmin"
+        class="permission-alert"
+        type="warning"
+        show-icon
+        title="仅超级管理员可以对用户进行修改或角色管理"
+    />
     <!-- 搜索栏 -->
     <div style="margin-bottom: 16px; display: flex; gap: 10px; align-items: center;">
       <!-- 输入框 -->
@@ -38,7 +45,7 @@
       </div>
 
       <!-- 添加用户按钮 -->
-      <el-button type="success" @click="openAddDialog">添加用户</el-button>
+      <el-button type="success" @click="openAddDialog" :disabled="!isSuperAdmin">添加用户</el-button>
 
     </div>
 
@@ -92,12 +99,13 @@
         <el-table-column prop="lastLoginTime" label="最近登录" width="160" />
         <el-table-column label="操作" width="220" fixed="right">
           <template #default="scope">
-            <el-button type="primary" size="small" @click="editUser(scope.row)">编辑</el-button>
+            <el-button type="primary" size="small" @click="editUser(scope.row)" :disabled="!isSuperAdmin">编辑</el-button>
             <el-button
                 type="warning"
                 size="small"
                 @click="disableUser(scope.row)"
                 v-if="scope.row.status === 1"
+                :disabled="!isSuperAdmin"
             >
               禁用
             </el-button>
@@ -106,10 +114,11 @@
                 size="small"
                 @click="enableUser(scope.row)"
                 v-else
+                :disabled="!isSuperAdmin"
             >
               启用
             </el-button>
-            <el-button type="danger" size="small" @click="deleteUser(scope.row.uid)">删除</el-button>
+            <el-button type="danger" size="small" @click="deleteUser(scope.row.uid)" :disabled="!isSuperAdmin">删除</el-button>
           </template>
         </el-table-column>
 
@@ -164,7 +173,7 @@
         </el-form-item>
         <!-- 角色（仅超级管理员可编辑） -->
         <el-form-item label="角色">
-          <el-select v-model="editForm.role" placeholder="选择角色" :disabled="currentUserRole !== 2">
+          <el-select v-model="editForm.role" placeholder="选择角色" :disabled="!isSuperAdmin">
             <el-option label="普通用户" :value="0" />
             <el-option label="管理员" :value="1" />
             <el-option label="超级管理员" :value="2" />
@@ -205,7 +214,7 @@
 </template>
 
 <script setup>
-import { ref, onMounted } from "vue"
+import { ref, onMounted, computed } from "vue"
 import { ElMessage, ElMessageBox } from "element-plus"
 import request,{ BASE_URL } from "@/api/request.js"
 import AddUser from "@/components/adminList/AddUser.vue"
@@ -255,8 +264,16 @@ const {
 
 
 // 当前登录用户的角色
-const currentUserRole = parseInt(localStorage.getItem("role") || "2")
+const currentUserRole = ref(Number(localStorage.getItem("role") || 0))
+const isSuperAdmin = computed(() => currentUserRole.value === 2)
 
+const ensureSuperAdmin = () => {
+  if (!isSuperAdmin.value) {
+    ElMessage.warning("该操作仅超级管理员可用")
+    return false
+  }
+  return true
+}
 // 设置筛选
 const setRoleFilter = (role) => {
   roleFilter.value = role
@@ -475,6 +492,11 @@ onMounted(() => {
   background: #fff;
   border-radius: 8px;
 }
+
+.permission-alert {
+  margin-bottom: 12px;
+}
+
 
 .table-wrapper {
   width: 100%;

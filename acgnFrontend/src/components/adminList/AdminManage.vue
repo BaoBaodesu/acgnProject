@@ -1,6 +1,13 @@
 <template>
   <div class="admin-manage">
     <h3 class="list-title">管理员管理</h3>
+    <el-alert
+        v-if="!isSuperAdmin"
+        class="permission-alert"
+        type="warning"
+        show-icon
+        title="只有超级管理员可以执行管理员管理相关操作"
+    />
     <div class="toolbar">
       <el-input
           v-model="searchText"
@@ -21,7 +28,7 @@
         <el-option :value="1" label="管理员" />
         <el-option :value="2" label="超级管理员" />
       </el-select>
-      <el-button type="success" @click="openAddDialog">添加管理员</el-button>
+      <el-button type="success" @click="openAddDialog" :disabled="!isSuperAdmin">添加管理员</el-button>
     </div>
 
     <el-table :data="adminList" border stripe v-loading="isLoading">
@@ -41,6 +48,7 @@
               v-model="scope.row.status"
               :active-value="1"
               :inactive-value="0"
+              :disabled="!isSuperAdmin"
               @change="val => updateStatus(scope.row, val)"
           />
         </template>
@@ -48,8 +56,8 @@
       <el-table-column prop="createTime" label="创建时间" width="180" />
       <el-table-column label="操作" width="220" fixed="right">
         <template #default="scope">
-          <el-button type="primary" size="small" @click="editAdmin(scope.row)">编辑</el-button>
-          <el-button type="danger" size="small" @click="deleteAdmin(scope.row)">删除</el-button>
+          <el-button type="primary" size="small" @click="editAdmin(scope.row)" :disabled="!isSuperAdmin">编辑</el-button>
+          <el-button type="danger" size="small" @click="deleteAdmin(scope.row)" :disabled="!isSuperAdmin">删除</el-button>
         </template>
       </el-table-column>
     </el-table>
@@ -83,25 +91,25 @@
           <el-input v-model="form.mail" />
         </el-form-item>
         <el-form-item label="角色">
-          <el-select v-model="form.role" style="width: 100%">
+          <el-select v-model="form.role" style="width: 100%" :disabled="!isSuperAdmin">
             <el-option :value="1" label="管理员" />
             <el-option :value="2" label="超级管理员" />
           </el-select>
         </el-form-item>
         <el-form-item label="状态">
-          <el-switch v-model="form.status" :active-value="1" :inactive-value="0" />
+          <el-switch v-model="form.status" :active-value="1" :inactive-value="0" :disabled="!isSuperAdmin" />
         </el-form-item>
       </el-form>
       <template #footer>
         <el-button @click="dialogVisible = false">取消</el-button>
-        <el-button type="primary" @click="saveAdmin">保存</el-button>
+        <el-button type="primary" @click="saveAdmin" :disabled="!isSuperAdmin">保存</el-button>
       </template>
     </el-dialog>
   </div>
 </template>
 
 <script setup>
-import { ref, reactive, watch } from 'vue'
+import { ref, reactive, watch, computed } from 'vue'
 import { ElMessage, ElMessageBox } from 'element-plus'
 import request from '@/api/request.js'
 
@@ -125,9 +133,26 @@ const form = reactive({
   status: 1,
 })
 
+const currentUserRole = ref(Number(localStorage.getItem('role') || 0))
+const isSuperAdmin = computed(() => currentUserRole.value === 2)
+
+function ensureSuperAdmin() {
+  if (!isSuperAdmin.value) {
+    ElMessage.warning('该操作仅超级管理员可用')
+    return false
+  }
+  return true
+}
+
+
 async function fetchAdmins() {
   isLoading.value = true
   try {
+    if (!isSuperAdmin.value) {
+      adminList.value = []
+      total.value = 0
+      return
+    }
     const roleParam = roleFilter.value === 'all' ? undefined : roleFilter.value
     const res = await request.get('/user/list', {
       params: {
@@ -164,6 +189,7 @@ function resetSearch() {
 }
 
 function openAddDialog() {
+  if (!ensureSuperAdmin()) return
   dialogMode.value = 'create'
   Object.assign(form, {
     uid: null,
@@ -178,6 +204,7 @@ function openAddDialog() {
 }
 
 function editAdmin(row) {
+  if (!ensureSuperAdmin()) return
   dialogMode.value = 'edit'
   Object.assign(form, {
     uid: row.uid,
@@ -192,6 +219,7 @@ function editAdmin(row) {
 }
 
 async function saveAdmin() {
+  if (!ensureSuperAdmin()) return
   if (!form.username || (!form.password && dialogMode.value === 'create')) {
     ElMessage.warning('请填写完整信息')
     return
@@ -230,6 +258,7 @@ async function saveAdmin() {
 }
 
 async function deleteAdmin(row) {
+  if (!ensureSuperAdmin()) return
   try {
     await ElMessageBox.confirm(`确定删除管理员【${row.nickname || row.username}】吗？`, '提示', {
       type: 'warning',
@@ -247,6 +276,7 @@ async function deleteAdmin(row) {
 }
 
 async function updateStatus(row, value) {
+  if (!ensureSuperAdmin()) return
   try {
     const res = await request.put(`/user/${row.uid}`, { status: value, role: row.role })
     if (res?.code !== 200) throw new Error(res?.message || '更新失败')

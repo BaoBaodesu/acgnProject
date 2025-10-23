@@ -242,8 +242,40 @@ export async function getAnimeDetail(id) {
     }
 }
 
+const mapMediaSource = (raw = {}) => ({
+    id: raw.id,
+    episodeId: raw.episodeId,
+    quality: raw.quality || "默认",
+    codec: raw.codec,
+    bitrate: raw.bitrateKbps ?? raw.bitrate,
+    url: toAbsoluteUrl(raw.url),
+    status: raw.status,
+})
+
+const mapEpisodeEntry = (ep = {}) => ({
+    id: ep.id,
+    epNo: ep.epNo,
+    title: ep.title,
+    duration: ep.durationSeconds ?? ep.duration ?? null,
+    publishTime: formatDate(ep.publishTime),
+    status: ep.status,
+    sources: Array.isArray(ep.sources) ? ep.sources.map(mapMediaSource) : [],
+    subtitles: Array.isArray(ep.subtitles) ? ep.subtitles : [],
+})
+
+
 export async function getAnimeEpisodes(animeId) {
     if (!animeId) return []
+    try {
+        const res = await request.get(`/anime/${animeId}/episodes`)
+        const list = Array.isArray(res) ? res : Array.isArray(res?.data) ? res.data : []
+        if (list.length) {
+            return list.map(mapEpisodeEntry)
+        }
+    } catch (error) {
+        console.warn("从番剧接口获取分集失败，尝试回退", error)
+    }
+
     try {
         const [episodesRes, mediaRes] = await Promise.all([
             request.get(`/video/${animeId}/episodes`).catch(() => []),
@@ -254,26 +286,13 @@ export async function getAnimeEpisodes(animeId) {
         const mediaMap = mediaList.reduce((map, item) => {
             if (!item?.episodeId) return map
             const list = map.get(item.episodeId) || []
-            list.push({
-                id: item.id,
-                quality: item.quality || "默认",
-                url: toAbsoluteUrl(item.url),
-                codec: item.codec,
-                bitrate: item.bitrateKbps,
-                status: item.status,
-            })
+            list.push(mapMediaSource(item))
             map.set(item.episodeId, list)
             return map
         }, new Map())
-        return episodes.map(ep => ({
-            id: ep.id,
-            epNo: ep.epNo,
-            title: ep.title,
-            duration: ep.durationSeconds,
-            publishTime: formatDate(ep.publishTime),
-            status: ep.status,
+        return episodes.map(ep => mapEpisodeEntry({
+            ...ep,
             sources: mediaMap.get(ep.id) || [],
-            subtitles: [],
         }))
     } catch (error) {
         console.error("获取番剧分集失败", error)

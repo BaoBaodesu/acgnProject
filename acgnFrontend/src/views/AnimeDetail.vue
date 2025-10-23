@@ -39,7 +39,7 @@
 
       <!-- 分集列表 -->
       <div class="module-box" v-if="Array.isArray(episodes) && episodes.length">
-        <EpisodeList :episodes="episodes" />
+        <EpisodeList :episodes="episodes" :content-id="detail?.id" />
       </div>
 
       <!-- 制作/主创 -->

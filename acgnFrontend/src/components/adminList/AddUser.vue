@@ -3,6 +3,14 @@
     <el-card>
       <h3 style="margin-bottom: 20px;">添加用户</h3>
 
+      <el-alert
+          v-if="!isSuperAdmin"
+          type="warning"
+          show-icon
+          class="permission-alert"
+          title="仅超级管理员可以新增或分配管理员角色"
+      />
+
       <el-form :model="form" :rules="rules" ref="formRef" label-width="100px">
         <!-- 用户账号 -->
         <el-form-item label="账号" prop="username">
@@ -40,7 +48,7 @@
 
         <!-- 角色 -->
         <el-form-item label="角色" prop="role">
-          <el-select v-model="form.role" placeholder="选择角色">
+          <el-select v-model="form.role" placeholder="选择角色" :disabled="!isSuperAdmin">
             <el-option label="普通用户" :value="0" />
             <el-option label="管理员" :value="1" />
             <el-option label="超级管理员" :value="2" />
@@ -104,13 +112,17 @@
 </template>
 
 <script setup>
-import { ref } from "vue"
+import { ref, computed } from "vue"
 import { ElMessage } from "element-plus"
 import request from "@/api/request.js"
 import { useAvatarCropper } from "@/js/useAvatarCropper.js"
 
 const formRef = ref(null)
 const emit = defineEmits(["success"])
+
+const currentUserRole = ref(Number(localStorage.getItem("role") || 0))
+const isSuperAdmin = computed(() => currentUserRole.value === 2)
+
 
 // 本地裁剪后的 Blob 与预览
 const avatarBlob = ref(null)
@@ -193,6 +205,10 @@ const confirmCropForAdd = async () => {
 
 // 提交：先创建用户，再（如有头像）携带 Blob 上传
 const handleSubmit = () => {
+  if (!isSuperAdmin.value) {
+    ElMessage.warning("该操作仅超级管理员可用")
+    return
+  }
   formRef.value.validate(async (valid) => {
     if (!valid) return
     try {
@@ -233,6 +249,9 @@ const resetForm = () => {
   formRef.value?.resetFields()
   form.value.uid = null
   form.value.avatar = ""
+  if (!isSuperAdmin.value) {
+    form.value.role = 0
+  }
   // 清理预览
   if (avatarPreviewUrlCache) URL.revokeObjectURL(avatarPreviewUrlCache)
   avatarPreviewUrlCache = ""
@@ -246,6 +265,10 @@ const resetForm = () => {
   padding: 20px;
   background: #fff;
   border-radius: 8px;
+}
+
+.permission-alert {
+  margin-bottom: 16px;
 }
 
 /* 头像选择框 */

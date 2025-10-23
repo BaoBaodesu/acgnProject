@@ -7,10 +7,15 @@
       </div>
     </div>
     <div class="grid">
-      <router-link v-for="ep in view" :key="ep.id" class="ep" :to="`/player/${ep.id}`">
+      <router-link
+          v-for="ep in view"
+          :key="ep.id ?? ep.epNo"
+          class="ep"
+          :to="buildLink(ep)"
+      >
         <div class="num">#{{ ep.epNo }}</div>
         <div class="title">{{ ep.title }}</div>
-        <div class="meta">{{ Math.round(ep.duration/60) }} 分钟</div>
+        <div class="meta">{{ formatDuration(ep.duration) }}</div>
       </router-link>
     </div>
   </div>
@@ -18,7 +23,10 @@
 
 <script setup>
 import { ref, computed } from 'vue';
-const props = defineProps({ episodes: { type:Array, default:()=>[] }});
+const props = defineProps({
+  episodes: { type:Array, default:()=>[] },
+  contentId: { type:[Number,String], default:null }
+});
 const segs = ['1-12','13-24','全部'];
 const seg = ref('全部');
 const view = computed(() => {
@@ -26,6 +34,20 @@ const view = computed(() => {
   const [a,b] = seg.value.split('-').map(Number);
   return props.episodes.filter(e => e.epNo>=a && e.epNo<=b);
 });
+
+const buildLink = (ep) => {
+  const episodeId = ep?.id;
+  const hasContent = props.contentId !== null && props.contentId !== undefined;
+  const targetId = hasContent ? props.contentId : (episodeId ?? props.contentId ?? 0);
+  const query = hasContent && episodeId ? { episodeId } : {};
+  return { name: 'Player', params: { id: targetId }, query };
+};
+
+const formatDuration = (duration) => {
+  const value = Number(duration);
+  const minutes = Number.isFinite(value) ? Math.max(Math.round(value / 60), 1) : null;
+  return minutes ? `${minutes} 分钟` : '时长未知';
+};
 </script>
 
 <style scoped>

@@ -28,13 +28,29 @@
               <div
                   v-for="item in filteredSchedule.slice(0, 6)"
                   :key="item.id"
-                  class="card"
+                  class="card schedule-card"
+                  @click="goDetail(item.id)"
               >
                 <img :src="item.cover" class="card-cover"/>
                 <div class="card-info">
                   <span class="card-type">{{ item.day }}</span>
                   <span class="card-title">{{ item.title }}</span>
                 </div>
+                <div
+                    v-if="item.episodes && item.episodes.length"
+                    class="episode-chips"
+                >
+                  <button
+                      v-for="ep in item.episodes"
+                      :key="ep.id ?? ep.epNo"
+                      type="button"
+                      class="episode-chip"
+                      @click.stop="goEpisode(item.id, ep)"
+                  >
+                    第{{ ep.epNo }}集
+                  </button>
+                </div>
+                <div v-else class="episode-empty">暂无剧集</div>
               </div>
             </div>
           </section>
@@ -83,40 +99,56 @@
 </template>
 
 <script setup>
-import {ref, computed, onMounted, onBeforeUnmount} from "vue"
-import {useRouter} from "vue-router"
-import FollowCarousel from "@/components/anime/FollowCarousel.vue";
-import RankList from "@/components/anime/RankList.vue";
-import AnimeCard from '@/components/anime/AnimeCard.vue'
-import AnimeList from "@/views/AnimeList.vue";
-import {animeListData, scheduleListData, newRankData, hotRankData, myFollowData} from "@/js/animeApi.js";
-
-// import {
-//   animeListData,
-//   scheduleListData,
-//   newRankData,
-//   hotRankData,
-//   myFollowData,
-//   allAnimeData
-// } from "@/js/testData.js"
+import { ref, computed, onMounted } from "vue"
+import { useRouter } from "vue-router"
+import FollowCarousel from "@/components/anime/FollowCarousel.vue"
+import RankList from "@/components/anime/RankList.vue"
+import AnimeList from "@/views/AnimeList.vue"
+import {
+  getAnimeList,
+  getAnimeEpisodes,
+  animeListData,
+  scheduleListData,
+  newRankData,
+  hotRankData,
+  myFollowData,
+} from "@/js/animeApi.js"
 
 
 const router = useRouter()
 
 // ===== 数据源（先置空，运行时填充） =====
-const animeList = ref(animeListData)        // 十月新番区块的数据源
-const scheduleList = ref(scheduleListData)     // 周更新表（你可另行填充）
-const myFollowList = ref(myFollowData)     // 我的追番（你可另行填充）
-const newRank = ref(newRankData)          // 新番排行榜（你可另行填充）
-const hotRank = ref(hotRankData)          // 热门番剧榜（你可另行填充）
-const allAnimeList = ref([])     // 所有番剧（用于筛选区）
+// const animeList = ref(animeListData)        // 十月新番区块的数据源
+// const scheduleList = ref(scheduleListData)     // 周更新表（你可另行填充）
+// const myFollowList = ref(myFollowData)     // 我的追番（你可另行填充）
+// const newRank = ref(newRankData)          // 新番排行榜（你可另行填充）
+// const hotRank = ref(hotRankData)          // 热门番剧榜（你可另行填充）
+// const allAnimeList = ref([])     // 所有番剧（用于筛选区）
+
+const WEEK_MAP = ["周日", "周一", "周二", "周三", "周四", "周五", "周六"]
+const FALLBACK_DAY = "最新更新"
+
+const animeList = ref(animeListData)
+const scheduleList = ref(scheduleListData.map(item => ({
+  id: item.id,
+  title: item.title,
+  cover: item.cover,
+  day: inferScheduleDay(item),
+  episodes: Array.isArray(item.episodes) ? item.episodes : [],
+})))
+const myFollowList = ref(myFollowData)
+const newRank = ref(newRankData)
+const hotRank = ref(hotRankData)
+
+const isLoading = ref(false)
+const loadError = ref("")
 
 // ===== 周更新筛选 =====
-const weekFilters = ["最新更新", "周一", "周二", "周三", "周四", "周五", "周六", "周日"]
-const currentDay = ref("最新更新")
+const weekFilters = [FALLBACK_DAY, "周一", "周二", "周三", "周四", "周五", "周六", "周日"]
+const currentDay = ref(FALLBACK_DAY)
 
 const filteredSchedule = computed(() =>
-    currentDay.value === "最新更新"
+    currentDay.value === FALLBACK_DAY
         ? scheduleList.value
         : scheduleList.value.filter(item => item.day === currentDay.value)
 )
@@ -128,29 +160,24 @@ const goNewRank = () => router.push("/new-rank")
 const goHotRank = () => router.push("/hot-rank")
 
 
-// 切换类型选择
-const toggleTypeMenu = () => {
-  showTypeMenu.value = !showTypeMenu.value
-  if (showTypeMenu.value) {
-    showTagMenu.value = false
-    tempSelectedTypes.value = [...selectedTypes.value]
-  }
+const goEpisode = (animeId, episode) => {
+  if (!animeId) return
+  const episodeId = episode?.id
+  const query = episodeId ? { episodeId } : {}
+  router.push({ name: "Player", params: { id: animeId }, query })
 }
 
-const buildSchedule = (items) => {
-  return items.map(item => {
-    const date = item.releaseDate ? new Date(item.releaseDate) : null
-    const day = date && Number.isFinite(date.getTime())
-        ? WEEK_MAP[date.getDay()] ?? "最新更新"
-        : "最新更新"
-    return {
-      id: item.id,
-      title: item.title,
-      cover: item.cover,
-      day,
-    }
-  })
+
+function inferScheduleDay(item) {
+  if (item?.day) return item.day
+  const rawDate = item?.releaseDate || item?.date
+  if (!rawDate) return FALLBACK_DAY
+  const date = new Date(rawDate)
+  if (!Number.isFinite(date.getTime())) return FALLBACK_DAY
+  const dayIndex = date.getDay()
+  return WEEK_MAP[dayIndex] ?? FALLBACK_DAY
 }
+
 
 const buildFollowList = (items) => items.slice(0, 8).map(item => ({
   id: item.id,
@@ -175,38 +202,65 @@ const buildSeasonCards = (items) => items.slice(0, 8).map(item => ({
   desc: item.summary || "暂无简介",
 }))
 
+const fallbackSchedule = (items) => items.map(item => ({
+  id: item.id,
+  title: item.title,
+  cover: item.cover,
+  day: inferScheduleDay(item),
+  episodes: Array.isArray(item.episodes) ? item.episodes : [],
+}))
+
+async function buildSchedule(items) {
+  const tasks = items.map(async (item) => {
+    let episodes = []
+    try {
+      const list = await getAnimeEpisodes(item.id)
+      episodes = Array.isArray(list) ? list : []
+    } catch (error) {
+      console.warn(`获取番剧 ${item.id} 分集失败`, error)
+      episodes = []
+    }
+    const sorted = episodes.slice().sort((a, b) => (b.epNo ?? 0) - (a.epNo ?? 0))
+    return {
+      id: item.id,
+      title: item.title,
+      cover: item.cover,
+      day: inferScheduleDay(item),
+      episodes: sorted.slice(0, 6).map(ep => ({
+        id: ep.id,
+        epNo: ep.epNo,
+        title: ep.title,
+      })),
+    }
+  })
+  return Promise.all(tasks)
+}
+
+
 async function loadData() {
   isLoading.value = true
   loadError.value = ""
   try {
     const { items } = await getAnimeList({ page: 1, pageSize: 40 })
     animeList.value = buildSeasonCards(items)
-    scheduleList.value = buildSchedule(items.slice(0, 14))
+    scheduleList.value = await buildSchedule(items.slice(0, 14))
     myFollowList.value = buildFollowList(items)
     newRank.value = buildRankList(items.slice(0, 10))
     hotRank.value = buildRankList([...items].reverse().slice(0, 10))
   } catch (error) {
     console.error("加载番剧数据失败", error)
     loadError.value = error?.message || "加载失败，请稍后重试"
-    animeList.value = []
-    scheduleList.value = []
-    myFollowList.value = []
-    newRank.value = []
-    hotRank.value = []
+    animeList.value = buildSeasonCards(animeListData)
+    scheduleList.value = fallbackSchedule(scheduleListData)
+    myFollowList.value = buildFollowList(myFollowData)
+    newRank.value = buildRankList(newRankData)
+    hotRank.value = buildRankList(hotRankData)
   } finally {
     isLoading.value = false
   }
 }
 
-
-
 onMounted(loadData)
-
-onBeforeUnmount(() => {
-  document.removeEventListener("click", handleClickOutside)
-})
-
-
 
 </script>
 
@@ -378,6 +432,12 @@ onBeforeUnmount(() => {
 .card:hover {
   transform: translateY(-5px);
   box-shadow: 0 4px 12px rgba(0, 0, 0, 0.1);
+}
+
+.schedule-card {
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
 }
 
 .anime-cover,
