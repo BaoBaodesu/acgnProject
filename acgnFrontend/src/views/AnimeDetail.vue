@@ -19,8 +19,8 @@
 
             <div class="chips">
               <span class="chip" v-for="t in (detail.tags || [])" :key="t">{{ t }}</span>
-              <span class="chip type">{{ detail.status }}</span>
-              <span class="chip score">评分 {{ detail.score }}</span>
+              <span v-if="detail.status" class="chip type">{{ detail.status }}</span>
+              <span v-if="detail.score" class="chip score">评分 {{ detail.score }}</span>
             </div>
 
             <div class="ops">
@@ -62,7 +62,7 @@
               :cover="a.cover"
               :title="a.title"
               :date="`${a.seasonYear} ${a.seasonQuarter}`"
-              :desc="a.desc"
+              :desc="a.summary"
               :tag="a.tag"
               :score="a.score"
               @click="goDetail(a.id)"
@@ -88,7 +88,7 @@ const router = useRouter()
 
 // 1) 从路由获取 id，并做健壮性处理
 const rawId = Number(route.params.id)
-const id = Number.isFinite(rawId) ? rawId : 0
+const id = ref(Number.isFinite(rawId) ? rawId : 0)
 
 // 2) 页面状态
 const detail = ref(null)     // { cover,title,originalTitle,seasonYear,seasonQuarter,region,tags,status,score,summary,staff:[] }
@@ -105,7 +105,9 @@ const firstEpId = computed(() =>
 
 // 4) 方法：播放、进入详情
 function goPlay() {
-  if (firstEpId.value) router.push(`/player/${firstEpId.value}`)
+  if (!detail.value?.id) return
+  const query = firstEpId.value ? { episodeId: firstEpId.value } : {}
+  router.push({ name: 'Player', params: { id: detail.value.id }, query })
 }
 function goDetail(animeId) {
   if (animeId != null) router.push(`/anime/${animeId}`)
@@ -118,9 +120,9 @@ async function loadDetail() {
 
   try {
     const [detailData, episodesData, relatedData] = await Promise.all([
-      getAnimeDetail(id),
-      getAnimeEpisodes(id),
-      getRelatedAnimes(id),
+      getAnimeDetail(id.value),
+      getAnimeEpisodes(id.value),
+      getRelatedAnimes(id.value),
     ])
 
     detail.value = detailData || null
@@ -143,8 +145,7 @@ onMounted(loadDetail)
 watch(() => route.params.id, () => {
   const next = Number(route.params.id)
   if (Number.isFinite(next)) {
-    // 可选：如果你希望复用同一套 state，直接更新 id 再调 loadDetail
-    // 这里简单粗暴重新刷新
+    id.value = next
     loadDetail()
   }
 })

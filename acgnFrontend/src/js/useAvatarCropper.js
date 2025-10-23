@@ -27,7 +27,10 @@ export function useAvatarCropper(options = {}) {
         uploadUrl = "/user/upload/avatar",
         deleteUrl = "/user/delete/avatar",
         size = 400,
-        toPNG = true
+        toPNG = true,
+        aspectRatio = 1,
+        outputWidth,
+        outputHeight
     } = options
 
     // 仅在 full 模式下强制校验
@@ -65,7 +68,7 @@ export function useAvatarCropper(options = {}) {
             cropper = null
         }
         cropper = new Cropper(cropperImgRef.value, {
-            aspectRatio: 1,
+            aspectRatio: aspectRatio || 1,
             viewMode: 1,
             dragMode: "move",
             autoCropArea: 1,
@@ -134,7 +137,7 @@ export function useAvatarCropper(options = {}) {
         }
         const uid = getUid()
         if (!cropper || !uid) return
-        const canvas = cropper.getCroppedCanvas({ width: size, height: size })
+        const canvas = cropper.getCroppedCanvas({ width: resolveWidth(), height: resolveHeight() })
         if (!canvas) throw new Error("裁切失败")
 
         const blob = await exportBlob(canvas)
@@ -168,9 +171,25 @@ export function useAvatarCropper(options = {}) {
     // ====== API 2：仅获取裁剪后的 Blob（两种模式均可用）======
     const getCroppedBlob = async () => {
         if (!cropper) return null
-        const canvas = cropper.getCroppedCanvas({ width: size, height: size })
+        const canvas = cropper.getCroppedCanvas({ width: resolveWidth(), height: resolveHeight() })
         if (!canvas) return null
         return await exportBlob(canvas)
+    }
+
+    const resolveWidth = () => {
+        if (outputWidth) return outputWidth
+        return size
+    }
+
+    const resolveHeight = () => {
+        if (outputHeight) return outputHeight
+        if (outputWidth && aspectRatio) {
+            return Math.round(outputWidth / aspectRatio)
+        }
+        if (aspectRatio && aspectRatio !== 1) {
+            return Math.round(size / aspectRatio)
+        }
+        return size
     }
 
     return {

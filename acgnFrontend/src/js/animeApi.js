@@ -64,81 +64,385 @@ export const allAnimeData = [
 
 // =====================================================
 
-const sleep = (ms) => new Promise(r => setTimeout(r, ms));
+import request, { BASE_URL } from "@/api/request.js"
 
-const mockAnimes = Array.from({ length: 48 }).map((_, i) => ({
-    id: i + 1,
-    title: `示例番剧 ${i + 1}`,
-    originalTitle: `Original Title ${i + 1}`,
-    cover: 'https://placehold.co/300x160?text=Anime',
-    seasonYear: 2025 - (i % 3),
-    seasonQuarter: ['Q1','Q2','Q3','Q4'][i % 4],
-    region: ['JP','CN','US'][i % 3],
-    type: ['TV','OVA','剧场版','短篇'][i % 4],
-    tags: ['热血','搞笑','日常','奇幻','科幻','校园'].slice(0, (i % 6) + 1),
-    status: ['连载','完结'][i % 2],
-    score: (Math.random() * 3 + 7).toFixed(1),
-    stats: { play: 15000 + i * 271, follow: 600 + i * 9, like: 350 + i * 7, comment: 80 + i * 2 },
-    updatedAt: Date.now() - i * 86400000
-}));
+const PLACEHOLDER_COVER = "/covers/demo.jpg"
 
-const makeEpisodes = (animeId) =>
-    Array.from({ length: 12 }).map((_, i) => ({
-        id: animeId * 1000 + i + 1,
-        epNo: i + 1,
-        title: `第 ${i + 1} 话`,
-        duration: 24 * 60,
-        sources: [
-            { quality: '1080P', url: `https://test.example.com/${animeId}/${i + 1}/index.m3u8` },
-            { quality: '720P', url: `https://test.example.com/${animeId}/${i + 1}/720.m3u8` }
-        ],
-        subtitles: [{ lang: 'zh-CN', url: `https://test.example.com/${animeId}/${i + 1}/sub.vtt` }]
-    }));
+const statusLabelMap = new Map([
+    [0, "草稿"],
+    [1, "连载中"],
+    [2, "已完结"],
+    [3, "已下架"],
+])
+
+const contentCache = new Map()
+
+const toAbsoluteUrl = (url) => {
+    if (!url) return ""
+    if (/^https?:/i.test(url)) return url
+    const normalized = url.startsWith("/") ? url : `/${url}`
+    return `${BASE_URL}${normalized}`
+}
+
+async function fetchContentMeta(id) {
+    if (!id) return null
+    if (contentCache.has(id)) return contentCache.get(id)
+    try {
+        const res = await request.get(`/content/${id}`)
+        const data = res?.data ?? res
+        if (!data) {
+            contentCache.set(id, null)
+            return null
+        }
+        const meta = {
+            id: data.id,
+            title: data.title,
+            coverUrl: toAbsoluteUrl(data.coverUrl),
+            status: data.status,
+            raw: data,
+        }
+        contentCache.set(id, meta)
+        return meta
+    } catch (error) {
+        console.warn("获取内容基础信息失败", error)
+        contentCache.set(id, null)
+        return null
+    }
+}
+
+const pickTitle = (meta, base) => meta?.title
+    || base?.titleCn
+    || base?.titleJp
+    || base?.titleEn
+    || "未命名番剧"
+
+const formatDate = (val) => {
+    if (!val) return ""
+    if (typeof val === "string") return val
+    if (typeof val === "object" && "year" in val) {
+        const { year, monthValue, dayOfMonth } = val
+        return [year, monthValue?.toString().padStart(2, "0"), dayOfMonth?.toString().padStart(2, "0")]
+            .filter(Boolean).join("-")
+    }
+    try {
+        const date = new Date(val)
+        if (!Number.isFinite(date.getTime())) return ""
+        const m = (date.getMonth() + 1).toString().padStart(2, "0")
+        const d = date.getDate().toString().padStart(2, "0")
+        return `${date.getFullYear()}-${m}-${d}`
+    } catch {
+        return ""
+    }
+}
+
+const calcQuarter = (dateStr) => {
+    if (!dateStr) return ""
+    const month = Number(dateStr.split("-")?.[1]) || 0
+    if (!month) return ""
+    const quarter = Math.ceil(month / 3)
+    return `Q${quarter}`
+}
+
+const parseTags = (raw) => {
+    if (!raw) return []
+    if (Array.isArray(raw)) return raw.filter(Boolean)
+    return String(raw)
+        .split(/[\s,，、/]+/)
+        .map(t => t.trim())
+        .filter(Boolean)
+}
+
+const buildStaff = (detail) => {
+    if (!detail) return []
+    const list = []
+    if (detail.director) list.push({ role: "导演", name: detail.director })
+    if (detail.producer) list.push({ role: "制作", name: detail.producer })
+    if (detail.studio) list.push({ role: "动画公司", name: detail.studio })
+    if (detail.mainCharacters) list.push({ role: "主要角色", name: detail.mainCharacters })
+    if (detail.mainCv) list.push({ role: "主要CV", name: detail.mainCv })
+    return list
+}
+
+const mapAnimeBase = (base, meta) => {
+    if (!base) return null
+    const releaseDate = formatDate(base.releaseDate)
+    return {
+        id: base.id,
+        title: pickTitle(meta, base),
+        originalTitle: base.titleJp || base.titleEn || "",
+        cover: meta?.coverUrl || PLACEHOLDER_COVER,
+        releaseDate,
+        date: releaseDate,
+        region: base.region || "",
+        type: base.type || "",
+        statusCode: meta?.status ?? base.status ?? null,
+        status: statusLabelMap.get(meta?.status ?? base.status ?? -1) || "",
+        totalEpisodes: base.totalEpisodes ?? 0,
+    }
+}
 
 export async function getAnimeList(params = {}) {
-    await sleep(200);
-    let data = [...mockAnimes];
-    const { kw, season, region, tag, order = 'trending', page = 1, pageSize = 12 } = params;
-    if (kw) data = data.filter(d => d.title.includes(kw) || d.originalTitle.includes(kw));
-    if (season) data = data.filter(d => `${d.seasonYear}${d.seasonQuarter}` === season);
-    if (region) data = data.filter(d => d.region === region);
-    if (tag) data = data.filter(d => d.tags.includes(tag));
-    if (order === 'trending') data.sort((a,b) => (b.stats.play + b.stats.follow) - (a.stats.play + a.stats.follow));
-    if (order === 'score') data.sort((a,b) => b.score - a.score);
-    const total = data.length;
-    const start = (page - 1) * pageSize;
-    const items = data.slice(start, start + pageSize);
-    return { items, total, page, pageSize };
+    const {
+        page = 1,
+        pageSize = 12,
+        kw,
+        keyword,
+        region,
+        status,
+    } = params
+    const query = {
+        pageNum: page,
+        pageSize,
+        keyword: kw ?? keyword,
+        region,
+        status,
+    }
+    const res = await request.get("/anime", { params: query })
+    const records = Array.isArray(res?.records) ? res.records : []
+    const metas = await Promise.all(records.map(r => fetchContentMeta(r.id)))
+    const items = records.map((record, idx) => ({
+        ...mapAnimeBase(record, metas[idx]),
+        tags: [],
+        summary: "",
+        score: null,
+        stats: {},
+    })).filter(Boolean)
+    return {
+        items,
+        total: res?.total ?? records.length,
+        page: res?.current ?? page,
+        pageSize: res?.size ?? pageSize,
+    }
 }
 
 export async function getAnimeDetail(id) {
-    await sleep(160);
-    const base = mockAnimes.find(a => a.id === Number(id));
-    if (!base) throw new Error('Not found');
+    if (!id) throw new Error("缺少番剧ID")
+    const res = await request.get(`/anime/${id}`)
+    const base = res?.base ?? res
+    const detail = res?.detail ?? null
+    const meta = await fetchContentMeta(id)
+    const mapped = mapAnimeBase(base, meta)
+    const releaseDate = mapped?.releaseDate || ""
     return {
-        ...base,
-        summary: '这里是番剧简介示例文本。后端可返回富文本，前端做展开/收起。',
-        staff: [
-            { role: '导演', name: '山田太郎' },
-            { role: '编剧', name: '佐藤花子' },
-            { role: '制作', name: 'Studio X' },
-            { role: 'CV', name: '长门有希' }
-        ],
-        companies: ['Studio X', 'Company Y']
-    };
+        ...mapped,
+        titleCn: base?.titleCn || "",
+        titleJp: base?.titleJp || "",
+        titleEn: base?.titleEn || "",
+        type: base?.type || mapped?.type || "",
+        totalEpisodes: base?.totalEpisodes ?? mapped?.totalEpisodes ?? 0,
+        region: base?.region || mapped?.region || "",
+        summary: detail?.summary || "暂无简介",
+        tags: parseTags(detail?.tags),
+        staff: buildStaff(detail),
+        seasonYear: releaseDate ? releaseDate.slice(0, 4) : "",
+        seasonQuarter: calcQuarter(releaseDate),
+        director: detail?.director || "",
+        producer: detail?.producer || "",
+        studio: detail?.studio || "",
+    }
 }
 
-export async function getAnimeEpisodes(id) {
-    await sleep(140);
-    return makeEpisodes(Number(id));
+export async function getAnimeEpisodes(animeId) {
+    if (!animeId) return []
+    try {
+        const [episodesRes, mediaRes] = await Promise.all([
+            request.get(`/video/${animeId}/episodes`).catch(() => []),
+            request.get(`/video/${animeId}/media`).catch(() => []),
+        ])
+        const episodes = Array.isArray(episodesRes) ? episodesRes : []
+        const mediaList = Array.isArray(mediaRes) ? mediaRes : []
+        const mediaMap = mediaList.reduce((map, item) => {
+            if (!item?.episodeId) return map
+            const list = map.get(item.episodeId) || []
+            list.push({
+                id: item.id,
+                quality: item.quality || "默认",
+                url: toAbsoluteUrl(item.url),
+                codec: item.codec,
+                bitrate: item.bitrateKbps,
+                status: item.status,
+            })
+            map.set(item.episodeId, list)
+            return map
+        }, new Map())
+        return episodes.map(ep => ({
+            id: ep.id,
+            epNo: ep.epNo,
+            title: ep.title,
+            duration: ep.durationSeconds,
+            publishTime: formatDate(ep.publishTime),
+            status: ep.status,
+            sources: mediaMap.get(ep.id) || [],
+            subtitles: [],
+        }))
+    } catch (error) {
+        console.error("获取番剧分集失败", error)
+        return []
+    }
 }
 
-export async function getRelatedAnimes(id) {
-    await sleep(120);
-    const idx = mockAnimes.findIndex(a => a.id === Number(id));
-    return mockAnimes.slice(Math.max(0, idx - 4), idx + 5).filter(a => a.id !== Number(id)).slice(0, 8);
+export async function getRelatedAnimes(id, count = 8) {
+    const { items } = await getAnimeList({ page: 1, pageSize: count + 1 })
+    return items.filter(it => it.id !== id).slice(0, count)
 }
 
-export async function likeAnime() { await sleep(80); return { ok: true }; }
-export async function followAnime(id, follow = true) { await sleep(80); return { ok: true, followed: follow }; }
-export async function reportPlayProgress(epId, seconds) { await sleep(40); return { ok: true }; }
+export async function likeAnime() {
+    return { ok: true }
+}
+
+export async function followAnime(id, follow = true) {
+    return { ok: true, followed: follow, id }
+}
+
+export async function reportPlayProgress() {
+    return { ok: true }
+}
+
+export async function getVideoDetail(id) {
+    if (!id) throw new Error("缺少视频ID")
+    const [video, meta] = await Promise.all([
+        request.get(`/video/${id}`),
+        fetchContentMeta(id),
+    ])
+    return {
+        id,
+        animeId: id,
+        title: pickTitle(meta, video),
+        cover: meta?.coverUrl || PLACEHOLDER_COVER,
+        status: statusLabelMap.get(meta?.status ?? video?.status ?? -1) || "",
+        statusCode: meta?.status ?? video?.status ?? null,
+        sourceType: video?.sourceType ?? null,
+        seriesType: video?.seriesType ?? null,
+        durationSeconds: video?.durationSeconds ?? null,
+        resolution: video?.resolution || "",
+        videoUrl: toAbsoluteUrl(video?.videoUrl),
+        raw: video,
+    }
+}
+
+export async function getVideoList(params = {}) {
+    const {
+        page = 1,
+        pageSize = 10,
+        keyword,
+        status,
+        sourceType,
+    } = params
+    const res = await request.get("/video", {
+        params: {
+            pageNum: page,
+            pageSize,
+            keyword,
+            status,
+            sourceType,
+        },
+    })
+    const records = Array.isArray(res?.records) ? res.records : []
+    const metas = await Promise.all(records.map(r => fetchContentMeta(r.id)))
+    const items = records.map((record, idx) => ({
+        id: record.id,
+        animeId: record.id,
+        title: pickTitle(metas[idx], record),
+        cover: metas[idx]?.coverUrl || PLACEHOLDER_COVER,
+        status: statusLabelMap.get(metas[idx]?.status ?? record.status ?? -1) || "",
+        statusCode: metas[idx]?.status ?? record.status ?? null,
+        sourceType: record.sourceType,
+        seriesType: record.seriesType,
+        durationSeconds: record.durationSeconds,
+        resolution: record.resolution,
+        videoUrl: toAbsoluteUrl(record.videoUrl),
+        uploadTime: record.uploadTime,
+        raw: record,
+    }))
+    return {
+        items,
+        total: res?.total ?? records.length,
+        page: res?.current ?? page,
+        pageSize: res?.size ?? pageSize,
+    }
+}
+
+export async function createAnime(payload) {
+    return request.post("/anime", payload)
+}
+
+export async function updateAnime(id, payload) {
+    return request.put(`/anime/${id}`, payload)
+}
+
+export async function deleteAnime(id) {
+    return request.delete(`/anime/${id}`)
+}
+
+export async function createVideo(payload) {
+    return request.post("/video", payload)
+}
+
+export async function updateVideo(id, payload) {
+    return request.put(`/video/${id}`, payload)
+}
+
+export async function deleteVideo(id) {
+    return request.delete(`/video/${id}`)
+}
+
+export async function addVideoEpisode(contentId, payload) {
+    return request.post(`/video/${contentId}/episodes`, payload)
+}
+
+export async function updateVideoEpisode(episodeId, payload) {
+    return request.put(`/video/episodes/${episodeId}`, payload)
+}
+
+export async function deleteVideoEpisode(episodeId) {
+    return request.delete(`/video/episodes/${episodeId}`)
+}
+
+export async function addVideoMedia(contentId, payload) {
+    return request.post(`/video/${contentId}/media`, payload)
+}
+
+export async function updateVideoMedia(mediaId, payload) {
+    return request.put(`/video/media/${mediaId}`, payload)
+}
+
+export async function deleteVideoMedia(mediaId) {
+    return request.delete(`/video/media/${mediaId}`)
+}
+
+export async function getVideoMediaList(contentId, episodeId) {
+    const res = await request.get(`/video/${contentId}/media`, { params: { episodeId } })
+    return Array.isArray(res) ? res : []
+}
+
+export { fetchContentMeta as getContentMeta, toAbsoluteUrl }
+
+export async function uploadCover({ file, type, contentId, title }) {
+    if (!file) throw new Error("缺少上传文件")
+    const formData = new FormData()
+    formData.append("file", file)
+    if (type) formData.append("type", type)
+    if (contentId) formData.append("contentId", contentId)
+    if (title) formData.append("title", title)
+    const res = await request.post("/content/upload/cover", formData)
+    if (res?.code && res.code !== 200) {
+        throw new Error(res.message || "上传失败")
+    }
+    return res?.data ? res : { code: 200, message: "OK", data: res }
+}
+
+export async function uploadVideoFile({ file, animeId, episodeNo, quality }) {
+    if (!file) throw new Error("缺少上传文件")
+    if (!animeId) throw new Error("缺少番剧ID")
+    if (!episodeNo) throw new Error("缺少集数")
+    const formData = new FormData()
+    formData.append("file", file)
+    formData.append("animeId", animeId)
+    formData.append("episodeNo", episodeNo)
+    if (quality) formData.append("quality", quality)
+    const res = await request.post("/video/upload/file", formData)
+    if (res?.code && res.code !== 200) {
+        throw new Error(res.message || "上传失败")
+    }
+    return res?.data ? res : { code: 200, message: "OK", data: res }
+}

@@ -54,7 +54,7 @@
             <span>用户管理</span>
           </template>
           <el-menu-item index="1-1">用户列表</el-menu-item>
-          <el-menu-item index="1-2">用户统计</el-menu-item>
+          <el-menu-item index="1-2">管理员管理</el-menu-item>
         </el-sub-menu>
 
         <!-- 视频管理 -->
@@ -129,11 +129,9 @@ import { clearAuth } from "@/js/auth.js"
 
 // 导入子组件
 import UserList from "@/components/adminList/UserList.vue"
-// import VideoList from "./components/VideoList.vue"
-// import AnimeList from "./components/AnimeList.vue"
-// import ComicList from "./components/ComicList.vue"
-// import GameList from "./components/GameList.vue"
-// import NovelList from "./components/NovelList.vue"
+import AdminManage from "@/components/adminList/AdminManage.vue"
+import AnimeManage from "@/components/adminList/AnimeManage.vue"
+import VideoManage from "@/components/adminList/VideoManage.vue"
 
 // import CarouselManager from "@/components/home/CarouselManager.vue"
 // import AlbumRecommend from "@/components/home/AlbumRecommend.vue"
@@ -150,6 +148,14 @@ const router = useRouter()
 const activeMenu = ref("1-1")
 const pageTitle = ref("用户列表")
 const currentComponent = ref(UserList)
+
+const componentConfig = {
+  '1-1': { title: '用户列表', comp: UserList },
+  '1-2': { title: '管理员管理', comp: AdminManage },
+  '2-1': { title: '视频列表', comp: VideoManage },
+  '3-1': { title: '番剧列表', comp: AnimeManage },
+}
+
 
 const avatarUrl = ref("") // 管理员头像
 const defaultAvatar = "/src/assets/avatar.png"
@@ -173,7 +179,7 @@ const fetchAdminInfo = async () => {
 }
 
 
-// 退出登录
+// 退出登录 —— 这里补上缺失的右花括号
 const logout = async () => {
   try {
     await request.post("/user/logout")
@@ -184,6 +190,8 @@ const logout = async () => {
     ElMessage.success("已退出登录")
     router.replace({ name: "LoginRegister" })
   }
+}
+
 
 // 其他导航
 const goHome = () => {
@@ -200,31 +208,25 @@ const goDocs = () => {
 const handleSelect = (index) => {
   activeMenu.value = index
   switch (index) {
-    case "0-1": pageTitle.value = "轮播图"; currentComponent.value = CarouselManager; break
-    case "0-2": pageTitle.value = "专辑推荐"; currentComponent.value = AlbumRecommend; break
-    case "0-3": pageTitle.value = "今日推荐"; currentComponent.value = TodayRecommend; break
-    case "0-4": pageTitle.value = "最新更新"; currentComponent.value = LatestUpdate; break
-    case "0-5": pageTitle.value = "热门动画"; currentComponent.value = HotAnime; break
-    case "0-6": pageTitle.value = "热门漫画"; currentComponent.value = HotComic; break
-    case "0-7": pageTitle.value = "热门小说"; currentComponent.value = HotNovel; break
-    case "0-8": pageTitle.value = "热门游戏"; currentComponent.value = HotGame; break
-    case "0-9": pageTitle.value = "游戏资讯"; currentComponent.value = GameNews; break
-
-
-    case "1-1": pageTitle.value = "用户列表"; currentComponent.value = UserList; break
-    case "1-2": pageTitle.value = "用户统计"; currentComponent.value = AddUser; break
-    case "2-1": pageTitle.value = "视频列表"; currentComponent.value = VideoList; break
-    case "3-1": pageTitle.value = "番剧列表"; currentComponent.value = AnimeList; break
-    case "4-1": pageTitle.value = "漫画列表"; currentComponent.value = ComicList; break
-    case "5-1": pageTitle.value = "游戏列表"; currentComponent.value = GameList; break
-    case "6-1": pageTitle.value = "小说列表"; currentComponent.value = NovelList; break
-    default: pageTitle.value = "管理后台"; currentComponent.value = null
+    case "1-1":
+    case "1-2":
+    case "2-1":
+    case "3-1": {
+      const config = componentConfig[index]
+      pageTitle.value = config?.title || "管理后台"
+      currentComponent.value = config?.comp || null
+      break
+    }
+    default:
+      pageTitle.value = "管理后台"
+      currentComponent.value = null
   }
 }
 
 onMounted(() => {
   fetchAdminInfo()
 })
+
 </script>
 
 <style scoped>

@@ -1,0 +1,597 @@
+<template>
+  <div class="anime-manage">
+    <h3 class="list-title">番剧管理</h3>
+    <div class="toolbar">
+      <el-input
+          v-model="keyword"
+          placeholder="搜索番剧名称"
+          clearable
+          style="width: 220px;"
+          @keyup.enter="handleSearch"
+      />
+      <el-button type="primary" @click="handleSearch">查询</el-button>
+      <el-select v-model="statusFilter" placeholder="状态" clearable style="width: 140px;" @change="handleSearch">
+        <el-option v-for="item in statusOptions" :key="item.value" :value="item.value" :label="item.label" />
+      </el-select>
+      <el-input v-model="regionFilter" placeholder="地区筛选" clearable style="width: 160px;" @keyup.enter="handleSearch" />
+      <el-button @click="resetFilters">重置</el-button>
+      <el-button type="success" @click="openCreateDialog">添加番剧</el-button>
+    </div>
+
+    <el-table :data="tableData" border stripe v-loading="isLoading">
+      <el-table-column prop="id" label="ID" width="80" />
+      <el-table-column label="封面" width="120">
+        <template #default="scope">
+          <el-image :src="scope.row.cover" fit="cover" style="width: 80px; height: 110px;" />
+        </template>
+      </el-table-column>
+      <el-table-column prop="title" label="标题" min-width="180" />
+      <el-table-column prop="region" label="地区" width="100" />
+      <el-table-column prop="type" label="类型" width="100" />
+      <el-table-column prop="totalEpisodes" label="总集数" width="100" />
+      <el-table-column prop="releaseDate" label="首播日期" width="140" />
+      <el-table-column prop="status" label="状态" width="120" />
+      <el-table-column label="操作" width="220" fixed="right">
+        <template #default="scope">
+          <el-button type="primary" size="small" @click="openEditDialog(scope.row)">编辑</el-button>
+          <el-button type="danger" size="small" @click="deleteAnimeRow(scope.row)">删除</el-button>
+        </template>
+      </el-table-column>
+    </el-table>
+
+    <div class="pagination">
+      <el-pagination
+          v-model:current-page="currentPage"
+          v-model:page-size="pageSize"
+          layout="prev, pager, next, jumper"
+          :total="total"
+      />
+    </div>
+
+    <el-dialog
+        v-model="dialogVisible"
+        :title="dialogMode === 'create' ? '添加番剧' : '编辑番剧'"
+        width="720px"
+        destroy-on-close
+    >
+      <el-form :model="form" label-width="110px">
+        <div class="form-grid">
+          <el-form-item label="展示标题">
+            <el-input v-model="form.title" placeholder="用于内容表标题" />
+          </el-form-item>
+          <el-form-item label="封面" class="full">
+            <div class="cover-upload">
+              <div class="cover-box" @click="openCoverCropper">
+                <img v-if="coverPreview" :src="coverPreview" alt="cover" class="cover-preview" />
+                <div v-else class="cover-placeholder">+</div>
+              </div>
+              <div class="cover-actions">
+                <el-button size="small" @click.prevent="triggerCoverSelect">选择图片</el-button>
+                <el-button size="small" text v-if="coverPreview || form.coverUrl" @click.prevent="clearCover">清除</el-button>
+              </div>
+              <div class="cover-hint">建议上传16:9图片，点击预览可重新裁剪</div>
+              <el-input v-model="form.coverUrl" placeholder="/covers/anime/..." class="cover-path" />
+              <input ref="coverFileInputRef" type="file" accept="image/*" class="hidden-file" @change="onCoverFileChange" />
+            </div>
+          </el-form-item>
+          <el-form-item label="状态">
+            <el-select v-model="form.status">
+              <el-option v-for="item in statusOptions" :key="item.value" :label="item.label" :value="item.value" />
+            </el-select>
+          </el-form-item>
+          <el-form-item label="地区">
+            <el-input v-model="form.region" />
+          </el-form-item>
+          <el-form-item label="中文标题">
+            <el-input v-model="form.titleCn" />
+          </el-form-item>
+          <el-form-item label="日文标题">
+            <el-input v-model="form.titleJp" />
+          </el-form-item>
+          <el-form-item label="英文标题">
+            <el-input v-model="form.titleEn" />
+          </el-form-item>
+          <el-form-item label="番剧类型">
+            <el-input v-model="form.type" placeholder="TV / OVA / 剧场版" />
+          </el-form-item>
+          <el-form-item label="总集数">
+            <el-input-number v-model="form.totalEpisodes" :min="0" :max="999" />
+          </el-form-item>
+          <el-form-item label="首播日期">
+            <el-date-picker v-model="form.releaseDate" type="date" value-format="YYYY-MM-DD" placeholder="选择日期" />
+          </el-form-item>
+          <el-form-item label="导演">
+            <el-input v-model="form.director" />
+          </el-form-item>
+          <el-form-item label="制作">
+            <el-input v-model="form.producer" />
+          </el-form-item>
+          <el-form-item label="动画公司">
+            <el-input v-model="form.studio" />
+          </el-form-item>
+          <el-form-item label="主要角色">
+            <el-input v-model="form.mainCharacters" type="textarea" rows="2" />
+          </el-form-item>
+          <el-form-item label="主要CV">
+            <el-input v-model="form.mainCv" type="textarea" rows="2" />
+          </el-form-item>
+          <el-form-item label="标签">
+            <el-input v-model="form.tags" placeholder="用逗号分隔" />
+          </el-form-item>
+          <el-form-item label="简介" class="full">
+            <el-input v-model="form.summary" type="textarea" rows="4" />
+          </el-form-item>
+        </div>
+      </el-form>
+      <template #footer>
+        <el-button @click="dialogVisible = false">取消</el-button>
+        <el-button type="primary" @click="saveAnime">保存</el-button>
+      </template>
+    </el-dialog>
+
+    <el-dialog
+        v-model="coverCropperVisible"
+        title="裁剪封面"
+        width="720px"
+        :close-on-click-modal="false"
+        @closed="onCoverDialogClosed"
+    >
+      <div class="cover-dialog-toolbar">
+        <el-button @click="triggerCoverSelect">选择图片</el-button>
+      </div>
+      <div v-if="coverCropperPreviewUrl" class="cover-cropper-wrap">
+        <img
+            ref="coverCropperImgRef"
+            :src="coverCropperPreviewUrl"
+            alt="cover-crop"
+            class="cover-cropper-img"
+            @load="initCoverCropper"
+        />
+      </div>
+      <div v-else class="cover-cropper-placeholder">请选择一张图片进行裁剪</div>
+      <template #footer>
+        <el-button @click="cancelCoverCrop">取消</el-button>
+        <el-button type="primary" @click="confirmCoverCrop">确定</el-button>
+      </template>
+    </el-dialog>
+  </div>
+</template>
+
+<script setup>
+import { ref, reactive, watch, onBeforeUnmount } from 'vue'
+import { ElMessage, ElMessageBox } from 'element-plus'
+import { getAnimeList, getAnimeDetail, createAnime, updateAnime, deleteAnime, getContentMeta, uploadCover, toAbsoluteUrl } from '@/js/animeApi.js'
+import { useAvatarCropper } from '@/js/useAvatarCropper.js'
+
+const keyword = ref('')
+const statusFilter = ref()
+const regionFilter = ref('')
+const currentPage = ref(1)
+const pageSize = ref(10)
+const total = ref(0)
+const tableData = ref([])
+const isLoading = ref(false)
+
+const statusOptions = [
+  { label: '草稿', value: 0 },
+  { label: '连载中', value: 1 },
+  { label: '已完结', value: 2 },
+  { label: '已下架', value: 3 },
+]
+
+const dialogVisible = ref(false)
+const dialogMode = ref('create')
+const form = reactive({
+  id: null,
+  title: '',
+  coverUrl: '',
+  status: 1,
+  region: '',
+  titleCn: '',
+  titleJp: '',
+  titleEn: '',
+  type: '',
+  totalEpisodes: 0,
+  releaseDate: '',
+  summary: '',
+  director: '',
+  producer: '',
+  studio: '',
+  mainCharacters: '',
+  mainCv: '',
+  tags: '',
+})
+
+const coverPreview = ref('')
+const coverBlob = ref(null)
+let coverObjectUrl = ''
+
+const {
+  fileInputRef: coverFileInputRef,
+  cropperVisible: coverCropperVisible,
+  cropperImgRef: coverCropperImgRef,
+  cropperPreviewUrl: coverCropperPreviewUrl,
+  triggerSelectFile: triggerCoverSelect,
+  onFileChange: onCoverFileChange,
+  initCropper: initCoverCropper,
+  destroyCropper: destroyCoverCropper,
+  cancelCrop: cancelCoverCrop,
+  getCroppedBlob: getCoverCroppedBlob,
+} = useAvatarCropper({
+  mode: 'crop-only',
+  aspectRatio: 16 / 9,
+  outputWidth: 1280,
+  outputHeight: 720,
+  toPNG: true,
+})
+
+async function fetchAnimes() {
+  isLoading.value = true
+  try {
+    const { items, total: totalCount } = await getAnimeList({
+      page: currentPage.value,
+      pageSize: pageSize.value,
+      kw: keyword.value || undefined,
+      status: statusFilter.value ?? undefined,
+      region: regionFilter.value || undefined,
+    })
+    tableData.value = items
+    total.value = totalCount
+  } catch (error) {
+    console.error('获取番剧列表失败', error)
+    ElMessage.error(error?.message || '获取番剧列表失败')
+  } finally {
+    isLoading.value = false
+  }
+}
+
+function handleSearch() {
+  currentPage.value = 1
+  fetchAnimes()
+}
+
+function resetFilters() {
+  keyword.value = ''
+  statusFilter.value = undefined
+  regionFilter.value = ''
+  handleSearch()
+}
+
+function openCoverCropper() {
+  if (coverPreview.value && !coverCropperPreviewUrl.value) {
+    coverCropperPreviewUrl.value = coverPreview.value
+  }
+  coverCropperVisible.value = true
+  if (!coverCropperPreviewUrl.value) {
+    triggerCoverSelect()
+  }
+}
+
+async function confirmCoverCrop() {
+  try {
+    const blob = await getCoverCroppedBlob()
+    if (!blob) {
+      ElMessage.error('裁剪失败，请重试')
+      return
+    }
+    coverBlob.value = blob
+    if (coverObjectUrl) URL.revokeObjectURL(coverObjectUrl)
+    coverObjectUrl = URL.createObjectURL(blob)
+    coverPreview.value = coverObjectUrl
+    coverCropperVisible.value = false
+  } catch (error) {
+    ElMessage.error(error?.message || '裁剪失败，请重试')
+  }
+}
+
+function setCoverPreview(url) {
+  if (coverObjectUrl) {
+    URL.revokeObjectURL(coverObjectUrl)
+    coverObjectUrl = ''
+  }
+  coverBlob.value = null
+  coverPreview.value = url ? toAbsoluteUrl(url) : ''
+}
+
+function clearCover() {
+  setCoverPreview('')
+  form.coverUrl = ''
+}
+
+function resetCoverState() {
+  setCoverPreview('')
+  coverBlob.value = null
+  if (coverCropperPreviewUrl.value) {
+    destroyCoverCropper()
+  }
+}
+
+function onCoverDialogClosed() {
+  destroyCoverCropper()
+}
+
+function sanitizeFileName(name) {
+  if (!name) return ''
+  return name.replace(/[\\/:*?"<>|]/g, '').replace(/\s+/g, '')
+}
+
+function openCreateDialog() {
+  dialogMode.value = 'create'
+  Object.assign(form, {
+    id: null,
+    title: '',
+    coverUrl: '',
+    status: 1,
+    region: '',
+    titleCn: '',
+    titleJp: '',
+    titleEn: '',
+    type: '',
+    totalEpisodes: 0,
+    releaseDate: '',
+    summary: '',
+    director: '',
+    producer: '',
+    studio: '',
+    mainCharacters: '',
+    mainCv: '',
+    tags: '',
+  })
+  resetCoverState()
+  dialogVisible.value = true
+}
+
+async function openEditDialog(row) {
+  dialogMode.value = 'edit'
+  try {
+    const [detail, meta] = await Promise.all([
+      getAnimeDetail(row.id),
+      getContentMeta(row.id),
+    ])
+    Object.assign(form, {
+      id: row.id,
+      title: detail?.title || meta?.title || '',
+      coverUrl: meta?.raw?.coverUrl || meta?.coverUrl || '',
+      status: meta?.raw?.status ?? row.statusCode ?? 1,
+      region: detail?.region || row.region || '',
+      titleCn: detail?.titleCn || row.titleCn || '',
+      titleJp: detail?.titleJp || '',
+      titleEn: detail?.titleEn || '',
+      type: detail?.type || row.type || '',
+      totalEpisodes: detail?.totalEpisodes ?? row.totalEpisodes ?? 0,
+      releaseDate: detail?.releaseDate || row.releaseDate || '',
+      summary: detail?.summary || '',
+      director: detail?.director || '',
+      producer: detail?.producer || '',
+      studio: detail?.studio || '',
+      mainCharacters: detail?.mainCharacters || '',
+      mainCv: detail?.mainCv || '',
+      tags: Array.isArray(detail?.tags) ? detail.tags.join(',') : (detail?.tags || ''),
+    })
+    setCoverPreview(meta?.raw?.coverUrl || meta?.coverUrl || '')
+    dialogVisible.value = true
+  } catch (error) {
+    console.error('加载番剧详情失败', error)
+    ElMessage.error(error?.message || '加载详情失败')
+  }
+}
+
+async function saveAnime() {
+  const payload = {
+    title: form.title || form.titleCn,
+    coverUrl: form.coverUrl,
+    status: form.status,
+    region: form.region,
+    titleCn: form.titleCn,
+    titleJp: form.titleJp,
+    titleEn: form.titleEn,
+    type: form.type,
+    totalEpisodes: form.totalEpisodes,
+    releaseDate: form.releaseDate || null,
+    summary: form.summary,
+    director: form.director,
+    producer: form.producer,
+    studio: form.studio,
+    mainCharacters: form.mainCharacters,
+    mainCv: form.mainCv,
+    tags: form.tags,
+  }
+  try {
+    if (!payload.title) {
+      ElMessage.warning('请填写标题信息')
+      return
+    }
+    if (coverBlob.value) {
+      const blob = coverBlob.value
+      const ext = blob.type === 'image/png' ? 'png' : 'jpg'
+      const fileNameBase = sanitizeFileName(form.title || form.titleCn || `anime-${form.id || ''}`)
+      const file = new File([blob], `${fileNameBase || 'anime-cover'}.${ext}`, { type: blob.type })
+      const res = await uploadCover({
+        file,
+        type: 'anime',
+        contentId: form.id || undefined,
+        title: form.title || form.titleCn,
+      })
+      if (res?.code && res.code !== 200) {
+        throw new Error(res.message || '封面上传失败')
+      }
+      const url = res?.data ?? ''
+      if (url) {
+        form.coverUrl = url
+        payload.coverUrl = url
+        setCoverPreview(url)
+      }
+      coverBlob.value = null
+    }
+    if (dialogMode.value === 'create') {
+      await createAnime(payload)
+      ElMessage.success('添加成功')
+    } else {
+      await updateAnime(form.id, payload)
+      ElMessage.success('更新成功')
+    }
+    dialogVisible.value = false
+    fetchAnimes()
+  } catch (error) {
+    console.error('保存番剧失败', error)
+    ElMessage.error(error?.message || '保存失败')
+  }
+}
+
+async function deleteAnimeRow(row) {
+  try {
+    await ElMessageBox.confirm(`确定删除番剧【${row.title}】吗？`, '提示', { type: 'warning' })
+    await deleteAnime(row.id)
+    ElMessage.success('删除成功')
+    fetchAnimes()
+  } catch (error) {
+    if (error !== 'cancel') {
+      console.error('删除番剧失败', error)
+      ElMessage.error(error?.message || '删除失败')
+    }
+  }
+}
+
+watch(() => form.coverUrl, (val) => {
+  if (val && !coverBlob.value) {
+    coverPreview.value = toAbsoluteUrl(val)
+  }
+})
+
+watch([currentPage, pageSize], () => {
+  fetchAnimes()
+})
+
+watch(dialogVisible, (visible) => {
+  if (!visible) {
+    coverBlob.value = null
+    if (coverObjectUrl) {
+      URL.revokeObjectURL(coverObjectUrl)
+      coverObjectUrl = ''
+    }
+  }
+})
+
+onBeforeUnmount(() => {
+  if (coverObjectUrl) {
+    URL.revokeObjectURL(coverObjectUrl)
+    coverObjectUrl = ''
+  }
+})
+
+fetchAnimes()
+</script>
+
+<style scoped>
+.anime-manage {
+  padding: 10px;
+}
+
+.list-title {
+  font-size: 20px;
+  margin-bottom: 16px;
+  font-weight: 600;
+}
+
+.toolbar {
+  display: flex;
+  gap: 10px;
+  align-items: center;
+  margin-bottom: 16px;
+  flex-wrap: wrap;
+}
+
+.pagination {
+  margin-top: 16px;
+  text-align: right;
+}
+
+.form-grid {
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: 12px 16px;
+}
+
+.form-grid .full {
+  grid-column: 1 / -1;
+}
+
+.cover-upload {
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+}
+
+.cover-box {
+  position: relative;
+  width: 100%;
+  padding-top: 56.25%;
+  background: #f5f7fa;
+  border: 1px dashed #c0c4cc;
+  border-radius: 8px;
+  cursor: pointer;
+  overflow: hidden;
+}
+
+.cover-preview {
+  position: absolute;
+  top: 0;
+  left: 0;
+  width: 100%;
+  height: 100%;
+  object-fit: cover;
+}
+
+.cover-placeholder {
+  position: absolute;
+  top: 50%;
+  left: 50%;
+  transform: translate(-50%, -50%);
+  font-size: 32px;
+  color: #c0c4cc;
+}
+
+.cover-actions {
+  display: flex;
+  align-items: center;
+  gap: 12px;
+}
+
+.cover-hint {
+  font-size: 12px;
+  color: #909399;
+}
+
+.cover-path :deep(.el-input__inner) {
+  font-family: monospace;
+}
+
+.hidden-file {
+  display: none;
+}
+
+.cover-dialog-toolbar {
+  margin-bottom: 12px;
+}
+
+.cover-cropper-wrap {
+  width: 100%;
+  min-height: 320px;
+}
+
+.cover-cropper-img {
+  max-width: 100%;
+  display: block;
+}
+
+.cover-cropper-placeholder {
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  min-height: 320px;
+  color: #909399;
+  background: #f5f7fa;
+  border: 1px dashed #dcdfe6;
+  border-radius: 6px;
+}
+</style>

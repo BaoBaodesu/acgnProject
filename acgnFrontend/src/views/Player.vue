@@ -8,13 +8,11 @@
         @retry="loadEpisode"
     >
       <div class="grid" v-if="ep">
-        <!-- 左列 -->
         <div class="left">
-          <!-- 播放器 -->
           <div class="module-box">
             <ArtNicoPlayer
                 :src="currentPlayUrl || testVideo"
-                poster="/covers/demo.jpg"
+                :poster="animeDetail?.cover || '/covers/demo.jpg'"
                 :autoPlay="false"
                 :muted="false"
                 :initialTime="0"
@@ -23,7 +21,6 @@
             />
           </div>
 
-          <!-- 互动条 -->
           <div class="module-box">
             <InteractionBar
                 :like="stats.like"
@@ -44,22 +41,21 @@
             />
           </div>
 
-          <!-- 视频信息 -->
           <div class="module-box">
             <VideoMetaCard
                 :title="ep.title"
                 :epNo="ep.epNo"
                 :duration="ep.duration"
                 :publishTime="ep.publishTime"
-                :cover="ep.cover"
+                :cover="animeDetail?.cover"
                 :seriesTitle="animeTitle"
-                :tags="ep.tags"
-                :region="ep.region"
-                :summary="ep.summary"
+                :tags="animeDetail?.tags"
+                :region="animeDetail?.region"
+                :statusText="animeDetail?.status"
+                :summary="animeDetail?.summary"
             />
           </div>
 
-          <!-- 评论区域 -->
           <div class="module-box">
             <CommentSection
                 :total="commentTotal"
@@ -69,7 +65,6 @@
           </div>
         </div>
 
-        <!-- 右列 -->
         <div class="right">
           <div class="module-box">
             <div class="aside-title">视频合集</div>
@@ -80,7 +75,7 @@
             />
           </div>
 
-          <div class="module-box">
+          <div class="module-box" v-if="recommends.length">
             <div class="aside-title">相关推荐</div>
             <RecommendList :list="recommends" @open="openRecommend"/>
           </div>
@@ -91,7 +86,7 @@
 </template>
 
 <script setup>
-import { ref, computed, onMounted } from 'vue'
+import { ref, computed, onMounted, watch } from 'vue'
 import { useRoute, useRouter } from 'vue-router'
 import ContentState from '@/components/ContentState.vue'
 import ArtNicoPlayer from '@/components/ArtNicoPlayer.vue'
@@ -102,99 +97,169 @@ import CommentSection from '@/components/CommentSection.vue'
 import PlaylistSection from '@/components/anime/Playlist.vue'
 import RecommendList from '@/components/anime/RecommendList.vue'
 
-import { getAnimeEpisodes, reportPlayProgress } from '@/js/animeApi'
+import { getAnimeEpisodes, reportPlayProgress, getAnimeDetail, getRelatedAnimes } from '@/js/animeApi'
 
 const route = useRoute()
 const router = useRouter()
 
-// 解析路由
-const rawId = Number(route.params.id)
-const epId = Number.isFinite(rawId) ? rawId : 0
-const animeId = Number.isFinite(epId) ? Math.floor(epId / 1000) : 0
+const contentId = ref(Number(route.params.id) || 0)
+const pendingEpisodeId = ref(route.query.episodeId ? Number(route.query.episodeId) : null)
 
 const isLoading = ref(true)
 const loadError = ref(null)
 const ep = ref(null)
 const episodeList = ref([])
-const animeTitle = ref('')
+const animeDetail = ref(null)
 
 const quality = ref('1080P')
-const subtitle = ref('') // url
+const subtitle = ref('')
 const qualityOptions = ref(['360P','720P','1080P'])
-const subtitleOptions = ref([]) // [{lang,url}]
+const subtitleOptions = ref([])
 
-const testVideo = ref('/videos/testVideo1.mp4')
+const testVideo = ref('')
 const currentPlayUrl = computed(() => {
-  const s = ep.value?.sources?.find(x => x.quality === quality.value)
-  return s?.url || ''
+  const sources = Array.isArray(ep.value?.sources) ? ep.value.sources : []
+  const preferred = sources.find(x => x.quality === quality.value)
+  const fallback = sources[0]
+  return preferred?.url || fallback?.url || ''
 })
 
-// 互动状态与统计
+const animeTitle = computed(() => animeDetail.value?.title || '')
+
 const state = ref({ liked:false, disliked:false, collected:false, subscribed:false })
 const stats = ref({ like: 5515, dislike: 0 })
 const userAvatar = '/avatar/default.png'
 const commentTotal = ref(432)
 
-// 推荐
-const recommends = ref([
-  {id:9001, title:'相关视频 A', duration:'5:12', author:'官方', cover:'/covers/demo.jpg'},
-  {id:9002, title:'相关视频 B', duration:'4:20', author:'官方', cover:'/covers/demo.jpg'}
-])
+const recommends = ref([])
 
-async function loadEpisode(){
+async function loadEpisode() {
+  if (!contentId.value) {
+    loadError.value = '无效的视频ID'
+    ep.value = null
+    return
+  }
   isLoading.value = true
   loadError.value = null
   ep.value = null
-  try{
-    const all = await getAnimeEpisodes(animeId) || []
-    episodeList.value = all.map(x => ({
-      id:x.id, epNo:x.epNo, title:x.title, cover:x.cover || '/covers/demo.jpg'
-    }))
-    animeTitle.value = '番剧' + animeId
-    const target = all.find(x => x.id === epId)
-    if(!target) throw new Error(`未找到 epId=${epId}`)
-    ep.value = target
-    quality.value = target?.sources?.[0]?.quality || '1080P'
-    subtitle.value = target?.subtitles?.[0]?.url || ''
-    subtitleOptions.value = (target?.subtitles || []).map(s => ({ lang: s.lang || '字幕', url: s.url }))
-    commentTotal.value = target?.commentCount || commentTotal.value
-  }catch(e){
-    loadError.value = e?.message || '加载失败，请稍后重试'
-  }finally{
+  try {
+    const [detailData, episodesData, relatedData] = await Promise.all([
+      getAnimeDetail(contentId.value),
+      getAnimeEpisodes(contentId.value),
+      getRelatedAnimes(contentId.value, 6)
+    ])
+    animeDetail.value = detailData || null
+    episodeList.value = Array.isArray(episodesData)
+        ? episodesData.map(item => ({
+          ...item,
+          cover: item.cover || detailData?.cover || '/covers/demo.jpg'
+        }))
+        : []
+    recommends.value = Array.isArray(relatedData)
+        ? relatedData.map(item => ({
+          id: item.id,
+          title: item.title,
+          duration: item.totalEpisodes ? `${item.totalEpisodes} 集` : '',
+          author: item.region || '',
+          cover: item.cover,
+        }))
+        : []
+    updateCurrentEpisode(pendingEpisodeId.value)
+  } catch (error) {
+    console.error('加载剧集信息失败', error)
+    loadError.value = error?.message || '加载失败，请稍后重试'
+    ep.value = null
+    episodeList.value = []
+    animeDetail.value = null
+    recommends.value = []
+  } finally {
     isLoading.value = false
   }
 }
 
-function onQualityChange(){
-  // 仅保留时间上报逻辑（ArtNicoPlayer 内部切流由组件完成）
+function updateCurrentEpisode(rawId) {
+  let targetId = Number(rawId)
+  if (!Number.isFinite(targetId)) targetId = null
+  let target = targetId ? episodeList.value.find(item => item.id === targetId) : null
+  if (!target) {
+    target = episodeList.value[0] || null
+    targetId = target?.id ?? null
+  }
+  if (targetId) {
+    pendingEpisodeId.value = targetId
+    const current = route.query.episodeId ? Number(route.query.episodeId) : null
+    if (current !== targetId) {
+      router.replace({ name: 'Player', params: { id: contentId.value }, query: { episodeId: targetId } })
+    }
+  } else {
+    pendingEpisodeId.value = null
+    if (route.query.episodeId) {
+      router.replace({ name: 'Player', params: { id: contentId.value } })
+    }
+  }
+  ep.value = target
+  if (target) {
+    const sources = Array.isArray(target.sources) ? target.sources : []
+    qualityOptions.value = sources.map(s => s.quality || '默认')
+    if (!qualityOptions.value.length) qualityOptions.value = ['默认']
+    if (!qualityOptions.value.includes(quality.value)) {
+      quality.value = qualityOptions.value[0]
+    }
+    subtitleOptions.value = (target.subtitles || []).map(s => ({ lang: s.lang || '字幕', url: s.url }))
+    subtitle.value = subtitleOptions.value[0]?.url || ''
+    commentTotal.value = target.commentCount ?? commentTotal.value
+  }
 }
+
+watch(() => route.params.id, (val) => {
+  const next = Number(val)
+  if (Number.isFinite(next) && next !== contentId.value) {
+    contentId.value = next
+    pendingEpisodeId.value = route.query.episodeId ? Number(route.query.episodeId) : null
+    loadEpisode()
+  }
+})
+
+watch(() => route.query.episodeId, (val) => {
+  const next = val != null ? Number(val) : null
+  if (Number.isFinite(next) || next === null) {
+    if (pendingEpisodeId.value !== next) {
+      pendingEpisodeId.value = next
+      if (!isLoading.value) updateCurrentEpisode(next)
+    }
+  }
+})
+
+function onQualityChange(){ }
 let tick = 0
 async function onTime(e){
   tick++
-  if (tick % 30 === 0) {
-    try{ await reportPlayProgress(epId, (e?.target?.currentTime | 0)) }catch{}
+  if (tick % 30 === 0 && ep.value) {
+    try{ await reportPlayProgress(ep.value.id, (e?.target?.currentTime | 0)) }catch{}
   }
 }
 async function onEnded(){
-  try{ await reportPlayProgress(epId, 0) }catch{}
+  if (ep.value) {
+    try{ await reportPlayProgress(ep.value.id, 0) }catch{}
+  }
 }
 
 function toggleCollect(){ state.value.collected = !state.value.collected }
 function toggleSubscribe(){ state.value.subscribed = !state.value.subscribed }
-function share(){ /* 集成系统分享或复制链接 */ }
+function share(){ }
 
 function handlePostComment(text){
   commentTotal.value += 1
-  // 提交后端接口留空
 }
 
 function goEpisode(item){
-  router.push({ name: 'Player', params: { id: item.id } })
+  if (!item?.id) return
+  router.push({ name: 'Player', params: { id: contentId.value }, query: { episodeId: item.id } })
 }
 
 function openRecommend(v){
-  // 根据你的路由模型跳转
-  router.push({ name:'Player', params:{ id: v.id } })
+  if (!v?.id) return
+  router.push({ name: 'AnimeDetail', params: { id: v.id } })
 }
 
 onMounted(loadEpisode)

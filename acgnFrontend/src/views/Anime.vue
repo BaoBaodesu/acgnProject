@@ -121,42 +121,12 @@ const filteredSchedule = computed(() =>
         : scheduleList.value.filter(item => item.day === currentDay.value)
 )
 
-// ===== 我的追番横向滚动 =====
-const followList = ref(null)
-const scrollLeft = () => followList.value?.scrollBy({left: -600, behavior: "smooth"})
-const scrollRight = () => followList.value?.scrollBy({left: 600, behavior: "smooth"})
+// ===== 路由跳转 =====
+const goDetail = (id) => router.push(`/anime/${id}`)
+const goMore = () => router.push("/anime-list")
+const goNewRank = () => router.push("/new-rank")
+const goHotRank = () => router.push("/hot-rank")
 
-// ===== 搜索 + 排序 =====
-const keyword = ref("")
-const sortFields = [
-  {label: "默认排序", value: "default"},
-  {label: "热度", value: "hot"},
-  {label: "播放量", value: "views"},
-  {label: "首播时间", value: "date"}
-]
-const sortBy = ref("default")
-const sortOrder = ref("desc")
-
-// ===== 筛选：标签 / 类型 =====
-const tags = ["冒险", "校园", "奇幻", "恋爱", "战斗", "治愈"]
-const types = ["TV", "OVA", "剧场版", "短篇"]
-
-const selectedTags = ref([])
-const tempSelectedTags = ref([])
-const selectedTypes = ref([])
-const tempSelectedTypes = ref([])
-
-const showTagMenu = ref(false)
-const showTypeMenu = ref(false)
-
-// 切换标签选择
-const toggleTagMenu = () => {
-  showTagMenu.value = !showTagMenu.value
-  if (showTagMenu.value) {
-    showTypeMenu.value = false
-    tempSelectedTags.value = [...selectedTags.value]
-  }
-}
 
 // 切换类型选择
 const toggleTypeMenu = () => {
@@ -167,142 +137,77 @@ const toggleTypeMenu = () => {
   }
 }
 
-// 标签选择操作
-const toggleTempTag = (tag) => {
-  tempSelectedTags.value = tempSelectedTags.value.includes(tag)
-      ? tempSelectedTags.value.filter(t => t !== tag)
-      : [...tempSelectedTags.value, tag]
-}
-const confirmTags = () => {
-  selectedTags.value = [...tempSelectedTags.value]
-  showTagMenu.value = false
-}
-const cancelTags = () => {
-  tempSelectedTags.value = []
-  showTagMenu.value = false
-}
-const removeTag = (tag) => {
-  selectedTags.value = selectedTags.value.filter(t => t !== tag)
+const buildSchedule = (items) => {
+  return items.map(item => {
+    const date = item.releaseDate ? new Date(item.releaseDate) : null
+    const day = date && Number.isFinite(date.getTime())
+        ? WEEK_MAP[date.getDay()] ?? "最新更新"
+        : "最新更新"
+    return {
+      id: item.id,
+      title: item.title,
+      cover: item.cover,
+      day,
+    }
+  })
 }
 
-// 类型选择操作
-const toggleTempType = (type) => {
-  tempSelectedTypes.value = tempSelectedTypes.value.includes(type)
-      ? tempSelectedTypes.value.filter(t => t !== type)
-      : [...tempSelectedTypes.value, type]
-}
-const confirmTypes = () => {
-  selectedTypes.value = [...tempSelectedTypes.value]
-  showTypeMenu.value = false
-}
-const cancelTypes = () => {
-  tempSelectedTypes.value = []
-  showTypeMenu.value = false
-}
-const removeType = (type) => {
-  selectedTypes.value = selectedTypes.value.filter(t => t !== type)
-}
+const buildFollowList = (items) => items.slice(0, 8).map(item => ({
+  id: item.id,
+  title: item.title,
+  cover: item.cover,
+}))
 
-// ===== 点击空白关闭展开菜单 =====
-const handleClickOutside = (e) => {
-  const tagBtn = document.querySelector(".add-tag-btn")
-  const typeBtn = document.querySelector(".add-type-btn")
-  const expandPanel = document.querySelector(".expand-panel")
+const buildRankList = (items) => items.map((item, index) => ({
+  id: item.id,
+  title: item.title,
+  extra: item.releaseDate ? `开播：${item.releaseDate}` : `排名 ${index + 1}`,
+  cover: item.cover,
+}))
 
-  if (
-      !expandPanel?.contains(e.target) &&
-      !tagBtn?.contains(e.target) &&
-      !typeBtn?.contains(e.target)
-  ) {
-    showTagMenu.value = false
-    showTypeMenu.value = false
+const buildSeasonCards = (items) => items.slice(0, 8).map(item => ({
+  id: item.id,
+  tag: item.status || "新作",
+  tagClass: item.statusCode === 2 ? "tag-continue" : "tag-new",
+  title: item.title,
+  date: item.releaseDate || "待定",
+  cover: item.cover,
+  desc: item.summary || "暂无简介",
+}))
+
+async function loadData() {
+  isLoading.value = true
+  loadError.value = ""
+  try {
+    const { items } = await getAnimeList({ page: 1, pageSize: 40 })
+    animeList.value = buildSeasonCards(items)
+    scheduleList.value = buildSchedule(items.slice(0, 14))
+    myFollowList.value = buildFollowList(items)
+    newRank.value = buildRankList(items.slice(0, 10))
+    hotRank.value = buildRankList([...items].reverse().slice(0, 10))
+  } catch (error) {
+    console.error("加载番剧数据失败", error)
+    loadError.value = error?.message || "加载失败，请稍后重试"
+    animeList.value = []
+    scheduleList.value = []
+    myFollowList.value = []
+    newRank.value = []
+    hotRank.value = []
+  } finally {
+    isLoading.value = false
   }
 }
 
-async function loadAllAnime() {
-  const {items} = await getAnimeList({page: 1, pageSize: 48, order: 'trending'})
-
-  const mapped = items.map(it => ({
-    ...it,
-    date: `${it.seasonYear}-${it.seasonQuarter}`,
-    tag: Array.isArray(it.tags) && it.tags.length ? it.tags[0] : '',
-    type: ['TV', 'OVA', '剧场版', '短篇'][it.id % 4]
-  }))
-
-  allAnimeList.value = mapped
-  // 十月新番（示例按 2025-Q4 过滤，否则回退前 8 条）
-  const q4 = mapped.filter(it => it.seasonYear === 2025 && it.seasonQuarter === 'Q4')
-  animeList.value = q4.length ? q4 : mapped.slice(0, 8)
-}
 
 
-onMounted(() => {
-  document.addEventListener("click", handleClickOutside)
-  loadAllAnime()
-})
+onMounted(loadData)
+
 onBeforeUnmount(() => {
   document.removeEventListener("click", handleClickOutside)
 })
 
-// ===== 所有番剧过滤逻辑 =====
-const filteredAllAnime = computed(() => {
-  let result = [...allAnimeList.value]
 
-  // 搜索
-  if (keyword.value) {
-    result = result.filter(item =>
-        item.title.includes(keyword.value) || item.desc.includes(keyword.value)
-    )
-  }
 
-  // 标签
-  if (selectedTags.value.length > 0) {
-    result = result.filter(item =>
-        (item.tags && item.tags.some(t => selectedTags.value.includes(t))) ||
-        (item.tag && selectedTags.value.includes(item.tag))
-    )
-  }
-
-  // 类型
-  if (selectedTypes.value.length > 0) {
-    result = result.filter(item => selectedTypes.value.includes(item.type))
-  }
-
-  // 排序
-  result.sort((a, b) => {
-    let valA, valB
-    if (sortBy.value === "hot") {
-      valA = a.hot;
-      valB = b.hot
-    } else if (sortBy.value === "views") {
-      valA = a.views;
-      valB = b.views
-    } else {
-      valA = new Date(a.date);
-      valB = new Date(b.date)
-    }
-    return sortOrder.value === "asc" ? valA - valB : valB - valA
-  })
-
-  return result
-})
-
-// ===== 路由跳转 =====
-const goDetail = (id) => router.push(`/anime/${id}`)
-const goMore = () => router.push("/anime-list")
-const goNewRank = () => router.push("/new-rank")
-const goHotRank = () => router.push("/hot-rank")
-
-// ===== 重置 =====
-const resetFilters = () => {
-  keyword.value = ""
-  sortBy.value = "default"
-  sortOrder.value = "desc"
-  selectedTags.value = []
-  selectedTypes.value = []
-  showTagMenu.value = false
-  showTypeMenu.value = false
-}
 </script>
 
 
@@ -349,6 +254,11 @@ const resetFilters = () => {
   display: flex;
   flex-direction: column;
   gap: var(--section-spacing);
+}
+
+.center-container {
+  margin-top: 20px;
+  margin: 0 auto;
 }
 
 .module-box {

@@ -18,7 +18,10 @@
                   v-model="keyword"
                   class="search-input"
                   placeholder="请输入关键词搜索..."
+                  @keyup.enter="handleSearch"
               />
+              <button class="confirm-btn" type="button" @click="handleSearch">搜索</button>
+              <button class="reset-btn" type="button" @click="resetFilters">重置</button>
             </div>
 
             <!-- 第二层：筛选与排序 -->
@@ -108,7 +111,9 @@
           </div>
 
           <!-- 卡片区 -->
-          <div class="anime-list">
+          <div v-if="isLoading" class="loading-tip">加载中...</div>
+          <div v-else-if="loadError" class="error-tip">{{ loadError }}</div>
+          <div v-else class="anime-list">
             <AnimeCard
                 v-for="anime in filteredAllAnime"
                 :key="anime.id"
@@ -129,15 +134,20 @@
 </template>
 
 <script setup>
-import { ref, computed, onMounted, onBeforeUnmount } from 'vue'
+import { ref, computed, onMounted, onBeforeUnmount, watch } from 'vue'
 import { useRouter } from 'vue-router'
 import AnimeCard from '@/components/anime/AnimeCard.vue'
-import { allAnimeData, getAnimeList } from '@/js/animeApi.js'
+import { getAnimeList } from '@/js/animeApi.js'
 
 const router = useRouter()
 
 /* ---------------- 列表数据：用 animeApi.js 的 allAnimeData ---------------- */
-const rawList = ref(Array.isArray(allAnimeData) ? allAnimeData : [])
+const rawList = ref([])
+const isLoading = ref(false)
+const loadError = ref(null)
+const currentPage = ref(1)
+const pageSize = ref(24)
+
 
 /* 工具：把“单值或分隔的字符串”转成数组 */
 const splitMultiValue = (value = '') =>
@@ -214,8 +224,8 @@ const toggleTempTag = (tag) => {
       ? tempSelectedTags.value.filter(t => t !== tag)
       : [...tempSelectedTags.value, tag]
 }
-const confirmTags = () => { selectedTags.value = [...tempSelectedTags.value]; showTagMenu.value = false }
-const cancelTags  = () => { tempSelectedTags.value = [...selectedTags.value]; showTagMenu.value = false }
+const confirmTags = () => { selectedTags.value = [...tempSelectedTags.value]; showTagMenu.value = false; }
+const cancelTags  = () => { tempSelectedTags.value = [...selectedTags.value]; showTagMenu.value = false; }
 const removeTag   = (tag) => { selectedTags.value = selectedTags.value.filter(t => t !== tag) }
 
 /* 类型操作 */
@@ -251,7 +261,7 @@ const filteredAllAnime = computed(() => {
     result = result.filter(item => {
       const title = (item.title || '').toLowerCase()
       const originalTitle = (item.originalTitle || '').toLowerCase()
-      const desc = (item.desc || '').toLowerCase()
+      const desc = (item.summary || '').toLowerCase()
       return title.includes(kw) || originalTitle.includes(kw) || desc.includes(kw)
     })
   }
@@ -298,7 +308,38 @@ const resetFilters = () => {
   tempSelectedTypes.value = []
   showTagMenu.value = false
   showTypeMenu.value = false
+  handleSearch()
 }
+const handleSearch = () => {
+  currentPage.value = 1
+  fetchAll()
+}
+async function fetchAll() {
+  isLoading.value = true
+  loadError.value = null
+  try {
+    const { items } = await getAnimeList({
+      page: currentPage.value,
+      pageSize: pageSize.value,
+      kw: keyword.value.trim() || undefined,
+    })
+    rawList.value = items
+  } catch (error) {
+    console.error('加载番剧列表失败', error)
+    loadError.value = error?.message || '加载失败，请稍后重试'
+    rawList.value = []
+  } finally {
+    isLoading.value = false
+  }
+}
+
+watch([currentPage, pageSize], () => {
+  fetchAll()
+})
+
+onMounted(() => {
+  fetchAll()
+})
 </script>
 
 <style scoped>
@@ -320,7 +361,7 @@ h2{ margin:5px 0; color:#333; }
 .filter-section { display:flex; flex-direction:column; gap:10px; margin-bottom:10px; }
 
 /* 第一层：搜索框 */
-.search-row { display:flex; }
+.search-row { display:flex; gap:8px; align-items:center; }
 .search-input { flex:1; padding:6px 10px; border:1px solid #ccc; border-radius:4px; max-width:260px; min-width:160px; }
 
 /* 第二层：筛选行 */
