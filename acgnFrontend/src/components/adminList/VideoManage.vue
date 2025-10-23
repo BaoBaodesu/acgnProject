@@ -591,6 +591,7 @@ async function saveVideo() {
     resolution: form.resolution,
     videoUrl: form.videoUrl,
     contentId: form.animeId,
+    sourceType: 0,
   }
 
   try {

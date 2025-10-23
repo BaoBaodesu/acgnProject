@@ -87,70 +87,14 @@ import FollowCarousel from "@/components/anime/FollowCarousel.vue"
 import RankList from "@/components/anime/RankList.vue"
 import NewSeasonSection from "@/components/anime/NewSeasonSection.vue"
 import AnimeList from "@/views/AnimeList.vue"
-import {
-  getAnimeList,
-  getAnimeEpisodes,
-  animeListData,
-  scheduleListData,
-  newRankData,
-  hotRankData,
-  myFollowData,
-} from "@/js/animeApi.js"
+import { getAnimeList, getAnimeEpisodes } from "@/js/animeApi.js"
 
-
+// ========== 路由 ==========
 const router = useRouter()
-
-// ===== 数据源（先置空，运行时填充） =====
-// const animeList = ref(animeListData)        // 十月新番区块的数据源
-// const scheduleList = ref(scheduleListData)     // 周更新表（你可另行填充）
-// const myFollowList = ref(myFollowData)     // 我的追番（你可另行填充）
-// const newRank = ref(newRankData)          // 新番排行榜（你可另行填充）
-// const hotRank = ref(hotRankData)          // 热门番剧榜（你可另行填充）
-// const allAnimeList = ref([])     // 所有番剧（用于筛选区）
-
-const WEEK_MAP = ["周日", "周一", "周二", "周三", "周四", "周五", "周六"]
-const FALLBACK_DAY = "最新更新"
-
-const animeList = ref(animeListData)
-const scheduleList = ref(scheduleListData.map(item => ({
-  id: item.id,
-  title: item.title,
-  cover: item.cover,
-  day: inferScheduleDay(item),
-  episodes: Array.isArray(item.episodes) ? item.episodes : [],
-})))
-const myFollowList = ref(myFollowData)
-const newRank = ref(newRankData)
-const hotRank = ref(hotRankData)
-
-const isLoading = ref(false)
-const loadError = ref("")
-
-// ===== 周更新筛选 =====
-const weekFilters = [FALLBACK_DAY, "周一", "周二", "周三", "周四", "周五", "周六", "周日"]
-const currentDay = ref(FALLBACK_DAY)
-
-const filteredSchedule = computed(() =>
-    currentDay.value === FALLBACK_DAY
-        ? scheduleList.value
-        : scheduleList.value.filter(item => item.day === currentDay.value)
-)
-
-
-function getSeasonTitleByMonth(d = new Date()) {
-  const y = d.getFullYear()
-  const m = d.getMonth() + 1
-  return `${y}年${m.toString().padStart(2, "0")}月新番`
-}
-const seasonTitle = ref(getSeasonTitleByMonth())
-
-// ===== 路由跳转 =====
 const goDetail = (id) => router.push(`/anime/${id}`)
 const goMore = () => router.push("/anime-list")
 const goNewRank = () => router.push("/new-rank")
 const goHotRank = () => router.push("/hot-rank")
-
-
 const goEpisode = (animeId, episode) => {
   if (!animeId) return
   const episodeId = episode?.id
@@ -158,7 +102,38 @@ const goEpisode = (animeId, episode) => {
   router.push({ name: "Player", params: { id: animeId }, query })
 }
 
+// ========== 基础常量 ==========
+const WEEK_MAP = ["周日", "周一", "周二", "周三", "周四", "周五", "周六"]
+const FALLBACK_DAY = "最新更新"
 
+// ========== 响应式数据（统一从后端填充，初始兜底为空） ==========
+const animeList = ref([])       // 十月新番卡片区
+const scheduleList = ref([])    // 周更新表
+const myFollowList = ref([])    // 我的追番
+const newRank = ref([])         // 新番排行榜
+const hotRank = ref([])         // 热门番剧榜
+
+const isLoading = ref(false)
+const loadError = ref("")
+
+// ========== 计算属性：周筛选 ==========
+const weekFilters = [FALLBACK_DAY, "周一", "周二", "周三", "周四", "周五", "周六", "周日"]
+const currentDay = ref(FALLBACK_DAY)
+const filteredSchedule = computed(() =>
+    currentDay.value === FALLBACK_DAY
+        ? scheduleList.value
+        : scheduleList.value.filter(item => item.day === currentDay.value)
+)
+
+// ========== 标题 ==========
+function getSeasonTitleByMonth(d = new Date()) {
+  const y = d.getFullYear()
+  const m = d.getMonth() + 1
+  return `${y}年${m.toString().padStart(2, "0")}月新番`
+}
+const seasonTitle = ref(getSeasonTitleByMonth())
+
+// ========== 工具函数 ==========
 function inferScheduleDay(item) {
   if (item?.day) return item.day
   const rawDate = item?.releaseDate || item?.date
@@ -169,37 +144,40 @@ function inferScheduleDay(item) {
   return WEEK_MAP[dayIndex] ?? FALLBACK_DAY
 }
 
+const buildFollowList = (items) =>
+    items.slice(0, 8).map(item => ({
+      id: item.id,
+      title: item.title,
+      cover: item.cover,
+    }))
 
-const buildFollowList = (items) => items.slice(0, 8).map(item => ({
-  id: item.id,
-  title: item.title,
-  cover: item.cover,
-}))
+const buildRankList = (items) =>
+    items.map((item, index) => ({
+      id: item.id,
+      title: item.title,
+      extra: item.releaseDate ? `开播：${item.releaseDate}` : `排名 ${index + 1}`,
+      cover: item.cover,
+    }))
 
-const buildRankList = (items) => items.map((item, index) => ({
-  id: item.id,
-  title: item.title,
-  extra: item.releaseDate ? `开播：${item.releaseDate}` : `排名 ${index + 1}`,
-  cover: item.cover,
-}))
+const buildSeasonCards = (items) =>
+    items.slice(0, 8).map(item => ({
+      id: item.id,
+      tag: item.status || "新作",
+      tagClass: item.statusCode === 2 ? "tag-continue" : "tag-new",
+      title: item.title,
+      date: item.releaseDate || "待定",
+      cover: item.cover,
+      desc: item.summary || "暂无简介",
+    }))
 
-const buildSeasonCards = (items) => items.slice(0, 8).map(item => ({
-  id: item.id,
-  tag: item.status || "新作",
-  tagClass: item.statusCode === 2 ? "tag-continue" : "tag-new",
-  title: item.title,
-  date: item.releaseDate || "待定",
-  cover: item.cover,
-  desc: item.summary || "暂无简介",
-}))
-
-const fallbackSchedule = (items) => items.map(item => ({
-  id: item.id,
-  title: item.title,
-  cover: item.cover,
-  day: inferScheduleDay(item),
-  episodes: Array.isArray(item.episodes) ? item.episodes : [],
-}))
+const fallbackSchedule = (items) =>
+    items.map(item => ({
+      id: item.id,
+      title: item.title,
+      cover: item.cover,
+      day: inferScheduleDay(item),
+      episodes: Array.isArray(item.episodes) ? item.episodes : [],
+    }))
 
 async function buildSchedule(items) {
   const tasks = items.map(async (item) => {
@@ -227,7 +205,7 @@ async function buildSchedule(items) {
   return Promise.all(tasks)
 }
 
-
+// ========== 加载数据 ==========
 async function loadData() {
   isLoading.value = true
   loadError.value = ""
@@ -241,11 +219,12 @@ async function loadData() {
   } catch (error) {
     console.error("加载番剧数据失败", error)
     loadError.value = error?.message || "加载失败，请稍后重试"
-    animeList.value = buildSeasonCards(animeListData)
-    scheduleList.value = fallbackSchedule(scheduleListData)
-    myFollowList.value = buildFollowList(myFollowData)
-    newRank.value = buildRankList(newRankData)
-    hotRank.value = buildRankList(hotRankData)
+    // 兜底为空（也可保留旧值不动）
+    animeList.value = animeList.value || []
+    scheduleList.value = scheduleList.value || []
+    myFollowList.value = myFollowList.value || []
+    newRank.value = newRank.value || []
+    hotRank.value = hotRank.value || []
   } finally {
     isLoading.value = false
   }
@@ -253,6 +232,25 @@ async function loadData() {
 
 onMounted(loadData)
 
+// ========== 对外暴露（若模板需要） ==========
+defineExpose({
+  seasonTitle,
+  animeList,
+  scheduleList,
+  myFollowList,
+  newRank,
+  hotRank,
+  filteredSchedule,
+  isLoading,
+  loadError,
+  currentDay,
+  weekFilters,
+  goDetail,
+  goMore,
+  goNewRank,
+  goHotRank,
+  goEpisode,
+})
 </script>
 
 

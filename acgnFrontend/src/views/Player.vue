@@ -102,8 +102,8 @@ import { getAnimeEpisodes, reportPlayProgress, getAnimeDetail, getRelatedAnimes 
 const route = useRoute()
 const router = useRouter()
 
-const contentId = ref(Number(route.params.id) || 0)
-const pendingEpisodeId = ref(route.query.episodeId ? Number(route.query.episodeId) : null)
+const contentId = ref(route.params.id ? String(route.params.id) : "")
+const pendingEpisodeId = ref(route.query.episodeId != null ? String(route.query.episodeId) : null)
 
 const isLoading = ref(true)
 const loadError = ref(null)
@@ -152,9 +152,11 @@ async function loadEpisode() {
     episodeList.value = Array.isArray(episodesData)
         ? episodesData.map(item => ({
           ...item,
+          id: String(item.id),
           cover: item.cover || detailData?.cover || '/covers/demo.jpg'
         }))
         : []
+
     recommends.value = Array.isArray(relatedData)
         ? relatedData.map(item => ({
           id: item.id,
@@ -178,9 +180,9 @@ async function loadEpisode() {
 }
 
 function updateCurrentEpisode(rawId) {
-  let targetId = Number(rawId)
-  if (!Number.isFinite(targetId)) targetId = null
-  let target = targetId ? episodeList.value.find(item => item.id === targetId) : null
+  let targetId = rawId != null ? String(rawId) : null
+  let target = targetId ? episodeList.value.find(item => String(item.id) === targetId) : null
+
   if (!target) {
     target = episodeList.value[0] || null
     targetId = target?.id ?? null
@@ -212,23 +214,22 @@ function updateCurrentEpisode(rawId) {
 }
 
 watch(() => route.params.id, (val) => {
-  const next = Number(val)
-  if (Number.isFinite(next) && next !== contentId.value) {
+  const next = val != null ? String(val) : ""
+  if (next && next !== contentId.value) {
     contentId.value = next
-    pendingEpisodeId.value = route.query.episodeId ? Number(route.query.episodeId) : null
+    pendingEpisodeId.value = route.query.episodeId != null ? String(route.query.episodeId) : null
     loadEpisode()
   }
 })
 
 watch(() => route.query.episodeId, (val) => {
-  const next = val != null ? Number(val) : null
-  if (Number.isFinite(next) || next === null) {
-    if (pendingEpisodeId.value !== next) {
-      pendingEpisodeId.value = next
-      if (!isLoading.value) updateCurrentEpisode(next)
-    }
+  const next = val != null ? String(val) : null
+  if (pendingEpisodeId.value !== next) {
+    pendingEpisodeId.value = next
+    if (!isLoading.value) updateCurrentEpisode(next)
   }
 })
+
 
 function onQualityChange(){ }
 let tick = 0
@@ -254,8 +255,9 @@ function handlePostComment(text){
 
 function goEpisode(item){
   if (!item?.id) return
-  router.push({ name: 'Player', params: { id: contentId.value }, query: { episodeId: item.id } })
+  router.push({ name: 'Player', params: { id: contentId.value }, query: { episodeId: String(item.id) } })
 }
+
 
 function openRecommend(v){
   if (!v?.id) return

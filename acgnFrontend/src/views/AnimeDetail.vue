@@ -87,8 +87,8 @@ const route = useRoute()
 const router = useRouter()
 
 // 1) 从路由获取 id，并做健壮性处理
-const rawId = Number(route.params.id)
-const id = ref(Number.isFinite(rawId) ? rawId : 0)
+const id = ref(route.params.id ? String(route.params.id) : "")
+
 
 // 2) 页面状态
 const detail = ref(null)     // { cover,title,originalTitle,seasonYear,seasonQuarter,region,tags,status,score,summary,staff:[] }
@@ -142,12 +142,11 @@ async function loadDetail() {
 onMounted(loadDetail)
 
 // 6) 若该组件会在同一路由复用（仅 params 变化），监听 id 变化重新拉取
-watch(() => route.params.id, () => {
-  const next = Number(route.params.id)
-  if (Number.isFinite(next)) {
-    id.value = next
-    loadDetail()
-  }
+watch(() => route.params.id, (next) => {
+  if (next != null) {
+      id.value = String(next)
+          loadDetail()
+        }
 })
 </script>
 

@@ -8,6 +8,8 @@ import org.springframework.util.StringUtils;
 import org.springframework.web.servlet.config.annotation.ResourceHandlerRegistry;
 import org.springframework.web.servlet.config.annotation.WebMvcConfigurer;
 
+import java.io.File;
+import java.nio.file.Path;
 import java.nio.file.Paths;
 
 @Configuration
@@ -28,21 +30,48 @@ public class LocalStaticResourceConfig implements WebMvcConfigurer {
     @Value("${file.upload.access-path:/avatars/**}")
     private String avatarAccess;
 
+    // 你的“本地伪服务器”根目录，用于回退到 E 盘
+    private static final String FALLBACK_ROOT = "E:/springBootProject/acgnProject/";
+
     @Override
     public void addResourceHandlers(ResourceHandlerRegistry registry) {
-        // 将相对路径转为绝对 file: 协议路径
-        String v = "file:" + Paths.get(videoPath).toAbsolutePath().normalize() + "/";
-        String c = "file:" + Paths.get(coverPath).toAbsolutePath().normalize() + "/";
-        String a = "file:" + Paths.get(avatarPath).toAbsolutePath().normalize() + "/";
+        // 使用带回退与日志的注册方法；不要再手动拼 v/c/a
+        register(registry, videoAccess, videoPath, "VIDEO");
+        register(registry, coverAccess, coverPath, "COVER");
+        register(registry, avatarAccess, avatarPath, "AVATAR");
+    }
 
-        if (StringUtils.hasText(videoAccess)) {
-            registry.addResourceHandler(videoAccess).addResourceLocations(v);
+    /**
+     * 注册单个静态资源目录映射（支持相对路径→绝对路径，并对不存在路径回退到 E 盘根）
+     */
+    private void register(ResourceHandlerRegistry registry, String accessPattern, String rawPath, String tag) {
+        if (!StringUtils.hasText(accessPattern) || !StringUtils.hasText(rawPath)) return;
+
+        // 1) 先按应用启动目录解析绝对路径
+        Path abs = Paths.get(rawPath).toAbsolutePath().normalize();
+        File dir = abs.toFile();
+
+        // 2) 若目录不存在，回退到 E:/springBootProject/acgnProject/ 下再拼接
+        if (!dir.exists()) {
+            Path fallback = Paths.get(FALLBACK_ROOT, rawPath).toAbsolutePath().normalize();
+            if (fallback.toFile().exists()) {
+                abs = fallback;
+                dir = abs.toFile();
+            }
         }
-        if (StringUtils.hasText(coverAccess)) {
-            registry.addResourceHandler(coverAccess).addResourceLocations(c);
+
+        // 3) 仍不存在也注册，同时打印警告方便排查
+        if (!dir.exists()) {
+            System.err.println("[StaticResourceConfig][" + tag + "] 目录不存在：" + abs);
         }
-        if (StringUtils.hasText(avatarAccess)) {
-            registry.addResourceHandler(avatarAccess).addResourceLocations(a);
-        }
+
+        // 4) 规范化为 file: URL，保证末尾 /
+        String location = "file:" + abs.toString().replace("\\", "/");
+        if (!location.endsWith("/")) location += "/";
+
+        registry.addResourceHandler(accessPattern).addResourceLocations(location);
+
+        // 5) 打印最终映射信息
+        System.out.println("[StaticResourceConfig][" + tag + "] " + accessPattern + " -> " + location);
     }
 }

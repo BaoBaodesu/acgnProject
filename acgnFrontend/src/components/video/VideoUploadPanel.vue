@@ -338,6 +338,16 @@ function resetAll() {
   errorMsg.value = "";
 }
 
+function onMetaLoaded(e) {
+  const v = e.target;
+  if (Number.isFinite(v.duration)) {
+    durationSec.value = Math.round(v.duration);
+    }
+  if (v.videoWidth && v.videoHeight) {
+      videoResolution.value = `${v.videoWidth}x${v.videoHeight}`;
+   }
+}
+
 onBeforeUnmount(() => {
   if (fileUrl.value) URL.revokeObjectURL(fileUrl.value);
 });

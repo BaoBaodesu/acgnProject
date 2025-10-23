@@ -24,34 +24,39 @@ public class AuthTokenFilter extends OncePerRequestFilter {
     @Resource
     private JwtUtil jwtUtil;
 
-    // 接口放行名单
+    // 接口放行名单（同时兼容 /api 与非 /api 前缀）
     private static final String[] API_WHITELIST = new String[]{
-            "/user/login", "/user/admin/login", "/user/register",
-            "/user/sendEmailCode", "/user/loginByEmail"
+            "/user/login", "/api/user/login",
+            "/user/admin/login", "/api/user/admin/login",
+            "/user/register", "/api/user/register",
+            "/user/sendEmailCode", "/api/user/sendEmailCode",
+            "/user/loginByEmail", "/api/user/loginByEmail"
     };
 
-    // 静态资源路径放行名单
+    // 静态资源路径放行名单（目录前缀，需以 / 结尾）
     private static final String[] STATIC_WHITELIST = new String[]{
-            "/avatar/", "/avatars/", "/cover/", "/covers/",
-            "/upload/", "/uploads/", "/images/", "/static/", "/public/",
-            "/videos/"
+            "/avatar/", "/avatars/",
+            "/cover/", "/covers/",
+            "/upload/", "/uploads/",
+            "/images/", "/static/", "/public/",
+            "/videos/",          // 你的视频直链
+            "/FileData/", "/filedata/" // 如果你开放整个 FileData
     };
 
     @Override
     protected boolean shouldNotFilter(HttpServletRequest request) {
         String uri = request.getRequestURI();
-
         // 预检请求放行
         if ("OPTIONS".equalsIgnoreCase(request.getMethod())) return true;
 
-        // 接口白名单...
-        for (String w : API_WHITELIST) if (uri.startsWith(w)) return true;
+        // 接口白名单
+        for (String w : API_WHITELIST) {
+            if (uri.startsWith(w)) return true;
+        }
 
         // 静态资源白名单（含视频）
-        for (String s : STATIC_WHITELIST) if (uri.startsWith(s)) return true;
-
-        if (uri.startsWith("/FileData/") || uri.startsWith("/filedata/")) {
-            return true;
+        for (String s : STATIC_WHITELIST) {
+            if (uri.startsWith(s)) return true;
         }
 
         // 后缀白名单：图片/字体/脚本 + 视频/流媒体
@@ -59,7 +64,8 @@ public class AuthTokenFilter extends OncePerRequestFilter {
                 + "|mp4|webm|ogg|m3u8|ts|mpd|mov|mkv|avi)$")) {
             return true;
         }
-        return false;
+
+        return false; // 其它路径需要鉴权
     }
 
     @Override
@@ -76,7 +82,8 @@ public class AuthTokenFilter extends OncePerRequestFilter {
 
         try {
             Claims claims = jwtUtil.parseToken(token);
-            req.setAttribute("uid", Integer.valueOf(claims.getSubject()));
+            // 主键可能是 Long/雪花，避免 Integer 溢出
+            req.setAttribute("uid", Long.valueOf(claims.getSubject()));
         } catch (Exception e) {
             tokenStore.removeToken(token);
             writeUnauthorized(resp, "Token 无效");
