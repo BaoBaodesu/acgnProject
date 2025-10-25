@@ -9,17 +9,17 @@ import org.springframework.stereotype.Component;
 @Component
 @ConfigurationProperties(prefix = "file.upload")
 public class FileUploadProperties {
-    /** FileData/images/assets/ */
+    /** file:FileData/images/assets/ */
     private String avatarPath;
     /** /avatars/** */
     private String accessPath;
 
-    /** FileData/images/covers/ */
+    /** file:FileData/images/covers/ */
     private String coverPath;
     /** /covers/** */
     private String coverAccessPath;
 
-    /** FileData/videos/ */
+    /** file:FileData/videos/ */
     private String videoPath;
     /** /videos/** */
     private String videoAccessPath;

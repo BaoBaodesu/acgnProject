@@ -51,11 +51,11 @@ jwt:
 
 file:
   upload:
-    avatar-path: FileData/images/assets/
+    avatar-path: file:FileData/images/assets/
     access-path: /avatars/**
-    cover-path: FileData/images/covers/
+    cover-path: file:FileData/images/covers/
     cover-access-path: /covers/**
-    video-path: FileData/videos/
+    video-path: file:FileData/videos/
     video-access-path: /videos/**
 
 mybatis-plus:

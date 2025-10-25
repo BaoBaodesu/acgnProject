@@ -97,9 +97,9 @@
           <el-form-item label="总集数">
             <el-input-number v-model="form.totalEpisodes" :min="0" :max="999" />
           </el-form-item>
-          <el-form-item label="首播日期">
-            <el-date-picker v-model="form.releaseDate" type="date" value-format="YYYY-MM-DD" placeholder="选择日期" />
-          </el-form-item>
+<!--          <el-form-item label="首播日期">-->
+<!--            <el-date-picker v-model="form.releaseDate" type="date" value-format="YYYY-MM-DD" placeholder="选择日期" />-->
+<!--          </el-form-item>-->
           <el-form-item label="导演">
             <el-input v-model="form.director" />
           </el-form-item>

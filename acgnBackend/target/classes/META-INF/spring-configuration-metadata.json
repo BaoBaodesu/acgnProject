@@ -16,7 +16,7 @@
     {
       "name": "file.upload.avatar-path",
       "type": "java.lang.String",
-      "description": "FileData\/images\/assets\/",
+      "description": "file:FileData\/images\/assets\/",
       "sourceType": "com.acgn.config.FileUploadProperties"
     },
     {
@@ -28,7 +28,7 @@
     {
       "name": "file.upload.cover-path",
       "type": "java.lang.String",
-      "description": "FileData\/images\/covers\/",
+      "description": "file:FileData\/images\/covers\/",
       "sourceType": "com.acgn.config.FileUploadProperties"
     },
     {
@@ -40,7 +40,7 @@
     {
       "name": "file.upload.video-path",
       "type": "java.lang.String",
-      "description": "FileData\/videos\/",
+      "description": "file:FileData\/videos\/",
       "sourceType": "com.acgn.config.FileUploadProperties"
     }
   ],

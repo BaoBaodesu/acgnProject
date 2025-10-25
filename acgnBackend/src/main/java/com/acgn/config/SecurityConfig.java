@@ -1,9 +1,8 @@
 package com.acgn.config;
 
-import com.acgn.security.AuthTokenFilter;
+
 import org.springframework.context.annotation.Bean;
 import org.springframework.context.annotation.Configuration;
-import org.springframework.boot.web.servlet.FilterRegistrationBean;
 import org.springframework.security.crypto.bcrypt.BCryptPasswordEncoder;
 import org.springframework.security.crypto.password.PasswordEncoder;
 
@@ -21,18 +20,4 @@ public class SecurityConfig {
         return new BCryptPasswordEncoder();
     }
 
-    // 注册 AuthTokenFilter 过滤器
-    @Bean
-    public AuthTokenFilter authTokenFilter() {
-        return new AuthTokenFilter();
-    }
-
-    @Bean
-    public FilterRegistrationBean<AuthTokenFilter> authFilterRegistration(AuthTokenFilter filter) {
-        FilterRegistrationBean<AuthTokenFilter> registration = new FilterRegistrationBean<>();
-        registration.setFilter(filter);
-        registration.addUrlPatterns("/*"); // 拦截所有请求
-        registration.setOrder(1); // 优先级，越小越靠前
-        return registration;
-    }
 }

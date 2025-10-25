@@ -31,7 +31,7 @@
       <el-table-column prop="id" label="ID" width="80" />
       <el-table-column label="封面" width="120">
         <template #default="scope">
-          <el-image :src="scope.row.cover" fit="cover" style="width: 80px; height: 110px;" />
+          <el-image :src="scope.row.cover" fit="cover" style="width: 160px; height: 90px;" />
         </template>
       </el-table-column>
       <el-table-column prop="title" label="标题" min-width="180" />
@@ -79,7 +79,7 @@
             </el-select>
           </el-form-item>
 
-          <el-form-item label="展示标题">
+          <el-form-item label="标题">
             <el-input v-model="form.title" />
           </el-form-item>
 
@@ -89,22 +89,22 @@
             </el-select>
           </el-form-item>
 
-          <!-- 封面裁剪（保留） -->
-          <el-form-item label="封面" class="full">
-            <div class="cover-upload">
-              <div class="cover-box" @click="openVideoCoverCropper">
-                <img v-if="videoCoverPreview" :src="videoCoverPreview" alt="video-cover" class="cover-preview" />
-                <div v-else class="cover-placeholder">+</div>
-              </div>
-              <div class="cover-actions">
-                <el-button size="small" @click.prevent="triggerVideoCoverSelect">选择图片</el-button>
-                <el-button size="small" text v-if="videoCoverPreview || form.coverUrl" @click.prevent="clearVideoCover">清除</el-button>
-              </div>
-              <div class="cover-hint">建议使用16:9图片，点击预览可重新裁剪</div>
-              <!-- 删除了封面地址输入框 -->
-              <input ref="videoCoverFileInputRef" type="file" accept="image/*" class="hidden-file" @change="onVideoCoverFileChange" />
-            </div>
-          </el-form-item>
+<!--          &lt;!&ndash; 封面裁剪（保留） &ndash;&gt;-->
+<!--          <el-form-item label="封面" class="full">-->
+<!--            <div class="cover-upload">-->
+<!--              <div class="cover-box" @click="openVideoCoverCropper">-->
+<!--                <img v-if="videoCoverPreview" :src="videoCoverPreview" alt="video-cover" class="cover-preview" />-->
+<!--                <div v-else class="cover-placeholder">+</div>-->
+<!--              </div>-->
+<!--              <div class="cover-actions">-->
+<!--                <el-button size="small" @click.prevent="triggerVideoCoverSelect">选择图片</el-button>-->
+<!--                <el-button size="small" text v-if="videoCoverPreview || form.coverUrl" @click.prevent="clearVideoCover">清除</el-button>-->
+<!--              </div>-->
+<!--              <div class="cover-hint">建议使用16:9图片，点击预览可重新裁剪</div>-->
+<!--              &lt;!&ndash; 删除了封面地址输入框 &ndash;&gt;-->
+<!--              <input ref="videoCoverFileInputRef" type="file" accept="image/*" class="hidden-file" @change="onVideoCoverFileChange" />-->
+<!--            </div>-->
+<!--          </el-form-item>-->
 
           <!-- 移除【来源类型】 -->
 
