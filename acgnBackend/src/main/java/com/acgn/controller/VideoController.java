@@ -1,6 +1,7 @@
 // controller/VideoController.java
 package com.acgn.controller;
 
+import com.baomidou.mybatisplus.core.conditions.query.LambdaQueryWrapper;
 import com.baomidou.mybatisplus.extension.plugins.pagination.Page;
 import com.acgn.common.CustomResponse;
 import com.acgn.entity.Content;
@@ -94,9 +95,25 @@ public class VideoController {
     @GetMapping("/{contentId}/media")
     public List<VideoMedia> listMedia(@PathVariable Long contentId,
                                       @RequestParam(required = false) Long episodeId) {
-        return mediaService.lambdaQuery()
-                .eq(VideoMedia::getContentId, contentId)
-                .eq(episodeId != null, VideoMedia::getEpisodeId, episodeId).list();
+        List<VideoMedia> list = mediaService.list(
+                new LambdaQueryWrapper<VideoMedia>()
+                        .eq(VideoMedia::getContentId, contentId)
+                        .eq(episodeId != null, VideoMedia::getEpisodeId, episodeId)
+                        .eq(VideoMedia::getStatus, 1)           // 只要生效的
+                        .orderByDesc(VideoMedia::getId)         // 新在前（或 create_time desc）
+        );
+        // 规范 URL（就地处理，免得前端拿到绝对磁盘路径）
+        list.forEach(m -> m.setUrl(toWebVideoPath(m.getUrl())));
+        return list;
+    }
+
+    private String toWebVideoPath(String p) {
+        if (p == null) return null;
+        String s = p.replace("\\", "/");
+        int i = s.lastIndexOf("/videos/");
+        if (i >= 0) s = s.substring(i);
+        if (!s.startsWith("/")) s = "/" + s;
+        return s;
     }
 
     @PostMapping("/{contentId}/media")

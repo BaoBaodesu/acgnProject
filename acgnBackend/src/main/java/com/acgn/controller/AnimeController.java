@@ -12,6 +12,7 @@ import com.acgn.service.video.VideoMediaService;
 import lombok.Data;
 import lombok.RequiredArgsConstructor;
 import org.springframework.web.bind.annotation.*;
+import com.baomidou.mybatisplus.core.conditions.query.LambdaQueryWrapper;
 
 import java.time.LocalDateTime;
 import java.util.Collections;
@@ -103,11 +104,14 @@ public class AnimeController {
         if (episodes.isEmpty()) return Collections.emptyList();
 
         List<Long> episodeIds = episodes.stream().map(VideoEpisode::getId).collect(Collectors.toList());
-        Map<Long, List<VideoMedia>> mediaMap = mediaService.lambdaQuery()
-                .in(VideoMedia::getEpisodeId, episodeIds)
-                .list()
-                .stream()
-                .collect(Collectors.groupingBy(VideoMedia::getEpisodeId));
+
+        // 只取生效媒资，且“新文件在前”
+        Map<Long, List<VideoMedia>> mediaMap = mediaService.list(
+                new LambdaQueryWrapper<VideoMedia>()
+                        .in(VideoMedia::getEpisodeId, episodeIds)
+                        .eq(VideoMedia::getStatus, 1)        // 只要生效的
+                        .orderByDesc(VideoMedia::getId)      // 新在前（或改为 create_time desc）
+        ).stream().collect(Collectors.groupingBy(VideoMedia::getEpisodeId));
 
         return episodes.stream().map(ep -> {
             EpisodeWithSources dto = new EpisodeWithSources();
@@ -118,8 +122,13 @@ public class AnimeController {
             dto.setDurationSeconds(ep.getDurationSeconds());
             dto.setPublishTime(ep.getPublishTime());
             dto.setStatus(ep.getStatus());
+
+            // 分组后再保序（最新在前）
             List<MediaInfo> mediaList = mediaMap.getOrDefault(ep.getId(), Collections.emptyList())
-                    .stream().map(this::toMediaInfo).collect(Collectors.toList());
+                    .stream()
+                    .sorted((a, b) -> Long.compare(b.getId(), a.getId()))   // 保险：再按 id 倒序
+                    .map(this::toMediaInfo)
+                    .collect(Collectors.toList());
             dto.setSources(mediaList);
             return dto;
         }).collect(Collectors.toList());
@@ -129,15 +138,41 @@ public class AnimeController {
         MediaInfo info = new MediaInfo();
         info.setId(media.getId());
         info.setEpisodeId(media.getEpisodeId());
-        info.setQuality(media.getQuality());
+        // 质量统一大写，前端就不会因为大小写不一致匹配失败
+        info.setQuality(media.getQuality() == null ? "默认" : media.getQuality().toUpperCase());
         info.setCodec(media.getCodec());
         info.setBitrateKbps(media.getBitrateKbps());
-        info.setUrl(media.getUrl());
+        // URL 统一成 /videos/... 的 Web 相对路径（避免历史绝对磁盘路径）
+        info.setUrl(toWebVideoPath(media.getUrl()));
         info.setSizeBytes(media.getSizeBytes());
         info.setStatus(media.getStatus());
         info.setCreateTime(media.getCreateTime());
         return info;
     }
+
+    /** 把历史里的磁盘路径统一裁成 /videos/... 相对 Web 路径 */
+    private String toWebVideoPath(String p) {
+        if (p == null) return null;
+        String s = p.replace("\\", "/");
+        int i = s.lastIndexOf("/videos/");
+        if (i >= 0) s = s.substring(i);
+        if (!s.startsWith("/")) s = "/" + s;
+        return s;
+    }
+
+//    private MediaInfo toMediaInfo(VideoMedia media) {
+//        MediaInfo info = new MediaInfo();
+//        info.setId(media.getId());
+//        info.setEpisodeId(media.getEpisodeId());
+//        info.setQuality(media.getQuality());
+//        info.setCodec(media.getCodec());
+//        info.setBitrateKbps(media.getBitrateKbps());
+//        info.setUrl(media.getUrl());
+//        info.setSizeBytes(media.getSizeBytes());
+//        info.setStatus(media.getStatus());
+//        info.setCreateTime(media.getCreateTime());
+//        return info;
+//    }
 
     // ============ DTOs ============
 

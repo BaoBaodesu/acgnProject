@@ -117,12 +117,32 @@ const qualityOptions = ref(['360P','720P','1080P'])
 const subtitleOptions = ref([])
 
 const testVideo = ref('')
+
+function normQ(q) {
+  return (q || '').toString().trim().toLowerCase(); // '1080p' == '1080P'
+}
+
+function sortSourcesLatestFirst(list = []) {
+  // 用 URL 里的时间戳/文件名做一个“倒序”，新文件在前
+  const arr = [...list];
+  arr.sort((a, b) => {
+    const sa = a?.url || '', sb = b?.url || '';
+    return sb.localeCompare(sa); // 字符串倒序：...230530_... 会排在 ...225233_... 前
+  });
+  return arr;
+}
+
 const currentPlayUrl = computed(() => {
-  const sources = Array.isArray(ep.value?.sources) ? ep.value.sources : []
-  const preferred = sources.find(x => x.quality === quality.value)
-  const fallback = sources[0]
-  return preferred?.url || fallback?.url || ''
-})
+  const raw = Array.isArray(ep.value?.sources) ? ep.value.sources : [];
+  const sources = sortSourcesLatestFirst(raw);
+
+  // 1) 先按清晰度（忽略大小写）找
+  const prefer = sources.find(s => normQ(s.quality) === normQ(quality.value));
+  if (prefer?.url) return prefer.url;
+
+  // 2) 找不到就用“新文件中的第一个”
+  return sources[0]?.url || '';
+});
 
 const animeTitle = computed(() => animeDetail.value?.title || '')
 
@@ -189,7 +209,7 @@ function updateCurrentEpisode(rawId) {
   }
   if (targetId) {
     pendingEpisodeId.value = targetId
-    const current = route.query.episodeId ? Number(route.query.episodeId) : null
+    const current = route.query.episodeId != null ? String(route.query.episodeId) : null
     if (current !== targetId) {
       router.replace({ name: 'Player', params: { id: contentId.value }, query: { episodeId: targetId } })
     }
@@ -202,10 +222,14 @@ function updateCurrentEpisode(rawId) {
   ep.value = target
   if (target) {
     const sources = Array.isArray(target.sources) ? target.sources : []
-    qualityOptions.value = sources.map(s => s.quality || '默认')
+    const opts = sources.map(s => (s.quality || '默认').toString())
+        .map(s => s.toUpperCase())         // 显示统一成大写
+    .filter((v, i, a) => a.indexOf(v) === i); // 去重
+    qualityOptions.value = opts.length ? opts : ['默认']
+
     if (!qualityOptions.value.length) qualityOptions.value = ['默认']
     if (!qualityOptions.value.includes(quality.value)) {
-      quality.value = qualityOptions.value[0]
+      quality.value = qualityOptions.value[0]   // 质量值用大写
     }
     subtitleOptions.value = (target.subtitles || []).map(s => ({ lang: s.lang || '字幕', url: s.url }))
     subtitle.value = subtitleOptions.value[0]?.url || ''

@@ -6,6 +6,7 @@ import org.springframework.context.annotation.Configuration;
 import org.springframework.web.servlet.config.annotation.ResourceHandlerRegistry;
 import org.springframework.web.servlet.config.annotation.WebMvcConfigurer;
 
+import java.nio.file.Files;
 import java.nio.file.Path;
 import java.nio.file.Paths;
 
@@ -33,6 +34,7 @@ public class WebMvcConfig implements WebMvcConfigurer {
         registerStaticResource(registry, videoAccessPath, videoPath);
         registerStaticResource(registry, coverAccessPath, coverPath);
         registerStaticResource(registry, accessPath,     avatarPath);
+
     }
 
     /**
@@ -44,6 +46,8 @@ public class WebMvcConfig implements WebMvcConfigurer {
     private void registerStaticResource(ResourceHandlerRegistry registry,
                                         String accessPattern,
                                         String basePath) {
+        System.out.println("开始配置静态资源: " + accessPattern + " -> " + basePath);
+
         if (accessPattern == null || basePath == null) return;
         String pattern = accessPattern.trim();
         String pathStr = basePath.trim();
@@ -52,10 +56,31 @@ public class WebMvcConfig implements WebMvcConfigurer {
         // 将相对路径转为绝对路径，并规范化
         Path abs = Paths.get(pathStr).toAbsolutePath().normalize();
 
+        // "FileData" 同级的目录结构）。
+        if (!Files.exists(abs)) {
+            Path projectRoot = Paths.get("").toAbsolutePath().getParent();
+            if (projectRoot != null) {
+                Path sibling = projectRoot.resolve(pathStr).normalize();
+                if (Files.exists(sibling)) {
+                    abs = sibling;
+                }
+            }
+        }
+
         // 注意：addResourceHandler 接受的模式可直接使用 "/xxx/**"
         // addResourceLocations 要求以 "file:" 协议开头，末尾保留 "/" 方便拼接静态资源
         String location = "file:" + abs.toString().replace("\\", "/") + "/";
+
+
+        // 添加详细的路径调试信息
+        System.out.println("当前工作目录: " + Paths.get("").toAbsolutePath());
+        System.out.println("解析后的绝对路径: " + abs);
+        System.out.println("路径是否存在: " + Files.exists(abs));
+        System.out.println("最终资源位置: " + location);
+
         registry.addResourceHandler(pattern)
                 .addResourceLocations(location);
+
+        System.out.println("静态资源映射完成");
     }
 }

@@ -1,14 +1,14 @@
 // src/main/java/com/acgn/service/impl/anime/AnimeServiceImpl.java
 package com.acgn.service.impl.anime;
 
+import com.acgn.entity.*;
+import com.acgn.service.video.VideoEpisodeService;
+import com.acgn.service.video.VideoMediaService;
+import com.acgn.service.video.VideoService;
 import com.baomidou.mybatisplus.core.conditions.query.LambdaQueryWrapper;
 import com.baomidou.mybatisplus.extension.plugins.pagination.Page;
 import com.baomidou.mybatisplus.extension.service.impl.ServiceImpl;
 import com.acgn.common.ContentType;
-import com.acgn.entity.Anime;
-import com.acgn.entity.AnimeDetail;
-import com.acgn.entity.Content;
-import com.acgn.entity.ContentStats;
 import com.acgn.mapper.AnimeDetailMapper;
 import com.acgn.mapper.AnimeMapper;
 import com.acgn.service.anime.AnimeService;
@@ -26,6 +26,9 @@ public class AnimeServiceImpl extends ServiceImpl<AnimeMapper, Anime> implements
     private final AnimeDetailMapper detailMapper;
     private final ContentService contentService;
     private final ContentStatsService statsService;
+    private final VideoService videoService;
+    private final VideoEpisodeService episodeService;
+    private final VideoMediaService mediaService;
 
     // 用于删除旧封面文件
     private final StorageService storageService;
@@ -142,6 +145,14 @@ public class AnimeServiceImpl extends ServiceImpl<AnimeMapper, Anime> implements
         // 0) 记录旧封面
         Content content = contentService.getById(id);
         final String oldCover = (content != null) ? content.getCoverUrl() : null;
+        final Long contentIdForCleanup = id;
+
+        // 删除关联的视频信息、分集和媒资
+        videoService.removeById(id);
+        mediaService.remove(new LambdaQueryWrapper<VideoMedia>()
+                .eq(VideoMedia::getContentId, id));
+        episodeService.remove(new LambdaQueryWrapper<VideoEpisode>()
+                .eq(VideoEpisode::getContentId, id));
 
         // 1) 删 detail
         detailMapper.deleteById(id);
@@ -149,7 +160,9 @@ public class AnimeServiceImpl extends ServiceImpl<AnimeMapper, Anime> implements
         // 2) 删统计
         statsService.remove(new LambdaQueryWrapper<ContentStats>()
                 .eq(ContentStats::getContentId, id)
-                .eq(ContentStats::getContentType, ContentType.ANIME.getCode()));
+                .in(ContentStats::getContentType,
+                        ContentType.ANIME.getCode(),
+                        ContentType.VIDEO.getCode()));
 
         // 3) 删 content
         contentService.removeById(id);
@@ -161,6 +174,7 @@ public class AnimeServiceImpl extends ServiceImpl<AnimeMapper, Anime> implements
         if (ok && oldCover != null && !oldCover.isEmpty()) {
             boolean stillReferenced = contentService.lambdaQuery()
                     .eq(Content::getCoverUrl, oldCover)
+                    .ne(Content::getId, id)
                     .count() > 0;
             if (!stillReferenced) {
                 txCallbacks.runAfterCommit(new Runnable() {

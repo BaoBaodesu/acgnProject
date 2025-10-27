@@ -41,4 +41,12 @@ public interface StorageService {
      * 仅处理位于 cover 访问前缀下的 URL，返回是否执行了物理删除。
      */
     boolean deleteCoverByUrl(String coverUrl);
+
+    /**
+     * 根据内容ID删除对应目录下的所有视频文件。
+     *
+     * @param contentId 内容ID（通常与番剧ID一致）
+     * @return 是否尝试了物理删除
+     */
+    boolean deleteVideosByContentId(Long contentId);
 }

@@ -1,5 +1,5 @@
 // src/main/java/com/acgn/service/storage/impl/StorageServiceImpl.java
-package com.acgn.service.storage.impl;
+package com.acgn.service.impl.Storage;
 
 import com.acgn.config.FileUploadProperties;
 import com.acgn.entity.VideoEpisode;
@@ -16,7 +16,9 @@ import java.io.IOException;
 import java.nio.file.*;
 import java.time.LocalDateTime;
 import java.time.format.DateTimeFormatter;
+import java.util.Comparator;
 import java.util.Locale;
+import java.util.stream.Stream;
 
 @Service
 @RequiredArgsConstructor
@@ -96,6 +98,14 @@ public class StorageServiceImpl implements StorageService {
         m.setStatus(1);
         videoMediaService.save(m);
 
+        videoMediaService.lambdaUpdate()
+                .set(VideoMedia::getStatus, 0)
+                .eq(VideoMedia::getContentId, animeId)
+                .eq(VideoMedia::getEpisodeId, episodeId)
+                .eq(VideoMedia::getQuality, q)
+                .ne(VideoMedia::getId, m.getId())
+                .update();
+
         return url;
     }
 
@@ -134,6 +144,35 @@ public class StorageServiceImpl implements StorageService {
             return Files.deleteIfExists(target);
         } catch (IOException e) {
             // 这里不抛异常，避免影响主流程。可按需记录日志。
+            return false;
+        }
+    }
+
+    @Override
+    public boolean deleteVideosByContentId(Long contentId) {
+        if (contentId == null) {
+            return false;
+        }
+
+        Path base = Paths.get(props.getVideoPath()).toAbsolutePath().normalize();
+        Path dir = base.resolve(String.valueOf(contentId)).normalize();
+
+        if (!dir.startsWith(base)) {
+            return false;
+        }
+        if (!Files.exists(dir)) {
+            return false;
+        }
+
+        try (Stream<Path> walk = Files.walk(dir)) {
+            walk.sorted(Comparator.reverseOrder()).forEach(path -> {
+                try {
+                    Files.deleteIfExists(path);
+                } catch (IOException ignored) {
+                }
+            });
+            return true;
+        } catch (IOException e) {
             return false;
         }
     }
