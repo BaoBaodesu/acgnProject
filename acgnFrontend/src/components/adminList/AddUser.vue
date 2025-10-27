@@ -29,7 +29,7 @@
 
         <!-- 邮箱 -->
         <el-form-item label="邮箱" prop="mail">
-          <el-input v-model="form.mail" placeholder="请输入邮箱" />
+          <el-input v-model="form.email" placeholder="请输入邮箱" />
         </el-form-item>
 
         <!-- 手机号 -->

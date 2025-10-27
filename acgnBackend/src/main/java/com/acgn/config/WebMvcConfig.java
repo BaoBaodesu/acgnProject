@@ -1,11 +1,14 @@
 // src/main/java/com/acgn/config/WebMvcConfig.java
 package com.acgn.config;
 
+import com.fasterxml.jackson.databind.ObjectMapper;
+import com.fasterxml.jackson.datatype.jsr310.JavaTimeModule;
 import org.springframework.beans.factory.annotation.Value;
 import org.springframework.context.annotation.Configuration;
 import org.springframework.web.servlet.config.annotation.ResourceHandlerRegistry;
 import org.springframework.web.servlet.config.annotation.WebMvcConfigurer;
 
+import javax.annotation.PostConstruct;
 import java.nio.file.Files;
 import java.nio.file.Path;
 import java.nio.file.Paths;
@@ -27,6 +30,18 @@ public class WebMvcConfig implements WebMvcConfigurer {
     private String videoPath;            // e.g. FileData/videos/
     @Value("${file.upload.video-access-path}")
     private String videoAccessPath;      // e.g. /videos/**
+
+    private final ObjectMapper objectMapper;
+
+    public WebMvcConfig(ObjectMapper objectMapper) {
+        this.objectMapper = objectMapper;
+    }
+
+    @PostConstruct
+    public void setUp() {
+        objectMapper.registerModule(new JavaTimeModule());
+        System.out.println("JavaTimeModule 已注册，可解析 LocalDate / LocalDateTime");
+    }
 
     @Override
     public void addResourceHandlers(ResourceHandlerRegistry registry) {

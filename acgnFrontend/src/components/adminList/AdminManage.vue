@@ -35,7 +35,7 @@
       <el-table-column prop="uid" label="UID" width="80" />
       <el-table-column prop="username" label="账号" width="120" />
       <el-table-column prop="nickname" label="昵称" width="120" />
-      <el-table-column prop="mail" label="邮箱" min-width="160" />
+      <el-table-column prop="email" label="邮箱" min-width="160" />
       <el-table-column prop="role" label="角色" width="120">
         <template #default="scope">
           <el-tag type="warning" v-if="scope.row.role === 1">管理员</el-tag>
@@ -88,7 +88,7 @@
           <el-input v-model="form.nickname" />
         </el-form-item>
         <el-form-item label="邮箱">
-          <el-input v-model="form.mail" />
+          <el-input v-model="form.email" />
         </el-form-item>
         <el-form-item label="角色">
           <el-select v-model="form.role" style="width: 100%" :disabled="!isSuperAdmin">
@@ -128,7 +128,7 @@ const form = reactive({
   username: '',
   password: '',
   nickname: '',
-  mail: '',
+  email: '',
   role: 1,
   status: 1,
 })
@@ -196,7 +196,7 @@ function openAddDialog() {
     username: '',
     password: '',
     nickname: '',
-    mail: '',
+    email: '',
     role: 1,
     status: 1,
   })
@@ -211,7 +211,7 @@ function editAdmin(row) {
     username: row.username,
     password: '',
     nickname: row.nickname,
-    mail: row.mail,
+    email: row.mail,
     role: row.role,
     status: row.status,
   })

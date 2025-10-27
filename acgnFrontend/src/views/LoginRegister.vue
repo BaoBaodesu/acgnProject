@@ -135,7 +135,7 @@ import request from "@/api/request";
 import ForgotPasswordWizard from "@/components/auth/ForgotPasswordWizard.vue"
 
 // 新增：引入认证与用户仓库工具
-import { saveAuth, scheduleAutoLogout, clearAuth } from '@/js/auth';
+import { saveAuth, scheduleAutoLogout, clearAuth, isAdminRole } from '@/js/auth';
 import { useUserStore } from '@/js/user';
 
 const forgotVisible = ref(false)
@@ -274,8 +274,13 @@ const doLogin = async ({ username, password, email, code, loginType = "account" 
       });
 
       ElMessage.success(res.message || "登录成功")
-      const redirect = router.currentRoute.value.query.redirect || '/home';
-      router.replace(redirect);
+      const redirect = router.currentRoute.value.query.redirect;
+      if (redirect) {
+        router.replace(redirect);
+      } else {
+        const target = isAdminRole(user?.role) ? '/admin' : '/home';
+        router.replace(target);
+      }
       return true
     } else {
       ElMessage.error(res.message || "登录失败")

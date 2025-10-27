@@ -132,6 +132,7 @@ import UserList from "@/components/adminList/UserList.vue"
 import AdminManage from "@/components/adminList/AdminManage.vue"
 import AnimeManage from "@/components/adminList/AnimeManage.vue"
 import VideoManage from "@/components/adminList/VideoManage.vue"
+import VideoUpload from "@/components/video/VideoUpload.vue"
 
 // import CarouselManager from "@/components/home/CarouselManager.vue"
 // import AlbumRecommend from "@/components/home/AlbumRecommend.vue"
@@ -153,6 +154,7 @@ const componentConfig = {
   '1-1': { title: '用户列表', comp: UserList },
   '1-2': { title: '管理员管理', comp: AdminManage },
   '2-1': { title: '视频列表', comp: VideoManage },
+  '2-2': { title: '视频上传', comp: VideoUpload },
   '3-1': { title: '番剧列表', comp: AnimeManage },
 }
 
@@ -211,6 +213,7 @@ const handleSelect = (index) => {
     case "1-1":
     case "1-2":
     case "2-1":
+    case "2-2":
     case "3-1": {
       const config = componentConfig[index]
       pageTitle.value = config?.title || "管理后台"

@@ -18,19 +18,60 @@
       <el-button type="success" @click="openCreateDialog">添加番剧</el-button>
     </div>
 
-    <el-table :data="tableData" border stripe v-loading="isLoading">
-      <el-table-column prop="id" label="ID" width="80" />
-      <el-table-column label="封面" width="120">
-        <template #default="scope">
-          <el-image :src="scope.row.cover" fit="cover" style="width: 160px; height: 90px;" />
+    <el-table
+        :data="tableData"
+        border
+        stripe
+        v-loading="isLoading"
+        style="width: 100%; table-layout: fixed;"
+    >
+      <!-- ID 列：完整显示 -->
+      <el-table-column
+          prop="id"
+          label="ID"
+          width="180"
+          show-overflow-tooltip
+      >
+        <template #default="{ row }">
+          <span style="word-break: break-all;">{{ row.id }}</span>
         </template>
       </el-table-column>
-      <el-table-column prop="title" label="标题" min-width="180" />
+
+      <!-- 封面列：完整显示、固定大小 -->
+      <el-table-column label="封面" width="180" align="center">
+        <template #default="{ row }">
+          <el-image
+              :src="row.cover"
+              fit="cover"
+              style="
+          width: 150px;
+          height: 90px;
+          object-fit: cover;
+          border-radius: 8px;
+          display: block;
+          margin: 0 auto;
+        "
+              :preview-src-list="[row.cover]"
+          />
+        </template>
+      </el-table-column>
+
+      <!-- 标题 -->
+      <el-table-column
+          prop="title"
+          label="标题"
+          min-width="200"
+          show-overflow-tooltip
+      />
+
+      <!-- 地区 -->
       <el-table-column prop="region" label="地区" width="100" />
       <el-table-column prop="type" label="类型" width="100" />
       <el-table-column prop="totalEpisodes" label="总集数" width="100" />
       <el-table-column prop="releaseDate" label="首播日期" width="140" />
       <el-table-column prop="status" label="状态" width="120" />
+
+      <!-- 操作 -->
       <el-table-column label="操作" width="220" fixed="right">
         <template #default="scope">
           <el-button type="primary" size="small" @click="openEditDialog(scope.row)">编辑</el-button>
@@ -38,6 +79,7 @@
         </template>
       </el-table-column>
     </el-table>
+
 
     <div class="pagination">
       <el-pagination
@@ -70,8 +112,7 @@
                 <el-button size="small" text v-if="coverPreview || form.coverUrl" @click.prevent="clearCover">清除</el-button>
               </div>
               <div class="cover-hint">建议上传16:9图片，点击预览可重新裁剪</div>
-              <el-input v-model="form.coverUrl" placeholder="/covers/anime/..." class="cover-path" />
-              <input ref="coverFileInputRef" type="file" accept="image/*" class="hidden-file" @change="onCoverFileChange" />
+<!--              <el-input v-model="form.coverUrl" placeholder="/covers/anime/..." class="cover-path" />-->
             </div>
           </el-form-item>
           <el-form-item label="状态">
@@ -97,9 +138,14 @@
           <el-form-item label="总集数">
             <el-input-number v-model="form.totalEpisodes" :min="0" :max="999" />
           </el-form-item>
-<!--          <el-form-item label="首播日期">-->
-<!--            <el-date-picker v-model="form.releaseDate" type="date" value-format="YYYY-MM-DD" placeholder="选择日期" />-->
-<!--          </el-form-item>-->
+          <el-form-item label="首播日期">
+            <el-date-picker
+                v-model="form.releaseDate"
+                type="date"
+                placeholder="选择日期"
+                @change="handleDateChange"
+            />
+          </el-form-item>
           <el-form-item label="导演">
             <el-input v-model="form.director" />
           </el-form-item>
@@ -225,6 +271,11 @@ const {
   outputHeight: 720,
   toPNG: true,
 })
+
+function handleDateChange(val) {
+  form.releaseDate = val ? dayjs(val).format("YYYY-MM-DD") : "";
+  console.log("提交 releaseDate:", form.releaseDate);
+}
 
 async function fetchAnimes() {
   isLoading.value = true
@@ -441,6 +492,7 @@ async function saveAnime() {
       }
       coverBlob.value = null
     }
+    console.log('提交 releaseDate:', form.releaseDate)
 
     if (dialogMode.value === 'create') {
       await createAnime(dto)          // POST /api/anime  { anime, detail, title, coverUrl, status }

@@ -44,6 +44,19 @@ export function getExpiresAt() {
     return v ? Number(v) : 0;
 }
 
+export function getRole() {
+    const v = localStorage.getItem(KEY_ROLE);
+    if (v == null || v === '') return null;
+    const num = Number(v);
+    return Number.isNaN(num) ? null : num;
+}
+
+export function isAdminRole(role) {
+    const normalized = role != null ? Number(role) : getRole();
+    return normalized === 1 || normalized === 2;
+}
+
+
 export function isTokenValid() {
     const t = getToken();
     let exp = getExpiresAt();

@@ -1,5 +1,5 @@
 import { createRouter, createWebHistory } from "vue-router";
-import { isTokenValid } from "@/js/auth";
+import { isAdminRole, isTokenValid } from "@/js/auth";
 import { ElMessage } from "element-plus";
 
 // 页面组件
@@ -10,7 +10,10 @@ const routes = [
     {
         path: "/",
         // 根据当前是否已登录，动态重定向
-        redirect: () => (isTokenValid() ? "/home" : "/login"),
+        redirect: () => {
+            if (!isTokenValid()) return "/login";
+            return isAdminRole() ? "/admin" : "/home";
+        },
         meta: { requiresAuth: false },
     },
     {
@@ -81,7 +84,7 @@ const routes = [
         props: true,
     },
 
-// 播放页（隐藏导航可选）
+// 播放页
     {
         path: "/player/:id",
         name: "Player",
@@ -102,7 +105,7 @@ router.beforeEach((to, from, next) => {
 
     // 已登录时，防止再进登录页
     if (authed && (to.name === "LoginRegister" || to.name === "AdminLogin")) {
-        return next({ path: "/home" });
+        return next({ path: isAdminRole() ? "/admin" : "/home" });
     }
 
     // 需要登录的页面

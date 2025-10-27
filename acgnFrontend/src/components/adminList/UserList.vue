@@ -67,7 +67,7 @@
             />
           </template>
         </el-table-column>
-        <el-table-column prop="mail" label="邮箱" width="160" />
+        <el-table-column prop="email" label="邮箱" width="160" />
         <el-table-column prop="phone" label="手机号" width="120" />
         <el-table-column prop="gender" label="性别" width="80">
           <template #default="scope">
@@ -152,7 +152,7 @@
           <el-input v-model="editForm.nickname" />
         </el-form-item>
         <el-form-item label="邮箱">
-          <el-input v-model="editForm.mail" />
+          <el-input v-model="editForm.email" />
         </el-form-item>
         <el-form-item label="手机号">
           <el-input v-model="editForm.phone" />

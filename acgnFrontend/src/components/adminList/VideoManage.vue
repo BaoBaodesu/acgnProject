@@ -27,15 +27,40 @@
       <el-button type="success" @click="openCreateDialog">添加视频</el-button>
     </div>
 
-    <el-table :data="tableData" border stripe v-loading="isLoading">
-      <el-table-column prop="id" label="ID" width="80" />
-      <el-table-column label="封面" width="120">
-        <template #default="scope">
-          <el-image :src="scope.row.cover" fit="cover" style="width: 160px; height: 90px;" />
+    <el-table :data="tableData" border stripe v-loading="isLoading" style="width: 100%; table-layout: fixed;">
+      <el-table-column
+          prop="id"
+          label="ID"
+          width="180"
+          show-overflow-tooltip
+      >
+        <template #default="{ row }">
+          <span style="word-break: break-all;">{{ row.id }}</span>
         </template>
       </el-table-column>
-      <el-table-column prop="title" label="标题" min-width="180" />
-      <!-- 已删除【来源】列 -->
+      <el-table-column label="封面" width="180" align="center">
+        <template #default="{ row }">
+          <el-image
+              :src="row.cover"
+              fit="cover"
+              style="
+          width: 150px;
+          height: 90px;
+          object-fit: cover;
+          border-radius: 8px;
+          display: block;
+          margin: 0 auto;
+        "
+              :preview-src-list="[row.cover]"
+          />
+        </template>
+      </el-table-column>
+      <el-table-column
+          prop="title"
+          label="标题"
+          min-width="200"
+          show-overflow-tooltip
+      />
       <el-table-column prop="seriesType" label="系列类型" width="120">
         <template #default="scope">
           {{ seriesTypeMap[scope.row.seriesType] || scope.row.seriesType || '-' }}
@@ -65,77 +90,48 @@
     <el-dialog v-model="dialogVisible" :title="dialogMode === 'create' ? '添加视频' : '编辑视频'" width="700px" destroy-on-close>
       <el-form :model="form" label-width="110px">
         <div class="form-grid">
+          <!-- 关联番剧 -->
           <el-form-item label="关联番剧" class="full">
-            <el-select
-                v-model="form.animeId"
-                placeholder="选择番剧"
-                filterable
-                remote
-                reserve-keyword
-                :remote-method="loadAnimeOptions"
-                :loading="animeOptionLoading"
-            >
-              <el-option v-for="item in animeOptions" :key="item.id" :label="item.title" :value="item.id" />
-            </el-select>
+            <AnimeSelectDialog @selected="onAnimeSelected" />
           </el-form-item>
 
+          <!-- 标题 -->
           <el-form-item label="标题">
             <el-input v-model="form.title" />
           </el-form-item>
 
+          <!-- 状态 -->
           <el-form-item label="状态">
             <el-select v-model="form.status">
-              <el-option v-for="item in statusOptions" :key="item.value" :value="item.value" :label="item.label" />
+              <el-option v-for="item in statusOptions" :key="item.value" :label="item.label" :value="item.value" />
             </el-select>
           </el-form-item>
 
-<!--          &lt;!&ndash; 封面裁剪（保留） &ndash;&gt;-->
-<!--          <el-form-item label="封面" class="full">-->
-<!--            <div class="cover-upload">-->
-<!--              <div class="cover-box" @click="openVideoCoverCropper">-->
-<!--                <img v-if="videoCoverPreview" :src="videoCoverPreview" alt="video-cover" class="cover-preview" />-->
-<!--                <div v-else class="cover-placeholder">+</div>-->
-<!--              </div>-->
-<!--              <div class="cover-actions">-->
-<!--                <el-button size="small" @click.prevent="triggerVideoCoverSelect">选择图片</el-button>-->
-<!--                <el-button size="small" text v-if="videoCoverPreview || form.coverUrl" @click.prevent="clearVideoCover">清除</el-button>-->
-<!--              </div>-->
-<!--              <div class="cover-hint">建议使用16:9图片，点击预览可重新裁剪</div>-->
-<!--              &lt;!&ndash; 删除了封面地址输入框 &ndash;&gt;-->
-<!--              <input ref="videoCoverFileInputRef" type="file" accept="image/*" class="hidden-file" @change="onVideoCoverFileChange" />-->
-<!--            </div>-->
-<!--          </el-form-item>-->
-
-          <!-- 移除【来源类型】 -->
-
+          <!-- 系列类型 -->
           <el-form-item label="系列类型">
             <el-select v-model="form.seriesType">
-              <el-option v-for="item in seriesTypeOptions" :key="item.value" :value="item.value" :label="item.label" />
+              <el-option v-for="item in seriesTypeOptions" :key="item.value" :label="item.label" :value="item.value" />
             </el-select>
           </el-form-item>
 
-          <!-- 移除了手动输入【视频时长(s)】 -->
-
+          <!-- 分辨率 -->
           <el-form-item label="分辨率">
             <el-input v-model="form.resolution" placeholder="1080P" />
           </el-form-item>
 
-          <!-- 新增：上传视频（自动读取时长） -->
+          <!-- 上传视频 -->
           <el-form-item label="上传视频" class="full">
             <VideoUploadPanel
                 :anime-id="form.animeId"
                 v-model:defaultEpisodeNo="form.episodeNo"
                 default-quality="1080P"
+                @file-pending="handleVideoPending"
+                @file-cleared="handleVideoCleared"
             />
-          </el-form-item>
-
-
-          <!-- 默认播放地址保留为只读（由上面上传回填）；若不需要可删除此项 -->
-          <el-form-item label="默认播放地址" class="full">
-            <el-input v-model="form.videoUrl" placeholder="/videos/..." readonly />
           </el-form-item>
         </div>
       </el-form>
+
       <template #footer>
         <el-button @click="dialogVisible = false">取消</el-button>
         <el-button type="primary" @click="saveVideo">保存</el-button>
@@ -300,6 +296,13 @@ import {
 import { useAvatarCropper } from '@/js/useAvatarCropper.js'
 import VideoUploadPanel from "@/components/video/VideoUploadPanel.vue";
 
+import AnimeSelectDialog from "@/components/video/AnimeSelect.vue"
+
+function onAnimeSelected(anime) {
+  form.animeId = anime.id
+  form.title = anime.title
+  ElMessage.success(`已选择番剧：${anime.title}`)
+}
 
 /* ───────────────── 筛选与列表 ───────────────── */
 const keyword = ref('')
@@ -312,7 +315,6 @@ const isLoading = ref(false)
 
 /* ───────────────── 选项 ───────────────── */
 const statusOptions = [
-  { label: '草稿', value: 0 },
   { label: '上线', value: 1 },
   { label: '下架', value: 3 },
 ]
@@ -578,38 +580,57 @@ async function onVideoFileChangeInCreate(e) {
 }
 
 /* ───────────────── 保存视频 ───────────────── */
+
+// 挂起文件存储
+const pendingVideoFile = ref(null)
+
+// 当子组件拖拽视频后
+function handleVideoPending(file) {
+  pendingVideoFile.value = file
+}
+
+// 当子组件清除视频
+function handleVideoCleared() {
+  pendingVideoFile.value = null
+}
+
 async function saveVideo() {
-  if (!form.title) return ElMessage.warning('请填写标题信息')
+  if (!form.title) return ElMessage.warning('请填写标题')
   if (!form.animeId) return ElMessage.warning('请选择关联番剧')
 
-  const payload = {
-    title: form.title,
-    coverUrl: form.coverUrl,
-    status: form.status,
-    seriesType: form.seriesType,
-    durationSeconds: form.durationSeconds, // 由上传回填
-    resolution: form.resolution,
-    videoUrl: form.videoUrl,
-    contentId: form.animeId,
-    sourceType: 0,
-  }
-
   try {
-    // 先上传封面（如果剪裁了新的）
-    if (videoCoverBlob.value) {
-      const blob = videoCoverBlob.value
-      const ext = blob.type === 'image/png' ? 'png' : 'jpg'
-      const fileNameBase = sanitizeFileName(form.title || `video-${form.id || ''}`)
-      const file = new File([blob], `${fileNameBase || 'video-cover'}.${ext}`, { type: blob.type })
-      const res = await uploadCover({ file, type: 'video', contentId: form.animeId, title: form.title })
-      if (res?.code && res.code !== 200) throw new Error(res.message || '封面上传失败')
+    // 如果有挂起文件，延迟上传
+    if (pendingVideoFile.value) {
+      ElMessage.info('正在上传视频...')
+      const sec = await extractVideoDuration(pendingVideoFile.value)
+      const res = await uploadVideoFile({
+        file: pendingVideoFile.value,
+        animeId: form.animeId,
+        episodeNo: 1,
+        quality: '1080P',
+        onProgress: (p) => console.log('上传进度', p + '%'),
+      })
+      if (res?.code && res.code !== 200) throw new Error(res.message || '上传失败')
       const url = res?.data ?? ''
       if (url) {
-        form.coverUrl = url
-        payload.coverUrl = url
-        setVideoCoverPreview(url)
+        form.videoUrl = url
+        form.durationSeconds = sec
+        ElMessage.success('视频上传成功')
       }
-      videoCoverBlob.value = null
+      pendingVideoFile.value = null // 上传完成清空
+    }
+
+    // 然后再保存视频信息
+    const payload = {
+      title: form.title,
+      coverUrl: form.coverUrl,
+      status: form.status,
+      seriesType: form.seriesType,
+      durationSeconds: form.durationSeconds,
+      resolution: form.resolution,
+      videoUrl: form.videoUrl,
+      contentId: form.animeId,
+      sourceType: 0,
     }
 
     if (dialogMode.value === 'create') {
@@ -626,6 +647,7 @@ async function saveVideo() {
     ElMessage.error(e?.message || '保存失败')
   }
 }
+
 
 /* ───────────────── 删除视频 ───────────────── */
 async function deleteVideoRow(row) {
