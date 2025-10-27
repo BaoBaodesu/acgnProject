@@ -171,19 +171,27 @@ public class AnimeServiceImpl extends ServiceImpl<AnimeMapper, Anime> implements
         boolean ok = this.removeById(id);
 
         // 5) 提交后删物理文件（若无其他引用）
-        if (ok && oldCover != null && !oldCover.isEmpty()) {
-            boolean stillReferenced = contentService.lambdaQuery()
-                    .eq(Content::getCoverUrl, oldCover)
-                    .ne(Content::getId, id)
-                    .count() > 0;
-            if (!stillReferenced) {
-                txCallbacks.runAfterCommit(new Runnable() {
-                    @Override
-                    public void run() {
-                        storageService.deleteCoverByUrl(oldCover);
-                    }
-                });
+        if (ok) {
+            if (oldCover != null && !oldCover.isEmpty()) {
+                boolean stillReferenced = contentService.lambdaQuery()
+                        .eq(Content::getCoverUrl, oldCover)
+                        .ne(Content::getId, id)
+                        .count() > 0;
+                if (!stillReferenced) {
+                    txCallbacks.runAfterCommit(new Runnable() {
+                        @Override
+                        public void run() {
+                            storageService.deleteCoverByUrl(oldCover);
+                        }
+                    });
+                }
             }
+            txCallbacks.runAfterCommit(new Runnable() {
+                @Override
+                public void run() {
+                    storageService.deleteVideosByContentId(contentIdForCleanup);
+                }
+            });
         }
         return ok;
     }

@@ -8,9 +8,15 @@ import com.acgn.common.ContentType;
 import com.acgn.entity.Content;
 import com.acgn.entity.ContentStats;
 import com.acgn.entity.Video;
+import com.acgn.entity.VideoEpisode;
+import com.acgn.entity.VideoMedia;
 import com.acgn.mapper.VideoMapper;
 import com.acgn.service.content.ContentService;
 import com.acgn.service.content.ContentStatsService;
+import com.acgn.service.impl.anime.TxCallbacks;
+import com.acgn.service.storage.StorageService;
+import com.acgn.service.video.VideoEpisodeService;
+import com.acgn.service.video.VideoMediaService;
 import com.acgn.service.video.VideoService;
 import lombok.RequiredArgsConstructor;
 import org.springframework.stereotype.Service;
@@ -27,7 +33,10 @@ public class VideoServiceImpl extends ServiceImpl<VideoMapper, Video> implements
 
     private final ContentService contentService;
     private final ContentStatsService statsService;
-
+    private final VideoEpisodeService episodeService;
+    private final VideoMediaService mediaService;
+    private final StorageService storageService;
+    private final TxCallbacks txCallbacks;
 
     @Override
     @Transactional
@@ -100,6 +109,9 @@ public class VideoServiceImpl extends ServiceImpl<VideoMapper, Video> implements
         }
         v.setId(targetId);
 
+        Content existing = contentService.getById(targetId);
+        final String oldCover = existing != null ? existing.getCoverUrl() : null;
+
         Content c = new Content();
         c.setId(targetId);
         if (org.springframework.util.StringUtils.hasText(title)) {
@@ -114,7 +126,22 @@ public class VideoServiceImpl extends ServiceImpl<VideoMapper, Video> implements
         }
         contentService.updateById(c);
 
-        return updateById(v);
+        boolean updated = updateById(v);
+
+        final String newCover = org.springframework.util.StringUtils.hasText(coverUrl)
+                ? coverUrl
+                : oldCover;
+        if (updated && shouldDeleteOldCover(oldCover, newCover)) {
+            boolean stillReferenced = contentService.lambdaQuery()
+                    .eq(Content::getCoverUrl, oldCover)
+                    .ne(Content::getId, targetId)
+                    .count() > 0;
+            if (!stillReferenced) {
+                txCallbacks.runAfterCommit(() -> storageService.deleteCoverByUrl(oldCover));
+            }
+        }
+
+        return updated;
     }
 
     @Override
@@ -150,6 +177,16 @@ public class VideoServiceImpl extends ServiceImpl<VideoMapper, Video> implements
         if (id == null) {
             throw new IllegalArgumentException("缺少ID");
         }
+
+        Content content = contentService.getById(id);
+        final String oldCover = content != null ? content.getCoverUrl() : null;
+
+        // 删除媒资与分集记录
+        mediaService.remove(new LambdaQueryWrapper<VideoMedia>()
+                .eq(VideoMedia::getContentId, id));
+        episodeService.remove(new LambdaQueryWrapper<VideoEpisode>()
+                .eq(VideoEpisode::getContentId, id));
+
         // 先删 video 主表
         boolean okVideo = this.removeById(id);
 
@@ -161,6 +198,33 @@ public class VideoServiceImpl extends ServiceImpl<VideoMapper, Video> implements
         // 最后删 content
         boolean okContent = contentService.removeById(id);
 
-        return okVideo && okStats && okContent;
+        boolean success = okVideo && okStats && okContent;
+
+        if (success) {
+            if (shouldDeleteOldCover(oldCover, null)) {
+                boolean stillReferenced = contentService.lambdaQuery()
+                        .eq(Content::getCoverUrl, oldCover)
+                        .ne(Content::getId, id)
+                        .count() > 0;
+                if (!stillReferenced) {
+                    txCallbacks.runAfterCommit(() -> storageService.deleteCoverByUrl(oldCover));
+                }
+            }
+            txCallbacks.runAfterCommit(() -> storageService.deleteVideosByContentId(id));
+        }
+
+        return success;
+    }
+
+    private boolean shouldDeleteOldCover(String oldCover, String newCover) {
+        if (!org.springframework.util.StringUtils.hasText(oldCover)) {
+            return false;
+        }
+        if (newCover == null) {
+            // 删除视频时调用，若没有新封面则直接尝试删除旧封面
+            return true;
+        }
+        return org.springframework.util.StringUtils.hasText(newCover)
+                && !java.util.Objects.equals(oldCover, newCover);
     }
 }

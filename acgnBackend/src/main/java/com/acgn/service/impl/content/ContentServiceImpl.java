@@ -8,4 +8,6 @@ import com.acgn.service.content.ContentService;
 import org.springframework.stereotype.Service;
 
 @Service
-public class ContentServiceImpl extends ServiceImpl<ContentMapper, Content> implements ContentService {}
+public class ContentServiceImpl extends ServiceImpl<ContentMapper, Content> implements ContentService {
+
+}
