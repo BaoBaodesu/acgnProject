@@ -108,6 +108,15 @@
           <el-menu-item index="6-1">小说列表</el-menu-item>
           <el-menu-item index="6-2">添加小说</el-menu-item>
         </el-sub-menu>
+
+        <!-- 系统设置 -->
+        <el-sub-menu index="9">
+          <template #title>
+            <i class="el-icon-setting"></i>
+            <span>系统设置</span>
+          </template>
+          <el-menu-item index="9-1">后台偏好设置</el-menu-item>
+        </el-sub-menu>
       </el-menu>
     </el-aside>
 
@@ -133,6 +142,8 @@ import AdminManage from "@/components/adminList/AdminManage.vue"
 import AnimeManage from "@/components/adminList/AnimeManage.vue"
 import VideoManage from "@/components/adminList/VideoManage.vue"
 import VideoUpload from "@/components/video/VideoUpload.vue"
+import AdminSetting from "@/components/adminList/AdminSetting.vue"
+
 
 // import CarouselManager from "@/components/home/CarouselManager.vue"
 // import AlbumRecommend from "@/components/home/AlbumRecommend.vue"
@@ -156,6 +167,7 @@ const componentConfig = {
   '2-1': { title: '视频列表', comp: VideoManage },
   '2-2': { title: '视频上传', comp: VideoUpload },
   '3-1': { title: '番剧列表', comp: AnimeManage },
+  '9-1': { title: '后台偏好设置', comp: AdminSetting }
 }
 
 
@@ -209,22 +221,16 @@ const goDocs = () => {
 // 菜单切换逻辑
 const handleSelect = (index) => {
   activeMenu.value = index
-  switch (index) {
-    case "1-1":
-    case "1-2":
-    case "2-1":
-    case "2-2":
-    case "3-1": {
-      const config = componentConfig[index]
-      pageTitle.value = config?.title || "管理后台"
-      currentComponent.value = config?.comp || null
-      break
-    }
-    default:
-      pageTitle.value = "管理后台"
-      currentComponent.value = null
+  const config = componentConfig[index]
+  if (config) {
+    pageTitle.value = config.title
+    currentComponent.value = config.comp
+  } else {
+    pageTitle.value = "管理后台"
+    currentComponent.value = null
   }
 }
+
 
 onMounted(() => {
   fetchAdminInfo()

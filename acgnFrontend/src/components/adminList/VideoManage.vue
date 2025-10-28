@@ -26,53 +26,97 @@
       <el-button @click="resetFilters">重置</el-button>
       <el-button type="success" @click="openCreateDialog">添加视频</el-button>
     </div>
-
-    <el-table :data="tableData" border stripe v-loading="isLoading" style="width: 100%; table-layout: fixed;">
-      <el-table-column
-          prop="id"
-          label="ID"
-          width="180"
-          show-overflow-tooltip
-      >
+    <el-table
+        :data="tableData"
+        border
+        stripe
+        v-loading="isLoading"
+        style="width: 100%; table-layout: fixed;"
+        row-key="id"
+    >
+      <el-table-column label="视频信息" min-width="640">
         <template #default="{ row }">
-          <span style="word-break: break-all;">{{ row.id }}</span>
-        </template>
-      </el-table-column>
-      <el-table-column label="封面" width="180" align="center">
-        <template #default="{ row }">
-          <el-image
-              :src="row.cover"
-              fit="cover"
-              style="
-          width: 150px;
-          height: 90px;
-          object-fit: cover;
-          border-radius: 8px;
-          display: block;
-          margin: 0 auto;
-        "
-              :preview-src-list="[row.cover]"
-          />
-        </template>
-      </el-table-column>
-      <el-table-column
-          prop="title"
-          label="标题"
-          min-width="200"
-          show-overflow-tooltip
-      />
-      <el-table-column prop="seriesType" label="系列类型" width="120">
-        <template #default="scope">
-          {{ seriesTypeMap[scope.row.seriesType] || scope.row.seriesType || '-' }}
-        </template>
-      </el-table-column>
-      <el-table-column prop="durationSeconds" label="时长(s)" width="100" />
-      <el-table-column prop="status" label="状态" width="120" />
-      <el-table-column label="操作" width="280" fixed="right">
-        <template #default="scope">
-          <el-button type="primary" size="small" @click="openEpisodeDrawer(scope.row)">分集管理</el-button>
-          <el-button type="primary" size="small" @click="openEditDialog(scope.row)">编辑</el-button>
-          <el-button type="danger" size="small" @click="deleteVideoRow(scope.row)">删除</el-button>
+          <div
+              class="video-row"
+              :class="{ 'is-hover': hoverRowId === row.id }"
+              @mouseenter="hoverRowId = row.id"
+              @mouseleave="hoverRowId = null"
+          >
+            <div class="thumb-wrap">
+              <el-image
+                  :src="row.cover"
+                  fit="cover"
+                  class="video-thumb"
+                  :preview-src-list="[row.cover]"
+              />
+            </div>
+            <div class="video-info">
+              <div class="video-title-row">
+                <div class="video-title" :title="row.title">
+                  {{ row.title || '未命名视频' }}
+                </div>
+                <el-tag
+                    size="small"
+                    :type="row.status === 1 ? 'success' : 'info'"
+                >
+                  {{ statusMap[row.status] || row.statusLabel || row.status || '-' }}
+                </el-tag>
+              </div>
+              <div class="video-sub">
+                <span class="video-meta-item">视频 ID：{{ row.id }}</span>
+              </div>
+              <div class="video-meta">
+                <span class="video-meta-item">
+                  系列：{{ seriesTypeMap[row.seriesType] || row.seriesType || '-' }}
+                </span>
+                <span class="video-meta-item">
+                  时长：{{ row.durationSeconds ? `${row.durationSeconds}s` : '-' }}
+                </span>
+                <span v-if="row.resolution" class="video-meta-item">
+                  分辨率：{{ row.resolution }}
+                </span>
+              </div>
+              <div
+                  class="video-action-bar"
+                  :class="{ 'is-visible': adminSettings.actionButtonMode === 'always' || hoverRowId === row.id }"
+              >
+                <div class="video-action-buttons">
+                  <el-button
+                      class="video-action-btn"
+                      type="primary"
+                      size="small"
+                      @click="openEpisodeDrawer(row)"
+                  >
+                    分集管理
+                  </el-button>
+                  <el-button
+                      class="video-action-btn"
+                      type="primary"
+                      size="small"
+                      @click="openEditDialog(row)"
+                  >
+                    编辑信息
+                  </el-button>
+                  <el-button
+                      class="video-action-btn"
+                      type="primary"
+                      size="small"
+                      @click="viewStatistics(row)"
+                  >
+                    查看统计
+                  </el-button>
+                  <el-button
+                      class="video-delete-btn"
+                      size="small"
+                      type="danger"
+                      @click="deleteVideoRow(row)"
+                  >
+                    删除
+                  </el-button>
+                </div>
+              </div>
+            </div>
+          </div>
         </template>
       </el-table-column>
     </el-table>
@@ -252,9 +296,9 @@
           <el-form-item label="编码">
             <el-input v-model="mediaForm.codec" />
           </el-form-item>
-<!--          <el-form-item label="码率">-->
-<!--            <el-input-number v-model="mediaForm.bitrateKbps" :min="0" />-->
-<!--          </el-form-item>-->
+          <!--          <el-form-item label="码率">-->
+          <!--            <el-input-number v-model="mediaForm.bitrateKbps" :min="0" />-->
+          <!--          </el-form-item>-->
           <el-form-item label="状态">
             <el-switch v-model="mediaForm.status" :active-value="1" :inactive-value="0" />
           </el-form-item>
@@ -294,8 +338,12 @@ import {
 } from '@/js/animeApi.js'
 import { useAvatarCropper } from '@/js/useAvatarCropper.js'
 import VideoUploadPanel from "@/components/video/VideoUploadPanel.vue";
-
 import AnimeSelectDialog from "@/components/video/AnimeSelect.vue"
+import { useAdminSettings } from '@/js/adminSettings.js'
+
+const { getSettings } = useAdminSettings()
+const adminSettings = getSettings()
+
 
 function onAnimeSelected(anime) {
   form.animeId = anime.id
@@ -311,6 +359,7 @@ const pageSize = ref(10)
 const total = ref(0)
 const tableData = ref([])
 const isLoading = ref(false)
+const hoverRowId = ref(null)
 
 /* ───────────────── 选项 ───────────────── */
 const statusOptions = [
@@ -322,6 +371,7 @@ const seriesTypeOptions = [
   { label: '系列', value: 1 },
 ]
 const seriesTypeMap = { 0: '单集', 1: '系列' }
+const statusMap = { 1: '上线', 3: '下架' }
 
 /* ───────────────── 弹窗表单（添加/编辑视频） ───────────────── */
 const dialogVisible = ref(false)
@@ -645,6 +695,10 @@ async function saveVideo() {
     console.error('保存视频失败', e)
     ElMessage.error(e?.message || '保存失败')
   }
+}
+
+function viewStatistics(row) {
+  ElMessage.info(`统计功能开发中（ID：${row.id}）`)
 }
 
 
@@ -1056,4 +1110,152 @@ fetchVideos()
   word-break: break-all;
   font-family: monospace;
 }
+
+.video-manage :deep(.el-table__cell) {
+  padding: 0 16px;
+}
+
+.video-row {
+  display: flex;
+  gap: 18px;
+  padding: 16px 10px;
+  position: relative;
+  transition: box-shadow 0.2s ease, transform 0.2s ease;
+  background: #fff;
+}
+
+.video-row + .video-row {
+  border-top: 1px solid #f1f2f3;
+}
+
+.video-row.is-hover {
+  box-shadow: 0 10px 24px rgba(15, 15, 15, 0.12);
+  transform: translateY(-2px);
+}
+
+.thumb-wrap {
+  position: relative;
+  flex: 0 0 220px;
+  max-width: 220px;
+}
+
+.video-thumb {
+  width: 100%;
+  height: 124px;
+  border-radius: 12px;
+  overflow: hidden;
+  background-color: #111;
+}
+
+.video-thumb :deep(img) {
+  object-fit: cover;
+}
+
+.video-info {
+  flex: 1;
+  min-width: 0;
+  display: flex;
+  flex-direction: column;
+  gap: 6px;
+  padding-right: 12px;
+}
+
+.video-title-row {
+  display: flex;
+  align-items: center;
+  gap: 12px;
+}
+
+.video-title {
+  font-size: 17px;
+  font-weight: 600;
+  color: #0f0f0f;
+  line-height: 1.4;
+  flex: 1;
+  min-width: 0;
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+
+.video-sub {
+  font-size: 13px;
+  color: #606266;
+}
+
+.video-meta {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 8px 16px;
+  font-size: 13px;
+  color: #4a4a4a;
+}
+
+.video-meta-item {
+  line-height: 1.6;
+}
+
+.video-action-bar {
+  margin-top: 14px;
+  padding-top: 12px;
+  display: flex;
+  align-items: center;
+  justify-content: flex-start;
+}
+
+.video-action-buttons {
+  display: flex;
+  align-items: center;
+  flex-wrap: wrap;
+  gap: 12px;
+}
+
+.video-action-btn.el-button {
+  --el-button-size-small-padding-horizontal: 18px;
+  --el-button-bg-color: #2563eb; /* 基础蓝 */
+  --el-button-border-color: #2563eb;
+  --el-button-hover-bg-color: #3b82f6; /* 变亮 */
+  --el-button-hover-border-color: #3b82f6;
+  --el-button-active-bg-color: #60a5fa; /* 按下更亮 */
+  --el-button-active-border-color: #60a5fa;
+  --el-button-text-color: #fff;
+  --el-button-hover-text-color: #fff;
+  --el-button-active-text-color: #fff;
+  border-radius: 999px;
+  font-weight: 600;
+  letter-spacing: 0.4px;
+  min-width: 80px;
+  min-height: 30px;
+  transition: all 0.2s ease;
+}
+
+.video-action-btn.el-button:hover,
+.video-action-btn.el-button:focus {
+  transform: scale(1.05);
+  filter: brightness(1.1); /* 整体提亮 */
+}
+
+/* 删除按钮 */
+.video-delete-btn {
+  --el-button-size-small-padding-horizontal: 18px;
+  border-radius: 999px;
+  background-color: var(--el-color-danger);
+  border-color: var(--el-color-danger);
+  color: #fff;
+  font-weight: 600;
+  letter-spacing: 0.4px;
+  min-width: 80px;
+  min-height: 30px;
+  transition: all 0.2s ease;
+}
+
+.video-delete-btn:hover,
+.video-delete-btn:focus {
+  background-color: #f87171; /* 稍亮的红色 */
+  border-color: #f87171;
+  color: #fff;
+  transform: scale(1.05);
+  filter: brightness(1.08); /* 红色整体提亮 */
+}
+
 </style>
