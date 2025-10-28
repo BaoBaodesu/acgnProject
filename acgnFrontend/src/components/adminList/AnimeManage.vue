@@ -112,7 +112,13 @@
                 <el-button size="small" text v-if="coverPreview || form.coverUrl" @click.prevent="clearCover">清除</el-button>
               </div>
               <div class="cover-hint">建议上传16:9图片，点击预览可重新裁剪</div>
-<!--              <el-input v-model="form.coverUrl" placeholder="/covers/anime/..." class="cover-path" />-->
+              <input
+                  ref="coverFileInputRef"
+                  type="file"
+                  accept="image/*"
+                  class="hidden-file"
+                  @change="onCoverFileChange"
+              />
             </div>
           </el-form-item>
           <el-form-item label="状态">
