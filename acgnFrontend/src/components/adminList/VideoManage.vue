@@ -48,6 +48,7 @@
                   fit="cover"
                   class="video-thumb"
                   :preview-src-list="[row.cover]"
+                  :preview-teleported="true"
               />
             </div>
             <div class="video-info">
