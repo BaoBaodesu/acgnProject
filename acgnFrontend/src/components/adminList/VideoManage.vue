@@ -1200,7 +1200,7 @@ fetchVideos()
   pointer-events: none;
   transform: translateY(12px);
   transition: opacity 0.25s ease, transform 0.25s ease;
-  margin-top: 12px;
+  margin-top: 14px;
 }
 
 .video-action-bar.is-visible {
