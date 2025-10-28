@@ -150,7 +150,7 @@ public class AnimeServiceImpl extends ServiceImpl<AnimeMapper, Anime> implements
         final boolean existed = content != null || anime != null || video != null;
 
         // 删除关联的视频信息、分集和媒资
-        videoService.removeById(id);
+        videoService.removeByIdForce(id);
         mediaService.remove(new LambdaQueryWrapper<VideoMedia>()
                 .eq(VideoMedia::getContentId, id));
         episodeService.remove(new LambdaQueryWrapper<VideoEpisode>()
@@ -164,7 +164,7 @@ public class AnimeServiceImpl extends ServiceImpl<AnimeMapper, Anime> implements
                 .eq(ContentStats::getContentId, id));
 
         // 3) 删 content
-        contentService.removeById(id);
+        contentService.removeByIdForce(id);
 
         // 4) 删 anime
         if (anime != null) {

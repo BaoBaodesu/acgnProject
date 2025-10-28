@@ -4,6 +4,7 @@ package com.acgn.service.impl.video;
 import com.baomidou.mybatisplus.core.conditions.query.LambdaQueryWrapper;
 import com.baomidou.mybatisplus.extension.plugins.pagination.Page;
 import com.baomidou.mybatisplus.extension.service.impl.ServiceImpl;
+import com.baomidou.mybatisplus.extension.toolkit.SqlHelper;
 import com.acgn.common.ContentType;
 import com.acgn.entity.Content;
 import com.acgn.entity.ContentStats;
@@ -189,15 +190,15 @@ public class VideoServiceImpl extends ServiceImpl<VideoMapper, Video> implements
         episodeService.remove(new LambdaQueryWrapper<VideoEpisode>()
                 .eq(VideoEpisode::getContentId, id));
 
-        // 先删 video 主表
-        this.removeById(id);
+        // 先删 video 主表（包含逻辑删除和物理删除）
+        this.removeByIdForce(id);
 
         // 再删统计
         statsService.remove(new LambdaQueryWrapper<ContentStats>()
                 .eq(ContentStats::getContentId, id));
 
         // 最后删 content
-        contentService.removeById(id);
+        contentService.removeByIdForce(id);
 
         if (existed) {
             if (shouldDeleteOldCover(oldCover, null)) {
@@ -225,5 +226,13 @@ public class VideoServiceImpl extends ServiceImpl<VideoMapper, Video> implements
         }
         return org.springframework.util.StringUtils.hasText(newCover)
                 && !java.util.Objects.equals(oldCover, newCover);
+    }
+
+    @Override
+    public boolean removeByIdForce(Long id) {
+        if (id == null) {
+            return false;
+        }
+        return SqlHelper.retBool(this.getBaseMapper().deletePhysicalById(id));
     }
 }

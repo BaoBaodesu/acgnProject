@@ -10,4 +10,5 @@ public interface VideoService extends IService<Video> {
     boolean updateWithContent(Video v, Long contentId, String title, String coverUrl, Integer status);
     Page<Video> pageQuery(Page<Video> page, String keyword, Integer status, Integer sourceType);
     boolean removeAll(Long id);
+    boolean removeByIdForce(Long id);
 }
