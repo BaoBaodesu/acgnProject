@@ -1196,12 +1196,19 @@ fetchVideos()
 }
 
 .video-action-bar {
-  margin-top: 14px;
-  padding-top: 12px;
-  display: flex;
-  align-items: center;
-  justify-content: flex-start;
+  opacity: 0;
+  pointer-events: none;
+  transform: translateY(12px);
+  transition: opacity 0.25s ease, transform 0.25s ease;
+  margin-top: 12px;
 }
+
+.video-action-bar.is-visible {
+  opacity: 1;
+  pointer-events: auto;
+  transform: translateY(0);
+}
+
 
 .video-action-buttons {
   display: flex;
