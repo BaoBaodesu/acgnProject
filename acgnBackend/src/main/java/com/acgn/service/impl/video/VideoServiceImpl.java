@@ -178,8 +178,10 @@ public class VideoServiceImpl extends ServiceImpl<VideoMapper, Video> implements
             throw new IllegalArgumentException("缺少ID");
         }
 
+        Video existingVideo = this.getById(id);
         Content content = contentService.getById(id);
         final String oldCover = content != null ? content.getCoverUrl() : null;
+        final boolean existed = existingVideo != null || content != null;
 
         // 删除媒资与分集记录
         mediaService.remove(new LambdaQueryWrapper<VideoMedia>()
@@ -188,19 +190,16 @@ public class VideoServiceImpl extends ServiceImpl<VideoMapper, Video> implements
                 .eq(VideoEpisode::getContentId, id));
 
         // 先删 video 主表
-        boolean okVideo = this.removeById(id);
+        this.removeById(id);
 
         // 再删统计
-        boolean okStats = statsService.remove(new LambdaQueryWrapper<ContentStats>()
-                .eq(ContentStats::getContentId, id)
-                .eq(ContentStats::getContentType, ContentType.VIDEO.getCode()));
+        statsService.remove(new LambdaQueryWrapper<ContentStats>()
+                .eq(ContentStats::getContentId, id));
 
         // 最后删 content
-        boolean okContent = contentService.removeById(id);
+        contentService.removeById(id);
 
-        boolean success = okVideo && okStats && okContent;
-
-        if (success) {
+        if (existed) {
             if (shouldDeleteOldCover(oldCover, null)) {
                 boolean stillReferenced = contentService.lambdaQuery()
                         .eq(Content::getCoverUrl, oldCover)
@@ -213,7 +212,7 @@ public class VideoServiceImpl extends ServiceImpl<VideoMapper, Video> implements
             txCallbacks.runAfterCommit(() -> storageService.deleteVideosByContentId(id));
         }
 
-        return success;
+        return existed;
     }
 
     private boolean shouldDeleteOldCover(String oldCover, String newCover) {

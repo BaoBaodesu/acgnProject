@@ -142,10 +142,12 @@ public class AnimeServiceImpl extends ServiceImpl<AnimeMapper, Anime> implements
     @Override
     @Transactional
     public boolean removeAll(Long id) {
-        // 0) 记录旧封面
+        // 0) 记录旧数据
         Content content = contentService.getById(id);
+        Anime anime = this.getById(id);
+        Video video = videoService.getById(id);
         final String oldCover = (content != null) ? content.getCoverUrl() : null;
-        final Long contentIdForCleanup = id;
+        final boolean existed = content != null || anime != null || video != null;
 
         // 删除关联的视频信息、分集和媒资
         videoService.removeById(id);
@@ -159,19 +161,18 @@ public class AnimeServiceImpl extends ServiceImpl<AnimeMapper, Anime> implements
 
         // 2) 删统计
         statsService.remove(new LambdaQueryWrapper<ContentStats>()
-                .eq(ContentStats::getContentId, id)
-                .in(ContentStats::getContentType,
-                        ContentType.ANIME.getCode(),
-                        ContentType.VIDEO.getCode()));
+                .eq(ContentStats::getContentId, id));
 
         // 3) 删 content
         contentService.removeById(id);
 
         // 4) 删 anime
-        boolean ok = this.removeById(id);
+        if (anime != null) {
+            this.removeById(id);
+        }
 
         // 5) 提交后删物理文件（若无其他引用）
-        if (ok) {
+        if (existed) {
             if (oldCover != null && !oldCover.isEmpty()) {
                 boolean stillReferenced = contentService.lambdaQuery()
                         .eq(Content::getCoverUrl, oldCover)
@@ -189,10 +190,10 @@ public class AnimeServiceImpl extends ServiceImpl<AnimeMapper, Anime> implements
             txCallbacks.runAfterCommit(new Runnable() {
                 @Override
                 public void run() {
-                    storageService.deleteVideosByContentId(contentIdForCleanup);
+                    storageService.deleteVideosByContentId(id);
                 }
             });
         }
-        return ok;
+        return existed;
     }
 }
