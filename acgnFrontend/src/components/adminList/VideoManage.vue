@@ -223,7 +223,6 @@
       <el-table :data="mediaTable" border stripe v-loading="mediaLoading">
         <el-table-column prop="quality" label="清晰度" width="120" />
         <el-table-column prop="codec" label="编码" width="120" />
-        <el-table-column prop="bitrateKbps" label="码率(kbps)" width="140" />
         <el-table-column prop="url" label="播放地址" min-width="220">
           <template #default="scope">
             <span class="media-url">{{ scope.row.displayUrl || scope.row.url }}</span>
@@ -253,9 +252,9 @@
           <el-form-item label="编码">
             <el-input v-model="mediaForm.codec" />
           </el-form-item>
-          <el-form-item label="码率">
-            <el-input-number v-model="mediaForm.bitrateKbps" :min="0" />
-          </el-form-item>
+<!--          <el-form-item label="码率">-->
+<!--            <el-input-number v-model="mediaForm.bitrateKbps" :min="0" />-->
+<!--          </el-form-item>-->
           <el-form-item label="状态">
             <el-switch v-model="mediaForm.status" :active-value="1" :inactive-value="0" />
           </el-form-item>
