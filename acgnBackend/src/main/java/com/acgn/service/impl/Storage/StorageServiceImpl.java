@@ -54,7 +54,7 @@ public class StorageServiceImpl implements StorageService {
     /* ==================== 视频保存 ==================== */
     @Override
     public String saveVideo(MultipartFile file, Long animeId, String animeTitle,
-                            Integer episodeNo, String quality) throws IOException {
+                            Integer episodeNo, String quality, Integer durationSeconds) throws IOException {
         if (file == null || file.isEmpty()) {
             throw new IllegalArgumentException("上传文件为空");
         }
@@ -62,6 +62,9 @@ public class StorageServiceImpl implements StorageService {
             throw new IllegalArgumentException("animeId 不能为空");
         }
         if (episodeNo == null || episodeNo < 1) episodeNo = 1;
+        Integer normalizedDuration = (durationSeconds != null && durationSeconds > 0)
+                ? durationSeconds
+                : null;
 
         Path base = Paths.get(props.getVideoPath()).toAbsolutePath().normalize();
         Path dir = base.resolve(String.valueOf(animeId)).resolve("ep" + episodeNo);
@@ -105,6 +108,13 @@ public class StorageServiceImpl implements StorageService {
                 .eq(VideoMedia::getQuality, q)
                 .ne(VideoMedia::getId, m.getId())
                 .update();
+
+        if (episodeId != null && normalizedDuration != null) {
+            episodeService.lambdaUpdate()
+                    .set(VideoEpisode::getDurationSeconds, normalizedDuration)
+                    .eq(VideoEpisode::getId, episodeId)
+                    .update();
+        }
 
         return url;
     }

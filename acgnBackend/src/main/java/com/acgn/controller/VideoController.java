@@ -20,6 +20,7 @@ import org.springframework.web.bind.annotation.*;
 import org.springframework.web.server.ResponseStatusException;
 import org.springframework.web.multipart.MultipartFile;
 
+import java.util.ArrayList;
 import java.util.List;
 
 @RestController
@@ -91,6 +92,30 @@ public class VideoController {
         return episodeService.removeById(episodeId);
     }
 
+    @PutMapping("/{contentId}/episodes/order")
+    public boolean reorderEpisodes(@PathVariable Long contentId,
+                                   @RequestBody List<EpisodeOrderItem> orderItems) {
+        if (orderItems == null || orderItems.isEmpty()) {
+            return true;
+        }
+        List<VideoEpisode> updates = new ArrayList<>();
+        for (EpisodeOrderItem item : orderItems) {
+            if (item == null || item.getId() == null || item.getEpNo() == null) {
+                continue;
+            }
+            VideoEpisode ep = new VideoEpisode();
+            ep.setId(item.getId());
+            ep.setContentId(contentId);
+            ep.setEpNo(item.getEpNo());
+            updates.add(ep);
+        }
+        if (updates.isEmpty()) {
+            return false;
+        }
+        return episodeService.updateBatchById(updates);
+    }
+
+
     // -------- 媒资 --------
     @GetMapping("/{contentId}/media")
     public List<VideoMedia> listMedia(@PathVariable Long contentId,
@@ -155,7 +180,8 @@ public class VideoController {
     public CustomResponse<String> uploadVideo(@RequestParam("file") MultipartFile file,
                                               @RequestParam("animeId") Long animeId,
                                               @RequestParam("episodeNo") Integer episodeNo,
-                                              @RequestParam(value = "quality", required = false) String quality) {
+                                              @RequestParam(value = "quality", required = false) String quality,
+                                              @RequestParam(value = "durationSeconds", required = false) Integer durationSeconds) {
         if (file == null || file.isEmpty()) {
             return CustomResponse.error("上传文件为空");
         }
@@ -169,7 +195,7 @@ public class VideoController {
 
             // 2) 调用存储服务：本地落盘 + 写入 video_media
             String title = StringUtils.hasText(content.getTitle()) ? content.getTitle() : "";
-            String url = storageService.saveVideo(file, animeId, title, episodeNo, quality);
+            String url = storageService.saveVideo(file, animeId, title, episodeNo, quality, durationSeconds);
 
             return CustomResponse.success("上传成功", url);
         } catch (Exception e) {
@@ -215,4 +241,10 @@ public class VideoController {
         }
     }
     public static class UpdateVideoReq extends CreateVideoReq {}
+
+    @lombok.Data
+    public static class EpisodeOrderItem {
+        private Long id;
+        private Integer epNo;
+    }
 }

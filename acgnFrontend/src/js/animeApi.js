@@ -398,6 +398,10 @@ export async function updateVideoEpisode(episodeId, payload) {
     return request.put(`/video/episodes/${episodeId}`, payload)
 }
 
+export async function reorderVideoEpisodes(contentId, payload) {
+    return request.put(`/video/${contentId}/episodes/order`, payload)
+}
+
 export async function deleteVideoEpisode(episodeId) {
     return request.delete(`/video/episodes/${episodeId}`)
 }
@@ -440,7 +444,7 @@ export async function uploadCover({ file, type, contentId, title }) {
 }
 
 // === 替换：uploadVideoFile，支持进度 onProgress 回调 ===
-export async function uploadVideoFile({ file, animeId, episodeNo, quality, onProgress }) {
+export async function uploadVideoFile({ file, animeId, episodeNo, quality, durationSeconds, onProgress }) {
     if (!file) throw new Error("缺少上传文件")
     if (!animeId) throw new Error("缺少番剧ID")
     if (!episodeNo) throw new Error("缺少集数")
@@ -449,6 +453,7 @@ export async function uploadVideoFile({ file, animeId, episodeNo, quality, onPro
     formData.append("animeId", animeId)   // 后端参数名保留
     formData.append("episodeNo", episodeNo)
     if (quality) formData.append("quality", quality)
+    if (durationSeconds != null) formData.append("durationSeconds", durationSeconds)
 
     const res = await request.post("/video/upload/file", formData, {
         headers: { "Content-Type": "multipart/form-data" },

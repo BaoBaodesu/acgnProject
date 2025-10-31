@@ -215,8 +215,24 @@
       <div class="episode-toolbar">
         <el-button type="primary" @click="openEpisodeDialog('create')">添加分集</el-button>
       </div>
-      <el-table :data="episodeTable" border stripe v-loading="episodeLoading">
-        <el-table-column prop="epNo" label="集数" width="80" />
+      <el-table
+          ref="episodeTableRef"
+          :data="episodeTable"
+          border
+          stripe
+          v-loading="episodeLoading"
+          row-key="id"
+      >
+        <el-table-column label="集数" width="140">
+          <template #default="scope">
+            <div class="episode-drag-cell">
+              <span class="episode-drag-handle" title="拖动调整顺序">
+                <el-icon><MenuIcon /></el-icon>
+              </span>
+              <span class="episode-no">{{ scope.row.epNo }}</span>
+            </div>
+          </template>
+        </el-table-column>
         <el-table-column prop="title" label="标题" min-width="200" />
         <el-table-column prop="duration" label="时长(s)" width="100" />
         <el-table-column prop="publishTime" label="发布时间" width="180" />
@@ -315,7 +331,7 @@
 
 
 <script setup>
-import { ref, reactive, watch, onBeforeUnmount } from 'vue'
+import { ref, reactive, watch, onBeforeUnmount, nextTick } from 'vue'
 import { ElMessage, ElMessageBox } from 'element-plus'
 import {
   getVideoList,
@@ -326,6 +342,7 @@ import {
   getAnimeEpisodes,
   addVideoEpisode,
   updateVideoEpisode,
+  reorderVideoEpisodes,
   deleteVideoEpisode,
   getVideoMediaList,
   addVideoMedia,
@@ -341,6 +358,8 @@ import { useAvatarCropper } from '@/js/useAvatarCropper.js'
 import VideoUploadPanel from "@/components/video/VideoUploadPanel.vue";
 import AnimeSelectDialog from "@/components/video/AnimeSelect.vue"
 import { useAdminSettings } from '@/js/adminSettings.js'
+import Sortable from 'sortablejs'
+import { Menu as MenuIcon } from '@element-plus/icons-vue'
 
 const { getSettings } = useAdminSettings()
 const adminSettings = getSettings()
@@ -611,6 +630,7 @@ async function onVideoFileChangeInCreate(e) {
       animeId: form.animeId,   // 即 contentId
       episodeNo: 1,            // 单集默认第1集（系列视频建议走分集-媒资）
       quality: createVideoQuality.value,
+      durationSeconds: sec,
       onProgress: (p) => (uploadPercentCreate.value = p),
     })
     if (res?.code && res.code !== 200) throw new Error(res.message || '上传失败')
@@ -658,6 +678,7 @@ async function saveVideo() {
         animeId: form.animeId,
         episodeNo: 1,
         quality: '1080P',
+        durationSeconds: sec,
         onProgress: (p) => console.log('上传进度', p + '%'),
       })
       if (res?.code && res.code !== 200) throw new Error(res.message || '上传失败')
@@ -723,6 +744,9 @@ const episodeDrawerVisible = ref(false)
 const episodeContext = ref(null)
 const episodeTable = ref([])
 const episodeLoading = ref(false)
+const episodeTableRef = ref(null)
+const episodeOrdering = ref(false)
+let episodeSortable = null
 
 async function openEpisodeDrawer(row) {
   episodeContext.value = row
@@ -739,6 +763,83 @@ async function fetchEpisodeList(videoId) {
     ElMessage.error(e?.message || '获取分集失败')
   } finally {
     episodeLoading.value = false
+  }
+}
+
+function destroyEpisodeSortable() {
+  if (episodeSortable) {
+    episodeSortable.destroy()
+    episodeSortable = null
+  }
+}
+
+async function initEpisodeSortable() {
+  await nextTick()
+  if (!episodeDrawerVisible.value) return
+  const tableRef = episodeTableRef.value
+  const tableEl = tableRef?.$el
+  const tbody = tableEl?.querySelector('.el-table__body tbody')
+  if (!tbody) {
+    destroyEpisodeSortable()
+    return
+  }
+  destroyEpisodeSortable()
+  episodeSortable = Sortable.create(tbody, {
+    handle: '.episode-drag-handle',
+    animation: 150,
+    ghostClass: 'episode-drag-ghost',
+    onEnd: (evt) => {
+      handleEpisodeDragEnd(evt).catch((err) => {
+        console.error('处理分集拖拽失败', err)
+      })
+    },
+  })
+}
+
+async function handleEpisodeDragEnd(evt) {
+  if (!episodeContext.value) return
+  if (episodeOrdering.value) return
+  const { oldIndex, newIndex } = evt
+  if (oldIndex === newIndex || oldIndex == null || newIndex == null) return
+
+  const original = episodeTable.value.slice()
+  const updated = episodeTable.value.slice()
+  const [moved] = updated.splice(oldIndex, 1)
+  if (!moved) return
+  updated.splice(newIndex, 0, moved)
+  const normalized = updated.map((item, index) => ({
+    ...item,
+    epNo: index + 1,
+  }))
+  episodeTable.value = normalized
+
+  try {
+    episodeOrdering.value = true
+    episodeLoading.value = true
+    episodeSortable?.option('disabled', true)
+    const result = await reorderVideoEpisodes(
+        episodeContext.value.id,
+        normalized.map(item => ({ id: item.id, epNo: item.epNo })),
+    )
+    const success = result === true
+        || result === undefined
+        || result === null
+        || (typeof result === 'object' && (result.code === 200 || result.success === true))
+    if (!success) {
+      throw new Error(result?.message || '更新顺序失败')
+    }
+    await fetchEpisodeList(episodeContext.value.id)
+    ElMessage.success('分集顺序已更新')
+  } catch (e) {
+    console.error('更新分集顺序失败', e)
+    ElMessage.error(e?.message || '更新顺序失败')
+    episodeTable.value = original
+    await nextTick()
+    await initEpisodeSortable()
+  } finally {
+    episodeOrdering.value = false
+    episodeLoading.value = false
+    episodeSortable?.option('disabled', false)
   }
 }
 
@@ -867,17 +968,40 @@ async function onVideoFileChange(event) {
 
   videoUploadLoading.value = true
   try {
+    const durationSeconds = await extractVideoDuration(file)
+    const normalizedDuration = Number.isFinite(durationSeconds) ? Math.max(0, Math.round(durationSeconds)) : 0
     const res = await uploadVideoFile({
       file,
       animeId: episodeContext.value.id,
       episodeNo: mediaContext.value.epNo,
       quality: mediaForm.quality,
+      durationSeconds: normalizedDuration,
     })
     if (res?.code && res.code !== 200) throw new Error(res.message || '上传失败')
     const url = res?.data ?? ''
     if (url) {
       mediaForm.url = url
-      ElMessage.success('上传成功')
+      let successMsg = '上传成功'
+      if (mediaContext.value?.id) {
+        try {
+          await updateVideoEpisode(mediaContext.value.id, { durationSeconds: normalizedDuration })
+          const list = Array.isArray(episodeTable.value) ? episodeTable.value : []
+          const target = list.find(ep => ep.id === mediaContext.value.id)
+          if (target) target.duration = normalizedDuration
+          mediaContext.value.duration = normalizedDuration
+          mediaContext.value.durationSeconds = normalizedDuration
+          if (episodeContext.value?.id) {
+            await fetchEpisodeList(episodeContext.value.id)
+          }
+          if (normalizedDuration > 0) {
+            successMsg = '上传成功，已同步分集时长'
+          }
+        } catch (updateErr) {
+          console.error('更新分集时长失败', updateErr)
+          ElMessage.warning('上传成功，但更新分集时长失败')
+        }
+      }
+      ElMessage.success(successMsg)
     }
   } catch (e) {
     console.error('上传视频失败', e)
@@ -957,6 +1081,18 @@ watch(() => form.coverUrl, (val) => {
 watch(() => form.animeId, (id) => {
   if (id) ensureAnimeOption(id, form.title)
 })
+watch(episodeDrawerVisible, (visible) => {
+  if (visible) {
+    initEpisodeSortable()
+  } else {
+    destroyEpisodeSortable()
+  }
+})
+watch(episodeTable, () => {
+  if (episodeDrawerVisible.value) {
+    initEpisodeSortable()
+  }
+})
 watch([currentPage, pageSize], () => { fetchVideos() })
 watch(dialogVisible, (visible) => {
   if (!visible) {
@@ -972,6 +1108,7 @@ onBeforeUnmount(() => {
     URL.revokeObjectURL(videoCoverObjectUrl)
     videoCoverObjectUrl = ''
   }
+  destroyEpisodeSortable()
 })
 
 /* ───────────────── 首次加载 ───────────────── */
@@ -1016,6 +1153,39 @@ fetchVideos()
 
 .quality-tag {
   margin-right: 6px;
+}
+
+.episode-drag-cell {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+}
+
+.episode-drag-handle {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  cursor: grab;
+  color: #909399;
+  font-size: 18px;
+  user-select: none;
+}
+
+.episode-drag-handle:hover {
+  color: var(--el-color-primary);
+}
+
+.episode-drag-handle:active {
+  cursor: grabbing;
+}
+
+.episode-no {
+  min-width: 32px;
+}
+
+:deep(.episode-drag-ghost) {
+  opacity: 0.6;
+  background-color: var(--el-color-primary-light-9);
 }
 
 .form-grid {

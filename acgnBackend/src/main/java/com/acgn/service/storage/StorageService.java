@@ -34,7 +34,8 @@ public interface StorageService {
                      Long animeId,
                      String animeTitle,
                      Integer episodeNo,
-                     String quality) throws IOException;
+                     String quality,
+                     Integer durationSeconds) throws IOException;
 
     /**
      * 根据对外访问 URL 删除封面物理文件。
