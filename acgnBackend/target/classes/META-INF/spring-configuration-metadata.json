@@ -32,6 +32,24 @@
       "sourceType": "com.acgn.config.FileUploadProperties"
     },
     {
+      "name": "file.upload.ffmpeg-path",
+      "type": "java.lang.String",
+      "description": "ffmpeg 可执行文件路径",
+      "sourceType": "com.acgn.config.FileUploadProperties"
+    },
+    {
+      "name": "file.upload.ffprobe-path",
+      "type": "java.lang.String",
+      "description": "ffprobe 可执行文件路径",
+      "sourceType": "com.acgn.config.FileUploadProperties"
+    },
+    {
+      "name": "file.upload.transcode-thread-pool-size",
+      "type": "java.lang.Integer",
+      "description": "视频转码线程池大小",
+      "sourceType": "com.acgn.config.FileUploadProperties"
+    },
+    {
       "name": "file.upload.video-access-path",
       "type": "java.lang.String",
       "description": "\/videos\/**",

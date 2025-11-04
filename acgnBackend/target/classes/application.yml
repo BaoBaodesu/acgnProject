@@ -64,6 +64,9 @@ file:
     cover-access-path: /covers/**
     video-path: FileData/videos/
     video-access-path: /videos/**
+    ffmpeg-path: /usr/bin/ffmpeg
+    ffprobe-path: /usr/bin/ffprobe
+    transcode-thread-pool-size: 2
 
 mybatis-plus:
   mapper-locations: classpath:mapper/*.xml

@@ -1,5 +1,6 @@
+<!-- src/components/comic/ComicCard.vue -->
 <template>
-  <div class="card" @click="emit('click')">
+  <div class="comic-card" @click="emit('click')">
     <img :src="cover" :alt="title" class="cover" loading="lazy" />
     <div class="body">
       <div class="row">
@@ -28,45 +29,48 @@ defineProps({
 </script>
 
 <style scoped>
-/* 卡片外层 */
-.card {
+/* 外层卡片 */
+.comic-card {
   background: #fff;
   border: 1px solid #eee;
   border-radius: 8px;
   overflow: hidden;
   cursor: pointer;
-  transition: transform .2s, box-shadow .2s;
-}
-.card:hover {
-  transform: translateY(-4px);
-  box-shadow: 0 8px 20px rgba(0, 0, 0, .08);
+  transition: transform 0.2s ease, box-shadow 0.2s ease;
 }
 
-/* 封面 */
+.comic-card:hover {
+  transform: translateY(-4px);
+  box-shadow: 0 8px 20px rgba(0, 0, 0, 0.08);
+}
+
+/* 封面区（B5竖版比例：7:10） */
 .cover {
   width: 100%;
-  aspect-ratio: 16 / 9;
+  aspect-ratio: 7 / 10;
   object-fit: cover;
   display: block;
   border-radius: 0;
+  background-color: #fafafa;
 }
 
-/* 内容 */
-.body { padding: 10px; }
+/* 内容区 */
+.body {
+  padding: 10px;
+}
+
 .row {
   display: flex;
   justify-content: space-between;
   align-items: center;
   margin-bottom: 6px;
 }
-.badge {
-  background: #ff4d4f;
-  color: #fff;
-  border-radius: 4px;
-  padding: 2px 6px;
+
+.score {
+  color: #333;
   font-size: 12px;
 }
-.score { color: #333; font-size: 12px; }
+
 .title {
   margin: 2px 0 6px;
   font-size: 14px;
@@ -76,7 +80,12 @@ defineProps({
   -webkit-box-orient: vertical;
   overflow: hidden;
 }
-.meta { font-size: 12px; color: #888; }
+
+.meta {
+  font-size: 12px;
+  color: #888;
+}
+
 .desc {
   margin-top: 6px;
   font-size: 13px;

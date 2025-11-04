@@ -23,4 +23,13 @@ public class FileUploadProperties {
     private String videoPath;
     /** /videos/** */
     private String videoAccessPath;
+
+    /** ffmpeg 可执行文件路径 */
+    private String ffmpegPath;
+
+    /** ffprobe 可执行文件路径 */
+    private String ffprobePath;
+
+    /** 视频转码线程池大小 */
+    private Integer transcodeThreadPoolSize;
 }
