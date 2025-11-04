@@ -98,21 +98,47 @@ public class VideoController {
         if (orderItems == null || orderItems.isEmpty()) {
             return true;
         }
-        List<VideoEpisode> updates = new ArrayList<>();
+        List<EpisodeOrderItem> validItems = new ArrayList<>();
         for (EpisodeOrderItem item : orderItems) {
             if (item == null || item.getId() == null || item.getEpNo() == null) {
                 continue;
             }
-            VideoEpisode ep = new VideoEpisode();
-            ep.setId(item.getId());
-            ep.setContentId(contentId);
-            ep.setEpNo(item.getEpNo());
-            updates.add(ep);
+            validItems.add(item);
         }
-        if (updates.isEmpty()) {
+
+        if (validItems.isEmpty()) {
             return false;
         }
-        return episodeService.updateBatchById(updates);
+
+        // 使用临时的 epNo 先占位，避免唯一索引冲突（content_id, ep_no）
+        int maxEpNo = episodeService.lambdaQuery()
+                .eq(VideoEpisode::getContentId, contentId)
+                .orderByDesc(VideoEpisode::getEpNo)
+                .last("limit 1")
+                .oneOpt()
+                .map(VideoEpisode::getEpNo)
+                .orElse(0);
+
+        int tempBase = maxEpNo + validItems.size() + 10;
+        List<VideoEpisode> tempUpdates = new ArrayList<>(validItems.size());
+        int offset = 0;
+        for (EpisodeOrderItem item : validItems) {
+            VideoEpisode ep = new VideoEpisode();
+            ep.setId(item.getId());
+            ep.setEpNo(tempBase + offset++);
+            tempUpdates.add(ep);
+        }
+        if (!episodeService.updateBatchById(tempUpdates)) {
+            return false;
+        }
+        List<VideoEpisode> finalUpdates = new ArrayList<>(validItems.size());
+        for (EpisodeOrderItem item : validItems) {
+            VideoEpisode ep = new VideoEpisode();
+            ep.setId(item.getId());
+            ep.setEpNo(item.getEpNo());
+            finalUpdates.add(ep);
+        }
+        return episodeService.updateBatchById(finalUpdates);
     }
 
 

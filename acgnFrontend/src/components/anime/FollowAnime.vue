@@ -60,7 +60,7 @@ const scrollRight = () => {
 
 onMounted(() => {
   // 这里可以安全访问 props
-  console.log("FollowCarousel mounted, list length:", props.list?.length ?? 0)
+  console.log("FollowAnime mounted, list length:", props.list?.length ?? 0)
 })
 </script>
 

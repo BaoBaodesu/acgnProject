@@ -4,7 +4,7 @@
       <!-- 左侧容器 -->
       <div class="left-container">
         <div class="module-box section-card">
-          <FollowCarousel :list="myFollowList" @enter="goDetail"/>
+          <FollowAnime :list="myFollowList" @enter="goDetail"/>
         </div>
         <div class="module-box section-card">
 
@@ -40,15 +40,15 @@
                     v-if="item.episodes && item.episodes.length"
                     class="episode-chips"
                 >
-                  <button
-                      v-for="ep in item.episodes"
-                      :key="ep.id ?? ep.epNo"
-                      type="button"
-                      class="episode-chip"
-                      @click.stop="goEpisode(item.id, ep)"
-                  >
-                    第{{ ep.epNo }}集
-                  </button>
+<!--                  <button-->
+<!--                      v-for="ep in item.episodes"-->
+<!--                      :key="ep.id ?? ep.epNo"-->
+<!--                      type="button"-->
+<!--                      class="episode-chip"-->
+<!--                      @click.stop="goEpisode(item.id, ep)"-->
+<!--                  >-->
+<!--                    第{{ ep.epNo }}集-->
+<!--                  </button>-->
                 </div>
                 <div v-else class="episode-empty">暂无剧集</div>
               </div>
@@ -58,7 +58,7 @@
 
         <div class="module-box section-card">
           <!-- 新番模块 -->
-          <NewSeasonSection
+          <NewSeasonAnime
               :title="seasonTitle"
               :list="animeList"
               @more="goMore"
@@ -68,8 +68,8 @@
       </div>
       <!-- 右侧容器 -->
       <div class="right-container">
-        <RankList title="新番排行榜" :items="newRank" @more="goNewRank" @enter="goDetail"/>
-        <RankList title="热门番剧榜" :items="hotRank" @more="goHotRank" @enter="goDetail"/>
+        <AnimeRankList title="新番排行榜" :items="newRank" @more="goNewRank" @enter="goDetail"/>
+        <AnimeRankList title="热门番剧榜" :items="hotRank" @more="goHotRank" @enter="goDetail"/>
       </div>
     </div>
 
@@ -83,9 +83,9 @@
 <script setup>
 import { ref, computed, onMounted } from "vue"
 import { useRouter } from "vue-router"
-import FollowCarousel from "@/components/anime/FollowCarousel.vue"
-import RankList from "@/components/anime/RankList.vue"
-import NewSeasonSection from "@/components/anime/NewSeasonSection.vue"
+import FollowAnime from "@/components/anime/FollowAnime.vue"
+import AnimeRankList from "@/components/anime/AnimeRankList.vue"
+import NewSeasonAnime from "@/components/anime/NewSeasonAnime.vue"
 import AnimeList from "@/views/AnimeList.vue"
 import { getAnimeList, getAnimeEpisodes } from "@/js/animeApi.js"
 

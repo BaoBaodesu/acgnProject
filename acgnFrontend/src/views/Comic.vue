@@ -8,10 +8,10 @@
           <FollowComic :list="myFollowList" @enter="goDetail" />
         </div>
 
-        <!-- 漫画更新模块 -->
+        <!-- 连载漫画更新模块 -->
         <div class="module-box section-card">
           <section class="content-section">
-            <h2 class="page-title">漫画更新表</h2>
+            <h2 class="page-title">连载漫画更新表</h2>
             <div class="section-header">
               <div class="filter-bar">
                 <button
@@ -60,7 +60,7 @@
 
         <!-- 新作漫画区 -->
         <div class="module-box section-card">
-          <NewSeasonComic
+          <NewComicStrip
               :title="seasonTitle"
               :list="comicList"
               @more="goMore"
@@ -88,7 +88,7 @@ import { ref, computed, onMounted } from "vue"
 import { useRouter } from "vue-router"
 import FollowComic from "@/components/comic/FollowComic.vue"
 import ComicRankList from "@/components/comic/ComicRankList.vue"
-import NewSeasonComic from "@/components/comic/NewSeasonComic.vue"
+import NewComicStrip from "@/components/comic/NewComicStrip.vue"
 import ComicCard from "@/components/comic/ComicCard.vue"
 import { getComicList, getComicChapters } from "@/api/comicApi.js"
 
