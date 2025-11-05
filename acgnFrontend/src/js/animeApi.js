@@ -38,6 +38,11 @@ async function fetchContentMeta(id) {
             status: data.status,
             raw: data,
         }
+        const tagObjects = mergeTagObjects(data.tagObjects, data.tags, data.tagList)
+        if (tagObjects.length) {
+            meta.tagObjects = tagObjects.map(tag => ({ ...tag }))
+            meta.tags = tagObjects.map(tag => tag.name).filter(Boolean)
+        }
         contentCache.set(id, meta)
         return meta
     } catch (error) {
@@ -80,14 +85,75 @@ const calcQuarter = (dateStr) => {
     return `Q${quarter}`
 }
 
-const parseTags = (raw) => {
+const normalizeTagObjects = (raw) => {
     if (!raw) return []
-    if (Array.isArray(raw)) return raw.filter(Boolean)
-    return String(raw)
-        .split(/[\s,，、/]+/)
-        .map(t => t.trim())
-        .filter(Boolean)
+
+    const result = []
+    const seen = new Set()
+
+    const push = (id, name) => {
+        const trimmed = typeof name === "string" ? name.trim() : ""
+        if (!trimmed && id == null) return
+        const key = id != null ? `id:${id}` : trimmed.toLowerCase()
+        if (seen.has(key)) return
+        seen.add(key)
+        result.push({
+            id: id ?? null,
+            name: trimmed || (id != null ? String(id) : ""),
+        })
+    }
+
+    const handleString = (text) => {
+        if (!text) return
+        String(text)
+            .split(/[\s,，、/]+/)
+            .map(item => item.trim())
+            .filter(Boolean)
+            .forEach(name => push(null, name))
+    }
+
+    if (typeof raw === "string") {
+        handleString(raw)
+    } else if (Array.isArray(raw)) {
+        raw.forEach(item => {
+            if (item == null) return
+            if (typeof item === "string") {
+                handleString(item)
+            } else if (typeof item === "number") {
+                push(item, String(item))
+            } else if (typeof item === "object") {
+                const id = item.id ?? item.tagId ?? null
+                const name = item.name ?? item.tagName ?? item.label ?? ""
+                push(id, name)
+            }
+        })
+    } else if (typeof raw === "number") {
+        push(raw, String(raw))
+    } else if (typeof raw === "object") {
+        const id = raw.id ?? raw.tagId ?? null
+        const name = raw.name ?? raw.tagName ?? raw.label ?? ""
+        push(id, name)
+    }
+
+    return result
 }
+
+const mergeTagObjects = (...candidates) => {
+    const combined = []
+    const seen = new Set()
+    candidates.forEach(candidate => {
+        const list = normalizeTagObjects(candidate)
+        list.forEach(tag => {
+            const key = `${tag.id ?? ""}|${(tag.name ?? "").toLowerCase()}`
+            if (seen.has(key)) return
+            seen.add(key)
+            combined.push(tag)
+        })
+    })
+    return combined
+}
+
+const parseTags = (raw) => mergeTagObjects(raw).map(tag => tag.name).filter(Boolean)
 
 const buildStaff = (detail) => {
     if (!detail) return []
@@ -165,11 +231,27 @@ export async function getAnimeList(params = {}) {
         // 用 detail 的信息兜底可选字段（非必须）
         const mergedDetail = det || {}
 
+        const tagObjects = mergeTagObjects(
+            record.tags,
+            record.tagList,
+            mergedDetail.tagObjects,
+            mergedDetail.tagList,
+            mergedDetail.tags,
+            metas[idx]?.tagObjects,
+            metas[idx]?.tags,
+        )
+        const tagNames = tagObjects.map(tag => tag.name).filter(Boolean)
+        if (metas[idx]) {
+            metas[idx].tagObjects = tagObjects.map(tag => ({ ...tag }))
+            metas[idx].tags = [...tagNames]
+        }
+
         return {
             ...mapAnimeBase(mergedBase, metas[idx]),
             // 下面这些用于后续弹窗编辑时可直接复用
             summary: mergedDetail.summary || "",
-            tags: parseTags(mergedDetail.tags),
+            tags: tagNames,
+            tagObjects,
         }
     }).filter(Boolean)
 
@@ -190,6 +272,21 @@ export async function getAnimeDetail(id) {
     const meta = await fetchContentMeta(id)
     const mapped = mapAnimeBase(base, meta)
     const releaseDate = mapped?.releaseDate || ""
+    const tagObjects = mergeTagObjects(
+        res?.tags,
+        res?.tagList,
+        detail?.tagObjects,
+        detail?.tagList,
+        detail?.tags,
+        meta?.tagObjects,
+        meta?.tags,
+    )
+    const tagNames = tagObjects.map(tag => tag.name).filter(Boolean)
+    if (meta) {
+        meta.tagObjects = tagObjects.map(tag => ({ ...tag }))
+        meta.tags = [...tagNames]
+        contentCache.set(id, meta)
+    }
     return {
         ...mapped,
         titleCn: base?.titleCn || "",
@@ -199,7 +296,8 @@ export async function getAnimeDetail(id) {
         totalEpisodes: base?.totalEpisodes ?? mapped?.totalEpisodes ?? 0,
         region: base?.region || mapped?.region || "",
         summary: detail?.summary || "暂无简介",
-        tags: parseTags(detail?.tags),
+        tags: tagNames,
+        tagObjects,
         staff: buildStaff(detail),
         seasonYear: releaseDate ? releaseDate.slice(0, 4) : "",
         seasonQuarter: calcQuarter(releaseDate),
