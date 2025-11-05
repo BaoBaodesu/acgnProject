@@ -4,6 +4,7 @@ package com.acgn.controller;
 import com.baomidou.mybatisplus.extension.plugins.pagination.Page;
 import com.acgn.entity.Anime;
 import com.acgn.entity.AnimeDetail;
+import com.acgn.entity.Tag;
 import com.acgn.entity.VideoEpisode;
 import com.acgn.entity.VideoMedia;
 import com.acgn.service.anime.AnimeService;
@@ -18,6 +19,7 @@ import java.time.LocalDateTime;
 import java.util.Collections;
 import java.util.List;
 import java.util.Map;
+import java.util.Objects;
 import java.util.stream.Collectors;
 
 @RestController
@@ -43,7 +45,8 @@ public class AnimeController {
                 req.getDetail(),
                 req.getTitle(),
                 req.getCoverUrl(),
-                req.getStatus()
+                req.getStatus(),
+                toTagEntities(req.getTags())
         );
     }
 
@@ -63,7 +66,8 @@ public class AnimeController {
                 a, d,
                 req.getTitle(),
                 req.getCoverUrl(),
-                req.getStatus()
+                req.getStatus(),
+                toTagEntities(req.getTags())
         );
     }
 
@@ -75,6 +79,8 @@ public class AnimeController {
         String sid = String.format("%06d", Math.floorMod(id, 1_000_000L));
         vo.setBase(base);
         vo.setDetail(detail);
+        vo.setTags(detail != null ? detail.getTagList() : Collections.emptyList());
+        vo.setShortId(sid);
         return vo;
     }
 
@@ -185,6 +191,7 @@ public class AnimeController {
         // 关键：与前端保持一致的嵌套实体
         private Anime anime;         // com.acgn.entity.Anime  (IdType.INPUT, releaseDate: LocalDate)
         private AnimeDetail detail;  // com.acgn.entity.AnimeDetail (PK: anime_id)
+        private List<TagPayload> tags;
     }
     public static class UpdateAnimeReq extends CreateAnimeReq {}
 
@@ -193,6 +200,36 @@ public class AnimeController {
         private Anime base;
         private AnimeDetail detail;
         private String shortId;
+        private List<Tag> tags;
+    }
+
+    @Data
+    public static class TagPayload {
+        private Long id;
+        private String name;
+    }
+
+    private List<Tag> toTagEntities(List<TagPayload> payloads) {
+        if (payloads == null || payloads.isEmpty()) {
+            return Collections.emptyList();
+        }
+        return payloads.stream()
+                .filter(Objects::nonNull)
+                .map(payload -> {
+                    Long id = payload.getId();
+                    String name = payload.getName();
+                    if (id == null && (name == null || name.trim().isEmpty())) {
+                        return null;
+                    }
+                    Tag tag = new Tag();
+                    tag.setId(id);
+                    if (name != null) {
+                        tag.setName(name.trim());
+                    }
+                    return tag;
+                })
+                .filter(Objects::nonNull)
+                .collect(Collectors.toList());
     }
 
     @Data

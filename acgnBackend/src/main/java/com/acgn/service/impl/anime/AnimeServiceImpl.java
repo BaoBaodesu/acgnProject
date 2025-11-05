@@ -2,6 +2,8 @@
 package com.acgn.service.impl.anime;
 
 import com.acgn.entity.*;
+import com.acgn.service.tag.ContentTagService;
+import com.acgn.service.tag.TagService;
 import com.acgn.service.video.VideoEpisodeService;
 import com.acgn.service.video.VideoMediaService;
 import com.acgn.service.video.VideoService;
@@ -18,6 +20,12 @@ import com.acgn.service.storage.StorageService;
 import lombok.RequiredArgsConstructor;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
+import org.springframework.util.CollectionUtils;
+import org.springframework.util.StringUtils;
+
+import java.util.Collections;
+import java.util.List;
+import java.util.stream.Collectors;
 
 @Service
 @RequiredArgsConstructor
@@ -29,6 +37,8 @@ public class AnimeServiceImpl extends ServiceImpl<AnimeMapper, Anime> implements
     private final VideoService videoService;
     private final VideoEpisodeService episodeService;
     private final VideoMediaService mediaService;
+    private final TagService tagService;
+    private final ContentTagService contentTagService;
 
     // 用于删除旧封面文件
     private final StorageService storageService;
@@ -36,7 +46,8 @@ public class AnimeServiceImpl extends ServiceImpl<AnimeMapper, Anime> implements
 
     @Override
     @Transactional
-    public Long createWithContent(Anime base, AnimeDetail detail, String title, String coverUrl, Integer status) {
+    public Long createWithContent(Anime base, AnimeDetail detail, String title, String coverUrl, Integer status, List<Tag> tags) {
+        List<Tag> resolvedTags = tagService.ensureTags(tags);
         // 1) content
         Content c = new Content();
         c.setTitle(title);
@@ -61,14 +72,17 @@ public class AnimeServiceImpl extends ServiceImpl<AnimeMapper, Anime> implements
         this.save(base);
         if (detail != null) {
             detail.setAnimeId(c.getId());
+            detail.setTags(joinTagNames(resolvedTags));
             detailMapper.insert(detail);
         }
+        contentTagService.replaceTags(c.getId(), ContentType.ANIME.getCode(), resolvedTags);
         return c.getId();
     }
 
     @Override
     @Transactional
-    public boolean updateWithDetail(Anime base, AnimeDetail detail, String title, String coverUrl, Integer status) {
+    public boolean updateWithDetail(Anime base, AnimeDetail detail, String title, String coverUrl, Integer status, List<Tag> tags) {
+        List<Tag> resolvedTags = tagService.ensureTags(tags);
         final Long id = base.getId();
         // 0) 读取旧封面
         Content old = contentService.getById(id);
@@ -88,6 +102,7 @@ public class AnimeServiceImpl extends ServiceImpl<AnimeMapper, Anime> implements
         // 3) upsert detail
         if (detail != null) {
             detail.setAnimeId(id);
+            detail.setTags(joinTagNames(resolvedTags));
             AnimeDetail exist = detailMapper.selectById(id);
             if (exist == null) {
                 detailMapper.insert(detail);
@@ -95,6 +110,8 @@ public class AnimeServiceImpl extends ServiceImpl<AnimeMapper, Anime> implements
                 detailMapper.updateById(detail);
             }
         }
+
+        contentTagService.replaceTags(id, ContentType.ANIME.getCode(), resolvedTags);
 
         // 4) 提交后删除旧封面（引用校验）
         final String newCover = coverUrl;
@@ -123,7 +140,13 @@ public class AnimeServiceImpl extends ServiceImpl<AnimeMapper, Anime> implements
 
     @Override
     public AnimeDetail getDetail(Long animeId) {
-        return detailMapper.selectById(animeId);
+        AnimeDetail detail = detailMapper.selectById(animeId);
+        List<Tag> tags = contentTagService.listTags(animeId, ContentType.ANIME.getCode());
+        if (detail != null) {
+            detail.setTagList(tags);
+            detail.setTags(joinTagNames(tags));
+        }
+        return detail;
     }
 
     @Override
@@ -163,15 +186,18 @@ public class AnimeServiceImpl extends ServiceImpl<AnimeMapper, Anime> implements
         statsService.remove(new LambdaQueryWrapper<ContentStats>()
                 .eq(ContentStats::getContentId, id));
 
-        // 3) 删 content
+        // 3) 删标签关联
+        contentTagService.replaceTags(id, ContentType.ANIME.getCode(), Collections.emptyList());
+
+        // 4) 删 content
         contentService.removeByIdForce(id);
 
-        // 4) 删 anime
+        // 5) 删 anime
         if (anime != null) {
             this.removeById(id);
         }
 
-        // 5) 提交后删物理文件（若无其他引用）
+        // 6) 提交后删物理文件（若无其他引用）
         if (existed) {
             if (oldCover != null && !oldCover.isEmpty()) {
                 boolean stillReferenced = contentService.lambdaQuery()
@@ -195,5 +221,18 @@ public class AnimeServiceImpl extends ServiceImpl<AnimeMapper, Anime> implements
             });
         }
         return existed;
+    }
+
+    private String joinTagNames(List<Tag> tags) {
+        if (CollectionUtils.isEmpty(tags)) {
+            return null;
+        }
+        return tags.stream()
+                .map(Tag::getName)
+                .filter(StringUtils::hasText)
+                .map(String::trim)
+                .filter(name -> !name.isEmpty())
+                .distinct()
+                .collect(Collectors.joining(","));
     }
 }

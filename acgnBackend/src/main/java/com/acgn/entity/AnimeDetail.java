@@ -6,6 +6,8 @@ import com.baomidou.mybatisplus.annotation.TableId;
 import com.baomidou.mybatisplus.annotation.TableName;
 import lombok.Data;
 
+import java.util.List;
+
 @Data
 @TableName("anime_detail")
 public class AnimeDetail {
@@ -28,6 +30,9 @@ public class AnimeDetail {
     private String mainCv;
 
     private String tags;
+
+    @TableField(exist = false)
+    private List<Tag> tagList;
 
     public Long getAnimeId() {
         return animeId;
