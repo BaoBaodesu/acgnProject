@@ -72,7 +72,7 @@
 <script setup>
 import { ref } from "vue"
 import { ElMessage } from "element-plus"
-import { getAnimeList } from "@/js/animeApi.js"
+import { getAnimeList } from "@/api/animeApi.js"
 import AnimeCard from "@/components/anime/AnimeCard.vue"
 
 const emit = defineEmits(["selected"])

@@ -97,7 +97,7 @@ import CommentSection from '@/components/CommentSection.vue'
 import PlaylistSection from '@/components/anime/Playlist.vue'
 import RecommendList from '@/components/anime/RecommendList.vue'
 
-import { getAnimeEpisodes, reportPlayProgress, getAnimeDetail, getRelatedAnimes } from '@/js/animeApi'
+import { getAnimeEpisodes, reportPlayProgress, getAnimeDetail, getRelatedAnimes } from '@/api/animeApi.js'
 
 const route = useRoute()
 const router = useRouter()

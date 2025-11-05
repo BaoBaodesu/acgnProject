@@ -109,6 +109,15 @@
           <el-menu-item index="6-2">添加小说</el-menu-item>
         </el-sub-menu>
 
+        <!-- 标签管理 -->
+        <el-sub-menu index="8">
+          <template #title>
+            <i class="el-icon-setting"></i>
+            <span>标签管理</span>
+          </template>
+          <el-menu-item index="8-1">标签管理</el-menu-item>
+        </el-sub-menu>
+
         <!-- 系统设置 -->
         <el-sub-menu index="9">
           <template #title>
@@ -143,7 +152,7 @@ import AnimeManage from "@/components/adminList/AnimeManage.vue"
 import VideoManage from "@/components/adminList/VideoManage.vue"
 import VideoUpload from "@/components/video/VideoUpload.vue"
 import AdminSetting from "@/components/adminList/AdminSetting.vue"
-
+import TagManage from "@/components/adminList/TagManage.vue"
 
 // import CarouselManager from "@/components/home/CarouselManager.vue"
 // import AlbumRecommend from "@/components/home/AlbumRecommend.vue"
@@ -167,6 +176,7 @@ const componentConfig = {
   '2-1': { title: '视频列表', comp: VideoManage },
   '2-2': { title: '视频上传', comp: VideoUpload },
   '3-1': { title: '番剧列表', comp: AnimeManage },
+  '8-1': { title: '标签维护', comp: TagManage },
   '9-1': { title: '后台偏好设置', comp: AdminSetting }
 }
 

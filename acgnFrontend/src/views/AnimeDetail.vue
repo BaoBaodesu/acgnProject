@@ -78,7 +78,7 @@
 <script setup>
 import { ref, computed, onMounted, watch } from 'vue'
 import { useRoute, useRouter } from 'vue-router'
-import { getAnimeDetail, getAnimeEpisodes, getRelatedAnimes } from '@/js/animeApi'
+import { getAnimeDetail, getAnimeEpisodes, getRelatedAnimes } from '@/api/animeApi.js'
 import EpisodeList from '@/components/anime/EpisodeList.vue'
 import AnimeCard from '@/components/anime/AnimeCard.vue'
 import ContentState from '@/components/ContentState.vue'

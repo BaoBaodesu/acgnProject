@@ -31,7 +31,7 @@
 <script setup>
 import { ref, watch } from "vue"
 import { ElMessage } from "element-plus"
-import { uploadVideoFile } from "@/js/animeApi"
+import { uploadVideoFile } from "@/api/animeApi.js"
 
 // Props：父组件传入的 animeId、集数、质量
 const props = defineProps({

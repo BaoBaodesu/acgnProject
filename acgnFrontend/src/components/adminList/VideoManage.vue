@@ -353,7 +353,7 @@ import {
   uploadVideoFile,
   toAbsoluteUrl,
   getAnimeList,
-} from '@/js/animeApi.js'
+} from '@/api/animeApi.js'
 import { useAvatarCropper } from '@/js/useAvatarCropper.js'
 import VideoUploadPanel from "@/components/video/VideoUploadPanel.vue";
 import AnimeSelectDialog from "@/components/video/AnimeSelect.vue"

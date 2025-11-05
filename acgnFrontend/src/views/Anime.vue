@@ -87,7 +87,7 @@ import FollowAnime from "@/components/anime/FollowAnime.vue"
 import AnimeRankList from "@/components/anime/AnimeRankList.vue"
 import NewSeasonAnime from "@/components/anime/NewSeasonAnime.vue"
 import AnimeList from "@/views/AnimeList.vue"
-import { getAnimeList, getAnimeEpisodes } from "@/js/animeApi.js"
+import { getAnimeList, getAnimeEpisodes } from "@/api/animeApi.js"
 
 // ========== 路由 ==========
 const router = useRouter()

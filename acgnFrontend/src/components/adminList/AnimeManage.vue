@@ -168,7 +168,21 @@
             <el-input v-model="form.mainCv" type="textarea" rows="2" />
           </el-form-item>
           <el-form-item label="标签">
-            <el-input v-model="form.tags" placeholder="用逗号分隔" />
+            <el-select
+                v-model="form.tagIds"
+                multiple
+                :multiple-limit="3"
+                filterable
+                placeholder="选择标签"
+                :loading="tagLoading"
+            >
+              <el-option
+                  v-for="tag in tagOptions"
+                  :key="tag.id"
+                  :label="tag.name"
+                  :value="tag.id"
+              />
+            </el-select>
           </el-form-item>
           <el-form-item label="简介" class="full">
             <el-input v-model="form.summary" type="textarea" rows="4" />
@@ -210,11 +224,12 @@
 </template>
 
 <script setup>
-import { ref, reactive, watch, onBeforeUnmount } from 'vue'
+import { computed, ref, reactive, watch, onBeforeUnmount } from 'vue'
 import { ElMessage, ElMessageBox } from 'element-plus'
-import { getAnimeList, getAnimeDetail, createAnime, updateAnime, deleteAnime, getContentMeta, uploadCover, toAbsoluteUrl } from '@/js/animeApi.js'
+import { getAnimeList, getAnimeDetail, createAnime, updateAnime, deleteAnime, getContentMeta, uploadCover, toAbsoluteUrl } from '@/api/animeApi.js'
 import { useAvatarCropper } from '@/js/useAvatarCropper.js'
 import dayjs from 'dayjs'
+import { listTags } from '@/api/tag.js'
 
 const keyword = ref('')
 const statusFilter = ref()
@@ -252,12 +267,26 @@ const form = reactive({
   studio: '',
   mainCharacters: '',
   mainCv: '',
-  tags: '',
+  tagIds: [],
 })
 
 const coverPreview = ref('')
 const coverBlob = ref(null)
 let coverObjectUrl = ''
+
+const tagOptions = ref([])
+const tagLoading = ref(false)
+let tagLoaded = false
+let tagPromise = null
+
+const tagMap = computed(() => {
+  const map = new Map()
+  tagOptions.value.forEach(tag => {
+    if (!tag || tag.id == null) return
+    map.set(tag.id, { id: tag.id, name: tag.name || '' })
+  })
+  return map
+})
 
 const {
   fileInputRef: coverFileInputRef,
@@ -281,6 +310,119 @@ const {
 function handleDateChange(val) {
   form.releaseDate = val ? dayjs(val).format("YYYY-MM-DD") : "";
   console.log("提交 releaseDate:", form.releaseDate);
+}
+
+async function ensureTagOptions() {
+  if (tagLoaded) return tagOptions.value
+  if (tagPromise) return tagPromise
+  tagPromise = (async () => {
+    tagLoading.value = true
+    try {
+      const res = await listTags()
+      const list = Array.isArray(res) ? res : []
+      tagOptions.value = list.map(item => ({
+        id: item.id,
+        name: item.name,
+      }))
+      tagLoaded = true
+    } catch (error) {
+      console.error('获取标签列表失败', error)
+      ElMessage.error(error?.message || '获取标签列表失败')
+    } finally {
+      tagLoading.value = false
+      tagPromise = null
+    }
+    return tagOptions.value
+  })()
+  return tagPromise
+}
+
+function mergeTagOptions(list) {
+  if (!Array.isArray(list) || !list.length) return
+  const existing = new Set(tagOptions.value.map(tag => tag.id))
+  const additions = []
+  list.forEach(tag => {
+    if (!tag || tag.id == null || existing.has(tag.id)) return
+    existing.add(tag.id)
+    additions.push({
+      id: tag.id,
+      name: tag.name || '',
+    })
+  })
+  if (additions.length) {
+    tagOptions.value = [...tagOptions.value, ...additions]
+  }
+}
+
+function findTagIdByName(name) {
+  if (!name) return null
+  const normalized = String(name).trim()
+  if (!normalized) return null
+  const target = tagOptions.value.find(tag => tag.name === normalized)
+  return target ? target.id : null
+}
+
+function extractTagIds(...candidates) {
+  const ids = []
+  const seen = new Set()
+  candidates.forEach(list => {
+    if (!Array.isArray(list)) return
+    list.forEach(item => {
+      if (!item) return
+      let id = null
+      if (typeof item === 'object') {
+        id = item.id ?? item.tagId ?? null
+        if (id == null && item.name) {
+          id = findTagIdByName(item.name)
+        }
+      } else if (typeof item === 'number') {
+        id = item
+      } else if (typeof item === 'string') {
+        id = findTagIdByName(item)
+      }
+      if (id == null || seen.has(id)) return
+      seen.add(id)
+      if (ids.length >= 3) return
+      ids.push(id)
+    })
+  })
+  return ids
+}
+
+function resolveSelectedTags() {
+  const result = []
+  const seen = new Set()
+  const map = tagMap.value
+  const values = Array.isArray(form.tagIds) ? form.tagIds : []
+  values.forEach(item => {
+    let payload
+    if (item != null && typeof item === 'object') {
+      const id = item.id ?? item.value ?? null
+      const name = item.name ?? item.label ?? ''
+      payload = id != null ? { id, name } : name ? { id: null, name } : null
+    } else {
+      const id = item
+      const tag = map.get(id)
+      if (tag) {
+        payload = { id: tag.id, name: tag.name }
+      } else if (typeof id === 'string') {
+        const matchedId = findTagIdByName(id)
+        if (matchedId != null) {
+          const matched = map.get(matchedId)
+          payload = matched ? { id: matched.id, name: matched.name } : { id: matchedId, name: id }
+        } else if (id.trim()) {
+          payload = { id: null, name: id }
+        }
+      }
+    }
+    if (!payload) return
+    const key = `${payload.id ?? 'new'}|${payload.name}`
+    if (seen.has(key)) return
+    seen.add(key)
+    if (result.length >= 3) return
+    result.push(payload)
+  })
+  return result
 }
 
 async function fetchAnimes() {
@@ -373,7 +515,7 @@ function sanitizeFileName(name) {
   return name.replace(/[\\/:*?"<>|]/g, '').replace(/\s+/g, '')
 }
 
-function openCreateDialog() {
+async function openCreateDialog() {
   dialogMode.value = 'create'
   Object.assign(form, {
     id: null,
@@ -393,19 +535,27 @@ function openCreateDialog() {
     studio: '',
     mainCharacters: '',
     mainCv: '',
-    tags: '',
+    tagIds: [],
   })
   resetCoverState()
+  await ensureTagOptions()
   dialogVisible.value = true
 }
 
 async function openEditDialog(row) {
   dialogMode.value = 'edit'
   try {
+    await ensureTagOptions()
     const [detail, meta] = await Promise.all([
       getAnimeDetail(row.id),
       getContentMeta(row.id),
     ])
+    mergeTagOptions([
+      ...(detail?.tagObjects || []),
+      ...(meta?.tagObjects || []),
+      ...(row?.tagObjects || []),
+    ])
+
     Object.assign(form, {
       id: row.id,
       title: detail?.title || meta?.title || '',
@@ -424,7 +574,12 @@ async function openEditDialog(row) {
       studio: detail?.studio || '',
       mainCharacters: detail?.mainCharacters || '',
       mainCv: detail?.mainCv || '',
-      tags: Array.isArray(detail?.tags) ? detail.tags.join(',') : (detail?.tags || ''),
+      tagIds: extractTagIds(
+          detail?.tagObjects,
+          meta?.tagObjects,
+          row?.tagObjects,
+          Array.isArray(detail?.tags) ? detail.tags : undefined,
+      ),
     })
     setCoverPreview(meta?.raw?.coverUrl || meta?.coverUrl || '')
     dialogVisible.value = true
@@ -458,8 +613,6 @@ async function saveAnime() {
     studio: form.studio,
     mainCharacters: form.mainCharacters,
     mainCv: form.mainCv,
-    // tags 如果后端是字符串，就传字符串；如果是数组，这里要 split
-    tags: form.tags, // 或者：form.tags?.split(',').map(s => s.trim()).filter(Boolean)
   }
 
   // 2) 外层 content 用的字段
@@ -470,6 +623,16 @@ async function saveAnime() {
     coverUrl: form.coverUrl,                // content.coverUrl
     status: form.status                     // content.status
   }
+
+  const selectedTags = resolveSelectedTags()
+  if (selectedTags.length) {
+    detail.tags = selectedTags.map(tag => tag.name).filter(Boolean).join(',')
+    detail.tagList = selectedTags
+  } else {
+    detail.tags = ''
+    detail.tagList = []
+  }
+  dto.tags = selectedTags
 
   try {
     if (!dto.title) {
