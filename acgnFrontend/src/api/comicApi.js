@@ -1,5 +1,5 @@
 // src/api/comicApi.js
-import request from '@/utils/request'  // axios 实例封装
+import request, { BASE_URL } from "@/api/request.js"
 
 // 获取漫画列表
 export function getComicList(params) {

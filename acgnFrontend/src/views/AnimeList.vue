@@ -30,9 +30,9 @@
               <div class="tag-selector">
                 <div class="selected-tags">
                   <button type="button" class="add-tag-btn" @click.stop="openTagMenu">标签 ▾</button>
-                  <span class="tag" v-for="tag in selectedTags" :key="tag">
-                    {{ tag }}
-                    <span class="remove-tag" @click="removeTag(tag)">×</span>
+                  <span class="tag" v-for="chip in selectedTagChips" :key="chip.key">
+                    {{ chip.label }}
+                    <span class="remove-tag" @click="removeTag(chip.key)">×</span>
                   </span>
                 </div>
               </div>
@@ -73,13 +73,13 @@
                 <h4>选择标签</h4>
                 <div class="options">
                   <button
-                      v-for="tag in tags"
-                      :key="`tag-${tag}`"
+                      v-for="tag in tagOptions"
+                      :key="`tag-${tag.key || tagLabel(tag)}`"
                       type="button"
-                      :class="{ active: tempSelectedTags.includes(tag) }"
+                      :class="{ active: tempSelectedTagKeySet.has(tag.key ?? createTagKey(tag)) }"
                       @click.stop="toggleTempTag(tag)"
                   >
-                    {{ tag }}
+                    {{ tagLabel(tag) }}
                   </button>
                 </div>
                 <div class="actions">
@@ -138,6 +138,7 @@ import { ref, computed, onMounted, onBeforeUnmount, watch } from 'vue'
 import { useRouter } from 'vue-router'
 import AnimeCard from '@/components/anime/AnimeCard.vue'
 import { getAnimeList } from '@/api/animeApi.js'
+import { listTags } from '@/api/tag.js'
 
 const router = useRouter()
 
@@ -158,11 +159,149 @@ const splitMultiValue = (value = '') =>
 
 const fallbackTypes = ['TV', 'OVA', '剧场版', '短篇']
 
+/* ---------------- 标签：选项、选中项、名称映射 ---------------- */
+const tagOptions = ref([])
+const selectedTagItems = ref([])
+const tempSelectedTagItems = ref([])
+const tagNameMap = ref(new Map())
+
+const createTagKey = (tag) => {
+  if (!tag) return null
+  const id = tag.id
+  if (id !== undefined && id !== null && `${id}` !== '') {
+    return `id:${String(id)}`
+  }
+  const name = typeof tag.name === 'string' ? tag.name.trim() : ''
+  if (name) {
+    return `name:${name.toLowerCase()}`
+  }
+  return null
+}
+
+const normalizeTagOption = (input) => {
+  if (input == null) return null
+  if (typeof input === 'string') {
+    const name = input.trim()
+    if (!name) return null
+    const normalized = { id: null, name }
+    const key = createTagKey(normalized)
+    return key ? { ...normalized, key } : null
+  }
+  if (typeof input === 'number') {
+    const normalized = { id: input, name: '' }
+    const key = createTagKey(normalized)
+    return key ? { ...normalized, key } : null
+  }
+  if (typeof input === 'object') {
+    let idValue = input.id ?? input.tagId ?? input.value ?? null
+    if (typeof idValue === 'string') {
+      idValue = idValue.trim()
+      if (!idValue) idValue = null
+    }
+    const rawName = input.name ?? input.tagName ?? input.label ?? input.title ?? input.text ?? ''
+    const name = typeof rawName === 'string' ? rawName.trim() : ''
+    const normalized = { id: idValue ?? null, name }
+    const key = createTagKey(normalized)
+    if (!key && name) {
+      const nameOnly = { id: null, name }
+      const nameKey = createTagKey(nameOnly)
+      return nameKey ? { ...nameOnly, key: nameKey } : null
+    }
+    return key ? { ...normalized, key } : null
+  }
+  return null
+}
+
+const updateTagNameMap = (entries = []) => {
+  if (!entries || entries.length === 0) return
+  const next = new Map(tagNameMap.value)
+  entries.forEach(entry => {
+    const normalized = normalizeTagOption(entry)
+    if (!normalized) return
+    if (normalized.id !== null && normalized.id !== undefined && normalized.name) {
+      next.set(String(normalized.id), normalized.name)
+    }
+  })
+  tagNameMap.value = next
+}
+
+const syncSelectedTagNames = () => {
+  if (!selectedTagItems.value.length) return
+  const nameDict = tagNameMap.value
+  let changed = false
+  const updated = selectedTagItems.value.map(item => {
+    if (item.id !== null && item.id !== undefined) {
+      const mapped = nameDict.get(String(item.id))
+      if (mapped && mapped !== item.name) {
+        changed = true
+        return { ...item, name: mapped }
+      }
+    }
+    return item
+  })
+  if (changed) {
+    selectedTagItems.value = updated
+  }
+}
+
+const tagLabel = (tag) => {
+  if (!tag) return ''
+  if (tag.name) return tag.name
+  if (tag.id !== null && tag.id !== undefined) {
+    const mapped = tagNameMap.value.get(String(tag.id))
+    if (mapped) return mapped
+    return String(tag.id)
+  }
+  return ''
+}
+
+const selectedTagChips = computed(() => {
+  return selectedTagItems.value
+      .map(item => ({ key: item.key ?? createTagKey(item), label: tagLabel(item) }))
+      .filter(chip => chip.key && chip.label)
+})
+
+const selectedTagIds = computed(() => {
+  const ids = []
+  const seen = new Set()
+  selectedTagItems.value.forEach(item => {
+    if (item.id === null || item.id === undefined || `${item.id}` === '') return
+    const key = String(item.id)
+    if (seen.has(key)) return
+    seen.add(key)
+    ids.push(item.id)
+  })
+  return ids
+})
+
+const selectedTagNames = computed(() => {
+  const names = []
+  const seen = new Set()
+  selectedTagItems.value.forEach(item => {
+    const label = tagLabel(item)
+    if (!label) return
+    const trimmed = label.trim()
+    if (!trimmed || seen.has(trimmed)) return
+    seen.add(trimmed)
+    names.push(trimmed)
+  })
+  return names
+})
+
+const tempSelectedTagKeySet = computed(() => new Set(tempSelectedTagItems.value.map(item => item.key ?? createTagKey(item)).filter(Boolean)))
+
 /* 统一归一化，确保筛选字段完整可用 */
 const normalizedList = computed(() =>
     (rawList.value || []).map((it, idx) => {
       // tags 归一化：tags[] + tag 合并去重
-      const tagsArr = [...new Set([ ...(splitMultiValue(it.tags)), ...(splitMultiValue(it.tag)) ])]
+      const tagObjectNames = Array.isArray(it.tagObjects)
+          ? it.tagObjects.map(tag => typeof tag?.name === 'string' ? tag.name.trim() : '').filter(Boolean)
+          : []
+      const tagsArr = [...new Set([
+        ...tagObjectNames,
+        ...(splitMultiValue(it.tags)),
+        ...(splitMultiValue(it.tag)),
+      ])]
       // type 归一化：取首个，否则兜底
       const typeArr = splitMultiValue(it.type)
       const typeVal = typeArr[0] ?? fallbackTypes[idx % fallbackTypes.length]
@@ -195,11 +334,8 @@ const sortBy = ref("default")
 const sortOrder = ref("desc")
 
 /* ---------------- 筛选：标签 / 类型 ---------------- */
-const tags = ["冒险", "校园", "奇幻", "恋爱", "战斗", "治愈", "热血", "搞笑", "日常", "科幻"]
 const types = ["TV", "OVA", "剧场版", "短篇"]
 
-const selectedTags = ref([])
-const tempSelectedTags = ref([])
 const selectedTypes = ref([])
 const tempSelectedTypes = ref([])
 
@@ -210,7 +346,7 @@ const showTypeMenu = ref(false)
 const openTagMenu = () => {
   showTagMenu.value = true
   showTypeMenu.value = false
-  tempSelectedTags.value = [...selectedTags.value]
+  tempSelectedTagItems.value = selectedTagItems.value.map(item => ({ ...item }))
 }
 const openTypeMenu = () => {
   showTypeMenu.value = true
@@ -220,13 +356,34 @@ const openTypeMenu = () => {
 
 /* 标签操作 */
 const toggleTempTag = (tag) => {
-  tempSelectedTags.value = tempSelectedTags.value.includes(tag)
-      ? tempSelectedTags.value.filter(t => t !== tag)
-      : [...tempSelectedTags.value, tag]
+  const normalized = normalizeTagOption(tag)
+  if (!normalized) return
+  const key = normalized.key ?? createTagKey(normalized)
+  if (!key) return
+  if (tempSelectedTagKeySet.value.has(key)) {
+    tempSelectedTagItems.value = tempSelectedTagItems.value.filter(item => (item.key ?? createTagKey(item)) !== key)
+  } else {
+    const withoutCurrent = tempSelectedTagItems.value.filter(item => (item.key ?? createTagKey(item)) !== key)
+    tempSelectedTagItems.value = [...withoutCurrent, normalized]
+  }
 }
-const confirmTags = () => { selectedTags.value = [...tempSelectedTags.value]; showTagMenu.value = false; }
-const cancelTags  = () => { tempSelectedTags.value = [...selectedTags.value]; showTagMenu.value = false; }
-const removeTag   = (tag) => { selectedTags.value = selectedTags.value.filter(t => t !== tag) }
+const confirmTags = () => {
+  selectedTagItems.value = tempSelectedTagItems.value.map(item => ({ ...item }))
+  showTagMenu.value = false
+  updateTagNameMap(selectedTagItems.value)
+  syncSelectedTagNames()
+  handleSearch()
+}
+const cancelTags  = () => {
+  tempSelectedTagItems.value = selectedTagItems.value.map(item => ({ ...item }))
+  showTagMenu.value = false
+}
+const removeTag   = (key) => {
+  const predicate = (item) => (item.key ?? createTagKey(item)) !== key
+  selectedTagItems.value = selectedTagItems.value.filter(predicate)
+  tempSelectedTagItems.value = tempSelectedTagItems.value.filter(predicate)
+  handleSearch()
+}
 
 /* 类型操作 */
 const toggleTempType = (type) => {
@@ -267,11 +424,28 @@ const filteredAllAnime = computed(() => {
   }
 
   // 标签
-  if (selectedTags.value.length > 0) {
-    result = result.filter(item =>
-        (Array.isArray(item.tags) && item.tags.some(t => selectedTags.value.includes(t))) ||
-        (item.tag && selectedTags.value.includes(item.tag))
-    )
+  if (selectedTagNames.value.length > 0) {
+    result = result.filter(item => {
+      const nameSet = new Set()
+      if (Array.isArray(item.tags)) {
+        item.tags.forEach(name => {
+          if (typeof name === 'string' && name.trim()) {
+            nameSet.add(name.trim())
+          }
+        })
+      }
+      if (typeof item.tag === 'string' && item.tag.trim()) {
+        nameSet.add(item.tag.trim())
+      }
+      if (Array.isArray(item.tagObjects)) {
+        item.tagObjects.forEach(tag => {
+          const name = typeof tag?.name === 'string' ? tag.name.trim() : ''
+          if (name) nameSet.add(name)
+        })
+      }
+      if (nameSet.size === 0) return false
+      return selectedTagNames.value.some(name => nameSet.has(name))
+    })
   }
 
   // 类型
@@ -302,9 +476,9 @@ const resetFilters = () => {
   keyword.value = ""
   sortBy.value = "default"
   sortOrder.value = "desc"
-  selectedTags.value = []
+  selectedTagItems.value = []
   selectedTypes.value = []
-  tempSelectedTags.value = []
+  tempSelectedTagItems.value = []
   tempSelectedTypes.value = []
   showTagMenu.value = false
   showTypeMenu.value = false
@@ -318,12 +492,23 @@ async function fetchAll() {
   isLoading.value = true
   loadError.value = null
   try {
-    const { items } = await getAnimeList({
+    const { items = [] } = await getAnimeList({
       page: currentPage.value,
       pageSize: pageSize.value,
       kw: keyword.value.trim() || undefined,
+      tagIds: selectedTagIds.value,
+      tagNames: selectedTagNames.value,
     })
-    rawList.value = items
+    const list = Array.isArray(items) ? items : []
+    rawList.value = list
+    const tagEntries = []
+    list.forEach(item => {
+      if (Array.isArray(item?.tagObjects)) {
+        tagEntries.push(...item.tagObjects)
+      }
+    })
+    updateTagNameMap(tagEntries)
+    syncSelectedTagNames()
   } catch (error) {
     console.error('加载番剧列表失败', error)
     loadError.value = error?.message || '加载失败，请稍后重试'
@@ -337,7 +522,22 @@ watch([currentPage, pageSize], () => {
   fetchAll()
 })
 
+async function fetchTagOptions() {
+  try {
+    const list = await listTags()
+    const options = Array.isArray(list) ? list.map(normalizeTagOption).filter(Boolean) : []
+    tagOptions.value = options
+    updateTagNameMap(options)
+    syncSelectedTagNames()
+  } catch (error) {
+    console.warn('加载标签列表失败', error)
+    tagOptions.value = []
+  }
+}
+
+
 onMounted(() => {
+  fetchTagOptions()
   fetchAll()
 })
 </script>

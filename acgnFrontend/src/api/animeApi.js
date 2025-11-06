@@ -38,10 +38,14 @@ async function fetchContentMeta(id) {
             status: data.status,
             raw: data,
         }
-        const tagObjects = mergeTagObjects(data.tagObjects, data.tags, data.tagList)
+        const { tagObjects, tagNames } = parseTags(
+            data.tagObjects,
+            data.tags,
+            data.tagList,
+        )
         if (tagObjects.length) {
             meta.tagObjects = tagObjects.map(tag => ({ ...tag }))
-            meta.tags = tagObjects.map(tag => tag.name).filter(Boolean)
+            meta.tags = [...tagNames]
         }
         contentCache.set(id, meta)
         return meta
@@ -153,8 +157,17 @@ const mergeTagObjects = (...candidates) => {
     return combined
 }
 
-const parseTags = (raw) => mergeTagObjects(raw).map(tag => tag.name).filter(Boolean)
-
+const parseTags = (...sources) => {
+    const tagObjects = mergeTagObjects(...sources)
+    const tagNames = tagObjects.map(tag => tag.name).filter(Boolean)
+    const tagNameMap = new Map()
+    tagObjects.forEach(tag => {
+        if (tag.id != null && tag.name) {
+            tagNameMap.set(tag.id, tag.name)
+        }
+    })
+    return { tagObjects, tagNames, tagNameMap }
+}
 const buildStaff = (detail) => {
     if (!detail) return []
     const list = []
@@ -192,6 +205,11 @@ export async function getAnimeList(params = {}) {
         keyword,
         region,
         status,
+        tagIds,
+        tagId,
+        tagNames,
+        tagName,
+        tags,
     } = params
 
     const query = {
@@ -200,6 +218,30 @@ export async function getAnimeList(params = {}) {
         keyword: kw ?? keyword,
         region,
         status,
+    }
+
+    const collectArrayParam = (value) => {
+        const source = Array.isArray(value) ? value : (value === undefined || value === null ? [] : [value])
+        return source
+            .map(item => {
+                if (item === undefined || item === null) return null
+                if (typeof item === "string") {
+                    const trimmed = item.trim()
+                    return trimmed ? trimmed : null
+                }
+                return item
+            })
+            .filter(item => item !== null)
+    }
+
+    const collectedIds = [...new Set(collectArrayParam(tagIds || tagId))]
+    const collectedNames = [...new Set(collectArrayParam(tagNames || tagName || tags))]
+
+    if (collectedIds.length) {
+        query.tagIds = collectedIds.join(",")
+    }
+    if (collectedNames.length) {
+        query.tagNames = collectedNames.join(",")
     }
 
     // 兼容后端返回 { data: { records, total, ... } } 或 { records, total, ... }
@@ -231,7 +273,7 @@ export async function getAnimeList(params = {}) {
         // 用 detail 的信息兜底可选字段（非必须）
         const mergedDetail = det || {}
 
-        const tagObjects = mergeTagObjects(
+        const { tagObjects, tagNames } = parseTags(
             record.tags,
             record.tagList,
             mergedDetail.tagObjects,
@@ -240,7 +282,6 @@ export async function getAnimeList(params = {}) {
             metas[idx]?.tagObjects,
             metas[idx]?.tags,
         )
-        const tagNames = tagObjects.map(tag => tag.name).filter(Boolean)
         if (metas[idx]) {
             metas[idx].tagObjects = tagObjects.map(tag => ({ ...tag }))
             metas[idx].tags = [...tagNames]
@@ -272,7 +313,7 @@ export async function getAnimeDetail(id) {
     const meta = await fetchContentMeta(id)
     const mapped = mapAnimeBase(base, meta)
     const releaseDate = mapped?.releaseDate || ""
-    const tagObjects = mergeTagObjects(
+    const { tagObjects, tagNames } = parseTags(
         res?.tags,
         res?.tagList,
         detail?.tagObjects,
@@ -281,7 +322,6 @@ export async function getAnimeDetail(id) {
         meta?.tagObjects,
         meta?.tags,
     )
-    const tagNames = tagObjects.map(tag => tag.name).filter(Boolean)
     if (meta) {
         meta.tagObjects = tagObjects.map(tag => ({ ...tag }))
         meta.tags = [...tagNames]
