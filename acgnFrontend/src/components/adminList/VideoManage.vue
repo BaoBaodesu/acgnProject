@@ -71,7 +71,7 @@
                   系列：{{ seriesTypeMap[row.seriesType] || row.seriesType || '-' }}
                 </span>
                 <span class="video-meta-item">
-                  时长：{{ row.durationSeconds ? `${row.durationSeconds}s` : '-' }}
+                 时长：{{ formatVideoDuration(row) }}
                 </span>
                 <span v-if="row.resolution" class="video-meta-item">
                   分辨率：{{ row.resolution }}
@@ -234,7 +234,11 @@
           </template>
         </el-table-column>
         <el-table-column prop="title" label="标题" min-width="200" />
-        <el-table-column prop="duration" label="时长(s)" width="100" />
+        <el-table-column label="时长" width="120">
+          <template #default="{ row }">
+            {{ formatVideoDuration(row) }}
+          </template>
+        </el-table-column>
         <el-table-column prop="publishTime" label="发布时间" width="180" />
         <el-table-column label="清晰度" width="160">
           <template #default="scope">
@@ -393,6 +397,111 @@ const seriesTypeOptions = [
 const seriesTypeMap = { 0: '单集', 1: '系列' }
 const statusMap = { 1: '上线', 3: '下架' }
 
+function normalizeDurationValue(value) {
+  if (value == null) return null
+  if (typeof value === 'string') {
+    const trimmed = value.trim()
+    if (!trimmed) return null
+    const hhmmssMatch = trimmed.match(/^\d+(?::\d{1,2}){1,2}$/)
+    if (hhmmssMatch) {
+      const segments = trimmed.split(':').map(seg => Number(seg))
+      if (segments.every(num => Number.isFinite(num))) {
+        const [h, m, s] = segments.length === 3
+            ? segments
+            : segments.length === 2
+                ? [0, segments[0], segments[1]]
+                : [0, 0, segments[0]]
+        const total = h * 3600 + m * 60 + s
+        if (total > 0) return total
+      }
+    }
+    const parsed = Number(trimmed)
+    if (Number.isFinite(parsed) && parsed > 0) return Math.round(parsed)
+    return null
+  }
+  const num = Number(value)
+  if (!Number.isFinite(num) || num <= 0) return null
+  return Math.round(num)
+}
+
+function resolveDurationSeconds(row) {
+  if (!row) return null
+  const candidates = [
+    row.durationSeconds,
+    row.duration,
+    row.totalDurationSeconds,
+    row.totalDuration,
+    row.seriesDuration,
+    row.seriesDurationSeconds,
+    row.raw?.durationSeconds,
+    row.raw?.duration,
+    row.raw?.totalDurationSeconds,
+    row.raw?.totalDuration,
+  ]
+  for (const candidate of candidates) {
+    const normalized = normalizeDurationValue(candidate)
+    if (normalized != null) return normalized
+  }
+  return null
+}
+
+const seriesDurationCache = new Map()
+
+function sumEpisodeDurations(list) {
+  if (!Array.isArray(list) || !list.length) return null
+  let total = 0
+  for (const episode of list) {
+    const sec = resolveDurationSeconds(episode)
+    if (sec != null) total += sec
+  }
+  return total > 0 ? total : null
+}
+
+async function hydrateSeriesDurations(rows) {
+  if (!Array.isArray(rows) || !rows.length) return
+  const tasks = []
+  for (const row of rows) {
+    if (!row || row.seriesType !== 1) {
+      continue
+    }
+    const existing = resolveDurationSeconds(row)
+    if (existing != null) {
+      seriesDurationCache.set(row.id, existing)
+      continue
+    }
+    if (seriesDurationCache.has(row.id)) {
+      const cached = seriesDurationCache.get(row.id)
+      if (cached != null) row.durationSeconds = cached
+      continue
+    }
+    tasks.push(
+        (async () => {
+          try {
+            const episodes = await getAnimeEpisodes(row.id)
+            const total = sumEpisodeDurations(episodes)
+            seriesDurationCache.set(row.id, total)
+            if (total != null) row.durationSeconds = total
+          } catch (err) {
+            console.error('获取系列总时长失败', err)
+            seriesDurationCache.set(row.id, null)
+          }
+        })(),
+    )
+  }
+  if (tasks.length) await Promise.allSettled(tasks)
+}
+
+function formatVideoDuration(row) {
+  const sec = resolveDurationSeconds(row)
+  if (sec == null) return '-'
+  const minutes = Math.floor(sec / 60)
+  const seconds = sec % 60
+  if (minutes <= 0) return `${sec}s`
+  if (seconds === 0) return `${minutes}分`
+  return `${minutes}分${seconds.toString().padStart(2, '0')}秒`
+}
+
+
 /* ───────────────── 弹窗表单（添加/编辑视频） ───────────────── */
 const dialogVisible = ref(false)
 const dialogMode = ref('create')
@@ -514,7 +623,12 @@ async function fetchVideos() {
       keyword: keyword.value || undefined,
       status: statusFilter.value ?? undefined,
     })
-    tableData.value = items
+    const rows = items.map(item => ({
+      ...item,
+      durationSeconds: resolveDurationSeconds(item),
+    }))
+    tableData.value = rows
+    await hydrateSeriesDurations(rows)
     total.value = totalCount
   } catch (e) {
     console.error('获取视频列表失败', e)
@@ -563,7 +677,7 @@ async function openEditDialog(row) {
       coverUrl: meta?.raw?.coverUrl || meta?.coverUrl || '',
       status: meta?.raw?.status ?? row.statusCode ?? 1,
       seriesType: detail?.seriesType ?? row.seriesType ?? 0,
-      durationSeconds: detail?.durationSeconds ?? row.durationSeconds ?? 0,
+      durationSeconds: detail?.durationSeconds ?? resolveDurationSeconds(row) ?? 0,
       resolution: detail?.resolution || row.resolution || '',
       videoUrl: meta?.raw?.videoUrl || detail?.videoUrl || row.videoUrl || '',
     })
@@ -730,6 +844,7 @@ async function deleteVideoRow(row) {
     await ElMessageBox.confirm(`确定删除视频【${row.title}】吗？`, '提示', { type: 'warning' })
     await deleteVideo(row.id)
     ElMessage.success('删除成功')
+    seriesDurationCache.delete(row.id)
     fetchVideos()
   } catch (e) {
     if (e !== 'cancel') {
@@ -757,7 +872,15 @@ async function fetchEpisodeList(videoId) {
   episodeLoading.value = true
   try {
     const episodes = await getAnimeEpisodes(videoId)
-    episodeTable.value = Array.isArray(episodes) ? episodes : []
+    const list = Array.isArray(episodes) ? episodes : []
+    episodeTable.value = list
+    const total = sumEpisodeDurations(list)
+    if (episodeContext.value) {
+      if (total != null) {
+        episodeContext.value.durationSeconds = total
+        seriesDurationCache.set(episodeContext.value.id, total)
+      }
+    }
   } catch (e) {
     console.error('获取分集失败', e)
     ElMessage.error(e?.message || '获取分集失败')
@@ -861,7 +984,7 @@ function openEpisodeDialog(mode, row) {
       id: row.id,
       epNo: row.epNo,
       title: row.title,
-      durationSeconds: row.duration,
+      durationSeconds: resolveDurationSeconds(row) ?? 0,
       publishTime: row.publishTime || '',
       status: row.status ?? 1,
     })

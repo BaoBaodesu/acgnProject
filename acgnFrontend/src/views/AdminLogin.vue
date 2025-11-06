@@ -3,7 +3,7 @@
     <div class="admin-login-container">
       <!-- 左侧看板娘 -->
       <div class="left-panel">
-        <img src="@/assets/images/sakihand.jpg" alt="看板娘" class="kanban-img" />
+        <img src="@/assets/images/yuikahand.jpg" alt="看板娘" class="kanban-img" />
       </div>
 
       <!-- 右侧表单 -->

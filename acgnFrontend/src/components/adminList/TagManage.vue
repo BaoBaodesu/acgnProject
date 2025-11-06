@@ -71,7 +71,11 @@ const form = reactive({
 
 function formatTime(value) {
   if (!value) return ''
-  return dayjs(value).format('YYYY-MM-DD HH:mm')
+  if (Array.isArray(value)) {
+    const [year, month = 1, day = 1, hour = 0, minute = 0, second = 0] = value
+    const date = new Date(year, month - 1, day, hour, minute, second)
+    return dayjs(date).format('YYYY-MM-DD HH:mm')
+  }
 }
 
 async function fetchTags() {

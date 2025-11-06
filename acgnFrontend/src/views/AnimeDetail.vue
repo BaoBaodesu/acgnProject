@@ -18,7 +18,7 @@
             </div>
 
             <div class="chips">
-              <span class="chip" v-for="t in (detail.tags || [])" :key="t">{{ t }}</span>
+              <span class="chip" v-for="t in detailTags" :key="t">{{ t }}</span>
               <span v-if="detail.status" class="chip type">{{ detail.status }}</span>
               <span v-if="detail.score" class="chip score">评分 {{ detail.score }}</span>
             </div>
@@ -102,6 +102,31 @@ const loadError = ref(null)
 const firstEpId = computed(() =>
     Array.isArray(episodes.value) && episodes.value.length ? episodes.value[0].id : null
 )
+
+const detailTags = computed(() => {
+  const raw = detail.value?.tags
+
+  let tags = []
+  if (Array.isArray(raw)) {
+    tags = raw
+  } else if (typeof raw === 'string') {
+    tags = raw.split(/[,，]/)
+  }
+
+  const normalized = []
+  const seen = new Set()
+
+  for (const tag of tags) {
+    const text = String(tag ?? '').trim()
+    if (text && !seen.has(text)) {
+      seen.add(text)
+      normalized.push(text)
+    }
+  }
+
+  return normalized
+})
+
 
 // 4) 方法：播放、进入详情
 function goPlay() {

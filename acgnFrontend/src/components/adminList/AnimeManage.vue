@@ -168,21 +168,22 @@
             <el-input v-model="form.mainCv" type="textarea" rows="2" />
           </el-form-item>
           <el-form-item label="标签">
-            <el-select
-                v-model="form.tagIds"
-                multiple
-                :multiple-limit="3"
-                filterable
-                placeholder="选择标签"
-                :loading="tagLoading"
-            >
-              <el-option
-                  v-for="tag in tagOptions"
-                  :key="tag.id"
-                  :label="tag.name"
-                  :value="tag.id"
-              />
-            </el-select>
+            <div class="tag-selector">
+              <div class="selected-tags" v-if="selectedTags.length">
+                <el-tag
+                    v-for="tag in selectedTags"
+                    :key="tag.id"
+                    closable
+                    @close="removeSelectedTag(tag.id)"
+                >
+                  {{ tag.name }}
+                </el-tag>
+              </div>
+              <div class="selected-tags empty" v-else>
+                <span class="placeholder">未选择标签</span>
+              </div>
+              <el-button size="small" @click="openTagSelectorDialog">选择标签</el-button>
+            </div>
           </el-form-item>
           <el-form-item label="简介" class="full">
             <el-input v-model="form.summary" type="textarea" rows="4" />
@@ -218,6 +219,44 @@
       <template #footer>
         <el-button @click="cancelCoverCrop">取消</el-button>
         <el-button type="primary" @click="confirmCoverCrop">确定</el-button>
+      </template>
+    </el-dialog>
+
+    <el-dialog
+        v-model="tagSelectorVisible"
+        title="选择标签"
+        width="480px"
+        :close-on-click-modal="false"
+    >
+      <div class="tag-dialog-body">
+        <el-skeleton :loading="tagLoading" animated :rows="4">
+          <template #default>
+            <el-empty description="暂无标签" v-if="!tagOptions.length && !tagLoading" />
+            <el-checkbox-group
+                v-else
+                v-model="tagSelection"
+                :max="3"
+                class="tag-checkbox-group"
+            >
+              <el-checkbox
+                  v-for="tag in tagOptions"
+                  :key="tag.id"
+                  :label="tag.id"
+              >
+                {{ tag.name }}
+              </el-checkbox>
+            </el-checkbox-group>
+          </template>
+        </el-skeleton>
+      </div>
+      <template #footer>
+        <div class="tag-dialog-footer">
+          <span class="hint">最多选择 3 个标签</span>
+          <div class="actions">
+            <el-button @click="tagSelectorVisible = false">取消</el-button>
+            <el-button type="primary" @click="confirmTagSelection">确定</el-button>
+          </div>
+        </div>
       </template>
     </el-dialog>
   </div>
@@ -278,6 +317,8 @@ const tagOptions = ref([])
 const tagLoading = ref(false)
 let tagLoaded = false
 let tagPromise = null
+const tagSelectorVisible = ref(false)
+const tagSelection = ref([])
 
 const tagMap = computed(() => {
   const map = new Map()
@@ -424,6 +465,8 @@ function resolveSelectedTags() {
   })
   return result
 }
+
+const selectedTags = computed(() => resolveSelectedTags())
 
 async function fetchAnimes() {
   isLoading.value = true
@@ -587,6 +630,32 @@ async function openEditDialog(row) {
     console.error('加载番剧详情失败', error)
     ElMessage.error(error?.message || '加载详情失败')
   }
+}
+
+function removeSelectedTag(tagId) {
+  if (tagId == null) return
+  const filtered = Array.isArray(form.tagIds)
+      ? form.tagIds.filter(id => id !== tagId)
+      : []
+  form.tagIds = filtered
+  if (tagSelectorVisible.value) {
+    tagSelection.value = Array.isArray(tagSelection.value)
+        ? tagSelection.value.filter(id => id !== tagId)
+        : []
+  }
+}
+
+async function openTagSelectorDialog() {
+  await ensureTagOptions()
+  tagSelection.value = extractTagIds(form.tagIds)
+  tagSelectorVisible.value = true
+}
+
+function confirmTagSelection() {
+  form.tagIds = Array.isArray(tagSelection.value)
+      ? tagSelection.value.slice(0, 3)
+      : []
+  tagSelectorVisible.value = false
 }
 
 async function saveAnime() {
