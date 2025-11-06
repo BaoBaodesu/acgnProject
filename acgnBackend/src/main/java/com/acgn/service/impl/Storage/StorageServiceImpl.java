@@ -158,8 +158,8 @@ public class StorageServiceImpl implements StorageService {
         final Integer asyncDuration = normalizedDuration;
         final String asyncCodec = codec;
         final Integer asyncBitrate = bitrateKbps;
-        scheduleTranscodeVariants(target, dir, baseName, animeId, episodeId, episodeNo, asyncDuration, asyncCodec, asyncBitrate);
-
+        scheduleTranscodeVariants(target, dir, baseName, animeId, episodeId, episodeNo,
+                asyncDuration, asyncCodec, asyncBitrate, q);
         return url;
     }
 
@@ -235,7 +235,8 @@ public class StorageServiceImpl implements StorageService {
 
     private void scheduleTranscodeVariants(Path source, Path dir, String baseName,
                                            Long contentId, Long episodeId, Integer episodeNo,
-                                           Integer durationSeconds, String codec, Integer bitrateKbps) {
+                                           Integer durationSeconds, String codec, Integer bitrateKbps,
+                                           String originalQuality) {
         if (!StringUtils.hasText(props.getFfmpegPath())) {
             log.warn("未配置 ffmpegPath，跳过转码: {}", source);
             return;
@@ -244,11 +245,18 @@ public class StorageServiceImpl implements StorageService {
             log.warn("转码线程池未初始化，使用当前线程执行");
             transcodeExecutor = Executors.newSingleThreadExecutor();
         }
+        String normalizedQuality = StringUtils.hasText(originalQuality)
+                ? originalQuality.trim().toUpperCase(Locale.ROOT)
+                : null;
         List<TranscodeTarget> targets = Arrays.asList(
                 new TranscodeTarget("720P", 720),
                 new TranscodeTarget("480P", 480)
         );
         for (TranscodeTarget target : targets) {
+            if (normalizedQuality != null && normalizedQuality.equals(target.getQuality().toUpperCase(Locale.ROOT))) {
+                log.debug("原视频已是目标清晰度({})，跳过转码", target.getQuality());
+                continue;
+            }
             Path output = dir.resolve(baseName + "_" + target.getQuality() + ".mp4");
             Runnable task = () -> transcodeVariant(source, output, target, contentId, episodeId,
                     episodeNo, durationSeconds, codec, bitrateKbps);
