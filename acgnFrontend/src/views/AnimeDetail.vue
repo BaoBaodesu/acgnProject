@@ -151,6 +151,16 @@ async function loadDetail() {
     ])
 
     detail.value = detailData || null
+    const nextTitle = detail.value?.title ? String(detail.value.title) : ""
+    const currentTitle = typeof route.query?.title === 'string' ? route.query.title : ''
+    if (nextTitle && nextTitle !== currentTitle) {
+      const nextQuery = { ...route.query, title: nextTitle }
+      router.replace({ name: 'AnimeDetail', params: { ...route.params }, query: nextQuery })
+    } else if (!nextTitle && currentTitle) {
+      const nextQuery = { ...route.query }
+      delete nextQuery.title
+      router.replace({ name: 'AnimeDetail', params: { ...route.params }, query: nextQuery })
+    }
     episodes.value = Array.isArray(episodesData) ? episodesData : []
     related.value = Array.isArray(relatedData) ? relatedData : []
   } catch (error) {

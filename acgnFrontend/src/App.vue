@@ -2,6 +2,7 @@
 <template>
   <div id="app">
     <Navbar v-if="!$route.meta.hideNavbar" />
+    <Breadcrumb v-if="!$route.meta.hideBreadcrumb" />
     <router-view />
     <Footer v-if="!$route.meta.hideFooter" />
   </div>
@@ -10,6 +11,7 @@
 <script setup>
 import Navbar from "./components/Navbar.vue"
 import Footer from "./components/Footer.vue"
+import Breadcrumb from "./components/common/Breadcrumb.vue"
 </script>
 
 <style>
