@@ -145,112 +145,132 @@ const resolveRouteLocation = (record, activeRoute, fallbackPath) => {
   return record.path;
 };
 
-const breadcrumbs = computed(() => {
-  const items = [];
-  const currentName = route.name;
-  const currentRecord = currentName ? getRouteRecordByName(currentName) : null;
-  if (!currentRecord) return items;
+const resolveRefRecord = (refInfo) => {
+  if (!refInfo) return null;
+  if (refInfo.name) {
+    const byName = getRouteRecordByName(refInfo.name);
+    if (byName) return byName;
+  }
+  if (refInfo.path) {
+    const resolved = router.resolve(refInfo.path);
+    if (resolved.matched.length) {
+      return resolved.matched[resolved.matched.length - 1];
+    }
+    return getRouteRecordByPath(refInfo.path);
+  }
+  return null;
+};
 
-  if (route.meta?.hideBreadcrumb || currentRecord.meta?.hideBreadcrumb || currentRecord.meta?.breadcrumb === false) {
-    return items;
+const collectAncestry = (startRecord, activeRoute, overrides = {}) => {
+  if (!startRecord) return [];
+  const chain = [];
+  const visited = new Set();
+  let current = startRecord;
+  let nextLabel = overrides.label;
+  let nextLocation = overrides.location;
+
+  while (current) {
+    const key = current.name || current.path;
+    if (key && visited.has(key)) break;
+    if (key) visited.add(key);
+
+    const label = resolveLabel(current, activeRoute, nextLabel);
+    nextLabel = undefined;
+    if (label !== false) {
+      const to = resolveRouteLocation(current, activeRoute, nextLocation);
+      const recordKey = current.name || current.path || null;
+      chain.unshift({ label, to, recordKey });
+    }
+    nextLocation = undefined;
+
+    const parentName = current.meta?.breadcrumbParent;
+    if (!parentName) break;
+    const parentRecord = getRouteRecordByName(parentName);
+    if (!parentRecord) break;
+    current = parentRecord;
   }
 
-  const rootRecord = getRootRecord(currentRecord);
+  return chain;
+};
+
+const breadcrumbs = computed(() => {
+  const currentName = route.name;
+  const currentRecord = currentName ? getRouteRecordByName(currentName) : null;
+  if (!currentRecord) return [];
+
+  if (route.meta?.hideBreadcrumb || currentRecord.meta?.hideBreadcrumb || currentRecord.meta?.breadcrumb === false) {
+    return [];
+  }
+
+  const levelValueRaw = currentRecord.meta?.breadcrumbLevel;
+  const levelValue = Number(levelValueRaw);
+  if (Number.isFinite(levelValue) && levelValue <= 1) {
+    return [];
+  }
 
   const queryRef = parseFromQuery(route);
   const cachedRef = loadReferrerInfo(currentName);
   const refInfo = queryRef || cachedRef || null;
 
-  const refFallbackMap = new Map();
-
-  const canonicalChain = (() => {
-    const chain = [];
-    const visited = new Set();
-    let record = currentRecord;
-
-    while (record) {
-      chain.unshift(record);
-
-      const id = record.name || record.path;
-      if (id && visited.has(id)) break;
-      if (id) visited.add(id);
-
-      const parentName = record.meta?.breadcrumbParent;
-      if (!parentName) break;
-      const parentRecord = getRouteRecordByName(parentName);
-      if (!parentRecord || parentRecord === record) break;
-      record = parentRecord;
-    }
-
-    if (rootRecord && chain[0] !== rootRecord) {
-      chain.unshift(rootRecord);
-    }
-
-    return chain;
-  })();
-
-  const chainRecords = [...canonicalChain];
+  const ancestors = [];
+  const seen = new Set();
+  const pushChain = (chain) => {
+    chain.forEach((item) => {
+      const signature = item.recordKey || `${item.label}__${JSON.stringify(item.to ?? null)}`;
+      if (!seen.has(signature)) {
+        seen.add(signature);
+        ancestors.push(item);
+      }
+    });
+  };
 
   if (refInfo) {
-    let refRecord = null;
-
-    if (refInfo.name) {
-      refRecord = getRouteRecordByName(refInfo.name);
-    }
-
-    if (!refRecord && refInfo.path) {
-      const resolved = router.resolve(refInfo.path);
-      if (resolved.matched.length) {
-        refRecord = resolved.matched[resolved.matched.length - 1];
-      } else {
-        refRecord = getRouteRecordByPath(refInfo.path);
-      }
-    }
-
-    if (refRecord) {
-      if (refRecord !== currentRecord) {
-        const existsInChain = chainRecords.includes(refRecord);
-        if (!existsInChain) {
-          chainRecords.splice(Math.max(chainRecords.length - 1, 0), 0, refRecord);
-        }
-      }
-      if (refInfo.label) {
-        refFallbackMap.set(refRecord, { label: refInfo.label, path: refInfo.path });
-      } else if (refInfo.path) {
-        refFallbackMap.set(refRecord, { path: refInfo.path });
+    const refRecord = resolveRefRecord(refInfo);
+    if (refRecord && refRecord !== currentRecord) {
+      pushChain(
+        collectAncestry(refRecord, route, {
+          label: refInfo.label,
+          location: refInfo.path,
+        })
+      );
+    } else {
+      const fallbackLabel =
+        refInfo.label ||
+        (refInfo.name ? String(refInfo.name) : null) ||
+        (refInfo.path ? String(refInfo.path) : null);
+      if (fallbackLabel) {
+        pushChain([{ label: fallbackLabel, to: refInfo.path || null }]);
       }
     }
   }
 
-  if (!chainRecords.length) {
-    chainRecords.push(currentRecord);
+  const parentName = currentRecord.meta?.breadcrumbParent;
+  if (parentName) {
+    const parentRecord = getRouteRecordByName(parentName);
+    if (parentRecord && parentRecord !== currentRecord) {
+      const parentKey = parentRecord.name || parentRecord.path;
+      if (!parentKey || !seen.has(parentKey)) {
+        pushChain(collectAncestry(parentRecord, route));
+      }
+    }
   }
 
-  if (chainRecords.length === 1 && chainRecords[0] === currentRecord) {
-    return items;
+  if (!ancestors.length) {
+    const rootRecord = getRootRecord(currentRecord);
+    if (rootRecord && rootRecord !== currentRecord) {
+      pushChain(collectAncestry(rootRecord, route));
+    }
   }
 
-  if (
-    chainRecords.length === 2 &&
-    rootRecord &&
-    chainRecords[0] === rootRecord &&
-    chainRecords[1] === currentRecord
-  ) {
-    return items;
+  const currentLabel = resolveLabel(currentRecord, route);
+  if (currentLabel === false) {
+    return ancestors.map(({ recordKey, ...rest }) => rest);
   }
 
-  chainRecords.forEach((record, index) => {
-    const fallback = refFallbackMap.get(record);
-    const label = resolveLabel(record, route, fallback?.label);
-    if (label === false) return;
-
-    const isLast = index === chainRecords.length - 1;
-    const to = isLast ? null : resolveRouteLocation(record, route, fallback?.path);
-
-    items.push({ label, to });
-  });
-
-  return items;
+  return [
+    ...ancestors.map(({ recordKey, ...rest }) => rest),
+    { label: currentLabel, to: null },
+  ];
 });
 </script>
 

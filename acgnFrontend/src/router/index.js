@@ -32,7 +32,7 @@ const routes = [
         path: "/home",
         name: "Home",
         component: () => import("@/views/Home.vue"),
-        meta: { requiresAuth: true, breadcrumb: "首页", breadcrumbRoot: true }, // 受保护
+        meta: { requiresAuth: true, breadcrumb: "首页", breadcrumbRoot: true, breadcrumbLevel: 1 }, // 受保护
     },
     {
         path: "/admin",
@@ -44,39 +44,39 @@ const routes = [
         path: "/anime",
         name: "Anime",
         component: () => import("@/views/Anime.vue"),
-        meta: { requiresAuth: true, breadcrumb: "番剧", breadcrumbParent: "Home" }, // 受保护
+        meta: { requiresAuth: true, breadcrumb: "番剧", breadcrumbParent: "Home", breadcrumbLevel: 1 }, // 受保护
     },
     {
         path: "/comic",
         name: "Comic",
         component: () => import("@/views/Comic.vue"), // 你可以先建个占位页面
-        meta: { breadcrumb: "漫画", breadcrumbParent: "Home" },
+        meta: { breadcrumb: "漫画", breadcrumbParent: "Home", breadcrumbLevel: 1 },
     },
     {
         path: "/game",
         name: "Game",
         component: () => import("@/views/Game.vue"),
-        meta: { breadcrumb: "游戏", breadcrumbParent: "Home" },
+        meta: { breadcrumb: "游戏", breadcrumbParent: "Home", breadcrumbLevel: 1 },
     },
     {
         path: "/user/:uid",
         name: "UserProfile",
         component: () => import("@/views/UserProfile.vue"),
         props: true,
-        meta: { requiresAuth: true, breadcrumb: (route) => `用户 ${route.params.uid}`, breadcrumbParent: "Home" }, // 受保护
+        meta: { requiresAuth: true, breadcrumb: (route) => `用户 ${route.params.uid}`, breadcrumbParent: "Home", breadcrumbLevel: 2 }, // 受保护
     },
     {
         path: "/user/:uid/edit",
         name: "EditUser",
         component: () => import("@/views/EditUser.vue"),
-        meta: { requiresAuth: true, breadcrumb: "编辑资料", breadcrumbParent: "UserProfile" }, // 受保护
+        meta: { requiresAuth: true, breadcrumb: "编辑资料", breadcrumbParent: "UserProfile", breadcrumbLevel: 3 }, // 受保护
     },
     // 番剧列表
     {
         path: "/anime-list",
         name: "AnimeList",
         component: () => import("@/views/AnimeList.vue"),
-        meta: { breadcrumb: "番剧列表", breadcrumbParent: "Anime" },
+        meta: { breadcrumb: "番剧列表", breadcrumbParent: "Anime", breadcrumbLevel: 2 },
     },
 
 // 番剧详情（受保护可按需加 meta）
@@ -85,7 +85,16 @@ const routes = [
         name: "AnimeDetail",
         component: () => import("@/views/AnimeDetail.vue"),
         props: true,
-        meta: { breadcrumb: "番剧详情", breadcrumbParent: "Anime" },
+        meta: {
+            breadcrumb: (route) =>
+                route.params?.title ||
+                route.params?.name ||
+                route.query?.title ||
+                route.query?.name ||
+                "番剧详情",
+            breadcrumbParent: "Anime",
+            breadcrumbLevel: 2,
+        },
     },
 
 // 播放页
@@ -94,7 +103,7 @@ const routes = [
         name: "Player",
         component: () => import("@/views/Player.vue"),
         props: true,
-        meta: { breadcrumb: "播放", breadcrumbParent: "AnimeDetail" },
+        meta: { breadcrumb: "播放", breadcrumbParent: "AnimeDetail", breadcrumbLevel: 3 },
     }
 
 ];
