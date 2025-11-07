@@ -1,11 +1,294 @@
 <script setup>
+import { computed } from "vue";
+import { useRoute, useRouter } from "vue-router";
 
+const route = useRoute();
+const router = useRouter();
+
+const BREADCRUMB_CACHE_KEY = "__acgn_breadcrumb_referrer__";
+
+const getRouteRecordByName = (name) => {
+  if (!name) return null;
+  return router.getRoutes().find((record) => record.name === name) || null;
+};
+
+const getRouteRecordByPath = (path) => {
+  if (!path) return null;
+  return router.getRoutes().find((record) => record.path === path) || null;
+};
+
+const getRootRecord = (currentRecord) => {
+  if (currentRecord?.meta?.breadcrumbRoot && currentRecord.meta.breadcrumb !== false) {
+    return currentRecord;
+  }
+  const explicitRootName = currentRecord?.meta?.breadcrumbRoot;
+  if (explicitRootName && explicitRootName !== true) {
+    return getRouteRecordByName(explicitRootName);
+  }
+  return router.getRoutes().find((record) => record.meta?.breadcrumbRoot) || null;
+};
+
+const safeJsonParse = (value) => {
+  if (typeof value !== "string") return null;
+  try {
+    return JSON.parse(value);
+  } catch (error) {
+    console.warn("Failed to parse breadcrumb JSON", error);
+    return null;
+  }
+};
+
+const loadReferrerInfo = (name) => {
+  if (typeof window === "undefined" || !name) return null;
+  const raw = window.sessionStorage.getItem(BREADCRUMB_CACHE_KEY);
+  if (!raw) return null;
+  const cache = safeJsonParse(raw);
+  if (!cache || typeof cache !== "object") return null;
+  const info = cache[name];
+  if (!info || typeof info !== "object") return null;
+  return info;
+};
+
+const normalizeQueryValue = (value) => {
+  if (Array.isArray(value)) {
+    return value[value.length - 1];
+  }
+  return value ?? null;
+};
+
+const parseFromQuery = (currentRoute) => {
+  const query = currentRoute.query || {};
+  const fromName = normalizeQueryValue(query.fromName || query.referrerName);
+  const fromPath = normalizeQueryValue(query.fromPath || query.referrerPath);
+  const fromLabel = normalizeQueryValue(query.fromTitle || query.fromLabel);
+  if (fromName || fromPath) {
+    return {
+      name: fromName || undefined,
+      path: fromPath || undefined,
+      label: fromLabel || undefined,
+    };
+  }
+
+  let raw = normalizeQueryValue(query.from || query.referrer);
+  if (raw == null) return null;
+
+  if (typeof raw === "object") {
+    return raw;
+  }
+
+  let text = String(raw);
+  if (!text) return null;
+
+  if (text.startsWith("%7B") && text.endsWith("%7D")) {
+    text = decodeURIComponent(text);
+  }
+
+  if ((text.startsWith("{") && text.endsWith("}")) || (text.startsWith("[") && text.endsWith("]"))) {
+    const parsed = safeJsonParse(text);
+    if (parsed) return parsed;
+  }
+
+  if (text.startsWith("/")) {
+    return { path: text };
+  }
+
+  return { name: text };
+};
+
+const resolveLabel = (record, activeRoute, fallbackLabel) => {
+  if (!record) return fallbackLabel || "";
+  const metaValue = record.meta?.breadcrumb;
+  if (metaValue === false) return false;
+  if (typeof metaValue === "function") {
+    try {
+      const result = metaValue(activeRoute);
+      if (result != null) return String(result);
+    } catch (error) {
+      console.warn("Failed to resolve breadcrumb function", error);
+    }
+  }
+  if (typeof metaValue === "string" && metaValue.trim()) {
+    return metaValue;
+  }
+  if (typeof record.meta?.title === "string" && record.meta.title.trim()) {
+    return record.meta.title;
+  }
+  if (fallbackLabel) return fallbackLabel;
+  if (typeof record.name === "string") {
+    return record.name;
+  }
+  return record.path;
+};
+
+const extractParamKeys = (path) => {
+  if (!path) return [];
+  return path
+    .split("/")
+    .filter((segment) => segment.startsWith(":"))
+    .map((segment) => segment.replace(/^:/, ""));
+};
+
+const resolveRouteLocation = (record, activeRoute, fallbackPath) => {
+  if (!record) return fallbackPath || null;
+  if (fallbackPath) return fallbackPath;
+  if (record.name) {
+    const keys = extractParamKeys(record.path);
+    if (keys.length === 0) return { name: record.name };
+    const params = {};
+    keys.forEach((key) => {
+      if (activeRoute.params?.[key] != null) {
+        params[key] = activeRoute.params[key];
+      }
+    });
+    return { name: record.name, params };
+  }
+  return record.path;
+};
+
+const breadcrumbs = computed(() => {
+  const items = [];
+  const currentName = route.name;
+  const currentRecord = currentName ? getRouteRecordByName(currentName) : null;
+  if (!currentRecord) return items;
+
+  if (route.meta?.hideBreadcrumb || currentRecord.meta?.hideBreadcrumb || currentRecord.meta?.breadcrumb === false) {
+    return items;
+  }
+
+  const rootRecord = getRootRecord(currentRecord);
+
+  const queryRef = parseFromQuery(route);
+  const cachedRef = loadReferrerInfo(currentName);
+  const refInfo = queryRef || cachedRef || null;
+
+  const refFallbackMap = new Map();
+
+  const canonicalChain = (() => {
+    const chain = [];
+    const visited = new Set();
+    let record = currentRecord;
+
+    while (record) {
+      chain.unshift(record);
+
+      const id = record.name || record.path;
+      if (id && visited.has(id)) break;
+      if (id) visited.add(id);
+
+      const parentName = record.meta?.breadcrumbParent;
+      if (!parentName) break;
+      const parentRecord = getRouteRecordByName(parentName);
+      if (!parentRecord || parentRecord === record) break;
+      record = parentRecord;
+    }
+
+    if (rootRecord && chain[0] !== rootRecord) {
+      chain.unshift(rootRecord);
+    }
+
+    return chain;
+  })();
+
+  const chainRecords = [...canonicalChain];
+
+  if (refInfo) {
+    let refRecord = null;
+
+    if (refInfo.name) {
+      refRecord = getRouteRecordByName(refInfo.name);
+    }
+
+    if (!refRecord && refInfo.path) {
+      const resolved = router.resolve(refInfo.path);
+      if (resolved.matched.length) {
+        refRecord = resolved.matched[resolved.matched.length - 1];
+      } else {
+        refRecord = getRouteRecordByPath(refInfo.path);
+      }
+    }
+
+    if (refRecord) {
+      if (refRecord !== currentRecord) {
+        const existsInChain = chainRecords.includes(refRecord);
+        if (!existsInChain) {
+          chainRecords.splice(Math.max(chainRecords.length - 1, 0), 0, refRecord);
+        }
+      }
+      if (refInfo.label) {
+        refFallbackMap.set(refRecord, { label: refInfo.label, path: refInfo.path });
+      } else if (refInfo.path) {
+        refFallbackMap.set(refRecord, { path: refInfo.path });
+      }
+    }
+  }
+
+  if (!chainRecords.length) {
+    chainRecords.push(currentRecord);
+  }
+
+  if (chainRecords.length === 1 && chainRecords[0] === currentRecord) {
+    return items;
+  }
+
+  if (
+    chainRecords.length === 2 &&
+    rootRecord &&
+    chainRecords[0] === rootRecord &&
+    chainRecords[1] === currentRecord
+  ) {
+    return items;
+  }
+
+  chainRecords.forEach((record, index) => {
+    const fallback = refFallbackMap.get(record);
+    const label = resolveLabel(record, route, fallback?.label);
+    if (label === false) return;
+
+    const isLast = index === chainRecords.length - 1;
+    const to = isLast ? null : resolveRouteLocation(record, route, fallback?.path);
+
+    items.push({ label, to });
+  });
+
+  return items;
+});
 </script>
 
 <template>
-
+  <nav v-if="breadcrumbs.length" class="breadcrumb-wrapper" aria-label="Breadcrumb">
+    <el-breadcrumb separator="/">
+      <el-breadcrumb-item v-for="(item, index) in breadcrumbs" :key="index">
+        <router-link v-if="item.to && index !== breadcrumbs.length - 1" :to="item.to" class="breadcrumb-link">
+          {{ item.label }}
+        </router-link>
+        <span v-else class="breadcrumb-current">{{ item.label }}</span>
+      </el-breadcrumb-item>
+    </el-breadcrumb>
+  </nav>
 </template>
 
 <style scoped>
+.breadcrumb-wrapper {
+  padding: 12px 24px 0;
+  background-color: transparent;
+}
 
+.breadcrumb-link {
+  color: #409eff;
+}
+
+.breadcrumb-link:hover {
+  color: #66b1ff;
+}
+
+.breadcrumb-current {
+  color: #606266;
+  font-weight: 600;
+}
+
+@media (max-width: 768px) {
+  .breadcrumb-wrapper {
+    padding: 10px 16px 0;
+  }
+}
 </style>

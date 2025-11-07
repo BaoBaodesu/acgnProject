@@ -14,66 +14,69 @@ const routes = [
             if (!isTokenValid()) return "/login";
             return isAdminRole() ? "/admin" : "/home";
         },
-        meta: { requiresAuth: false },
+        meta: { requiresAuth: false, breadcrumb: false, hideBreadcrumb: true },
     },
     {
         path: "/login",
         name: "LoginRegister",
         component: LoginRegister,
-        meta: { hideNavbar: true, hideFooter: true, requiresAuth: false },
+        meta: { hideNavbar: true, hideFooter: true, requiresAuth: false, breadcrumb: false, hideBreadcrumb: true },
     },
     {
         path: "/admin-login",
         name: "AdminLogin",
         component: AdminLogin,
-        meta: { hideNavbar: true, hideFooter: true, requiresAuth: false },
+        meta: { hideNavbar: true, hideFooter: true, requiresAuth: false, breadcrumb: false, hideBreadcrumb: true },
     },
     {
         path: "/home",
         name: "Home",
         component: () => import("@/views/Home.vue"),
-        meta: { requiresAuth: true }, // 受保护
+        meta: { requiresAuth: true, breadcrumb: "首页", breadcrumbRoot: true }, // 受保护
     },
     {
         path: "/admin",
         name: "Admin",
         component: () => import("@/views/Admin.vue"),
-        meta: { hideNavbar: true, hideFooter: true, requiresAuth: true },
+        meta: { hideNavbar: true, hideFooter: true, requiresAuth: true, breadcrumb: false, hideBreadcrumb: true },
     },
     {
         path: "/anime",
         name: "Anime",
         component: () => import("@/views/Anime.vue"),
-        meta: { requiresAuth: true }, // 受保护
+        meta: { requiresAuth: true, breadcrumb: "番剧", breadcrumbParent: "Home" }, // 受保护
     },
     {
         path: "/comic",
         name: "Comic",
         component: () => import("@/views/Comic.vue"), // 你可以先建个占位页面
+        meta: { breadcrumb: "漫画", breadcrumbParent: "Home" },
     },
     {
         path: "/game",
         name: "Game",
         component: () => import("@/views/Game.vue"),
+        meta: { breadcrumb: "游戏", breadcrumbParent: "Home" },
     },
     {
         path: "/user/:uid",
         name: "UserProfile",
         component: () => import("@/views/UserProfile.vue"),
         props: true,
-        meta: { requiresAuth: true }, // 受保护
+        meta: { requiresAuth: true, breadcrumb: (route) => `用户 ${route.params.uid}`, breadcrumbParent: "Home" }, // 受保护
     },
     {
         path: "/user/:uid/edit",
         name: "EditUser",
         component: () => import("@/views/EditUser.vue"),
-        meta: { requiresAuth: true }, // 受保护
+        meta: { requiresAuth: true, breadcrumb: "编辑资料", breadcrumbParent: "UserProfile" }, // 受保护
     },
     // 番剧列表
     {
         path: "/anime-list",
         name: "AnimeList",
         component: () => import("@/views/AnimeList.vue"),
+        meta: { breadcrumb: "番剧列表", breadcrumbParent: "Anime" },
     },
 
 // 番剧详情（受保护可按需加 meta）
@@ -82,6 +85,7 @@ const routes = [
         name: "AnimeDetail",
         component: () => import("@/views/AnimeDetail.vue"),
         props: true,
+        meta: { breadcrumb: "番剧详情", breadcrumbParent: "Anime" },
     },
 
 // 播放页
@@ -90,6 +94,7 @@ const routes = [
         name: "Player",
         component: () => import("@/views/Player.vue"),
         props: true,
+        meta: { breadcrumb: "播放", breadcrumbParent: "AnimeDetail" },
     }
 
 ];
@@ -118,6 +123,40 @@ router.beforeEach((to, from, next) => {
 
     // 其他页面放行
     next();
+});
+
+const BREADCRUMB_CACHE_KEY = "__acgn_breadcrumb_referrer__";
+
+const loadReferrerMap = () => {
+    if (typeof window === "undefined") return {};
+    const raw = window.sessionStorage.getItem(BREADCRUMB_CACHE_KEY);
+    if (!raw) return {};
+    try {
+        const parsed = JSON.parse(raw);
+        return typeof parsed === "object" && parsed !== null ? parsed : {};
+    } catch (err) {
+        console.warn("Failed to parse breadcrumb cache", err);
+        return {};
+    }
+};
+
+const saveReferrerMap = (map) => {
+    if (typeof window === "undefined") return;
+    window.sessionStorage.setItem(BREADCRUMB_CACHE_KEY, JSON.stringify(map));
+};
+
+router.afterEach((to, from) => {
+    if (typeof window === "undefined") return;
+    if (!to.name || !from.name) return;
+    const referrerMap = loadReferrerMap();
+    referrerMap[to.name] = {
+        name: from.name,
+        path: from.fullPath,
+        label: typeof from.meta?.breadcrumb === "function"
+            ? from.meta.breadcrumb(from)
+            : from.meta?.breadcrumb || from.meta?.title || from.name,
+    };
+    saveReferrerMap(referrerMap);
 });
 
 export default router;
