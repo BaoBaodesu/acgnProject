@@ -1,0 +1,166 @@
+package com.acgn.service.impl.comic;
+
+import com.baomidou.mybatisplus.core.conditions.query.LambdaQueryWrapper;
+import com.baomidou.mybatisplus.extension.plugins.pagination.Page;
+import com.baomidou.mybatisplus.extension.service.impl.ServiceImpl;
+import com.acgn.common.ContentType;
+import com.acgn.entity.Comic;
+import com.acgn.entity.Content;
+import com.acgn.entity.ContentStats;
+import com.acgn.mapper.ComicMapper;
+import com.acgn.service.comic.ComicChapterService;
+import com.acgn.service.comic.ComicService;
+import com.acgn.service.content.ContentService;
+import com.acgn.service.content.ContentStatsService;
+import lombok.RequiredArgsConstructor;
+import org.springframework.stereotype.Service;
+import org.springframework.transaction.annotation.Transactional;
+import org.springframework.util.CollectionUtils;
+import org.springframework.util.StringUtils;
+
+import java.util.Collections;
+import java.util.List;
+import java.util.Objects;
+import java.util.stream.Collectors;
+
+@Service
+@RequiredArgsConstructor
+public class ComicServiceImpl extends ServiceImpl<ComicMapper, Comic> implements ComicService {
+
+    private final ContentService contentService;
+    private final ContentStatsService statsService;
+    private final ComicChapterService chapterService;
+
+    @Override
+    @Transactional
+    public Long createWithContent(Comic comic, Long contentId, String title, String coverUrl, Integer status) {
+        if (contentId != null) {
+            Content existing = contentService.getById(contentId);
+            if (existing == null) {
+                throw new IllegalArgumentException("关联的内容不存在");
+            }
+            if (!Objects.equals(existing.getContentType(), ContentType.COMIC.getCode())) {
+                throw new IllegalArgumentException("仅允许关联漫画类型的内容");
+            }
+            if (this.getById(contentId) != null) {
+                throw new IllegalArgumentException("该内容已存在漫画信息");
+            }
+
+            Content update = new Content();
+            update.setId(contentId);
+            if (StringUtils.hasText(title)) {
+                update.setTitle(title);
+            }
+            if (StringUtils.hasText(coverUrl)) {
+                update.setCoverUrl(coverUrl);
+            }
+            if (status != null) {
+                update.setStatus(status);
+                comic.setStatus(status);
+            }
+            contentService.updateById(update);
+
+            comic.setId(contentId);
+            if (comic.getTotalChapters() == null) {
+                comic.setTotalChapters(0);
+            }
+            this.save(comic);
+            return contentId;
+        }
+
+        Content content = new Content();
+        content.setTitle(title);
+        content.setCoverUrl(coverUrl);
+        content.setContentType(ContentType.COMIC.getCode());
+        content.setStatus(status);
+        contentService.save(content);
+
+        ContentStats stats = new ContentStats();
+        stats.setContentId(content.getId());
+        stats.setContentType(ContentType.COMIC.getCode());
+        stats.setViewCount(0L);
+        stats.setLikeCount(0L);
+        stats.setCollectCount(0L);
+        stats.setShareCount(0L);
+        stats.setCommentCount(0L);
+        statsService.save(stats);
+
+        comic.setId(content.getId());
+        comic.setStatus(status);
+        if (comic.getTotalChapters() == null) {
+            comic.setTotalChapters(0);
+        }
+        this.save(comic);
+        return content.getId();
+    }
+
+    @Override
+    @Transactional
+    public boolean updateWithContent(Comic comic, Long contentId, String title, String coverUrl, Integer status) {
+        Long targetId = contentId != null ? contentId : comic.getId();
+        if (targetId == null) {
+            throw new IllegalArgumentException("缺少漫画ID");
+        }
+        comic.setId(targetId);
+
+        Content update = new Content();
+        update.setId(targetId);
+        if (StringUtils.hasText(title)) {
+            update.setTitle(title);
+        }
+        if (StringUtils.hasText(coverUrl)) {
+            update.setCoverUrl(coverUrl);
+        }
+        if (status != null) {
+            update.setStatus(status);
+            comic.setStatus(status);
+        }
+        contentService.updateById(update);
+
+        return this.updateById(comic);
+    }
+
+    @Override
+    public Page<Comic> pageQuery(Page<Comic> page, String keyword, Integer status, Integer sourceType, Integer seriesType) {
+        LambdaQueryWrapper<Comic> wrapper = new LambdaQueryWrapper<>();
+        wrapper.eq(status != null, Comic::getStatus, status)
+                .eq(sourceType != null, Comic::getSourceType, sourceType)
+                .eq(seriesType != null, Comic::getSeriesType, seriesType);
+
+        if (StringUtils.hasText(keyword)) {
+            List<Long> contentIds = contentService.lambdaQuery()
+                    .select(Content::getId)
+                    .eq(Content::getContentType, ContentType.COMIC.getCode())
+                    .like(Content::getTitle, keyword)
+                    .list()
+                    .stream()
+                    .map(Content::getId)
+                    .collect(Collectors.toList());
+            if (CollectionUtils.isEmpty(contentIds)) {
+                page.setTotal(0);
+                page.setRecords(Collections.emptyList());
+                return page;
+            }
+            wrapper.in(Comic::getId, contentIds);
+        }
+
+        return this.page(page, wrapper);
+    }
+
+    @Override
+    @Transactional
+    public boolean removeAll(Long id) {
+        if (id == null) {
+            throw new IllegalArgumentException("缺少漫画ID");
+        }
+
+        chapterService.removeByComicId(id);
+
+        statsService.remove(new LambdaQueryWrapper<ContentStats>()
+                .eq(ContentStats::getContentId, id));
+
+        contentService.removeByIdForce(id);
+
+        return this.removeById(id);
+    }
+}

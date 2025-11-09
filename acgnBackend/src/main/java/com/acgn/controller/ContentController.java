@@ -63,6 +63,9 @@ public class ContentController {
         if (lowered.startsWith("video")) {
             return "video";
         }
+        if (lowered.startsWith("comic") || lowered.startsWith("manga")) {
+            return "comic";
+        }
         return lowered;
     }
 }

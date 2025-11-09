@@ -20,4 +20,16 @@ public enum ContentType {
     ContentType(int code) {
         this.code = code;
     }
+
+    public static boolean isAnyOf(Integer code, ContentType... candidates) {
+        if (code == null || candidates == null || candidates.length == 0) {
+            return false;
+        }
+        for (ContentType candidate : candidates) {
+            if (candidate != null && candidate.code == code) {
+                return true;
+            }
+        }
+        return false;
+    }
 }

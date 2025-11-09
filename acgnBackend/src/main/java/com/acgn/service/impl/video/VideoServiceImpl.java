@@ -48,8 +48,7 @@ public class VideoServiceImpl extends ServiceImpl<VideoMapper, Video> implements
             if (existing == null) {
                 throw new IllegalArgumentException("关联的内容不存在");
             }
-            if (!Objects.equals(existing.getContentType(), ContentType.ANIME.getCode())
-                    && !Objects.equals(existing.getContentType(), ContentType.VIDEO.getCode())) {
+            if (!ContentType.isAnyOf(existing.getContentType(), ContentType.ANIME, ContentType.VIDEO)) {
                 throw new IllegalArgumentException("仅允许关联番剧或视频类型的内容");
             }
             if (getById(contentId) != null) {
