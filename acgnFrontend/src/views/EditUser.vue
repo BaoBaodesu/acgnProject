@@ -102,8 +102,8 @@ import { Plus } from "@element-plus/icons-vue"
 import request, { BASE_URL } from "@/api/request.js"
 import Cropper from "cropperjs"
 import "cropperjs/dist/cropper.css"
-import { useAvatarCropper } from "@/js/useAvatarCropper.js"
-import { useUserStore } from "@/js/user.js"
+import { useAvatarCropper } from "@/utils/useAvatarCropper.js"
+import { useUserStore } from "@/utils/user.js"
 import PasswordResetCore from "@/components/auth/PasswordResetCore.vue"
 
 const pwdVisible = ref(false)

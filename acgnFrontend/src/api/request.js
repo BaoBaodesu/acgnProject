@@ -1,8 +1,8 @@
 import axios from "axios";
-import { authHeader, isTokenValid, clearAuth } from '@/js/auth';
+import { authHeader, isTokenValid, clearAuth } from '@/utils/auth';
 import router from '@/router';
 import { ElMessage } from 'element-plus';
-import { useUserStore } from '@/js/user';
+import { useUserStore } from '@/utils/user';
 import { getActivePinia } from 'pinia';
 
 const request = axios.create({

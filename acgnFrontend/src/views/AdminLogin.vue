@@ -45,8 +45,8 @@ import { ElMessage } from "element-plus";
 import request from "@/api/request";
 
 // 新增：引入认证与用户仓库
-import { saveAuth, scheduleAutoLogout, clearAuth } from "@/js/auth";
-import { useUserStore } from "@/js/user";
+import { saveAuth, scheduleAutoLogout, clearAuth } from "@/utils/auth";
+import { useUserStore } from "@/utils/user";
 
 const router = useRouter();
 

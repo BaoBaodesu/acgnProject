@@ -24,6 +24,11 @@ public class FileUploadProperties {
     /** /videos/** */
     private String videoAccessPath;
 
+    /** file:FileData/comics/ */
+    private String comicPath;
+    /** /comics/** */
+    private String comicAccessPath;
+
     /** ffmpeg 可执行文件路径 */
     private String ffmpegPath;
 
@@ -32,4 +37,7 @@ public class FileUploadProperties {
 
     /** 视频转码线程池大小 */
     private Integer transcodeThreadPoolSize;
+
+    /** 漫画解压线程池大小 */
+    private Integer comicThreadPoolSize;
 }

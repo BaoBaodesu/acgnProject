@@ -20,6 +20,24 @@
       "sourceType": "com.acgn.config.FileUploadProperties"
     },
     {
+      "name": "file.upload.comic-access-path",
+      "type": "java.lang.String",
+      "description": "\/comics\/**",
+      "sourceType": "com.acgn.config.FileUploadProperties"
+    },
+    {
+      "name": "file.upload.comic-path",
+      "type": "java.lang.String",
+      "description": "file:FileData\/comics\/",
+      "sourceType": "com.acgn.config.FileUploadProperties"
+    },
+    {
+      "name": "file.upload.comic-thread-pool-size",
+      "type": "java.lang.Integer",
+      "description": "漫画解压线程池大小",
+      "sourceType": "com.acgn.config.FileUploadProperties"
+    },
+    {
       "name": "file.upload.cover-access-path",
       "type": "java.lang.String",
       "description": "\/covers\/**",

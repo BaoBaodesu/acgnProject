@@ -9,11 +9,13 @@ import dayjs from "dayjs";
 import "dayjs/locale/zh-cn";
 import { createPinia } from "pinia";
 import "@/assets/styles/responsive.css";
+import '@/assets/styles/tailwind.css'
+
 
 // 新增：认证与请求工具、用户仓库
 import request from "@/api/request";
-import { isTokenValid, clearAuth, scheduleAutoLogout } from "@/js/auth";
-import { useUserStore } from "@/js/user";
+import { isTokenValid, clearAuth, scheduleAutoLogout } from "@/utils/auth";
+import { useUserStore } from "@/utils/user";
 import { ElMessage } from "element-plus";
 
 const app = createApp(App);

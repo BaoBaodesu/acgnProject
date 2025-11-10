@@ -1,5 +1,5 @@
 import { createRouter, createWebHistory } from "vue-router";
-import { isAdminRole, isTokenValid } from "@/js/auth";
+import { isAdminRole, isTokenValid } from "@/utils/auth";
 import { ElMessage } from "element-plus";
 
 // 页面组件
@@ -104,7 +104,22 @@ const routes = [
         component: () => import("@/views/Player.vue"),
         props: true,
         meta: { breadcrumb: "播放", breadcrumbParent: "AnimeDetail", breadcrumbLevel: 3 },
-    }
+    },
+
+// 漫画阅读器测试页
+    {
+        path: "/comic-reader",
+        name: "ComicReader",
+        component: () => import("@/views/ComicReader.vue"),
+        meta: {
+            breadcrumb: "漫画阅读器",
+            breadcrumbParent: "Comic",
+            breadcrumbLevel: 2,
+            requiresAuth: false, // 测试时不强制登录，可改为 true
+        },
+    },
+
+
 
 ];
 

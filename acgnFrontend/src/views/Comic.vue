@@ -101,7 +101,7 @@ const goChapter = (comicId, chapter) => {
   if (!comicId) return
   const chapterId = chapter?.id
   const query = chapterId ? { chapterId } : {}
-  router.push({ name: "ComicReader", params: { id: comicId }, query })
+  router.push({ name: "ReaderModule", params: { id: comicId }, query })
 }
 
 const WEEK_MAP = ["周日", "周一", "周二", "周三", "周四", "周五", "周六"]

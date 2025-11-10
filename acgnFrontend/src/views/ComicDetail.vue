@@ -102,7 +102,7 @@ const firstChapterId = computed(() =>
 function goRead() {
   if (!detail.value?.id) return
   const query = firstChapterId.value ? { chapterId: firstChapterId.value } : {}
-  router.push({ name: 'ComicReader', params: { id: detail.value.id }, query })
+  router.push({ name: 'ReaderModule', params: { id: detail.value.id }, query })
 }
 
 // 跳转到详情（相关漫画点击）

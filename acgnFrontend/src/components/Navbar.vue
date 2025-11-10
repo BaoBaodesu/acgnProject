@@ -99,8 +99,8 @@ import { ref, computed, onMounted } from "vue"
 import { useRouter } from "vue-router";
 import request, { BASE_URL } from "@/api/request.js"
 import { ElMessageBox, ElMessage } from "element-plus"
-import { useUserStore } from "@/js/user.js"
-import { getToken, clearAuth } from "@/js/auth.js"
+import { useUserStore } from "@/utils/user.js"
+import { getToken, clearAuth } from "@/utils/auth.js"
 
 const router = useRouter()
 const menuItems = ["首页", "动画", "漫画", "游戏"]

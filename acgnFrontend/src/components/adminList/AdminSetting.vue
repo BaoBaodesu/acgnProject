@@ -14,7 +14,7 @@
 
 <script setup>
 import { ref, onMounted } from 'vue'
-import { useAdminSettings } from '@/js/adminSettings.js'
+import { useAdminSettings } from '@/utils/adminSettings.js'
 
 const { getSettings, setActionButtonMode } = useAdminSettings()
 const actionButtonMode = ref(getSettings().actionButtonMode)

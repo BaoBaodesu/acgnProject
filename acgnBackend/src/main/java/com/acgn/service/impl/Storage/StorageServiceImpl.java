@@ -5,6 +5,9 @@ import com.acgn.config.FileUploadProperties;
 import com.acgn.entity.VideoEpisode;
 import com.acgn.entity.VideoMedia;
 import com.acgn.service.storage.StorageService;
+import com.acgn.service.storage.dto.ComicArchiveResult;
+import com.acgn.service.storage.dto.ComicPageInfo;
+import com.acgn.service.storage.dto.UploadStatus;
 import com.acgn.service.video.VideoEpisodeService;
 import com.acgn.service.video.VideoMediaService;
 import com.fasterxml.jackson.databind.JsonNode;
@@ -12,25 +15,42 @@ import com.fasterxml.jackson.databind.ObjectMapper;
 import lombok.RequiredArgsConstructor;
 import lombok.extern.slf4j.Slf4j;
 import org.springframework.stereotype.Service;
+import org.springframework.util.CollectionUtils;
 import org.springframework.util.StringUtils;
 import org.springframework.web.multipart.MultipartFile;
 
-
 import javax.annotation.PostConstruct;
+import javax.annotation.PreDestroy;
+import javax.imageio.ImageIO;
+import java.awt.image.BufferedImage;
 import java.io.BufferedReader;
 import java.io.IOException;
+import java.io.InputStream;
 import java.io.InputStreamReader;
+import java.nio.charset.Charset;
 import java.nio.charset.StandardCharsets;
 import java.nio.file.*;
 import java.time.LocalDateTime;
 import java.time.format.DateTimeFormatter;
+import java.util.ArrayList;
 import java.util.Arrays;
+import java.util.Collections;
 import java.util.Comparator;
+import java.util.LinkedHashMap;
 import java.util.List;
 import java.util.Locale;
+import java.util.Map;
+import java.util.Objects;
+import java.util.UUID;
+import java.util.concurrent.CompletableFuture;
 import java.util.concurrent.ExecutorService;
 import java.util.concurrent.Executors;
+import java.util.concurrent.TimeUnit;
+import java.util.regex.Pattern;
+import java.util.stream.Collectors;
 import java.util.stream.Stream;
+import java.util.zip.ZipEntry;
+import java.util.zip.ZipFile;
 
 @Slf4j
 @Service
@@ -42,15 +62,23 @@ public class StorageServiceImpl implements StorageService {
     private final VideoEpisodeService episodeService;
 
     private static final ObjectMapper OBJECT_MAPPER = new ObjectMapper();
+    private static final List<String> SUPPORTED_IMAGE_EXTENSIONS = Arrays.asList("jpg", "jpeg", "png", "gif", "webp", "bmp");
+    private static final Pattern INVALID_FILENAME_CHARS = Pattern.compile("[\\\\/:*?\"<>|]+");
+    private static final Pattern WHITESPACE_PATTERN = Pattern.compile("\\s+");
 
     private ExecutorService transcodeExecutor;
+    private ExecutorService comicExecutor;
 
     @PostConstruct
     public void init() {
-        int size = props.getTranscodeThreadPoolSize() != null && props.getTranscodeThreadPoolSize() > 0
-                ? props.getTranscodeThreadPoolSize()
-                : Math.max(2, Runtime.getRuntime().availableProcessors());
-        transcodeExecutor = Executors.newFixedThreadPool(size);
+        transcodeExecutor = Executors.newFixedThreadPool(resolveThreadPoolSize(props.getTranscodeThreadPoolSize()));
+        comicExecutor = Executors.newFixedThreadPool(resolveThreadPoolSize(props.getComicThreadPoolSize()));
+    }
+
+    @PreDestroy
+    public void destroy() {
+        shutdownExecutor(transcodeExecutor);
+        shutdownExecutor(comicExecutor);
     }
 
     /* ==================== 封面保存 ==================== */
@@ -163,6 +191,475 @@ public class StorageServiceImpl implements StorageService {
         return url;
     }
 
+    /* ==================== 漫画存储 ==================== */
+
+    @Override
+    public CompletableFuture<ComicArchiveResult> saveComicArchive(MultipartFile archive,
+                                                                  Long contentId,
+                                                                  Long chapterId,
+                                                                  String comicTitle,
+                                                                  String chapterTitle) throws IOException {
+        return processComicArchive(archive, contentId, chapterId, comicTitle, chapterTitle, false);
+    }
+
+    @Override
+    public CompletableFuture<ComicArchiveResult> overwriteComicArchive(MultipartFile archive,
+                                                                       Long contentId,
+                                                                       Long chapterId,
+                                                                       String comicTitle,
+                                                                       String chapterTitle) throws IOException {
+        return processComicArchive(archive, contentId, chapterId, comicTitle, chapterTitle, true);
+    }
+
+    @Override
+    public ComicArchiveResult reorderComicPages(Long contentId,
+                                                Long chapterId,
+                                                List<String> newOrder,
+                                                String comicTitle,
+                                                String chapterTitle) throws IOException {
+        if (contentId == null || chapterId == null) {
+            throw new IllegalArgumentException("contentId 和 chapterId 不能为空");
+        }
+        Path chapterDir = resolveComicChapterDir(contentId, chapterId);
+        if (!Files.exists(chapterDir) || !Files.isDirectory(chapterDir)) {
+            throw new NoSuchFileException("章节目录不存在: " + chapterDir);
+        }
+
+        List<Path> existing;
+        try (Stream<Path> stream = Files.list(chapterDir)) {
+            existing = stream.filter(Files::isRegularFile).collect(Collectors.toList());
+        }
+        if (existing.isEmpty()) {
+            return ComicArchiveResult.builder()
+                    .status(UploadStatus.REORDERED)
+                    .contentId(contentId)
+                    .chapterId(chapterId)
+                    .directory(chapterDir.toString())
+                    .pageCount(0)
+                    .totalSizeBytes(0L)
+                    .pages(new ArrayList<>())
+                    .build();
+        }
+
+        Map<String, Path> existingMap = new LinkedHashMap<>();
+        for (Path path : existing) {
+            existingMap.put(path.getFileName().toString(), path);
+        }
+
+        List<String> desiredOrder;
+        if (CollectionUtils.isEmpty(newOrder)) {
+            desiredOrder = existing.stream()
+                    .map(path -> path.getFileName().toString())
+                    .sorted(this::compareNatural)
+                    .collect(Collectors.toList());
+        } else {
+            desiredOrder = new ArrayList<>(newOrder);
+        }
+
+        if (desiredOrder.size() != existing.size()) {
+            throw new IllegalArgumentException("新的页面顺序数量与现有文件数量不一致");
+        }
+
+        List<Path> orderedPaths = new ArrayList<>(desiredOrder.size());
+        for (String name : desiredOrder) {
+            Path path = existingMap.remove(name);
+            if (path == null) {
+                throw new IllegalArgumentException("页面不存在: " + name);
+            }
+            orderedPaths.add(path);
+        }
+        if (!existingMap.isEmpty()) {
+            throw new IllegalArgumentException("存在未处理的页面文件: " + existingMap.keySet());
+        }
+
+        List<PendingComicPage> pendingPages = new ArrayList<>();
+        for (Path original : orderedPaths) {
+            String ext = getExt(original.getFileName().toString());
+            Path temp = chapterDir.resolve("." + UUID.randomUUID() + ".tmp");
+            Files.move(original, temp, StandardCopyOption.REPLACE_EXISTING);
+            pendingPages.add(new PendingComicPage(temp, ext));
+        }
+
+        String sanitizedTitle = sanitizeForFileName(comicTitle, "comic");
+        String sanitizedChapter = sanitizeForFileName(chapterTitle, "chapter");
+
+        List<ComicPageInfo> pages = new ArrayList<>();
+        long totalSize = 0L;
+        int index = 1;
+        for (PendingComicPage page : pendingPages) {
+            int pageNumber = index++;
+            String newName = buildComicPageName(sanitizedTitle, sanitizedChapter, pageNumber, page.getExtension());
+            Path target = chapterDir.resolve(newName);
+            Files.move(page.getTempPath(), target, StandardCopyOption.REPLACE_EXISTING);
+            long size = Files.size(target);
+            totalSize += size;
+            pages.add(buildPageInfo(target,
+                    normalizeUrl(props.getComicAccessPath(), contentId, chapterId, newName),
+                    pageNumber,
+                    size));
+        }
+
+        return ComicArchiveResult.builder()
+                .status(UploadStatus.REORDERED)
+                .contentId(contentId)
+                .chapterId(chapterId)
+                .pageCount(pages.size())
+                .totalSizeBytes(totalSize)
+                .directory(chapterDir.toString())
+                .pages(pages)
+                .build();
+    }
+
+    @Override
+    public boolean deleteComicChapter(Long contentId, Long chapterId) throws IOException {
+        if (contentId == null || chapterId == null) {
+            return false;
+        }
+        Path chapterDir = resolveComicChapterDir(contentId, chapterId);
+        if (!Files.exists(chapterDir)) {
+            return false;
+        }
+        deleteDirectoryRecursively(chapterDir);
+        return true;
+    }
+
+    private CompletableFuture<ComicArchiveResult> processComicArchive(MultipartFile archive,
+                                                                      Long contentId,
+                                                                      Long chapterId,
+                                                                      String comicTitle,
+                                                                      String chapterTitle,
+                                                                      boolean overwrite) throws IOException {
+        if (archive == null || archive.isEmpty()) {
+            throw new IllegalArgumentException("上传文件为空");
+        }
+        if (contentId == null || chapterId == null) {
+            throw new IllegalArgumentException("contentId 和 chapterId 不能为空");
+        }
+
+        ExecutorService executor = ensureComicExecutor();
+        Path chapterDir = resolveComicChapterDir(contentId, chapterId);
+        Path parent = chapterDir.getParent();
+        if (parent != null) {
+            Files.createDirectories(parent);
+        }
+
+        if (!overwrite && Files.exists(chapterDir) && directoryHasFiles(chapterDir)) {
+            throw new FileAlreadyExistsException("章节目录已存在: " + chapterDir);
+        }
+
+        Path tempArchive = Files.createTempFile("comic_" + contentId + "_" + chapterId + "_", ".zip");
+        try (InputStream in = archive.getInputStream()) {
+            Files.copy(in, tempArchive, StandardCopyOption.REPLACE_EXISTING);
+        }
+
+        CompletableFuture<ComicArchiveResult> future = new CompletableFuture<>();
+        executor.submit(() -> {
+            try {
+                ComicArchiveResult result = extractComicArchive(tempArchive, chapterDir, contentId, chapterId,
+                        comicTitle, chapterTitle, overwrite);
+                future.complete(result);
+            } catch (Exception e) {
+                log.error("漫画压缩包处理失败: contentId={}, chapterId={}", contentId, chapterId, e);
+                future.completeExceptionally(e);
+            } finally {
+                try {
+                    Files.deleteIfExists(tempArchive);
+                } catch (IOException ex) {
+                    log.warn("清理漫画临时压缩包失败: {}", tempArchive, ex);
+                }
+            }
+        });
+        return future;
+    }
+
+    private ComicArchiveResult extractComicArchive(Path archiveFile,
+                                                   Path chapterDir,
+                                                   Long contentId,
+                                                   Long chapterId,
+                                                   String comicTitle,
+                                                   String chapterTitle,
+                                                   boolean overwrite) throws IOException {
+        if (Files.exists(chapterDir)) {
+            deleteDirectoryRecursively(chapterDir);
+        }
+        Files.createDirectories(chapterDir);
+
+        String sanitizedTitle = sanitizeForFileName(comicTitle, "comic");
+        String sanitizedChapter = sanitizeForFileName(chapterTitle, "chapter");
+
+        List<ComicPageInfo> pages = new ArrayList<>();
+        long totalSize = 0L;
+
+        try (ZipFile zipFile = openZipFile(archiveFile)) {
+            List<ZipEntry> imageEntries = zipFile.stream()
+                    .filter(entry -> !entry.isDirectory())
+                    .filter(entry -> isSupportedImage(entry.getName()))
+                    .sorted((a, b) -> compareNatural(fileNameOf(a), fileNameOf(b)))
+                    .collect(Collectors.toList());
+
+
+            if (imageEntries.isEmpty()) {
+                log.warn("压缩包不包含有效的图片文件: {}", archiveFile);
+                try {
+                    deleteDirectoryRecursively(chapterDir);
+                } catch (IOException ignored) {
+                }
+                return ComicArchiveResult.builder()
+                        .status(UploadStatus.FAILED)
+                        .contentId(contentId)
+                        .chapterId(chapterId)
+                        .directory(chapterDir.toString())
+                        .pageCount(0)
+                        .totalSizeBytes(0L)
+                        .overwritten(overwrite)
+                        .pages(new ArrayList<>())
+                        .build();
+            }
+
+            int index = 1;
+            for (ZipEntry entry : imageEntries) {
+                String ext = getExt(entry.getName());
+                String pageName = buildComicPageName(sanitizedTitle, sanitizedChapter, index, ext);
+                Path pagePath = chapterDir.resolve(pageName);
+                try (InputStream is = zipFile.getInputStream(entry)) {
+                    Files.copy(is, pagePath, StandardCopyOption.REPLACE_EXISTING);
+                }
+                long size = Files.size(pagePath);
+                totalSize += size;
+                pages.add(buildPageInfo(pagePath,
+                        normalizeUrl(props.getComicAccessPath(), contentId, chapterId, pageName),
+                        index,
+                        size));
+                index++;
+            }
+        }
+
+        return ComicArchiveResult.builder()
+                .status(UploadStatus.COMPLETED)
+                .contentId(contentId)
+                .chapterId(chapterId)
+                .pageCount(pages.size())
+                .totalSizeBytes(totalSize)
+                .directory(chapterDir.toString())
+                .overwritten(overwrite)
+                .pages(pages)
+                .build();
+    }
+
+    private ExecutorService ensureComicExecutor() {
+        if (comicExecutor == null) {
+            synchronized (this) {
+                if (comicExecutor == null) {
+                    comicExecutor = Executors.newFixedThreadPool(resolveThreadPoolSize(props.getComicThreadPoolSize()));
+                }
+            }
+        }
+        return comicExecutor;
+    }
+
+    private Path resolveComicChapterDir(Long contentId, Long chapterId) {
+        Path base = resolveComicBaseDir();
+        return base.resolve(String.valueOf(contentId)).resolve(String.valueOf(chapterId)).toAbsolutePath().normalize();
+    }
+
+    private Path resolveComicBaseDir() {
+        String root = props.getComicPath();
+        if (!StringUtils.hasText(root)) {
+            throw new IllegalStateException("未配置漫画存储路径");
+        }
+        return Paths.get(root).toAbsolutePath().normalize();
+    }
+
+    private boolean directoryHasFiles(Path dir) throws IOException {
+        if (!Files.exists(dir)) {
+            return false;
+        }
+        try (Stream<Path> list = Files.list(dir)) {
+            return list.findFirst().isPresent();
+        }
+    }
+
+    private String buildComicPageName(String title, String chapter, int pageNumber, String ext) {
+        String suffix = String.format("%03d", pageNumber);
+        StringBuilder sb = new StringBuilder(title)
+                .append('_')
+                .append(chapter)
+                .append('_')
+                .append(suffix);
+        if (StringUtils.hasText(ext)) {
+            sb.append('.').append(ext);
+        }
+        return sb.toString();
+    }
+
+    private ComicPageInfo buildPageInfo(Path file, String url, int pageNumber, long sizeBytes) {
+        Integer width = null;
+        Integer height = null;
+        try {
+            BufferedImage image = ImageIO.read(file.toFile());
+            if (image != null) {
+                width = image.getWidth();
+                height = image.getHeight();
+            }
+        } catch (IOException ex) {
+            log.debug("读取漫画页面尺寸失败: {}", file, ex);
+        }
+        return new ComicPageInfo(pageNumber, file.getFileName().toString(), url, sizeBytes, width, height);
+    }
+
+    private static boolean isSupportedImage(String name) {
+        return SUPPORTED_IMAGE_EXTENSIONS.contains(getExt(name));
+    }
+
+    private static String fileNameOf(ZipEntry entry) {
+        String name = entry.getName();
+        if (name == null) {
+            return "";
+        }
+        int idx = Math.max(name.lastIndexOf('/'), name.lastIndexOf('\\'));
+        if (idx >= 0 && idx + 1 < name.length()) {
+            return name.substring(idx + 1);
+        }
+        return name;
+    }
+
+    private ZipFile openZipFile(Path archiveFile) throws IOException {
+        try {
+            return new ZipFile(archiveFile.toFile(), StandardCharsets.UTF_8);
+        } catch (IllegalArgumentException ex) {
+            Charset gbk = Charset.forName("GBK");
+            return new ZipFile(archiveFile.toFile(), gbk);
+        }
+    }
+
+    private String sanitizeForFileName(String value, String defaultValue) {
+        String text = StringUtils.hasText(value) ? value : defaultValue;
+        text = INVALID_FILENAME_CHARS.matcher(text).replaceAll("_");
+        text = WHITESPACE_PATTERN.matcher(text).replaceAll("_");
+        return text;
+    }
+
+    private int compareNatural(String left, String right) {
+        if (Objects.equals(left, right)) {
+            return 0;
+        }
+        int i = 0;
+        int j = 0;
+        int n = left.length();
+        int m = right.length();
+        while (i < n && j < m) {
+            char c1 = left.charAt(i);
+            char c2 = right.charAt(j);
+            if (Character.isDigit(c1) && Character.isDigit(c2)) {
+                int startI = i;
+                int startJ = j;
+                while (i < n && Character.isDigit(left.charAt(i))) {
+                    i++;
+                }
+                while (j < m && Character.isDigit(right.charAt(j))) {
+                    j++;
+                }
+                String num1 = left.substring(startI, i);
+                String num2 = right.substring(startJ, j);
+                String trimmed1 = num1.replaceFirst("^0+", "");
+                String trimmed2 = num2.replaceFirst("^0+", "");
+                if (trimmed1.isEmpty()) {
+                    trimmed1 = "0";
+                }
+                if (trimmed2.isEmpty()) {
+                    trimmed2 = "0";
+                }
+                if (trimmed1.length() != trimmed2.length()) {
+                    return trimmed1.length() - trimmed2.length();
+                }
+                int cmp = trimmed1.compareTo(trimmed2);
+                if (cmp != 0) {
+                    return cmp;
+                }
+                cmp = num1.length() - num2.length();
+                if (cmp != 0) {
+                    return cmp;
+                }
+                continue;
+            }
+            int cmp = Character.compare(Character.toLowerCase(c1), Character.toLowerCase(c2));
+            if (cmp != 0) {
+                return cmp;
+            }
+            i++;
+            j++;
+        }
+        if (i == n && j == m) {
+            return 0;
+        }
+        if (i == n) {
+            return -1;
+        }
+        if (j == m) {
+            return 1;
+        }
+        return left.substring(i).compareToIgnoreCase(right.substring(j));
+    }
+
+    private void deleteDirectoryRecursively(Path dir) throws IOException {
+        if (!Files.exists(dir)) {
+            return;
+        }
+        try (Stream<Path> walk = Files.walk(dir)) {
+            walk.sorted(Comparator.reverseOrder()).forEach(path -> {
+                try {
+                    Files.deleteIfExists(path);
+                } catch (IOException e) {
+                    throw new RuntimeException(e);
+                }
+            });
+        } catch (RuntimeException ex) {
+            if (ex.getCause() instanceof IOException) {
+                throw (IOException) ex.getCause();
+            }
+            throw ex;
+        }
+    }
+
+    private static final class PendingComicPage {
+        private final Path tempPath;
+        private final String extension;
+
+        private PendingComicPage(Path tempPath, String extension) {
+            this.tempPath = tempPath;
+            this.extension = extension;
+        }
+
+        public Path getTempPath() {
+            return tempPath;
+        }
+
+        public String getExtension() {
+            return extension;
+        }
+    }
+
+    private int resolveThreadPoolSize(Integer configured) {
+        if (configured != null && configured > 0) {
+            return configured;
+        }
+        return Math.max(2, Runtime.getRuntime().availableProcessors());
+    }
+
+    private void shutdownExecutor(ExecutorService executor) {
+        if (executor == null) {
+            return;
+        }
+        executor.shutdown();
+        try {
+            if (!executor.awaitTermination(5, TimeUnit.SECONDS)) {
+                executor.shutdownNow();
+            }
+        } catch (InterruptedException e) {
+            executor.shutdownNow();
+            Thread.currentThread().interrupt();
+        }
+    }
     /* ==================== 封面删除（新增） ==================== */
     @Override
     public boolean deleteCoverByUrl(String coverUrl) {

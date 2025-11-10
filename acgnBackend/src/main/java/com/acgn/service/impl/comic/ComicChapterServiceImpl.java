@@ -2,13 +2,13 @@ package com.acgn.service.impl.comic;
 
 import com.baomidou.mybatisplus.core.conditions.query.LambdaQueryWrapper;
 import com.baomidou.mybatisplus.extension.plugins.pagination.Page;
-import com.baomidou.mybatisplus.extension.service.impl.ServiceImpl;
 import com.acgn.entity.Comic;
 import com.acgn.entity.ComicChapter;
 import com.acgn.mapper.ComicChapterMapper;
 import com.acgn.mapper.ComicMapper;
 import com.acgn.service.comic.ComicChapterService;
 import com.acgn.service.comic.ComicPageService;
+import com.baomidou.mybatisplus.extension.service.impl.ServiceImpl;
 import lombok.RequiredArgsConstructor;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
@@ -134,7 +134,7 @@ public class ComicChapterServiceImpl extends ServiceImpl<ComicChapterMapper, Com
         List<Long> ids = chapters.stream()
                 .map(ComicChapter::getId)
                 .collect(Collectors.toList());
-        boolean removed = this.removeBatchByIds(ids);
+        boolean removed = this.removeByIds(ids);
         refreshTotalChapters(comicId);
         return removed;
     }
