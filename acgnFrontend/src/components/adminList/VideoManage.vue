@@ -358,10 +358,10 @@ import {
   toAbsoluteUrl,
   getAnimeList,
 } from '@/api/animeApi.js'
-import { useAvatarCropper } from '@/utils/useAvatarCropper.js'
+import { useAvatarCropper } from '@/js/useAvatarCropper.js'
 import VideoUploadPanel from "@/components/video/VideoUploadPanel.vue";
 import AnimeSelectDialog from "@/components/video/AnimeSelect.vue"
-import { useAdminSettings } from '@/utils/adminSettings.js'
+import { useAdminSettings } from '@/js/adminSettings.js'
 import Sortable from 'sortablejs'
 import { Menu as MenuIcon } from '@element-plus/icons-vue'
 

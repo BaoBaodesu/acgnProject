@@ -36,7 +36,7 @@
 import { ref, watch } from "vue"
 import { ElMessage } from "element-plus"
 import { useRouter } from "vue-router"
-import { useEmailCode } from "@/utils/useEmailCode.js"
+import { useEmailCode } from "@/js/useEmailCode.js"
 import PasswordResetCore from "./PasswordResetCore.vue"
 import request from "@/api/request.js"
 

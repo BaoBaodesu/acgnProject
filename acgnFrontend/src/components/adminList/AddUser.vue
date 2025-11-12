@@ -115,7 +115,7 @@
 import { ref, computed } from "vue"
 import { ElMessage } from "element-plus"
 import request from "@/api/request.js"
-import { useAvatarCropper } from "@/utils/useAvatarCropper.js"
+import { useAvatarCropper } from "@/js/useAvatarCropper.js"
 
 const formRef = ref(null)
 const emit = defineEmits(["success"])

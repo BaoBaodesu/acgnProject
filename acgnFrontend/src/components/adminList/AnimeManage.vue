@@ -266,7 +266,7 @@
 import { computed, ref, reactive, watch, onBeforeUnmount } from 'vue'
 import { ElMessage, ElMessageBox } from 'element-plus'
 import { getAnimeList, getAnimeDetail, createAnime, updateAnime, deleteAnime, getContentMeta, uploadCover, toAbsoluteUrl } from '@/api/animeApi.js'
-import { useAvatarCropper } from '@/utils/useAvatarCropper.js'
+import { useAvatarCropper } from '@/js/useAvatarCropper.js'
 import dayjs from 'dayjs'
 import { listTags } from '@/api/tag.js'
 

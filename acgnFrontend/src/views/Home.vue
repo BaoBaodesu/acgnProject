@@ -219,7 +219,7 @@ const menuItems = ["漫画", "动画", "游戏", "小说", "音乐", "商城"];
 const carouselItems = [
   {id: 1, image: "src/assets/images/ave mujica2233.png", link: '/detail/1',summary: 'Ave Mujica 2233 - 精彩演出'},
   {id: 2, image: "src/assets/images/mygo!!!!.png", link: '/detail/2',summary: 'Mygo!!!!!'},
-  {id: 2, image: "src/assets/images/Ave Mujica123.png", link: '/detail/3',summary: 'Ave Mujica 123 - 演唱会预告'},
+  {id: 2, image: "src/assets/images/AveMujica123.png", link: '/detail/3',summary: 'Ave Mujica 123 - 演唱会预告'},
 ];
 
 const goToDetail = (link) => {

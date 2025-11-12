@@ -4,7 +4,7 @@ import request from "@/api/request.js"
 
 export function useEmailCode({
                                  sendUrl = "/user/sendEmailCode",
-                                 type = "login",  // 你的后端用 type=login/register，这里传 login 即可
+                                 type = "login",
                                  total = 60
                              } = {}) {
     const sending = ref(false)

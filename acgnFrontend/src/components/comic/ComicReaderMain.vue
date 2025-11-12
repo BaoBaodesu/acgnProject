@@ -1,0 +1,227 @@
+<template>
+  <!-- Comic Reader Area -->
+  <div
+      ref="readerRef"
+      class="absolute inset-0 bg-black text-white"
+      :class="{
+      'flex flex-col items-center justify-start overflow-y-auto': store.readingMode === 'upDown',
+      'flex items-center justify-center overflow-hidden': store.readingMode === 'leftRight'
+    }"
+      @click="handleReaderClick"
+      @mousemove="handleMouseMoveEvent"
+      :style="{ cursor: getCursorStyle() }"
+  >
+    <!-- 左右翻页模式 -->
+    <template v-if="store.readingMode === 'leftRight'">
+      <!-- 单页模式 -->
+      <div
+          v-if="store.pageMode === 'single'"
+          class="relative transition-transform duration-300"
+          :style="{ transform: `scale(${store.zoom / 100})` }"
+      >
+        <img
+            :src="staticImages[store.currentPage - 1]"
+            :alt="`Page ${store.currentPage}`"
+            class="max-h-screen max-w-full object-contain select-none"
+            draggable="false"
+        />
+      </div>
+
+      <!-- 双页模式 -->
+      <div
+          v-else
+          class="flex space-x-2 transition-transform duration-300"
+          :style="{ transform: `scale(${store.zoom / 100})` }"
+      >
+        <img
+            v-for="(img, index) in getDoublePages()"
+            :key="index"
+            :src="img"
+            class="max-h-screen max-w-[50vw] object-contain select-none"
+            draggable="false"
+        />
+      </div>
+    </template>
+
+    <!-- 上下滚动模式 -->
+    <template v-else>
+      <div
+          v-for="(img, index) in staticImages"
+          :key="index"
+          class="relative transition-transform duration-300 my-4"
+          :style="{ transform: `scale(${store.zoom / 100})` }"
+      >
+        <img
+            :src="img"
+            :alt="`Page ${index + 1}`"
+            class="max-w-full object-contain select-none"
+            draggable="false"
+            loading="lazy"
+        />
+      </div>
+    </template>
+
+    <!-- 翻页提示 -->
+    <transition name="fade">
+      <div
+          v-if="showHint"
+          class="fixed bottom-8 left-1/2 transform -translate-x-1/2 bg-gray-800/80 text-white px-4 py-2 rounded-lg shadow-lg text-sm"
+      >
+        {{ hintText }}
+      </div>
+    </transition>
+
+    <!-- 下一话确认弹窗 -->
+    <div
+        v-if="showNextConfirm"
+        class="fixed inset-0 bg-black/60 flex items-center justify-center z-50"
+    >
+      <div class="bg-gray-900 rounded-lg shadow-xl p-6 w-80 text-center space-y-4">
+        <p class="text-white text-base">是否进入下一话</p>
+        <p class="text-blue-400 font-medium">{{ nextChapterTitle }}</p>
+        <div class="flex justify-center space-x-4 pt-2">
+          <button
+              @click="confirmNextChapter"
+              class="px-4 py-2 bg-blue-500 hover:bg-blue-600 text-white rounded transition-transform duration-300 hover:scale-105"
+          >
+            确认
+          </button>
+          <button
+              @click="cancelNextChapter"
+              class="px-4 py-2 bg-gray-700 hover:bg-gray-600 text-white rounded transition-transform duration-300 hover:scale-105"
+          >
+            取消
+          </button>
+        </div>
+      </div>
+    </div>
+
+  </div>
+</template>
+
+<script setup>
+import { ref } from 'vue'
+import { useReaderStore } from '@/js/useReaderStore.js'
+
+const store = useReaderStore()
+const readerRef = ref(null)
+const showHint = ref(false)
+const hintText = ref('')
+
+// 静态漫画图片测试
+const staticImages = [
+  new URL('@/assets/images/AveMujica123.png', import.meta.url).href,
+  new URL('@/assets/images/ave mujica2233.png', import.meta.url).href,
+  new URL('@/assets/images/mygo!!!!.png', import.meta.url).href
+]
+
+// 模拟下一话标题
+const nextChapterTitle = '第 2 话 僧侣的谎言'
+
+// 双页显示（根据阅读方向决定左右顺序）
+const getDoublePages = () => {
+  const i = store.currentPage - 1
+  const imgs = []
+  if (staticImages[i]) imgs.push(staticImages[i])
+  if (staticImages[i + 1]) imgs.push(staticImages[i + 1])
+  return store.flipMode === 'manga' ? imgs.reverse() : imgs
+}
+
+
+// 翻页提示函数
+const showPageHint = (text) => {
+  hintText.value = text
+  showHint.value = true
+  setTimeout(() => (showHint.value = false), 2000)
+}
+
+// 是否显示下一话确认弹窗
+const showNextConfirm = ref(false)
+
+// 翻页逻辑（左右阅读）
+const handleReaderClick = (e) => {
+  if (store.readingMode !== 'leftRight') return
+  const rect = readerRef.value.getBoundingClientRect()
+  const clickX = e.clientX - rect.left
+  const width = rect.width
+
+  const isLeft = clickX < width / 2
+  const isManga = store.flipMode === 'manga'
+
+  // 普通模式（normal）：左半区 → 上一页，右半区 → 下一页
+  // 日漫模式（manga）：右半区 → 上一页，左半区 → 下一页
+  const isPrev = isManga ? !isLeft : isLeft
+  const isNext = isManga ? isLeft : !isLeft
+
+  if (isPrev) {
+    if (store.currentPage <= 1) {
+      showPageHint('没有上一话了')
+    } else {
+      store.prevPage()
+    }
+  } else if (isNext) {
+    if (store.currentPage >= store.totalPages) {
+      if (nextChapterTitle) {
+        showNextConfirm.value = true
+      } else {
+        showPageHint('没有下一话了')
+      }
+    } else {
+      store.nextPage()
+    }
+  }
+}
+
+// 确认进入下一话
+const confirmNextChapter = () => {
+  store.currentPage = 1
+  showNextConfirm.value = false
+  showPageHint(`已进入 ${nextChapterTitle}`)
+}
+
+const cancelNextChapter = () => {
+  showNextConfirm.value = false
+}
+
+// 鼠标样式逻辑（箭头方向同步）
+const handleMouseMoveEvent = (e) => {
+  if (store.readingMode !== 'leftRight' || !readerRef.value) return
+
+  const rect = readerRef.value.getBoundingClientRect()
+  const mouseX = e.clientX - rect.left
+  const width = rect.width
+  const isLeft = mouseX < width / 2
+  const isManga = store.flipMode === 'manga'
+
+  const newCursor = mouseX < width / 2 ? 'prev' : 'next'
+
+  if (store.cursor !== newCursor) store.cursor = newCursor
+}
+const getCursorStyle = () => {
+  if (store.readingMode !== 'leftRight') return 'default'
+  if (store.cursor === 'prev') {
+    return 'url("data:image/svg+xml,%3Csvg xmlns=\'http://www.w3.org/2000/svg\' width=\'24\' height=\'24\' viewBox=\'0 0 24 24\' fill=\'none\' stroke=\'white\' stroke-width=\'2\'%3E%3Cpath d=\'M15 18l-6-6 6-6\'/%3E%3C/svg%3E") 12 12, pointer'
+  } else if (store.cursor === 'next') {
+    return 'url("data:image/svg+xml,%3Csvg xmlns=\'http://www.w3.org/2000/svg\' width=\'24\' height=\'24\' viewBox=\'0 0 24 24\' fill=\'none\' stroke=\'white\' stroke-width=\'2\'%3E%3Cpath d=\'M9 18l6-6-6-6\'/%3E%3C/svg%3E") 12 12, pointer'
+  }
+  return 'default'
+}
+</script>
+
+<style scoped>
+.fade-enter-active,
+.fade-leave-active {
+  transition: opacity 0.3s ease;
+}
+.fade-enter-from,
+.fade-leave-to {
+  opacity: 0;
+}
+button {
+  transition: transform 0.3s ease;
+}
+button:hover {
+  transform: scale(1.05);
+}
+
+</style>

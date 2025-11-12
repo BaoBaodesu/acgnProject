@@ -143,7 +143,7 @@ import { ref, onMounted } from "vue"
 import { useRouter } from "vue-router"
 import { ElMessage } from "element-plus"
 import request, { BASE_URL } from "@/api/request.js"
-import { clearAuth } from "@/utils/auth.js"
+import { clearAuth } from "@/js/auth.js"
 
 // 导入子组件
 import UserList from "@/components/adminList/UserList.vue"

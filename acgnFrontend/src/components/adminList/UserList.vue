@@ -218,7 +218,7 @@ import { ref, onMounted, computed } from "vue"
 import { ElMessage, ElMessageBox } from "element-plus"
 import request,{ BASE_URL } from "@/api/request.js"
 import AddUser from "@/components/adminList/AddUser.vue"
-import { useAvatarCropper } from "@/utils/useAvatarCropper.js"
+import { useAvatarCropper } from "@/js/useAvatarCropper.js"
 import { Plus } from "@element-plus/icons-vue"
 
 

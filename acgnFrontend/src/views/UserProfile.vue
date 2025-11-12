@@ -111,7 +111,7 @@ import { ref, computed, onMounted } from "vue";
 import { useRoute, useRouter } from "vue-router";
 import { ElMessage } from "element-plus";
 import request, { BASE_URL } from "@/api/request.js";
-import { testData } from "@/utils/testData.js"
+import { testData } from "@/js/testData.js"
 import ContentState from "@/components/ContentState.vue";
 
 const route = useRoute();

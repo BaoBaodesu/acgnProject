@@ -135,8 +135,8 @@ import request from "@/api/request";
 import ForgotPasswordWizard from "@/components/auth/ForgotPasswordWizard.vue"
 
 // 新增：引入认证与用户仓库工具
-import { saveAuth, scheduleAutoLogout, clearAuth, isAdminRole } from '@/utils/auth';
-import { useUserStore } from '@/utils/user';
+import { saveAuth, scheduleAutoLogout, clearAuth, isAdminRole } from '@/js/auth';
+import { useUserStore } from '@/js/user';
 
 const forgotVisible = ref(false)
 const router = useRouter();

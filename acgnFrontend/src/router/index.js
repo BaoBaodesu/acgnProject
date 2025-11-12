@@ -1,5 +1,5 @@
 import { createRouter, createWebHistory } from "vue-router";
-import { isAdminRole, isTokenValid } from "@/utils/auth";
+import { isAdminRole, isTokenValid } from "@/js/auth";
 import { ElMessage } from "element-plus";
 
 // 页面组件
