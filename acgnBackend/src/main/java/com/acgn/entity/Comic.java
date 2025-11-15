@@ -23,6 +23,15 @@ public class Comic {
 
     private Integer status;
 
+    @TableField("reading_direction")
+    private String readingDirection;
+
+    @TableField("reading_mode")
+    private String readingMode;
+
+    @TableField("page_turn_direction")
+    private String pageTurnDirection;
+
     @TableField(value = "upload_time", fill = FieldFill.INSERT)
     private LocalDateTime uploadTime;
 
