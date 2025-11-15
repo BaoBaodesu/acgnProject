@@ -16,10 +16,12 @@ public class ComicArchiveResult {
     private UploadStatus status;
     private Long contentId;
     private Long chapterId;
+    private Integer chapterNo;
     private int pageCount;
     private long totalSizeBytes;
     private String directory;
     private boolean overwritten;
+    private int progress;
     @Builder.Default
     private List<ComicPageInfo> pages = new ArrayList<>();
 }
