@@ -43,34 +43,37 @@ public interface StorageService {
     /**
      * 异步保存漫画压缩包（zip/cbz），并返回解压后页面列表及元信息。
      */
-    CompletableFuture<ComicArchiveResult> saveComicArchive(MultipartFile archive,
-                                                           Long contentId,
-                                                           Long chapterId,
-                                                           String comicTitle,
-                                                           String chapterTitle) throws IOException;
+    CompletableFuture<ComicArchiveResult> storeComicArchive(MultipartFile archive,
+                                                            Long contentId,
+                                                            Integer chapterNo,
+                                                            Long chapterId,
+                                                            String comicTitle,
+                                                            String chapterTitle) throws IOException;
 
     /**
      * 覆盖保存漫画压缩包（若目录已存在会先删除再保存）。
      */
     CompletableFuture<ComicArchiveResult> overwriteComicArchive(MultipartFile archive,
-                                                                Long contentId,
-                                                                Long chapterId,
-                                                                String comicTitle,
-                                                                String chapterTitle) throws IOException;
+                                                               Long contentId,
+                                                               Integer chapterNo,
+                                                               Long chapterId,
+                                                               String comicTitle,
+                                                               String chapterTitle) throws IOException;
 
     /**
      * 根据新的页面顺序重命名文件并返回最新元信息。
      */
-    ComicArchiveResult reorderComicPages(Long contentId,
-                                         Long chapterId,
-                                         List<String> newOrder,
-                                         String comicTitle,
-                                         String chapterTitle) throws IOException;
+    ComicArchiveResult rearrangeComicPages(Long contentId,
+                                          Integer chapterNo,
+                                          Long chapterId,
+                                          List<Long> orderedPageIds,
+                                          String comicTitle,
+                                          String chapterTitle) throws IOException;
 
     /**
      * 删除漫画章节目录。
      */
-    boolean deleteComicChapter(Long contentId, Long chapterId) throws IOException;
+    boolean deleteComicAssets(Long contentId, Integer chapterNo, Long chapterId) throws IOException;
     /**
      * 根据对外访问 URL 删除封面物理文件。
      * 仅处理位于 cover 访问前缀下的 URL，返回是否执行了物理删除。

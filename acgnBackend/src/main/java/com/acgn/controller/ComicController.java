@@ -163,7 +163,7 @@ public class ComicController {
                 .list();
         for (ComicChapter chapter : chapters) {
             try {
-                storageService.deleteComicChapter(comicId, chapter.getId());
+                storageService.deleteComicAssets(comicId, chapter.getChapterNo(), chapter.getId());
             } catch (IOException ex) {
                 log.warn("删除章节目录失败: comicId={}, chapterId={}", comicId, chapter.getId(), ex);
             }
@@ -220,9 +220,9 @@ public class ComicController {
     @DeleteMapping("/{comicId}/chapters/{chapterId}")
     public CustomResponse<Boolean> deleteChapter(@PathVariable Long comicId,
                                                  @PathVariable Long chapterId) {
-        requireChapter(comicId, chapterId);
+        ComicChapter chapter = requireChapter(comicId, chapterId);
         try {
-            storageService.deleteComicChapter(comicId, chapterId);
+            storageService.deleteComicAssets(comicId, chapter.getChapterNo(), chapterId);
         } catch (IOException ex) {
             log.warn("删除章节目录失败: comicId={}, chapterId={}", comicId, chapterId, ex);
         }
@@ -337,9 +337,10 @@ public class ComicController {
         String taskId = UUID.randomUUID().toString();
         UploadTask task = UploadTask.processing(taskId, comicId, chapterId);
         uploadTasks.put(taskId, task);
+        Integer chapterNo = chapter.getChapterNo();
         CompletableFuture<ComicArchiveResult> future = overwrite
-                ? storageService.overwriteComicArchive(file, comicId, chapterId, resolveTitle(comicId), chapter.getTitle())
-                : storageService.saveComicArchive(file, comicId, chapterId, resolveTitle(comicId), chapter.getTitle());
+                ? storageService.overwriteComicArchive(file, comicId, chapterNo, chapterId, resolveTitle(comicId), chapter.getTitle())
+                : storageService.storeComicArchive(file, comicId, chapterNo, chapterId, resolveTitle(comicId), chapter.getTitle());
         future.whenComplete((result, throwable) -> handleArchiveCompletion(taskId, result, throwable));
         return CustomResponse.success(new UploadTaskResponse(taskId, UploadStatus.PROCESSING, null));
     }
@@ -377,27 +378,18 @@ public class ComicController {
             }
             resolvedOrder.add(pageId);
         }
-        pageService.reorderPages(chapterId, resolvedOrder);
         ComicArchiveResult storageResult = null;
         if (request.isSyncStorage()) {
-            List<String> fileOrder = request.getOrderedFileNames();
-            if (CollectionUtils.isEmpty(fileOrder)) {
-                fileOrder = resolvedOrder.stream()
-                        .map(id -> pageMap.get(id))
-                        .sorted(Comparator.comparing(ComicPage::getPageNo))
-                        .map(page -> extractFileName(page.getImageUrl()))
-                        .collect(Collectors.toList());
-            } else if (fileOrder.size() != resolvedOrder.size()) {
-                throw new IllegalArgumentException("文件名数量与页面数量不一致");
-            }
             String comicTitle = resolveTitle(comicId);
             try {
-                storageResult = storageService.reorderComicPages(comicId, chapterId, fileOrder, comicTitle, chapter.getTitle());
+                storageResult = storageService.rearrangeComicPages(comicId, chapter.getChapterNo(), chapterId, resolvedOrder, comicTitle, chapter.getTitle());
             } catch (IOException ex) {
                 log.warn("重排物理文件失败: comicId={}, chapterId={}", comicId, chapterId, ex);
             }
         }
-        if (storageResult != null) {
+        if (storageResult == null) {
+            pageService.reorderPages(chapterId, resolvedOrder);
+        } else {
             synchronizePagesWithStorage(chapterId, storageResult);
         }
         List<ComicPage> orderedPages = pageService.lambdaQuery()
@@ -520,6 +512,7 @@ public class ComicController {
         response.setCreatedAt(task.getCreatedAt());
         response.setUpdatedAt(task.getUpdatedAt());
         response.setError(task.getError());
+        response.setProgress(task.getProgress());
         if (task.getResult() != null) {
             response.setPageCount(task.getResult().getPageCount());
             response.setPages(task.getResult().getPages().stream()
@@ -852,6 +845,7 @@ public class ComicController {
         private String error;
         private Instant createdAt;
         private Instant updatedAt;
+        private int progress;
     }
 
     @Data
@@ -979,6 +973,7 @@ public class ComicController {
         private volatile String error;
         private volatile Instant createdAt;
         private volatile Instant updatedAt;
+        private volatile int progress;
 
         private UploadTask(String taskId, Long comicId, Long chapterId, UploadStatus status) {
             this.taskId = taskId;
@@ -988,6 +983,7 @@ public class ComicController {
             Instant now = Instant.now();
             this.createdAt = now;
             this.updatedAt = now;
+            this.progress = 0;
         }
 
         public static UploadTask processing(String taskId, Long comicId, Long chapterId) {
@@ -998,18 +994,21 @@ public class ComicController {
             this.status = UploadStatus.FAILED;
             this.error = error;
             this.updatedAt = Instant.now();
+            this.progress = 0;
         }
 
         public void complete(ComicArchiveResult result) {
             this.status = result != null ? result.getStatus() : UploadStatus.COMPLETED;
             this.result = result;
             this.updatedAt = Instant.now();
+            this.progress = result != null ? result.getProgress() : 100;
         }
 
         public void updateStatus(UploadStatus status, ComicArchiveResult result) {
             this.status = status;
             this.result = result;
             this.updatedAt = Instant.now();
+            this.progress = result != null ? result.getProgress() : this.progress;
         }
 
         public String getTaskId() {
@@ -1042,6 +1041,10 @@ public class ComicController {
 
         public Instant getUpdatedAt() {
             return updatedAt;
+        }
+
+        public int getProgress() {
+            return progress;
         }
     }
 }
