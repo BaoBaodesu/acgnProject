@@ -565,6 +565,16 @@ public class StorageServiceImpl implements StorageService {
         updateComicTotalChapters(contentId);
     }
 
+    private void synchronizeChapterStats(Long contentId, Long chapterId, int pageCount) {
+        if (chapterId != null) {
+            ComicChapter update = new ComicChapter();
+            update.setId(chapterId);
+            update.setPageCount(pageCount);
+            comicChapterService.updateById(update);
+        }
+        updateComicTotalChapters(contentId);
+    }
+
     private void updateComicTotalChapters(Long contentId) {
         if (contentId == null) {
             return;
