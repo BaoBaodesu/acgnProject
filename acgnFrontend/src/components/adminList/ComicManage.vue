@@ -157,8 +157,25 @@
         <el-form-item label="标题">
           <el-input v-model="comicForm.title" placeholder="请输入标题" />
         </el-form-item>
-        <el-form-item label="封面地址" class="full">
-          <el-input v-model="comicForm.coverUrl" placeholder="支持相对或绝对地址" />
+        <el-form-item label="封面" class="full">
+          <div class="cover-upload">
+            <div class="cover-box" @click="openCoverCropper">
+              <img v-if="coverPreview" :src="coverPreview" alt="cover" class="cover-preview" />
+              <div v-else class="cover-placeholder">+</div>
+            </div>
+            <div class="cover-actions">
+              <el-button size="small" @click.prevent="triggerCoverSelect">选择图片</el-button>
+              <el-button size="small" text v-if="coverPreview || comicForm.coverUrl" @click.prevent="clearCover">清除</el-button>
+            </div>
+            <div class="cover-hint">建议上传 A5 比例（约 148×210）图片，点击预览可重新裁剪</div>
+            <input
+                ref="coverFileInputRef"
+                type="file"
+                accept="image/*"
+                class="hidden-file"
+                @change="onCoverFileChange"
+            />
+          </div>
         </el-form-item>
         <el-form-item label="状态">
           <el-select v-model="comicForm.status" placeholder="选择状态">
@@ -192,6 +209,32 @@
       <template #footer>
         <el-button @click="dialogVisible = false">取消</el-button>
         <el-button type="primary" @click="saveComic">保存</el-button>
+      </template>
+    </el-dialog>
+
+    <el-dialog
+        v-model="coverCropperVisible"
+        title="裁剪封面"
+        width="720px"
+        :close-on-click-modal="false"
+        @closed="onCoverDialogClosed"
+    >
+      <div class="cover-dialog-toolbar">
+        <el-button @click="triggerCoverSelect">选择图片</el-button>
+      </div>
+      <div v-if="coverCropperPreviewUrl" class="cover-cropper-wrap">
+        <img
+            ref="coverCropperImgRef"
+            :src="coverCropperPreviewUrl"
+            alt="cover-crop"
+            class="cover-cropper-img"
+            @load="initCoverCropper"
+        />
+      </div>
+      <div v-else class="cover-cropper-placeholder">请选择一张图片进行裁剪</div>
+      <template #footer>
+        <el-button @click="cancelCoverCrop">取消</el-button>
+        <el-button type="primary" @click="confirmCoverCrop">确定</el-button>
       </template>
     </el-dialog>
 
@@ -387,6 +430,7 @@ import { ElMessage, ElMessageBox } from 'element-plus'
 import Sortable from 'sortablejs'
 import { Menu as MenuIcon } from '@element-plus/icons-vue'
 import { useAdminSettings } from '@/js/adminSettings.js'
+import { useAvatarCropper } from '@/js/useAvatarCropper.js'
 import {
   getComicList,
   getComicDetail,
@@ -404,6 +448,7 @@ import {
   deleteChapterPage,
   reorderChapterPages,
   toAbsoluteUrl,
+  uploadComicCover,
 } from '@/api/comicApi.js'
 
 const { getSettings } = useAdminSettings()
@@ -461,7 +506,88 @@ const comicForm = reactive({
   pageTurnDirection: 'NORMAL',
 })
 
+const coverPreview = ref('')
+const coverBlob = ref(null)
+let coverObjectUrl = ''
+
+const {
+  fileInputRef: coverFileInputRef,
+  cropperVisible: coverCropperVisible,
+  cropperImgRef: coverCropperImgRef,
+  cropperPreviewUrl: coverCropperPreviewUrl,
+  triggerSelectFile: triggerCoverSelect,
+  onFileChange: onCoverFileChange,
+  initCropper: initCoverCropper,
+  destroyCropper: destroyCoverCropper,
+  cancelCrop: cancelCoverCrop,
+  getCroppedBlob: getCoverCroppedBlob,
+} = useAvatarCropper({
+  mode: 'crop-only',
+  aspectRatio: 148 / 210,
+  outputWidth: 1480,
+  outputHeight: 2100,
+  toPNG: true,
+})
+
 const showPageTurn = computed(() => comicForm.readingMode === 'HORIZONTAL_FLIP')
+
+function openCoverCropper() {
+  if (coverPreview.value && !coverCropperPreviewUrl.value) {
+    coverCropperPreviewUrl.value = coverPreview.value
+  }
+  coverCropperVisible.value = true
+  if (!coverCropperPreviewUrl.value) {
+    triggerCoverSelect()
+  }
+}
+
+async function confirmCoverCrop() {
+  try {
+    const blob = await getCoverCroppedBlob()
+    if (!blob) {
+      ElMessage.error('裁剪失败，请重试')
+      return
+    }
+    coverBlob.value = blob
+    if (coverObjectUrl) URL.revokeObjectURL(coverObjectUrl)
+    coverObjectUrl = URL.createObjectURL(blob)
+    coverPreview.value = coverObjectUrl
+    coverCropperVisible.value = false
+  } catch (error) {
+    ElMessage.error(error?.message || '裁剪失败，请重试')
+  }
+}
+
+function setCoverPreview(url) {
+  if (coverObjectUrl) {
+    URL.revokeObjectURL(coverObjectUrl)
+    coverObjectUrl = ''
+  }
+  coverBlob.value = null
+  coverPreview.value = url ? toAbsoluteUrl(url) : ''
+}
+
+function clearCover() {
+  setCoverPreview('')
+  comicForm.coverUrl = ''
+}
+
+function resetCoverState() {
+  setCoverPreview('')
+  coverBlob.value = null
+  if (coverCropperPreviewUrl.value) {
+    destroyCoverCropper()
+  }
+}
+
+function onCoverDialogClosed() {
+  destroyCoverCropper()
+}
+
+function sanitizeFileName(name) {
+  if (!name) return ''
+  return name.replace(/[\\/:*?"<>|]/g, '').replace(/\s+/g, '')
+}
 
 async function fetchComics() {
   isLoading.value = true
@@ -521,12 +647,14 @@ function openCreateDialog() {
     readingMode: 'HORIZONTAL_FLIP',
     pageTurnDirection: 'NORMAL',
   })
+  resetCoverState()
   dialogVisible.value = true
 }
 
 async function openEditDialog(row) {
   if (!row?.id) return
   dialogMode.value = 'edit'
+  resetCoverState()
   try {
     const detail = await getComicDetail(row.id)
     Object.assign(comicForm, {
@@ -540,6 +668,7 @@ async function openEditDialog(row) {
       readingMode: detail.readingMode ?? row.readingMode ?? 'HORIZONTAL_FLIP',
       pageTurnDirection: detail.pageTurnDirection ?? row.pageTurnDirection ?? 'NORMAL',
     })
+    setCoverPreview(comicForm.coverUrl)
   } catch (e) {
     console.error('获取漫画详情失败', e)
     ElMessage.error(e?.message || '获取漫画详情失败')
@@ -564,6 +693,25 @@ async function saveComic() {
     pageTurnDirection: showPageTurn.value ? comicForm.pageTurnDirection : null,
   }
   try {
+    if (coverBlob.value) {
+      const blob = coverBlob.value
+      const ext = blob.type === 'image/png' ? 'png' : 'jpg'
+      const fileNameBase = sanitizeFileName(comicForm.title || `comic-${comicForm.id || ''}`)
+      const file = new File([blob], `${fileNameBase || 'comic-cover'}.${ext}`, { type: blob.type })
+      const res = await uploadComicCover({
+        file,
+        type: 'comic',
+        contentId: comicForm.id || undefined,
+        title: comicForm.title,
+      })
+      const url = res?.data ?? ''
+      if (url) {
+        comicForm.coverUrl = url
+        payload.coverUrl = url
+        setCoverPreview(url)
+      }
+      coverBlob.value = null
+    }
     if (dialogMode.value === 'create') {
       await createComic(payload)
       ElMessage.success('漫画创建成功')
@@ -786,6 +934,11 @@ watch(() => chapterDrawerVisible.value, (visible) => {
   } else {
     nextTick(() => initChapterSortable())
   }
+})
+
+watch(() => comicForm.coverUrl, (val) => {
+  if (coverBlob.value) return
+  coverPreview.value = val ? toAbsoluteUrl(val) : ''
 })
 
 watch(() => chapterList.value.length, () => {
@@ -1036,6 +1189,11 @@ onMounted(() => {
 onBeforeUnmount(() => {
   destroyChapterSortable()
   destroyPageSortable()
+  destroyCoverCropper()
+  if (coverObjectUrl) {
+    URL.revokeObjectURL(coverObjectUrl)
+    coverObjectUrl = ''
+  }
 })
 </script>
 
@@ -1107,5 +1265,85 @@ onBeforeUnmount(() => {
 .page-size {
   font-size: 12px;
   color: #909399;
+}
+
+.cover-upload {
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+}
+
+.cover-box {
+  width: 220px;
+  height: 312px;
+  border: 1px dashed #dcdfe6;
+  border-radius: 8px;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  background: #fafafa;
+  cursor: pointer;
+  overflow: hidden;
+}
+
+.cover-preview {
+  width: 100%;
+  height: 100%;
+  object-fit: cover;
+}
+
+.cover-placeholder {
+  font-size: 32px;
+  color: #c0c4cc;
+}
+
+.cover-actions {
+  display: flex;
+  gap: 12px;
+  align-items: center;
+}
+
+.cover-hint {
+  font-size: 12px;
+  color: #909399;
+}
+
+.hidden-file {
+  position: absolute;
+  width: 0;
+  height: 0;
+  opacity: 0;
+  pointer-events: none;
+}
+
+.cover-dialog-toolbar {
+  margin-bottom: 12px;
+}
+
+.cover-cropper-wrap {
+  width: 100%;
+  min-height: 360px;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  background: #f5f7fa;
+  border-radius: 8px;
+  overflow: hidden;
+}
+
+.cover-cropper-img {
+  max-width: 100%;
+  max-height: 520px;
+  display: block;
+}
+
+.cover-cropper-placeholder {
+  min-height: 360px;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  color: #909399;
+  background: #f5f7fa;
+  border-radius: 8px;
 }
 </style>
