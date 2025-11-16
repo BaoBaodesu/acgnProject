@@ -1,12 +1,62 @@
 import request, { BASE_URL } from "@/api/request.js"
 
+const BASE_PATH = "/comics"
+
 const unwrap = (res) => {
-    if (res && typeof res === "object" && "code" in res) {
-        if (res.code !== 200) throw new Error(res.message || "服务器返回异常")
-        return res.data
+    const body = res && typeof res === "object" ? ("data" in res && !("code" in res) ? res.data : res) : res
+    if (body && typeof body === "object" && "code" in body) {
+        if (body.code !== 200) throw new Error(body.message || "服务器返回异常")
+        return body.data
     }
-    return res
+    return body
 }
+
+const safeArray = (input) => Array.isArray(input) ? input : []
+
+const mapComicSummary = (record = {}) => ({
+    id: record.comicId ?? record.id ?? null,
+    comicId: record.comicId ?? record.id ?? null,
+    title: record.title ?? "",
+    coverUrl: record.coverUrl ?? record.cover ?? "",
+    cover: toAbsoluteUrl(record.coverUrl ?? record.cover),
+    status: record.status ?? null,
+    sourceType: record.sourceType ?? null,
+    seriesType: record.seriesType ?? null,
+    totalChapters: record.totalChapters ?? 0,
+    readingMode: record.readingMode ?? null,
+    pageTurnDirection: record.pageTurnDirection ?? null,
+    readingDirection: record.readingDirection ?? null,
+    uploadTime: record.uploadTime ?? null,
+    updateTime: record.updateTime ?? null,
+    raw: record,
+})
+
+const mapChapterSummary = (record = {}) => ({
+    id: record.chapterId ?? record.id ?? null,
+    chapterId: record.chapterId ?? record.id ?? null,
+    chapterNo: record.chapterNo ?? null,
+    title: record.title ?? "",
+    status: record.status ?? null,
+    pageCount: record.pageCount ?? 0,
+    publishTime: record.publishTime ?? null,
+    createTime: record.createTime ?? null,
+    updateTime: record.updateTime ?? null,
+    raw: record,
+})
+
+const mapPageEntry = (record = {}, chapterId) => ({
+    id: record.pageId ?? record.id ?? null,
+    pageId: record.pageId ?? record.id ?? null,
+    chapterId: record.chapterId ?? chapterId ?? null,
+    pageNo: record.pageNo ?? null,
+    imageUrl: record.imageUrl ?? "",
+    previewUrl: toAbsoluteUrl(record.imageUrl ?? record.previewUrl),
+    width: record.width ?? null,
+    height: record.height ?? null,
+    sizeBytes: record.sizeBytes ?? null,
+    createTime: record.createTime ?? null,
+    raw: record,
+})
 
 export const toAbsoluteUrl = (url) => {
     if (!url) return ""
@@ -24,7 +74,7 @@ export async function getComicList(params = {}) {
         sourceType,
         seriesType,
     } = params
-    const res = await request.get("/comics", {
+    const res = await request.get(BASE_PATH, {
         params: {
             pageNum: page,
             pageSize,
@@ -35,26 +85,8 @@ export async function getComicList(params = {}) {
         },
     })
     const body = unwrap(res)
-    const records = Array.isArray(body?.records) ? body.records
-        : Array.isArray(body?.items) ? body.items
-            : Array.isArray(body) ? body
-                : []
-    const items = records.map(record => ({
-        id: record.comicId ?? record.id,
-        comicId: record.comicId ?? record.id,
-        title: record.title ?? "",
-        coverUrl: record.coverUrl ?? "",
-        cover: toAbsoluteUrl(record.coverUrl),
-        status: record.status ?? null,
-        sourceType: record.sourceType ?? null,
-        seriesType: record.seriesType ?? null,
-        totalChapters: record.totalChapters ?? 0,
-        readingMode: record.readingMode ?? null,
-        pageTurnDirection: record.pageTurnDirection ?? null,
-        readingDirection: record.readingDirection ?? null,
-        uploadTime: record.uploadTime ?? null,
-        raw: record,
-    }))
+    const records = safeArray(body?.records ?? body?.items ?? body)
+    const items = records.map(mapComicSummary)
     return {
         items,
         total: body?.total ?? res?.total ?? items.length,
@@ -65,48 +97,29 @@ export async function getComicList(params = {}) {
 
 export async function getComicDetail(comicId) {
     if (!comicId) throw new Error("缺少漫画ID")
-    const res = await request.get(`/comics/${comicId}`)
+    const res = await request.get(`${BASE_PATH}/${comicId}`)
     const data = unwrap(res) ?? {}
-    const chapters = Array.isArray(data?.chapters) ? data.chapters : []
+    const base = mapComicSummary(data)
+    const chapters = safeArray(data?.chapters).map(mapChapterSummary)
     return {
-        id: data.comicId ?? data.id ?? comicId,
-        comicId: data.comicId ?? data.id ?? comicId,
-        title: data.title ?? "",
-        coverUrl: data.coverUrl ?? "",
-        cover: toAbsoluteUrl(data.coverUrl),
-        status: data.status ?? null,
-        sourceType: data.sourceType ?? null,
-        seriesType: data.seriesType ?? null,
-        totalChapters: data.totalChapters ?? 0,
-        readingMode: data.readingMode ?? null,
-        pageTurnDirection: data.pageTurnDirection ?? null,
-        readingDirection: data.readingDirection ?? null,
-        uploadTime: data.uploadTime ?? null,
-        updateTime: data.updateTime ?? null,
-        chapters: chapters.map(item => ({
-            id: item.chapterId ?? item.id,
-            chapterId: item.chapterId ?? item.id,
-            chapterNo: item.chapterNo ?? null,
-            title: item.title ?? "",
-            status: item.status ?? null,
-            pageCount: item.pageCount ?? 0,
-            publishTime: item.publishTime ?? null,
-            raw: item,
-        })),
+        ...base,
+        chapters,
         raw: data,
     }
 }
 
 export function createComic(payload) {
-    return request.post("/comics", payload)
+    return request.post(BASE_PATH, payload)
 }
 
 export function updateComic(comicId, payload) {
-    return request.put(`/comics/${comicId}`, payload)
+    if (!comicId) throw new Error("缺少漫画ID")
+    return request.put(`${BASE_PATH}/${comicId}`, payload)
 }
 
 export function deleteComic(comicId) {
-    return request.delete(`/comics/${comicId}`)
+    if (!comicId) throw new Error("缺少漫画ID")
+    return request.delete(`${BASE_PATH}/${comicId}`)
 }
 
 export async function getComicChapters(comicId, params = {}) {
@@ -116,7 +129,7 @@ export async function getComicChapters(comicId, params = {}) {
         pageSize = 100,
         status,
     } = params
-    const res = await request.get(`/comics/${comicId}/chapters`, {
+    const res = await request.get(`${BASE_PATH}/${comicId}/chapters`, {
         params: {
             pageNum: page,
             pageSize,
@@ -124,22 +137,8 @@ export async function getComicChapters(comicId, params = {}) {
         },
     })
     const body = unwrap(res)
-    const records = Array.isArray(body?.records) ? body.records
-        : Array.isArray(body?.items) ? body.items
-            : Array.isArray(body) ? body
-                : []
-    const items = records.map(record => ({
-        id: record.chapterId ?? record.id,
-        chapterId: record.chapterId ?? record.id,
-        chapterNo: record.chapterNo ?? null,
-        title: record.title ?? "",
-        status: record.status ?? null,
-        pageCount: record.pageCount ?? 0,
-        publishTime: record.publishTime ?? null,
-        createTime: record.createTime ?? null,
-        updateTime: record.updateTime ?? null,
-        raw: record,
-    }))
+    const records = safeArray(body?.records ?? body?.items ?? body)
+    const items = records.map(mapChapterSummary)
     return {
         items,
         total: body?.total ?? res?.total ?? items.length,
@@ -148,66 +147,89 @@ export async function getComicChapters(comicId, params = {}) {
     }
 }
 
+export async function getComicChapterDetail(comicId, chapterId) {
+    if (!comicId || !chapterId) throw new Error("缺少漫画章节标识")
+    const res = await request.get(`${BASE_PATH}/${comicId}/chapters/${chapterId}`)
+    const data = unwrap(res) ?? {}
+    return {
+        ...mapChapterSummary(data),
+        pages: safeArray(data?.pages).map(item => mapPageEntry(item, chapterId)),
+        raw: data,
+    }
+}
+
 export function createComicChapter(comicId, payload) {
-    return request.post(`/comics/${comicId}/chapters`, payload)
+    if (!comicId) throw new Error("缺少漫画ID")
+    return request.post(`${BASE_PATH}/${comicId}/chapters`, payload)
 }
 
 export function updateComicChapter(comicId, chapterId, payload) {
-    return request.put(`/comics/${comicId}/chapters/${chapterId}`, payload)
+    if (!comicId || !chapterId) throw new Error("缺少漫画章节标识")
+    return request.put(`${BASE_PATH}/${comicId}/chapters/${chapterId}`, payload)
 }
 
 export function deleteComicChapter(comicId, chapterId) {
-    return request.delete(`/comics/${comicId}/chapters/${chapterId}`)
+    if (!comicId || !chapterId) throw new Error("缺少漫画章节标识")
+    return request.delete(`${BASE_PATH}/${comicId}/chapters/${chapterId}`)
 }
 
 export function reorderComicChapters(comicId, orderedChapterIds = []) {
-    return request.post(`/comics/${comicId}/chapters/reorder`, {
+    if (!comicId) throw new Error("缺少漫画ID")
+    return request.post(`${BASE_PATH}/${comicId}/chapters/reorder`, {
         orderedChapterIds,
     })
 }
 
 export async function getChapterPages(comicId, chapterId) {
     if (!comicId || !chapterId) throw new Error("缺少漫画章节标识")
-    const res = await request.get(`/comics/${comicId}/chapters/${chapterId}/pages`)
+    const res = await request.get(`${BASE_PATH}/${comicId}/chapters/${chapterId}/pages`)
     const body = unwrap(res)
-    const records = Array.isArray(body) ? body : Array.isArray(body?.records) ? body.records : []
+    const records = safeArray(body?.records ?? body)
     return {
-        items: records.map(record => ({
-            id: record.pageId ?? record.id,
-            pageId: record.pageId ?? record.id,
-            chapterId: record.chapterId ?? chapterId,
-            pageNo: record.pageNo ?? null,
-            imageUrl: record.imageUrl ?? "",
-            previewUrl: toAbsoluteUrl(record.imageUrl),
-            width: record.width ?? null,
-            height: record.height ?? null,
-            sizeBytes: record.sizeBytes ?? null,
-            createTime: record.createTime ?? null,
-            raw: record,
-        })),
+        items: records.map(item => mapPageEntry(item, chapterId)),
     }
 }
 
 export function createChapterPage(comicId, chapterId, payload) {
-    return request.post(`/comics/${comicId}/chapters/${chapterId}/pages`, payload)
+    if (!comicId || !chapterId) throw new Error("缺少漫画章节标识")
+    return request.post(`${BASE_PATH}/${comicId}/chapters/${chapterId}/pages`, payload)
 }
 
 export function updateChapterPage(comicId, chapterId, pageId, payload) {
-    return request.put(`/comics/${comicId}/chapters/${chapterId}/pages/${pageId}`, payload)
+    if (!comicId || !chapterId || !pageId) throw new Error("缺少页面标识")
+    return request.put(`${BASE_PATH}/${comicId}/chapters/${chapterId}/pages/${pageId}`, payload)
 }
 
 export function deleteChapterPage(comicId, chapterId, pageId) {
-    return request.delete(`/comics/${comicId}/chapters/${chapterId}/pages/${pageId}`)
+    if (!comicId || !chapterId || !pageId) throw new Error("缺少页面标识")
+    return request.delete(`${BASE_PATH}/${comicId}/chapters/${chapterId}/pages/${pageId}`)
 }
 
-export function reorderChapterPages(comicId, chapterId, orderedPageIds = [], options = {}) {
-    const { syncStorage = true, orderedFileNames } = options || {}
-    const payload = {
+export function reorderChapterPages(comicId, chapterId, orderedPageIds = [], extraPayload = {}) {
+    if (!comicId || !chapterId) throw new Error("缺少漫画章节标识")
+    return request.post(`${BASE_PATH}/${comicId}/chapters/${chapterId}/pages/reorder`, {
         orderedPageIds,
-        syncStorage,
-    }
-    if (Array.isArray(orderedFileNames) && orderedFileNames.length === orderedPageIds.length) {
-        payload.orderedFileNames = orderedFileNames
-    }
-    return request.post(`/comics/${comicId}/chapters/${chapterId}/pages/reorder`, payload)
+        ...extraPayload,
+    })
+}
+
+export function uploadChapterArchive(comicId, chapterId, file, options = {}) {
+    if (!comicId || !chapterId) throw new Error("缺少漫画章节标识")
+    if (!file) throw new Error("请选择需要上传的压缩包")
+    const { overwrite = false, fields = {} } = options
+    const formData = new FormData()
+    Object.entries(fields || {}).forEach(([key, value]) => {
+        if (value == null) return
+        formData.append(key, value)
+    })
+    formData.append("file", file)
+    return request.post(`${BASE_PATH}/${comicId}/chapters/${chapterId}/upload`, formData, {
+        params: { overwrite },
+        headers: { "Content-Type": "multipart/form-data" },
+    })
+}
+
+export function getUploadTaskStatus(taskId) {
+    if (!taskId) throw new Error("缺少任务ID")
+    return request.get(`${BASE_PATH}/uploads/${taskId}`)
 }
