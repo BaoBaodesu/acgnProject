@@ -1,27 +1,213 @@
-// src/api/comicApi.js
 import request, { BASE_URL } from "@/api/request.js"
 
-// 获取漫画列表
-export function getComicList(params) {
-    return request({
-        url: '/comic/list',
-        method: 'get',
-        params
+const unwrap = (res) => {
+    if (res && typeof res === "object" && "code" in res) {
+        if (res.code !== 200) throw new Error(res.message || "服务器返回异常")
+        return res.data
+    }
+    return res
+}
+
+export const toAbsoluteUrl = (url) => {
+    if (!url) return ""
+    if (/^https?:/i.test(url)) return url
+    const normalized = url.startsWith("/") ? url : `/${url}`
+    return `${BASE_URL}${normalized}`
+}
+
+export async function getComicList(params = {}) {
+    const {
+        page = 1,
+        pageSize = 10,
+        keyword,
+        status,
+        sourceType,
+        seriesType,
+    } = params
+    const res = await request.get("/comics", {
+        params: {
+            pageNum: page,
+            pageSize,
+            keyword,
+            status,
+            sourceType,
+            seriesType,
+        },
+    })
+    const body = unwrap(res)
+    const records = Array.isArray(body?.records) ? body.records
+        : Array.isArray(body?.items) ? body.items
+            : Array.isArray(body) ? body
+                : []
+    const items = records.map(record => ({
+        id: record.comicId ?? record.id,
+        comicId: record.comicId ?? record.id,
+        title: record.title ?? "",
+        coverUrl: record.coverUrl ?? "",
+        cover: toAbsoluteUrl(record.coverUrl),
+        status: record.status ?? null,
+        sourceType: record.sourceType ?? null,
+        seriesType: record.seriesType ?? null,
+        totalChapters: record.totalChapters ?? 0,
+        readingMode: record.readingMode ?? null,
+        pageTurnDirection: record.pageTurnDirection ?? null,
+        readingDirection: record.readingDirection ?? null,
+        uploadTime: record.uploadTime ?? null,
+        raw: record,
+    }))
+    return {
+        items,
+        total: body?.total ?? res?.total ?? items.length,
+        page: body?.current ?? res?.current ?? page,
+        pageSize: body?.size ?? res?.size ?? pageSize,
+    }
+}
+
+export async function getComicDetail(comicId) {
+    if (!comicId) throw new Error("缺少漫画ID")
+    const res = await request.get(`/comics/${comicId}`)
+    const data = unwrap(res) ?? {}
+    const chapters = Array.isArray(data?.chapters) ? data.chapters : []
+    return {
+        id: data.comicId ?? data.id ?? comicId,
+        comicId: data.comicId ?? data.id ?? comicId,
+        title: data.title ?? "",
+        coverUrl: data.coverUrl ?? "",
+        cover: toAbsoluteUrl(data.coverUrl),
+        status: data.status ?? null,
+        sourceType: data.sourceType ?? null,
+        seriesType: data.seriesType ?? null,
+        totalChapters: data.totalChapters ?? 0,
+        readingMode: data.readingMode ?? null,
+        pageTurnDirection: data.pageTurnDirection ?? null,
+        readingDirection: data.readingDirection ?? null,
+        uploadTime: data.uploadTime ?? null,
+        updateTime: data.updateTime ?? null,
+        chapters: chapters.map(item => ({
+            id: item.chapterId ?? item.id,
+            chapterId: item.chapterId ?? item.id,
+            chapterNo: item.chapterNo ?? null,
+            title: item.title ?? "",
+            status: item.status ?? null,
+            pageCount: item.pageCount ?? 0,
+            publishTime: item.publishTime ?? null,
+            raw: item,
+        })),
+        raw: data,
+    }
+}
+
+export function createComic(payload) {
+    return request.post("/comics", payload)
+}
+
+export function updateComic(comicId, payload) {
+    return request.put(`/comics/${comicId}`, payload)
+}
+
+export function deleteComic(comicId) {
+    return request.delete(`/comics/${comicId}`)
+}
+
+export async function getComicChapters(comicId, params = {}) {
+    if (!comicId) throw new Error("缺少漫画ID")
+    const {
+        page = 1,
+        pageSize = 100,
+        status,
+    } = params
+    const res = await request.get(`/comics/${comicId}/chapters`, {
+        params: {
+            pageNum: page,
+            pageSize,
+            status,
+        },
+    })
+    const body = unwrap(res)
+    const records = Array.isArray(body?.records) ? body.records
+        : Array.isArray(body?.items) ? body.items
+            : Array.isArray(body) ? body
+                : []
+    const items = records.map(record => ({
+        id: record.chapterId ?? record.id,
+        chapterId: record.chapterId ?? record.id,
+        chapterNo: record.chapterNo ?? null,
+        title: record.title ?? "",
+        status: record.status ?? null,
+        pageCount: record.pageCount ?? 0,
+        publishTime: record.publishTime ?? null,
+        createTime: record.createTime ?? null,
+        updateTime: record.updateTime ?? null,
+        raw: record,
+    }))
+    return {
+        items,
+        total: body?.total ?? res?.total ?? items.length,
+        page: body?.current ?? res?.current ?? page,
+        pageSize: body?.size ?? res?.size ?? pageSize,
+    }
+}
+
+export function createComicChapter(comicId, payload) {
+    return request.post(`/comics/${comicId}/chapters`, payload)
+}
+
+export function updateComicChapter(comicId, chapterId, payload) {
+    return request.put(`/comics/${comicId}/chapters/${chapterId}`, payload)
+}
+
+export function deleteComicChapter(comicId, chapterId) {
+    return request.delete(`/comics/${comicId}/chapters/${chapterId}`)
+}
+
+export function reorderComicChapters(comicId, orderedChapterIds = []) {
+    return request.post(`/comics/${comicId}/chapters/reorder`, {
+        orderedChapterIds,
     })
 }
 
-// 获取漫画章节列表
-export function getComicChapters(comicId) {
-    return request({
-        url: `/comic/${comicId}/chapters`,
-        method: 'get'
-    })
+export async function getChapterPages(comicId, chapterId) {
+    if (!comicId || !chapterId) throw new Error("缺少漫画章节标识")
+    const res = await request.get(`/comics/${comicId}/chapters/${chapterId}/pages`)
+    const body = unwrap(res)
+    const records = Array.isArray(body) ? body : Array.isArray(body?.records) ? body.records : []
+    return {
+        items: records.map(record => ({
+            id: record.pageId ?? record.id,
+            pageId: record.pageId ?? record.id,
+            chapterId: record.chapterId ?? chapterId,
+            pageNo: record.pageNo ?? null,
+            imageUrl: record.imageUrl ?? "",
+            previewUrl: toAbsoluteUrl(record.imageUrl),
+            width: record.width ?? null,
+            height: record.height ?? null,
+            sizeBytes: record.sizeBytes ?? null,
+            createTime: record.createTime ?? null,
+            raw: record,
+        })),
+    }
 }
 
-// 获取漫画详情
-export function getComicDetail(comicId) {
-    return request({
-        url: `/comic/${comicId}`,
-        method: 'get'
-    })
+export function createChapterPage(comicId, chapterId, payload) {
+    return request.post(`/comics/${comicId}/chapters/${chapterId}/pages`, payload)
+}
+
+export function updateChapterPage(comicId, chapterId, pageId, payload) {
+    return request.put(`/comics/${comicId}/chapters/${chapterId}/pages/${pageId}`, payload)
+}
+
+export function deleteChapterPage(comicId, chapterId, pageId) {
+    return request.delete(`/comics/${comicId}/chapters/${chapterId}/pages/${pageId}`)
+}
+
+export function reorderChapterPages(comicId, chapterId, orderedPageIds = [], options = {}) {
+    const { syncStorage = true, orderedFileNames } = options || {}
+    const payload = {
+        orderedPageIds,
+        syncStorage,
+    }
+    if (Array.isArray(orderedFileNames) && orderedFileNames.length === orderedPageIds.length) {
+        payload.orderedFileNames = orderedFileNames
+    }
+    return request.post(`/comics/${comicId}/chapters/${chapterId}/pages/reorder`, payload)
 }
