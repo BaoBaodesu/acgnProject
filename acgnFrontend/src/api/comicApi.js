@@ -225,3 +225,8 @@ export async function uploadComicCover({ file, type = "comic", contentId, title 
     const data = unwrap(res)
     return { code: 200, message: "OK", data }
 }
+
+export function getUploadTaskStatus(taskId) {
+    if (!taskId) throw new Error("缺少任务ID")
+    return request.get(`${BASE_PATH}/uploads/${taskId}`)
+}
