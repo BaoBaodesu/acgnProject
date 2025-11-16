@@ -229,6 +229,40 @@ public class ComicController {
         return CustomResponse.success(chapterService.deleteChapter(chapterId));
     }
 
+    @Operation(summary = "调整章节排序", description = "根据前端 ComicManage 拖拽顺序批量重排章节编号")
+    @PostMapping("/{comicId}/chapters/reorder")
+    public CustomResponse<List<ChapterResponse>> reorderChapters(@PathVariable Long comicId,
+                                                                 @Valid @RequestBody ReorderChaptersRequest request) {
+        requireComic(comicId);
+        List<ComicChapter> chapters = chapterService.lambdaQuery()
+                .eq(ComicChapter::getContentId, comicId)
+                .list();
+        if (CollectionUtils.isEmpty(chapters)) {
+            return CustomResponse.success(Collections.emptyList());
+        }
+        Map<Long, ComicChapter> chapterMap = chapters.stream()
+                .collect(Collectors.toMap(ComicChapter::getId, Function.identity()));
+        List<Long> orderedChapterIds = request.getOrderedChapterIds();
+        List<Long> resolvedOrder = new ArrayList<>(orderedChapterIds.size());
+        for (Long chapterId : orderedChapterIds) {
+            ComicChapter chapter = chapterMap.get(chapterId);
+            if (chapter == null) {
+                throw new IllegalArgumentException("章节不属于当前漫画: " + chapterId);
+            }
+            resolvedOrder.add(chapterId);
+        }
+        chapterService.adjustChapterNumbers(comicId, resolvedOrder);
+        List<ComicChapter> orderedChapters = chapterService.lambdaQuery()
+                .eq(ComicChapter::getContentId, comicId)
+                .orderByAsc(ComicChapter::getChapterNo)
+                .list();
+        List<ChapterResponse> responses = orderedChapters.stream()
+                .map(this::toChapterResponse)
+                .collect(Collectors.toList());
+        return CustomResponse.success(responses);
+    }
+
+
     @Operation(summary = "分页获取章节")
     @GetMapping("/{comicId}/chapters")
     public CustomResponse<IPage<ChapterResponse>> listChapters(@PathVariable Long comicId,
@@ -826,6 +860,14 @@ public class ComicController {
         private List<String> orderedFileNames;
         private boolean syncStorage = true;
     }
+
+    @Data
+    public static class ReorderChaptersRequest {
+        @NotEmpty(message = "orderedChapterIds 不能为空")
+        @Schema(description = "章节 ID 的排序列表")
+        private List<Long> orderedChapterIds;
+    }
+
 
     @Data
     public static class UploadTaskResponse {
