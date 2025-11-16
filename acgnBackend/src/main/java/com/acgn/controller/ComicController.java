@@ -45,6 +45,7 @@ import java.io.IOException;
 import java.time.Instant;
 import java.time.LocalDateTime;
 import java.util.ArrayList;
+import java.util.HashSet;
 import java.util.Collections;
 import java.util.Comparator;
 import java.util.List;
@@ -187,6 +188,55 @@ public class ComicController {
         chapter.setPageCount(request.getPageCount());
         ComicChapter created = chapterService.createChapter(chapter);
         return CustomResponse.success(toChapterResponse(created));
+    }
+
+    @Operation(summary = "调整章节排序")
+    @PostMapping("/{comicId}/chapters/reorder")
+    public CustomResponse<List<ChapterResponse>> reorderChapters(@PathVariable Long comicId,
+                                                                 @Valid @RequestBody ReorderChaptersRequest request) {
+        requireComic(comicId);
+        List<ComicChapter> chapters = chapterService.lambdaQuery()
+                .eq(ComicChapter::getContentId, comicId)
+                .orderByAsc(ComicChapter::getChapterNo)
+                .list();
+        if (CollectionUtils.isEmpty(chapters)) {
+            return CustomResponse.success(Collections.emptyList());
+        }
+        Map<Long, ComicChapter> chapterMap = chapters.stream()
+                .collect(Collectors.toMap(ComicChapter::getId, Function.identity()));
+        Set<Long> seen = new HashSet<>();
+        List<Long> resolvedOrder = new ArrayList<>();
+        for (Long chapterId : request.getOrderedChapterIds()) {
+            if (chapterId == null) {
+                continue;
+            }
+            if (!seen.add(chapterId)) {
+                throw new IllegalArgumentException("orderedChapterIds 不能包含重复章节");
+            }
+            if (!chapterMap.containsKey(chapterId)) {
+                throw new IllegalArgumentException("章节不属于当前漫画: " + chapterId);
+            }
+            resolvedOrder.add(chapterId);
+        }
+        if (resolvedOrder.isEmpty()) {
+            throw new IllegalArgumentException("orderedChapterIds 不能为空");
+        }
+        if (resolvedOrder.size() != chapterMap.size()) {
+            for (ComicChapter chapter : chapters) {
+                if (!seen.contains(chapter.getId())) {
+                    resolvedOrder.add(chapter.getId());
+                }
+            }
+        }
+        chapterService.adjustChapterNumbers(comicId, resolvedOrder);
+        List<ComicChapter> orderedChapters = chapterService.lambdaQuery()
+                .eq(ComicChapter::getContentId, comicId)
+                .orderByAsc(ComicChapter::getChapterNo)
+                .list();
+        List<ChapterResponse> responses = orderedChapters.stream()
+                .map(this::toChapterResponse)
+                .collect(Collectors.toList());
+        return CustomResponse.success(responses);
     }
 
     @Operation(summary = "更新章节")
@@ -787,6 +837,12 @@ public class ComicController {
         private Integer status;
         private Integer pageCount;
         private LocalDateTime publishTime;
+    }
+
+    @Data
+    public static class ReorderChaptersRequest {
+        @NotEmpty(message = "orderedChapterIds 不能为空")
+        private List<Long> orderedChapterIds;
     }
 
     @Data
