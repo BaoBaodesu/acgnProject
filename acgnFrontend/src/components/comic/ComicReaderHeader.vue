@@ -90,6 +90,7 @@ const props = defineProps({
     default: ''
   }
 })
+
 const displayAvatar = computed(() => props.userAvatar || defaultAvatar)
 const displayNickname = computed(() => props.userNickname || '游客')
 const displayStatus = computed(() => props.userStatus || '未登录')

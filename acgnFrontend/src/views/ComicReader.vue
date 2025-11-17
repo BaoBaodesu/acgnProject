@@ -61,6 +61,8 @@
 <script setup>
 import { ref, onMounted, onUnmounted, computed } from 'vue'
 import { useReaderStore } from '@/js/useReaderStore.js'
+import { useUserStore } from '@/js/user.js'
+import { BASE_URL } from '@/api/request.js'
 import ComicReaderHeader from '@/components/comic/ComicReaderHeader.vue'
 import { useUserStore } from '@/js/user.js'
 import ComicReaderMain from '@/components/comic/ComicReaderMain.vue'
@@ -99,10 +101,19 @@ const breadcrumbTrail = computed(() => [
   { label: currentChapterTitle.value }
 ])
 
-const userAvatar = computed(() => userStore.avatarUrl)
-const userNickname = computed(() => userStore.nickname || '未登录用户')
-const userStatus = computed(() => userStore.user?.status || 'Lv.1 冒险者')
+const resolveAvatarUrl = (avatarPath) => {
+  if (!avatarPath) return ''
+  return /^https?:\/\//i.test(avatarPath) ? avatarPath : `${BASE_URL}${avatarPath}`
+}
 
+const userAvatar = computed(() => resolveAvatarUrl(userStore.user?.avatar))
+const userNickname = computed(() => userStore.user?.nickname || userStore.user?.username || '未登录用户')
+const userStatus = computed(() => {
+  if (!userStore.user) return '未登录'
+  if (userStore.user.status === 0) return '账号已禁用'
+  if (userStore.user.vip === 1) return 'VIP 会员'
+  return '普通用户'
+})
 
 // 鼠标移动时显示工具栏
 const handleMouseMove = () => {
