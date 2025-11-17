@@ -10,6 +10,7 @@ import "dayjs/locale/zh-cn";
 import { createPinia } from "pinia";
 import "@/assets/styles/responsive.css";
 import '@/assets/styles/tailwind.css'
+import "@/assets/styles/global.css"
 
 
 // 新增：认证与请求工具、用户仓库

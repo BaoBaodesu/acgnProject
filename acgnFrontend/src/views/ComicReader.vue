@@ -46,25 +46,87 @@
         @prev-page="store.prevPage"
         @next-page="store.nextPage"
         @update:currentPage="store.currentPage = $event"
+        @match="handleMatchRequest"
     />
 
-    <!-- Page Turn Hint -->
-    <div
-        v-if="store.readingMode === 'leftRight' && showToolbar"
-        class="fixed top-1/2 left-1/2 transform -translate-x-1/2 -translate-y-1/2 bg-black/70 px-4 py-2 rounded text-sm pointer-events-none"
+    <!-- Shortcut helper button -->
+    <button
+        class="fixed right-6 bottom-32 z-50 flex items-center gap-2 px-4 py-2 rounded-full border border-white/20 bg-white/10 backdrop-blur hover:bg-white/20 transition"
+        @click="showShortcutGuide = true"
     >
-      没有上一话啦
+      <HelpCircle class="w-4 h-4" />
+      <span class="text-xs font-medium">快捷键说明</span>
+    </button>
+
+    <!-- Match panel -->
+    <transition name="fade">
+      <div
+          v-if="showMatchPanel"
+          class="fixed right-6 bottom-56 z-50 w-72 bg-gray-900/95 border border-white/10 rounded-2xl shadow-2xl px-4 py-5 space-y-3"
+      >
+        <div class="flex items-center justify-between">
+          <div>
+            <p class="text-sm font-semibold">漫画匹配</p>
+            <p class="text-xs text-gray-400">按 C 键或点击匹配按钮</p>
+          </div>
+          <button class="text-gray-400 hover:text-white" @click="closeMatchPanel">
+            <X class="w-4 h-4" />
+          </button>
+        </div>
+        <p class="text-sm leading-relaxed text-gray-200">{{ matchResult }}</p>
+        <button
+            class="w-full py-2 rounded-full bg-blue-500 hover:bg-blue-400 text-sm font-medium transition"
+            @click="handleMatchRequest"
+        >
+          重新匹配
+        </button>
+      </div>
+    </transition>
+
+    <!-- Shortcut guide overlay -->
+    <div
+        v-if="showShortcutGuide"
+        class="fixed inset-0 z-50 bg-black/80 flex items-center justify-center px-4"
+    >
+      <div class="relative w-full max-w-4xl bg-gray-900 rounded-2xl shadow-2xl p-8 text-white overflow-hidden">
+        <button class="absolute top-4 right-4 text-gray-400 hover:text-white" @click="showShortcutGuide = false">
+          <X class="w-5 h-5" />
+        </button>
+        <div>
+          <p class="text-sm text-gray-300">漫画阅读器快捷键说明</p>
+        </div>
+        <div class="grid gap-6 mt-6 md:grid-cols-2">
+          <div
+              v-for="group in shortcutGroups"
+              :key="group.title"
+              class="bg-white/5 rounded-xl p-4 border border-white/10"
+          >
+            <h3 class="text-base font-semibold mb-3">{{ group.title }}</h3>
+            <ul class="space-y-2 text-sm text-gray-200">
+              <li
+                  v-for="shortcut in group.items"
+                  :key="shortcut.keys"
+                  class="flex items-center justify-between gap-4"
+              >
+                <span class="text-blue-400 font-semibold">{{ shortcut.keys }}</span>
+                <span class="text-right">{{ shortcut.desc }}</span>
+              </li>
+            </ul>
+          </div>
+        </div>
+      </div>
     </div>
+
   </div>
 </template>
 
 <script setup>
 import { ref, onMounted, onUnmounted, computed } from 'vue'
+import { HelpCircle, X } from 'lucide-vue-next'
 import { useReaderStore } from '@/js/useReaderStore.js'
 import { useUserStore } from '@/js/user.js'
 import { BASE_URL } from '@/api/request.js'
 import ComicReaderHeader from '@/components/comic/ComicReaderHeader.vue'
-import { useUserStore } from '@/js/user.js'
 import ComicReaderMain from '@/components/comic/ComicReaderMain.vue'
 import ComicReaderToolbar from '@/components/comic/ComicReaderToolbar.vue'
 
@@ -78,6 +140,27 @@ const showSettings = ref(false)
 const showChapters = ref(false)
 const pageMode = ref('double') // 双页/单页模式
 const toolbarTimeoutRef = ref(null)
+const showShortcutGuide = ref(false)
+const showMatchPanel = ref(false)
+const matchResult = ref('根据屏幕尺寸自动匹配最佳阅读模式。')
+
+const shortcutGroups = [
+  {
+    title: '翻页控制',
+    items: [
+      { keys: '↑ / ← / PgUp / Backspace', desc: '上一页' },
+      { keys: '↓ / → / PgDn / 空格', desc: '下一页' }
+    ]
+  },
+  {
+    title: '界面控制',
+    items: [
+      { keys: 'Enter', desc: '显示顶部及工具栏' },
+      { keys: 'C', desc: '打开漫画匹配' },
+      { keys: 'Esc', desc: '关闭弹窗' }
+    ]
+  }
+]
 
 // 章节测试数据
 const chapters = [
@@ -111,25 +194,126 @@ const userNickname = computed(() => userStore.user?.nickname || userStore.user?.
 const userStatus = computed(() => {
   if (!userStore.user) return '未登录'
   if (userStore.user.status === 0) return '账号已禁用'
-  if (userStore.user.vip === 1) return 'VIP 会员'
+  if (userStore.user.vip === 1) return '会员用户'
   return '普通用户'
 })
 
 // 鼠标移动时显示工具栏
-const handleMouseMove = () => {
-  showToolbar.value = true
+const startToolbarHideTimer = () => {
   if (toolbarTimeoutRef.value) clearTimeout(toolbarTimeoutRef.value)
   toolbarTimeoutRef.value = setTimeout(() => {
     showToolbar.value = false
   }, 3000)
 }
 
+const showToolbarTemporarily = () => {
+  showToolbar.value = true
+  startToolbarHideTimer()
+}
+
+// 鼠标移动时显示工具栏
+const handleMouseMove = () => {
+  showToolbarTemporarily()
+}
+
+const goToPrevPage = () => {
+  if (store.currentPage > 1) {
+    store.prevPage()
+  }
+}
+
+const goToNextPage = () => {
+  if (store.currentPage < store.totalPages) {
+    store.nextPage()
+  }
+}
+
+const closeMatchPanel = () => {
+  showMatchPanel.value = false
+}
+
+const handleMatchRequest = () => {
+  const width = window.innerWidth
+  if (width < 768) {
+    store.readingMode = 'upDown'
+    store.pageMode = 'single'
+    matchResult.value = '检测到窄屏设备，已切换为单页上下滚动模式。'
+  } else if (width < 1280) {
+    store.readingMode = 'leftRight'
+    store.pageMode = 'single'
+    matchResult.value = '检测到中等屏幕，推荐单页左右翻页模式。'
+  } else {
+    store.readingMode = 'leftRight'
+    store.pageMode = 'double'
+    matchResult.value = '检测到宽屏，推荐双页左右翻页模式。'
+  }
+  const recommendedZoom = Math.min(Math.max(Math.round((width / 1440) * 100), 80), 140)
+  store.zoom = recommendedZoom
+  matchResult.value += ` 推荐缩放至 ${recommendedZoom}%。`
+  showMatchPanel.value = true
+  showToolbarTemporarily()
+}
+
+const handleKeydown = (event) => {
+  const target = event.target
+  const tagName = target?.tagName
+  const isTypingElement = tagName === 'INPUT' || tagName === 'TEXTAREA' || target?.isContentEditable
+  if (isTypingElement) return
+
+  if (event.key === 'Escape') {
+    if (showShortcutGuide.value) {
+      showShortcutGuide.value = false
+      event.preventDefault()
+      return
+    }
+    if (showMatchPanel.value) {
+      closeMatchPanel()
+      event.preventDefault()
+      return
+    }
+  }
+
+  if (showShortcutGuide.value) return
+
+  const prevKeys = ['ArrowUp', 'ArrowLeft', 'PageUp', 'Backspace']
+  const nextKeys = ['ArrowDown', 'ArrowRight', 'PageDown', ' ', 'Spacebar']
+
+  if (prevKeys.includes(event.key)) {
+    event.preventDefault()
+    goToPrevPage()
+    showToolbarTemporarily()
+    return
+  }
+
+  if (nextKeys.includes(event.key)) {
+    event.preventDefault()
+    goToNextPage()
+    showToolbarTemporarily()
+    return
+  }
+
+  if (event.key === 'Enter') {
+    event.preventDefault()
+    showToolbarTemporarily()
+    return
+  }
+
+  if (event.key === 'c' || event.key === 'C') {
+    event.preventDefault()
+    handleMatchRequest()
+    return
+  }
+}
+
 // 生命周期
 onMounted(() => {
   window.addEventListener('mousemove', handleMouseMove)
+  window.addEventListener('keydown', handleKeydown)
+  showToolbarTemporarily()
 })
 onUnmounted(() => {
   window.removeEventListener('mousemove', handleMouseMove)
+  window.removeEventListener('keydown', handleKeydown)
   if (toolbarTimeoutRef.value) clearTimeout(toolbarTimeoutRef.value)
 })
 

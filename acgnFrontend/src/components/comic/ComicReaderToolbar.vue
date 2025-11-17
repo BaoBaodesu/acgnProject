@@ -16,6 +16,13 @@
       </button>
       <button
           class="common-btn flex flex-col items-center space-y-1"
+          @click="$emit('match')"
+      >
+        <Sparkles class="w-5 h-5" />
+        <span class="text-xs">匹配</span>
+      </button>
+      <button
+          class="common-btn flex flex-col items-center space-y-1"
           @click="$emit('update:showSettings', !showSettings)"
       >
         <Settings class="w-5 h-5" />
@@ -216,7 +223,7 @@
 </template>
 
 <script setup>
-import { ChevronLeft, ChevronRight, Minus, Plus, Menu, Star, Settings, List, Maximize, Lock } from 'lucide-vue-next'
+import { ChevronLeft, ChevronRight, Minus, Plus, Menu, Star, Settings, List, Maximize, Lock, Sparkles } from 'lucide-vue-next'
 import { useReaderStore } from '@/js/useReaderStore.js'
 
 defineProps({
@@ -226,6 +233,22 @@ defineProps({
   pageMode: String,
   chapters: Array
 })
+
+defineEmits([
+  'match',
+  'select-chapter',
+  'update:showSettings',
+  'update:showChapters',
+  'update:readingMode',
+  'update:pageMode',
+  'update:flipMode',
+  'zoom-in',
+  'zoom-out',
+  'prev-page',
+  'next-page',
+  'update:currentPage'
+])
+
 
 const store = useReaderStore()
 </script>

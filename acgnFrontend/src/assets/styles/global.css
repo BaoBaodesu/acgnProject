@@ -1,0 +1,24 @@
+/* 全局滚动条样式 */
+/* Chrome / Edge / Safari */
+::-webkit-scrollbar {
+    width: 6px;               /* 滚动条宽度 */
+}
+
+::-webkit-scrollbar-track {
+    background: transparent;   /* 轨道背景 */
+}
+
+::-webkit-scrollbar-thumb {
+    background: rgba(255, 255, 255, 0.25); /* 滑块颜色 */
+    border-radius: 6px;
+}
+
+::-webkit-scrollbar-thumb:hover {
+    background: rgba(255, 255, 255, 0.35);
+}
+
+/* Firefox 浏览器 */
+* {
+    scrollbar-width: thin;
+    scrollbar-color: rgba(255, 255, 255, 0.25) transparent;
+}

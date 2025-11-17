@@ -115,11 +115,11 @@ const routes = [
             breadcrumb: "漫画阅读器",
             breadcrumbParent: "Comic",
             breadcrumbLevel: 2,
-            requiresAuth: false, // 测试时不强制登录，可改为 true
+            requiresAuth: false, // 不需要登录
+            hideNavbar: true,
+            hideFooter: true,
         },
     },
-
-
 
 ];
 

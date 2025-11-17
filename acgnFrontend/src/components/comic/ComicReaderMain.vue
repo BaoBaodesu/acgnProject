@@ -2,7 +2,7 @@
   <!-- Comic Reader Area -->
   <div
       ref="readerRef"
-      class="absolute inset-0 bg-black text-white"
+      class="absolute inset-0 bg-black text-white pt-20 pb-16 px-2 sm:px-4 lg:px-8 xl:px-12"
       :class="{
       'flex flex-col items-center justify-start overflow-y-auto': store.readingMode === 'upDown',
       'flex items-center justify-center overflow-hidden': store.readingMode === 'leftRight'
@@ -13,51 +13,70 @@
   >
     <!-- 左右翻页模式 -->
     <template v-if="store.readingMode === 'leftRight'">
-      <!-- 单页模式 -->
-      <div
-          v-if="store.pageMode === 'single'"
-          class="relative transition-transform duration-300"
-          :style="{ transform: `scale(${store.zoom / 100})` }"
-      >
-        <img
-            :src="staticImages[store.currentPage - 1]"
-            :alt="`Page ${store.currentPage}`"
-            class="max-h-screen max-w-full object-contain select-none"
-            draggable="false"
-        />
-      </div>
+      <div class="w-full flex justify-center">
+        <div
+            class="w-full max-w-5xl lg:max-w-6xl xl:max-w-7xl 2xl:max-w-[1400px] mx-auto flex flex-col items-center"
+        >
+          <!-- 单页模式 -->
+          <div
+              v-if="store.pageMode === 'single'"
+              class="relative transition-transform duration-300 w-full"
+              :style="{ transform: `scale(${store.zoom / 100})` }"
+          >
+            <div class="bg-white/5 shadow-2xl shadow-black/50 border border-white/10 overflow-hidden">
+              <img
+                  :src="staticImages[store.currentPage - 1]"
+                  :alt="`Page ${store.currentPage}`"
+                  class="max-h-screen w-full object-contain select-none"
+                  draggable="false"
+              />
+            </div>
+          </div>
 
-      <!-- 双页模式 -->
-      <div
-          v-else
-          class="flex space-x-2 transition-transform duration-300"
-          :style="{ transform: `scale(${store.zoom / 100})` }"
-      >
-        <img
-            v-for="(img, index) in getDoublePages()"
-            :key="index"
-            :src="img"
-            class="max-h-screen max-w-[50vw] object-contain select-none"
-            draggable="false"
-        />
+          <!-- 双页模式 -->
+          <div
+              v-else
+              class="flex space-x-4 transition-transform duration-300 w-full"
+              :style="{ transform: `scale(${store.zoom / 100})` }"
+          >
+            <div
+                v-for="(img, index) in getDoublePages()"
+                :key="index"
+                class="flex-1 max-w-[50vw] bg-white/5 shadow-2xl shadow-black/50 border border-white/10 overflow-hidden"
+            >
+              <img
+                  :src="img"
+                  :alt="`Page ${store.currentPage + index}`"
+                  class="max-h-screen w-full object-contain select-none"
+                  draggable="false"
+              />
+            </div>
+          </div>
+        </div>
       </div>
     </template>
 
     <!-- 上下滚动模式 -->
     <template v-else>
       <div
-          v-for="(img, index) in staticImages"
-          :key="index"
-          class="relative transition-transform duration-300 my-4"
-          :style="{ transform: `scale(${store.zoom / 100})` }"
+          class="w-full max-w-5xl lg:max-w-6xl xl:max-w-7xl 2xl:max-w-[1400px] mx-auto flex flex-col items-center space-y-6"
       >
-        <img
-            :src="img"
-            :alt="`Page ${index + 1}`"
-            class="max-w-full object-contain select-none"
-            draggable="false"
-            loading="lazy"
-        />
+        <div
+            v-for="(img, index) in staticImages"
+            :key="index"
+            class="relative transition-transform duration-300 w-full"
+            :style="{ transform: `scale(${store.zoom / 100})` }"
+        >
+          <div class="bg-white/5 shadow-2xl shadow-black/50 border border-white/10 overflow-hidden">
+            <img
+                :src="img"
+                :alt="`Page ${index + 1}`"
+                class="w-full object-contain select-none"
+                draggable="false"
+                loading="lazy"
+            />
+          </div>
+        </div>
       </div>
     </template>
 
