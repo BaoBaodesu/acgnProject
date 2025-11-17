@@ -64,6 +64,7 @@ import { useReaderStore } from '@/js/useReaderStore.js'
 import { useUserStore } from '@/js/user.js'
 import { BASE_URL } from '@/api/request.js'
 import ComicReaderHeader from '@/components/comic/ComicReaderHeader.vue'
+import { useUserStore } from '@/js/user.js'
 import ComicReaderMain from '@/components/comic/ComicReaderMain.vue'
 import ComicReaderToolbar from '@/components/comic/ComicReaderToolbar.vue'
 
