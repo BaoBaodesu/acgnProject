@@ -1,5 +1,5 @@
 // src/main/java/com/acgn/service/storage/impl/StorageServiceImpl.java
-package com.acgn.service.impl.Storage;
+package com.acgn.service.impl.storage;
 
 import com.acgn.config.FileUploadProperties;
 import com.acgn.entity.Comic;

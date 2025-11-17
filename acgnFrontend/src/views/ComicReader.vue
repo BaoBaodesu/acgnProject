@@ -1,7 +1,14 @@
 <template>
   <div class="fixed inset-0 bg-black text-white">
     <!-- Header -->
-    <ComicReaderHeader :showToolbar="showToolbar" />
+    <ComicReaderHeader
+        :showToolbar="showToolbar"
+        :breadcrumbs="breadcrumbTrail"
+        :chapter-title="currentChapterTitle"
+        :user-avatar="userAvatar"
+        :user-nickname="userNickname"
+        :user-status="userStatus"
+    />
 
     <!-- Comic Reader Area -->
     <ComicReaderMain
@@ -52,14 +59,16 @@
 </template>
 
 <script setup>
-import { ref, onMounted, onUnmounted } from 'vue'
+import { ref, onMounted, onUnmounted, computed } from 'vue'
 import { useReaderStore } from '@/js/useReaderStore.js'
 import ComicReaderHeader from '@/components/comic/ComicReaderHeader.vue'
+import { useUserStore } from '@/js/user.js'
 import ComicReaderMain from '@/components/comic/ComicReaderMain.vue'
 import ComicReaderToolbar from '@/components/comic/ComicReaderToolbar.vue'
 
 // 初始化 Pinia 状态
 const store = useReaderStore()
+const userStore = useUserStore()
 
 // 本组件自身的 UI 状态
 const showToolbar = ref(true)
@@ -70,14 +79,30 @@ const toolbarTimeoutRef = ref(null)
 
 // 章节测试数据
 const chapters = [
-  { id: 1, title: '1 冒险的终点', locked: false },
-  { id: 2, title: '2 僧侣的谎言', locked: false },
-  { id: 3, title: '3 苍月草', locked: false },
-  { id: 4, title: '4 魔法使的秘密', locked: false },
-  { id: 5, title: '5 杀人魔法', locked: false },
-  { id: 6, title: '6 新年祭', locked: false },
-  { id: 7, title: '7 魂眠之地', locked: true }
+  { id: 1, title: '第 1 话 冒险的终点', locked: false },
+  { id: 2, title: '第 2 话 僧侣的谎言', locked: false },
+  { id: 3, title: '第 3 话 苍月草', locked: false },
+  { id: 4, title: '第 4 话 魔法使的秘密', locked: false },
+  { id: 5, title: '第 5 话 杀人魔法', locked: false },
+  { id: 6, title: '第 6 话 新年祭', locked: false },
+  { id: 7, title: '第 7 话 魂眠之地', locked: true }
 ]
+
+const currentChapterTitle = ref(chapters[0]?.title || '')
+const breadcrumbBase = ref([
+  { label: '首页', to: '/' },
+  { label: '葬送的芙莉莲', to: '/comic/1' }
+])
+
+const breadcrumbTrail = computed(() => [
+  ...breadcrumbBase.value,
+  { label: currentChapterTitle.value }
+])
+
+const userAvatar = computed(() => userStore.avatarUrl)
+const userNickname = computed(() => userStore.nickname || '未登录用户')
+const userStatus = computed(() => userStore.user?.status || 'Lv.1 冒险者')
+
 
 // 鼠标移动时显示工具栏
 const handleMouseMove = () => {
@@ -108,6 +133,10 @@ const handleZoomOut = () => {
 // 章节选择
 const handleSelectChapter = (chapterId) => {
   console.log(`Selecting chapter: ${chapterId}`)
+  const selectedChapter = chapters.find((chapter) => chapter.id === chapterId)
+  if (selectedChapter) {
+    currentChapterTitle.value = selectedChapter.title
+  }
   showChapters.value = false
   store.currentPage = 1
 }

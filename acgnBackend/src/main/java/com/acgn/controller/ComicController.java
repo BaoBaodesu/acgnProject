@@ -47,6 +47,7 @@ import java.time.LocalDateTime;
 import java.util.ArrayList;
 import java.util.Collections;
 import java.util.Comparator;
+import java.util.HashMap;
 import java.util.List;
 import java.util.Map;
 import java.util.NoSuchElementException;
@@ -396,6 +397,8 @@ public class ComicController {
                                                            @Valid @RequestBody ReorderPagesRequest request) {
         ComicChapter chapter = requireChapter(comicId, chapterId);
         List<Long> orderedIds = request.getOrderedPageIds();
+        List<String> orderedFileNames = Optional.ofNullable(request.getOrderedFileNames())
+                .orElse(Collections.emptyList());
         List<ComicPage> pages = pageService.lambdaQuery()
                 .eq(ComicPage::getChapterId, chapterId)
                 .list();
@@ -404,13 +407,38 @@ public class ComicController {
         }
         Map<Long, ComicPage> pageMap = pages.stream()
                 .collect(Collectors.toMap(ComicPage::getId, Function.identity()));
-        List<Long> resolvedOrder = new ArrayList<>();
-        for (Long pageId : orderedIds) {
-            ComicPage page = pageMap.get(pageId);
-            if (page == null) {
-                throw new IllegalArgumentException("页面不属于当前章节: " + pageId);
+        Map<String, ComicPage> pageByFileName = new HashMap<>();
+        for (ComicPage page : pages) {
+            String fileName = extractFileName(page.getImageUrl());
+            if (StringUtils.hasText(fileName) && !pageByFileName.containsKey(fileName)) {
+                pageByFileName.put(fileName, page);
             }
-            resolvedOrder.add(pageId);
+        }
+        List<Long> resolvedOrder = new ArrayList<>();
+        for (int i = 0; i < orderedIds.size(); i++) {
+            Long requestedId = orderedIds.get(i);
+            ComicPage target = requestedId != null ? pageMap.remove(requestedId) : null;
+            if (target == null) {
+                String fileName = i < orderedFileNames.size() ? orderedFileNames.get(i) : null;
+                if (StringUtils.hasText(fileName)) {
+                    target = pageByFileName.remove(fileName);
+                    if (target != null) {
+                        pageMap.remove(target.getId());
+                    }
+                }
+            }
+            if (target == null) {
+                String identifier = requestedId != null ? String.valueOf(requestedId)
+                        : (i < orderedFileNames.size() ? orderedFileNames.get(i) : "未知");
+                throw new IllegalArgumentException("页面不属于当前章节: " + identifier);
+            }
+            resolvedOrder.add(target.getId());
+        }
+        if (!pageMap.isEmpty()) {
+            pageMap.values().stream()
+                    .sorted(Comparator.comparing(ComicPage::getPageNo, Comparator.nullsLast(Integer::compareTo)))
+                    .map(ComicPage::getId)
+                    .forEach(resolvedOrder::add);
         }
         ComicArchiveResult storageResult = null;
         if (request.isSyncStorage()) {
