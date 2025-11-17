@@ -20,7 +20,7 @@
         :prevPage="store.prevPage"
         :cursor="store.cursor"
         @update:cursor="store.cursor = $event"
-        @reader-mousemove="handleMouseMove"
+        @reader-center-click="handleReaderCenterClick"
     />
 
     <!-- Bottom Toolbar -->
@@ -49,14 +49,23 @@
         @match="handleMatchRequest"
     />
 
-    <!-- Shortcut helper button -->
-    <button
-        class="fixed right-6 bottom-32 z-50 flex items-center gap-2 px-4 py-2 rounded-full border border-white/20 bg-white/10 backdrop-blur hover:bg-white/20 transition"
-        @click="showShortcutGuide = true"
-    >
-      <HelpCircle class="w-4 h-4" />
-      <span class="text-xs font-medium">快捷键说明</span>
-    </button>
+    <!-- Shortcut & toolbar helper buttons -->
+    <div class="fixed right-6 bottom-32 z-50 flex flex-col gap-3">
+      <button
+          class="flex items-center gap-2 px-4 py-2 rounded-full border border-white/20 bg-white/10 backdrop-blur hover:bg-white/20 transition"
+          @click="showShortcutGuide = true"
+      >
+        <HelpCircle class="w-4 h-4" />
+        <span class="text-xs font-medium">快捷键说明</span>
+      </button>
+      <button
+          class="flex items-center gap-2 px-4 py-2 rounded-full border border-white/20 bg-white/10 backdrop-blur hover:bg-white/20 transition"
+          @click="toggleToolbarVisibility"
+      >
+        <component :is="showToolbar ? EyeOff : Eye" class="w-4 h-4" />
+        <span class="text-xs font-medium">{{ showToolbar ? '隐藏工具栏' : '显示工具栏' }}</span>
+      </button>
+    </div>
 
     <!-- Match panel -->
     <transition name="fade">
@@ -122,7 +131,7 @@
 
 <script setup>
 import { ref, onMounted, onUnmounted, computed } from 'vue'
-import { HelpCircle, X } from 'lucide-vue-next'
+import { HelpCircle, X, Eye, EyeOff } from 'lucide-vue-next'
 import { useReaderStore } from '@/js/useReaderStore.js'
 import { useUserStore } from '@/js/user.js'
 import { BASE_URL } from '@/api/request.js'
@@ -140,6 +149,7 @@ const showSettings = ref(false)
 const showChapters = ref(false)
 const pageMode = ref('double') // 双页/单页模式
 const toolbarTimeoutRef = ref(null)
+const TOOLBAR_HIDE_DELAY = 3000
 const showShortcutGuide = ref(false)
 const showMatchPanel = ref(false)
 const matchResult = ref('根据屏幕尺寸自动匹配最佳阅读模式。')
@@ -155,7 +165,7 @@ const shortcutGroups = [
   {
     title: '界面控制',
     items: [
-      { keys: 'Enter', desc: '显示顶部及工具栏' },
+      { keys: 'Enter', desc: '显示/隐藏顶部及工具栏' },
       { keys: 'C', desc: '打开漫画匹配' },
       { keys: 'Esc', desc: '关闭弹窗' }
     ]
@@ -198,12 +208,19 @@ const userStatus = computed(() => {
   return '普通用户'
 })
 
-// 鼠标移动时显示工具栏
+// 工具栏显示控制
+const clearToolbarHideTimer = () => {
+  if (toolbarTimeoutRef.value) {
+    clearTimeout(toolbarTimeoutRef.value)
+    toolbarTimeoutRef.value = null
+  }
+}
+
 const startToolbarHideTimer = () => {
-  if (toolbarTimeoutRef.value) clearTimeout(toolbarTimeoutRef.value)
+  clearToolbarHideTimer()
   toolbarTimeoutRef.value = setTimeout(() => {
-    showToolbar.value = false
-  }, 3000)
+    hideToolbar()
+  }, TOOLBAR_HIDE_DELAY)
 }
 
 const showToolbarTemporarily = () => {
@@ -211,9 +228,28 @@ const showToolbarTemporarily = () => {
   startToolbarHideTimer()
 }
 
-// 鼠标移动时显示工具栏
-const handleMouseMove = () => {
-  showToolbarTemporarily()
+const hideToolbar = () => {
+  showToolbar.value = false
+  clearToolbarHideTimer()
+}
+
+const toggleToolbarVisibility = () => {
+  if (showToolbar.value) {
+    hideToolbar()
+  } else {
+    showToolbarTemporarily()
+  }
+}
+
+const handleReaderCenterClick = () => {
+  if (showToolbar.value) {
+    hideToolbar()
+  }
+}
+
+const handleMouseActivity = () => {
+  if (!showToolbar.value) return
+  startToolbarHideTimer()
 }
 
 const goToPrevPage = () => {
@@ -294,7 +330,7 @@ const handleKeydown = (event) => {
 
   if (event.key === 'Enter') {
     event.preventDefault()
-    showToolbarTemporarily()
+    toggleToolbarVisibility()
     return
   }
 
@@ -307,14 +343,14 @@ const handleKeydown = (event) => {
 
 // 生命周期
 onMounted(() => {
-  window.addEventListener('mousemove', handleMouseMove)
   window.addEventListener('keydown', handleKeydown)
+  window.addEventListener('mousemove', handleMouseActivity)
   showToolbarTemporarily()
 })
 onUnmounted(() => {
-  window.removeEventListener('mousemove', handleMouseMove)
   window.removeEventListener('keydown', handleKeydown)
-  if (toolbarTimeoutRef.value) clearTimeout(toolbarTimeoutRef.value)
+  window.removeEventListener('mousemove', handleMouseActivity)
+  clearToolbarHideTimer()
 })
 
 // 放大缩小

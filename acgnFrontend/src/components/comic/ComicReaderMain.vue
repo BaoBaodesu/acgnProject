@@ -119,13 +119,14 @@
 </template>
 
 <script setup>
-import { ref } from 'vue'
+import { ref, defineEmits } from 'vue'
 import { useReaderStore } from '@/js/useReaderStore.js'
 
 const store = useReaderStore()
 const readerRef = ref(null)
 const showHint = ref(false)
 const hintText = ref('')
+const emit = defineEmits(['readerCenterClick'])
 
 // 静态漫画图片测试
 const staticImages = [
@@ -158,11 +159,26 @@ const showPageHint = (text) => {
 const showNextConfirm = ref(false)
 
 // 翻页逻辑（左右阅读）
+const CENTER_ZONE_RATIO = 0.3
+
 const handleReaderClick = (e) => {
-  if (store.readingMode !== 'leftRight') return
+  if (!readerRef.value) return
   const rect = readerRef.value.getBoundingClientRect()
   const clickX = e.clientX - rect.left
   const width = rect.width
+  const centerStart = width * (0.5 - CENTER_ZONE_RATIO / 2)
+  const centerEnd = width * (0.5 + CENTER_ZONE_RATIO / 2)
+  const isCenterClick = clickX >= centerStart && clickX <= centerEnd
+
+  if (store.readingMode !== 'leftRight') {
+    emit('readerCenterClick')
+    return
+  }
+
+  if (isCenterClick) {
+    emit('readerCenterClick')
+    return
+  }
 
   const isLeft = clickX < width / 2
   const isManga = store.flipMode === 'manga'
