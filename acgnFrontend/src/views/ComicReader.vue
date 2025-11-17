@@ -149,6 +149,7 @@ const showSettings = ref(false)
 const showChapters = ref(false)
 const pageMode = ref('double') // 双页/单页模式
 const toolbarTimeoutRef = ref(null)
+const TOOLBAR_HIDE_DELAY = 3000
 const showShortcutGuide = ref(false)
 const showMatchPanel = ref(false)
 const matchResult = ref('根据屏幕尺寸自动匹配最佳阅读模式。')
@@ -164,7 +165,7 @@ const shortcutGroups = [
   {
     title: '界面控制',
     items: [
-      { keys: 'Enter', desc: '隐藏或显示工具栏' },
+      { keys: 'Enter', desc: '显示/隐藏顶部及工具栏' },
       { keys: 'C', desc: '打开漫画匹配' },
       { keys: 'Esc', desc: '关闭弹窗' }
     ]
@@ -208,11 +209,18 @@ const userStatus = computed(() => {
 })
 
 // 工具栏显示控制
+const clearToolbarHideTimer = () => {
+  if (toolbarTimeoutRef.value) {
+    clearTimeout(toolbarTimeoutRef.value)
+    toolbarTimeoutRef.value = null
+  }
+}
+
 const startToolbarHideTimer = () => {
-  if (toolbarTimeoutRef.value) clearTimeout(toolbarTimeoutRef.value)
+  clearToolbarHideTimer()
   toolbarTimeoutRef.value = setTimeout(() => {
     hideToolbar()
-  }, 3000)
+  }, TOOLBAR_HIDE_DELAY)
 }
 
 const showToolbarTemporarily = () => {
@@ -222,10 +230,7 @@ const showToolbarTemporarily = () => {
 
 const hideToolbar = () => {
   showToolbar.value = false
-  if (toolbarTimeoutRef.value) {
-    clearTimeout(toolbarTimeoutRef.value)
-    toolbarTimeoutRef.value = null
-  }
+  clearToolbarHideTimer()
 }
 
 const toggleToolbarVisibility = () => {
@@ -240,6 +245,11 @@ const handleReaderCenterClick = () => {
   if (showToolbar.value) {
     hideToolbar()
   }
+}
+
+const handleMouseActivity = () => {
+  if (!showToolbar.value) return
+  startToolbarHideTimer()
 }
 
 const goToPrevPage = () => {
@@ -320,7 +330,7 @@ const handleKeydown = (event) => {
 
   if (event.key === 'Enter') {
     event.preventDefault()
-    showToolbarTemporarily()
+    toggleToolbarVisibility()
     return
   }
 
@@ -334,14 +344,13 @@ const handleKeydown = (event) => {
 // 生命周期
 onMounted(() => {
   window.addEventListener('keydown', handleKeydown)
+  window.addEventListener('mousemove', handleMouseActivity)
   showToolbarTemporarily()
 })
 onUnmounted(() => {
   window.removeEventListener('keydown', handleKeydown)
-  if (toolbarTimeoutRef.value) {
-    clearTimeout(toolbarTimeoutRef.value)
-    toolbarTimeoutRef.value = null
-  }
+  window.removeEventListener('mousemove', handleMouseActivity)
+  clearToolbarHideTimer()
 })
 
 // 放大缩小
