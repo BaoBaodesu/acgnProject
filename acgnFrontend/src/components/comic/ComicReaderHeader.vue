@@ -2,7 +2,10 @@
   <div
       :class="`fixed top-0 left-0 right-0 bg-black/90 backdrop-blur-sm z-50 transition-transform duration-300 ${showToolbar ? 'translate-y-0' : '-translate-y-full'}`"
   >
-    <div class="flex flex-col gap-3 px-4 py-3 sm:flex-row sm:items-center sm:justify-between">
+    <div
+        class="w-full max-w-6xl xl:max-w-7xl 2xl:max-w-[1400px] mx-auto
+           flex flex-col gap-3 px-4 py-3 sm:flex-row sm:items-center sm:justify-between"
+    >
       <div class="flex flex-col gap-2 min-w-0 flex-1">
         <div class="flex flex-wrap items-center gap-3">
           <div class="flex items-center gap-2 text-white">

@@ -1,8 +1,15 @@
 <template>
   <!-- Bottom Toolbar -->
   <div
-      :class="`fixed bottom-0 left-0 right-0 bg-black/90 backdrop-blur-sm z-50 transition-transform duration-300 ${showToolbar ? 'translate-y-0' : 'translate-y-full'}`"
+      :class="[
+    'fixed bottom-0 left-0 right-0 bg-black/90 backdrop-blur-sm z-50',
+    'transition-all duration-300 ease-in-out',
+    showToolbar
+      ? 'translate-y-0 opacity-100 scale-100'
+      : 'translate-y-full opacity-0 scale-95'
+  ]"
   >
+
     <!-- Top Row -->
     <div class=" flex items-center justify-center space-x-8 px-4 py-3 border-b border-gray-800">
       <button class="common-btn flex flex-col items-center space-y-1">
