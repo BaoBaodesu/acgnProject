@@ -20,7 +20,7 @@
         :prevPage="store.prevPage"
         :cursor="store.cursor"
         @update:cursor="store.cursor = $event"
-        @reader-mousemove="handleMouseMove"
+        @reader-center-click="handleReaderCenterClick"
     />
 
     <!-- Bottom Toolbar -->
@@ -49,14 +49,23 @@
         @match="handleMatchRequest"
     />
 
-    <!-- Shortcut helper button -->
-    <button
-        class="fixed right-6 bottom-32 z-50 flex items-center gap-2 px-4 py-2 rounded-full border border-white/20 bg-white/10 backdrop-blur hover:bg-white/20 transition"
-        @click="showShortcutGuide = true"
-    >
-      <HelpCircle class="w-4 h-4" />
-      <span class="text-xs font-medium">快捷键说明</span>
-    </button>
+    <!-- Shortcut & toolbar helper buttons -->
+    <div class="fixed right-6 bottom-32 z-50 flex flex-col gap-3">
+      <button
+          class="flex items-center gap-2 px-4 py-2 rounded-full border border-white/20 bg-white/10 backdrop-blur hover:bg-white/20 transition"
+          @click="showShortcutGuide = true"
+      >
+        <HelpCircle class="w-4 h-4" />
+        <span class="text-xs font-medium">快捷键说明</span>
+      </button>
+      <button
+          class="flex items-center gap-2 px-4 py-2 rounded-full border border-white/20 bg-white/10 backdrop-blur hover:bg-white/20 transition"
+          @click="toggleToolbarVisibility"
+      >
+        <component :is="showToolbar ? EyeOff : Eye" class="w-4 h-4" />
+        <span class="text-xs font-medium">{{ showToolbar ? '隐藏工具栏' : '显示工具栏' }}</span>
+      </button>
+    </div>
 
     <!-- Match panel -->
     <transition name="fade">
@@ -122,7 +131,7 @@
 
 <script setup>
 import { ref, onMounted, onUnmounted, computed } from 'vue'
-import { HelpCircle, X } from 'lucide-vue-next'
+import { HelpCircle, X, Eye, EyeOff } from 'lucide-vue-next'
 import { useReaderStore } from '@/js/useReaderStore.js'
 import { useUserStore } from '@/js/user.js'
 import { BASE_URL } from '@/api/request.js'
@@ -155,7 +164,7 @@ const shortcutGroups = [
   {
     title: '界面控制',
     items: [
-      { keys: 'Enter', desc: '显示顶部及工具栏' },
+      { keys: 'Enter', desc: '隐藏或显示工具栏' },
       { keys: 'C', desc: '打开漫画匹配' },
       { keys: 'Esc', desc: '关闭弹窗' }
     ]
@@ -198,11 +207,11 @@ const userStatus = computed(() => {
   return '普通用户'
 })
 
-// 鼠标移动时显示工具栏
+// 工具栏显示控制
 const startToolbarHideTimer = () => {
   if (toolbarTimeoutRef.value) clearTimeout(toolbarTimeoutRef.value)
   toolbarTimeoutRef.value = setTimeout(() => {
-    showToolbar.value = false
+    hideToolbar()
   }, 3000)
 }
 
@@ -211,9 +220,26 @@ const showToolbarTemporarily = () => {
   startToolbarHideTimer()
 }
 
-// 鼠标移动时显示工具栏
-const handleMouseMove = () => {
-  showToolbarTemporarily()
+const hideToolbar = () => {
+  showToolbar.value = false
+  if (toolbarTimeoutRef.value) {
+    clearTimeout(toolbarTimeoutRef.value)
+    toolbarTimeoutRef.value = null
+  }
+}
+
+const toggleToolbarVisibility = () => {
+  if (showToolbar.value) {
+    hideToolbar()
+  } else {
+    showToolbarTemporarily()
+  }
+}
+
+const handleReaderCenterClick = () => {
+  if (showToolbar.value) {
+    hideToolbar()
+  }
 }
 
 const goToPrevPage = () => {
@@ -307,14 +333,15 @@ const handleKeydown = (event) => {
 
 // 生命周期
 onMounted(() => {
-  window.addEventListener('mousemove', handleMouseMove)
   window.addEventListener('keydown', handleKeydown)
   showToolbarTemporarily()
 })
 onUnmounted(() => {
-  window.removeEventListener('mousemove', handleMouseMove)
   window.removeEventListener('keydown', handleKeydown)
-  if (toolbarTimeoutRef.value) clearTimeout(toolbarTimeoutRef.value)
+  if (toolbarTimeoutRef.value) {
+    clearTimeout(toolbarTimeoutRef.value)
+    toolbarTimeoutRef.value = null
+  }
 })
 
 // 放大缩小
