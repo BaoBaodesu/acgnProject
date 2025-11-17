@@ -111,121 +111,177 @@
   </div>
 
   <!-- Settings Panel -->
-  <div
-      v-if="showSettings"
-      class="fixed inset-0 bg-black/50 z-50 flex items-center justify-center"
-      @click="$emit('update:showSettings', false)"
+  <!-- 遮罩层淡入淡出 -->
+  <Transition
+      enter-active-class="transition-opacity duration-200 ease-out"
+      leave-active-class="transition-opacity duration-150 ease-in"
+      enter-from-class="opacity-0"
+      enter-to-class="opacity-100"
+      leave-from-class="opacity-100"
+      leave-to-class="opacity-0"
   >
-    <div class="bg-gray-900 rounded-lg p-6 w-[800px]" @click.stop>
-      <h2 class="text-xl mb-6">阅读设置</h2>
+    <div
+        v-if="showSettings"
+        class="fixed inset-0 bg-black/50 z-50"
+        @click="$emit('update:showSettings', false)"
+    ></div>
+  </Transition>
 
-      <div class="space-y-6">
-        <!-- 阅读模式 -->
-        <div class="flex items-center justify-between">
-          <span>阅读模式</span>
-          <div class="flex space-x-2">
-            <button
-                class="common-btn px-6 py-2 rounded-full border"
-                :class="`px-6 py-2 rounded-full border ${store.readingMode === 'leftRight' ? 'border-blue-500 text-blue-500' : 'border-gray-600'}`"
-                @click="store.readingMode = 'leftRight'"
-            >
-              左右翻页
-            </button>
-            <button
-                class="common-btn px-6 py-2 rounded-full border"
-                :class="`px-6 py-2 rounded-full border ${store.readingMode === 'upDown' ? 'border-blue-500 text-blue-500' : 'border-gray-600'}`"
-                @click="store.readingMode = 'upDown'"
-            >
-              上下滚动
-            </button>
+  <Transition
+      enter-active-class="transition-all duration-300 ease-in-out"
+      enter-from-class="opacity-0 translate-y-4 scale-95"
+      enter-to-class="opacity-100 translate-y-0 scale-100"
+      leave-active-class="transition-all duration-200 ease-in-out"
+      leave-from-class="opacity-100 translate-y-0 scale-100"
+      leave-to-class="opacity-0 translate-y-4 scale-95"
+  >
+    <div
+        v-if="showSettings"
+        class="fixed inset-0 z-50 flex items-center justify-center pointer-events-none"
+    >
+      <div
+          class="bg-gray-900 rounded-lg p-6 w-[800px] origin-bottom pointer-events-auto"
+          @click.stop
+      >
+        <h2 class="text-xl mb-6">阅读设置</h2>
+
+        <div class="space-y-6">
+          <!-- 阅读模式 -->
+          <div class="flex items-center justify-between">
+            <span>阅读模式</span>
+            <div class="flex space-x-2">
+              <button
+                  class="common-btn px-6 py-2 rounded-full border"
+                  :class="`px-6 py-2 rounded-full border ${store.readingMode === 'leftRight' ? 'border-blue-500 text-blue-500' : 'border-gray-600'}`"
+                  @click="store.readingMode = 'leftRight'"
+              >
+                左右翻页
+              </button>
+              <button
+                  class="common-btn px-6 py-2 rounded-full border"
+                  :class="`px-6 py-2 rounded-full border ${store.readingMode === 'upDown' ? 'border-blue-500 text-blue-500' : 'border-gray-600'}`"
+                  @click="store.readingMode = 'upDown'"
+              >
+                上下滚动
+              </button>
+            </div>
           </div>
-        </div>
 
-        <!-- 页面模式 -->
-        <div class="flex items-center justify-between">
-          <span>页面模式</span>
-          <div class="flex space-x-2">
-            <button
-                class="common-btn px-6 py-2 rounded-full border"
-                :class="store.pageMode === 'double' ? 'border-blue-500 text-blue-500' : 'border-gray-600'"
-                @click="store.pageMode = 'double'"
-                :disabled="store.readingMode === 'upDown'"
-            >
-              双页
-            </button>
-            <button
-                class="common-btn px-6 py-2 rounded-full border"
-                :class="store.pageMode === 'single' ? 'border-blue-500 text-blue-500' : 'border-gray-600'"
-                @click="store.pageMode = 'single'"
-                :disabled="store.readingMode === 'upDown'"
-            >
-              单页
-            </button>
+          <!-- 页面模式 -->
+          <div class="flex items-center justify-between">
+            <span>页面模式</span>
+            <div class="flex space-x-2">
+              <button
+                  class="common-btn px-6 py-2 rounded-full border"
+                  :class="store.pageMode === 'double' ? 'border-blue-500 text-blue-500' : 'border-gray-600'"
+                  @click="store.pageMode = 'double'"
+                  :disabled="store.readingMode === 'upDown'"
+              >
+                双页
+              </button>
+              <button
+                  class="common-btn px-6 py-2 rounded-full border"
+                  :class="store.pageMode === 'single' ? 'border-blue-500 text-blue-500' : 'border-gray-600'"
+                  @click="store.pageMode = 'single'"
+                  :disabled="store.readingMode === 'upDown'"
+              >
+                单页
+              </button>
+            </div>
           </div>
-        </div>
 
-        <!-- 翻页方向 -->
-        <div class="flex items-center justify-between">
-          <span>翻页方向</span>
-          <div class="flex space-x-2">
-            <button
-                class="common-btn px-6 py-2 rounded-full border"
-                :class="store.flipMode === 'normal' ? 'border-blue-500 text-blue-500' : 'border-gray-600'"
-                @click="store.flipMode = 'normal'"
-                :disabled="store.readingMode === 'upDown'"
-            >
-              普通模式
-            </button>
-            <button
-                class="common-btn px-6 py-2 rounded-full border"
-                :class="store.flipMode === 'manga' ? 'border-blue-500 text-blue-500' : 'border-gray-600'"
-                @click="store.flipMode = 'manga'"
-                :disabled="store.readingMode === 'upDown'"
-            >
-              日漫模式
-            </button>
+          <!-- 翻页方向 -->
+          <div class="flex items-center justify-between">
+            <span>翻页方向</span>
+            <div class="flex space-x-2">
+              <button
+                  class="common-btn px-6 py-2 rounded-full border"
+                  :class="store.flipMode === 'normal' ? 'border-blue-500 text-blue-500' : 'border-gray-600'"
+                  @click="store.flipMode = 'normal'"
+                  :disabled="store.readingMode === 'upDown'"
+              >
+                普通模式
+              </button>
+              <button
+                  class="common-btn px-6 py-2 rounded-full border"
+                  :class="store.flipMode === 'manga' ? 'border-blue-500 text-blue-500' : 'border-gray-600'"
+                  @click="store.flipMode = 'manga'"
+                  :disabled="store.readingMode === 'upDown'"
+              >
+                日漫模式
+              </button>
+            </div>
           </div>
-        </div>
 
-        <!-- 图片降噪 -->
-        <div class="flex items-center justify-between">
-          <span>图片降噪</span>
-          <label class="relative inline-flex items-center cursor-pointer">
-            <input type="checkbox" class="sr-only peer" />
-            <div
-                class="w-11 h-6 bg-gray-700 peer-focus:outline-none rounded-full peer peer-checked:after:translate-x-full peer-checked:after:border-white after:content-[''] after:absolute after:top-[2px] after:left-[2px] after:bg-white after:border-gray-300 after:border after:rounded-full after:h-5 after:w-5 after:transition-all peer-checked:bg-blue-600"
-            ></div>
-          </label>
+          <!-- 图片降噪 -->
+          <div class="flex items-center justify-between">
+            <span>图片降噪</span>
+            <label class="relative inline-flex items-center cursor-pointer">
+              <input type="checkbox" class="sr-only peer" />
+              <div
+                  class="w-11 h-6 bg-gray-700 peer-focus:outline-none rounded-full peer peer-checked:after:translate-x-full peer-checked:after:border-white after:content-[''] after:absolute after:top-[2px] after:left-[2px] after:bg-white after:border-gray-300 after:border after:rounded-full after:h-5 after:w-5 after:transition-all peer-checked:bg-blue-600"
+              ></div>
+            </label>
+          </div>
         </div>
       </div>
     </div>
-  </div>
+  </Transition>
+
 
   <!-- Chapters Panel -->
-  <div
-      v-if="showChapters"
-      class="fixed inset-0 bg-black/50 z-50 flex items-center justify-center"
-      @click="$emit('update:showChapters', false)"
+  <!-- 遮罩层淡入淡出 -->
+  <Transition
+      enter-active-class="transition-opacity duration-200 ease-out"
+      leave-active-class="transition-opacity duration-150 ease-in"
+      enter-from-class="opacity-0"
+      enter-to-class="opacity-100"
+      leave-from-class="opacity-100"
+      leave-to-class="opacity-0"
   >
-    <div class="bg-gray-900 rounded-lg p-6 w-[500px] max-h-[600px] overflow-y-auto" @click.stop>
-      <div class="flex items-center justify-between mb-6">
-        <h2 class="text-xl">全部章节 ({{ chapters.length }})</h2>
-        <button class="px-4 py-2 bg-orange-500 rounded text-sm">批量购买</button>
-      </div>
+    <div
+        v-if="showSettings"
+        class="fixed inset-0 bg-black/50 z-50"
+        @click="$emit('update:showSettings', false)"
+    ></div>
+  </Transition>
 
-      <div class="space-y-2">
-        <div
-            v-for="chapter in chapters"
-            :key="chapter.id"
-            :class="`flex items-center justify-between p-4 rounded hover:bg-gray-800 cursor-pointer ${chapter.id === 1 ? 'text-blue-500' : ''}`"
-            @click="$emit('select-chapter', chapter.id)"
-        >
-          <span>{{ chapter.title }}</span>
-          <Lock v-if="chapter.locked" class="w-4 h-4 text-orange-500" />
+  <Transition
+      enter-active-class="transition-all duration-300 ease-in-out"
+      enter-from-class="opacity-0 translate-y-4 translate-x-4 scale-95"
+      enter-to-class="opacity-100 translate-y-0 translate-x-0 scale-100"
+      leave-active-class="transition-all duration-200 ease-in-out"
+      leave-from-class="opacity-100 translate-y-0 translate-x-0 scale-100"
+      leave-to-class="opacity-0 translate-y-4 translate-x-4 scale-95"
+  >
+    <div
+        v-if="showSettings"
+        class="fixed inset-0 z-50 flex items-center justify-center pointer-events-none"
+    >
+      <div
+          class="bg-gray-900 rounded-lg p-6 w-[800px] origin-bottom pointer-events-auto"
+          @click.stop
+      >
+        <div class="flex items-center justify-between mb-6">
+          <h2 class="text-xl">全部章节 ({{ chapters.length }})</h2>
+          <button class="px-4 py-2 bg-orange-500 rounded text-sm">批量购买</button>
+        </div>
+
+        <div class="space-y-2">
+          <div
+              v-for="chapter in chapters"
+              :key="chapter.id"
+              :class="`flex items-center justify-between p-4 rounded hover:bg-gray-800 cursor-pointer ${chapter.id === 1 ? 'text-blue-500' : ''}`"
+              @click="$emit('select-chapter', chapter.id)"
+          >
+            <span>{{ chapter.title }}</span>
+            <Lock v-if="chapter.locked" class="w-4 h-4 text-orange-500" />
+          </div>
         </div>
       </div>
     </div>
-  </div>
+  </Transition>
+
 
 </template>
 
