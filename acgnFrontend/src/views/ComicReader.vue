@@ -83,12 +83,22 @@
           </button>
         </div>
         <p class="text-sm leading-relaxed text-gray-200">{{ matchResult }}</p>
-        <button
-            class="w-full py-2 rounded-full bg-blue-500 hover:bg-blue-400 text-sm font-medium transition"
-            @click="handleMatchRequest"
-        >
-          重新匹配
-        </button>
+        <div class="flex gap-2">
+          <button
+              class="w-full py-2 rounded-full bg-blue-500 hover:bg-blue-400 text-sm font-medium transition"
+              @click="handleMatchRequest"
+          >
+            重新匹配
+          </button>
+          <button
+              class="w-28 py-2 rounded-full border border-white/20 bg-white/5 text-sm font-medium text-gray-200 hover:bg-white/10 disabled:opacity-40 disabled:cursor-not-allowed transition"
+              :disabled="!matchActive"
+              @click="handleRestoreMatch"
+          >
+            复原
+          </button>
+        </div>
+        <p class="text-xs text-gray-400">再次按 C 键或点击“复原”按钮可恢复至匹配前的设置</p>
       </div>
     </transition>
 
@@ -149,10 +159,16 @@ const showSettings = ref(false)
 const showChapters = ref(false)
 const pageMode = ref('double') // 双页/单页模式
 const toolbarTimeoutRef = ref(null)
+const mouseIdleTimeoutRef = ref(null)
 const TOOLBAR_HIDE_DELAY = 3000
+const MOUSE_IDLE_DELAY = 400
 const showShortcutGuide = ref(false)
 const showMatchPanel = ref(false)
 const matchResult = ref('根据屏幕尺寸自动匹配最佳阅读模式。')
+const matchPanelTimeoutRef = ref(null)
+const MATCH_PANEL_AUTO_CLOSE_DELAY = 2000
+const matchOriginalSettings = ref(null)
+const matchActive = ref(false)
 
 const shortcutGroups = [
   {
@@ -166,7 +182,7 @@ const shortcutGroups = [
     title: '界面控制',
     items: [
       { keys: 'Enter', desc: '显示/隐藏顶部及工具栏' },
-      { keys: 'C', desc: '打开漫画匹配' },
+      { keys: 'C', desc: '打开/复原漫画匹配' },
       { keys: 'Esc', desc: '关闭弹窗' }
     ]
   }
@@ -216,7 +232,15 @@ const clearToolbarHideTimer = () => {
   }
 }
 
+const clearMouseIdleTimer = () => {
+  if (mouseIdleTimeoutRef.value) {
+    clearTimeout(mouseIdleTimeoutRef.value)
+    mouseIdleTimeoutRef.value = null
+  }
+}
+
 const startToolbarHideTimer = () => {
+  if (!showToolbar.value) return
   clearToolbarHideTimer()
   toolbarTimeoutRef.value = setTimeout(() => {
     hideToolbar()
@@ -231,6 +255,7 @@ const showToolbarTemporarily = () => {
 const hideToolbar = () => {
   showToolbar.value = false
   clearToolbarHideTimer()
+  clearMouseIdleTimer()
 }
 
 const toggleToolbarVisibility = () => {
@@ -249,7 +274,11 @@ const handleReaderCenterClick = () => {
 
 const handleMouseActivity = () => {
   if (!showToolbar.value) return
-  startToolbarHideTimer()
+  clearToolbarHideTimer()
+  clearMouseIdleTimer()
+  mouseIdleTimeoutRef.value = setTimeout(() => {
+    startToolbarHideTimer()
+  }, MOUSE_IDLE_DELAY)
 }
 
 const goToPrevPage = () => {
@@ -264,30 +293,80 @@ const goToNextPage = () => {
   }
 }
 
+const clearMatchPanelTimer = () => {
+  if (matchPanelTimeoutRef.value) {
+    clearTimeout(matchPanelTimeoutRef.value)
+    matchPanelTimeoutRef.value = null
+  }
+}
+
+const openMatchPanel = () => {
+  showMatchPanel.value = true
+  clearMatchPanelTimer()
+  matchPanelTimeoutRef.value = setTimeout(() => {
+    showMatchPanel.value = false
+    matchPanelTimeoutRef.value = null
+  }, MATCH_PANEL_AUTO_CLOSE_DELAY)
+}
+
 const closeMatchPanel = () => {
   showMatchPanel.value = false
+  clearMatchPanelTimer()
 }
 
 const handleMatchRequest = () => {
+  if (!matchActive.value) {
+    matchOriginalSettings.value = {
+      readingMode: store.readingMode,
+      pageMode: pageMode.value,
+      zoom: store.zoom
+    }
+  }
   const width = window.innerWidth
+  let recommendedReadingMode = 'leftRight'
+  let recommendedPageMode = 'double'
   if (width < 768) {
-    store.readingMode = 'upDown'
-    store.pageMode = 'single'
+    recommendedReadingMode = 'upDown'
+    recommendedPageMode = 'single'
     matchResult.value = '检测到窄屏设备，已切换为单页上下滚动模式。'
   } else if (width < 1280) {
-    store.readingMode = 'leftRight'
-    store.pageMode = 'single'
+    recommendedReadingMode = 'leftRight'
+    recommendedPageMode = 'single'
     matchResult.value = '检测到中等屏幕，推荐单页左右翻页模式。'
   } else {
-    store.readingMode = 'leftRight'
-    store.pageMode = 'double'
+    recommendedReadingMode = 'leftRight'
+    recommendedPageMode = 'double'
     matchResult.value = '检测到宽屏，推荐双页左右翻页模式。'
   }
+  store.readingMode = recommendedReadingMode
+  store.pageMode = recommendedPageMode
+  pageMode.value = recommendedPageMode
   const recommendedZoom = Math.min(Math.max(Math.round((width / 1440) * 100), 80), 140)
   store.zoom = recommendedZoom
   matchResult.value += ` 推荐缩放至 ${recommendedZoom}%。`
-  showMatchPanel.value = true
+  matchActive.value = true
+  openMatchPanel()
   showToolbarTemporarily()
+}
+
+const handleRestoreMatch = () => {
+  if (!matchActive.value || !matchOriginalSettings.value) return
+  store.readingMode = matchOriginalSettings.value.readingMode
+  store.pageMode = matchOriginalSettings.value.pageMode
+  pageMode.value = matchOriginalSettings.value.pageMode
+  store.zoom = matchOriginalSettings.value.zoom
+  matchResult.value = '已恢复匹配前的设置。'
+  matchActive.value = false
+  matchOriginalSettings.value = null
+  openMatchPanel()
+}
+
+const handleMatchShortcut = () => {
+  if (matchActive.value) {
+    handleRestoreMatch()
+  } else {
+    handleMatchRequest()
+  }
 }
 
 const handleKeydown = (event) => {
@@ -336,7 +415,7 @@ const handleKeydown = (event) => {
 
   if (event.key === 'c' || event.key === 'C') {
     event.preventDefault()
-    handleMatchRequest()
+    handleMatchShortcut()
     return
   }
 }
@@ -351,6 +430,8 @@ onUnmounted(() => {
   window.removeEventListener('keydown', handleKeydown)
   window.removeEventListener('mousemove', handleMouseActivity)
   clearToolbarHideTimer()
+  clearMouseIdleTimer()
+  clearMatchPanelTimer()
 })
 
 // 放大缩小
