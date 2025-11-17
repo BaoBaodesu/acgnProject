@@ -2,7 +2,7 @@
   <!-- Comic Reader Area -->
   <div
       ref="readerRef"
-      class="absolute inset-0 bg-black text-white pt-20 pb-16 px-2 sm:px-4 lg:px-8 xl:px-12"
+      class="absolute inset-0 bg-neutral-900 text-white pt-20 pb-16 px-2 sm:px-4 lg:px-8 xl:px-12"
       :class="{
       'flex flex-col items-center justify-start overflow-y-auto': store.readingMode === 'upDown',
       'flex items-center justify-center overflow-hidden': store.readingMode === 'leftRight'
