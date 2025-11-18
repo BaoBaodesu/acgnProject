@@ -47,6 +47,12 @@ const routes = [
         meta: { requiresAuth: true, breadcrumb: "番剧", breadcrumbParent: "Home", breadcrumbLevel: 1 }, // 受保护
     },
     {
+        path: "/new-anime",
+        name: "NewAnime",
+        component: () => import("@/views/NewAnime.vue"),
+        meta: { requiresAuth: true, breadcrumb: "新番速览", breadcrumbParent: "Anime", breadcrumbLevel: 2 },
+    },
+    {
         path: "/comic",
         name: "Comic",
         component: () => import("@/views/Comic.vue"), // 你可以先建个占位页面

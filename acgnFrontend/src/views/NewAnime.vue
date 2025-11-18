@@ -1,0 +1,234 @@
+<template>
+  <div class="new-anime-page page-wrapper">
+    <div class="page-container">
+      <header class="page-header">
+        <div>
+          <h1 class="page-title">{{ activeTitle }}</h1>
+          <p v-if="activeDescription" class="page-desc">{{ activeDescription }}</p>
+        </div>
+        <button type="button" class="back-btn" @click="goBackToAnime">返回番剧首页</button>
+      </header>
+
+      <div v-if="seasonTabs.length > 1" class="season-tabs">
+        <button
+            v-for="season in seasonTabs"
+            :key="season.id"
+            type="button"
+            :class="{ active: season.id === activeSeasonId }"
+            @click="activeSeasonId = season.id"
+        >
+          {{ season.title }}
+        </button>
+      </div>
+
+      <div v-if="isLoading" class="status-tip">正在加载新番数据...</div>
+      <div v-else-if="loadError" class="status-tip error">{{ loadError }}</div>
+
+      <NewSeasonAnime
+          v-else-if="activeList.length"
+          :title="activeTitle"
+          :list="activeList"
+          :show-more-button="false"
+          @enter="goDetail"
+      />
+      <div v-else class="empty-tip">暂无配置的新番，敬请期待～</div>
+
+      <section v-if="historySeasons.length" class="history-section">
+        <h2>历史季度</h2>
+        <div class="history-list">
+          <NewSeasonAnime
+              v-for="season in historySeasons"
+              :key="season.id"
+              :title="season.title"
+              :list="season.list"
+              :show-more-button="false"
+              @enter="goDetail"
+          />
+        </div>
+      </section>
+    </div>
+  </div>
+</template>
+
+<script setup>
+import { ref, computed, onMounted } from "vue"
+import { useRouter } from "vue-router"
+import NewSeasonAnime from "@/components/anime/NewSeasonAnime.vue"
+import { getSeasonAnimeConfig } from "@/api/animeApi.js"
+
+const router = useRouter()
+const seasons = ref([])
+const fallbackTitle = ref("本季新番")
+const activeSeasonId = ref("")
+const isLoading = ref(false)
+const loadError = ref("")
+
+const filteredSeasons = computed(() =>
+    seasons.value.filter((season) => Array.isArray(season.list) && season.list.length)
+)
+const activeSeason = computed(() =>
+    filteredSeasons.value.find((season) => season.id === activeSeasonId.value)
+        || filteredSeasons.value[0]
+        || null
+)
+const activeTitle = computed(() => activeSeason.value?.title || fallbackTitle.value)
+const activeDescription = computed(() => activeSeason.value?.description || "")
+const activeList = computed(() => activeSeason.value?.list ?? [])
+const historySeasons = computed(() =>
+    filteredSeasons.value.filter((season) => season.id !== (activeSeason.value?.id))
+)
+const seasonTabs = computed(() => filteredSeasons.value.map((season) => ({
+  id: season.id,
+  title: season.title,
+})))
+
+const goDetail = (id) => router.push(`/anime/${id}`)
+const goBackToAnime = () => router.push("/anime")
+
+async function loadSeasonConfig() {
+  isLoading.value = true
+  loadError.value = ""
+  try {
+    const config = await getSeasonAnimeConfig()
+    const validSeasons = (config?.seasons || [])
+        .filter((season) => Array.isArray(season.list) && season.list.length)
+        .map((season) => ({
+          id: season.id,
+          title: season.title,
+          description: season.description,
+          list: season.list,
+        }))
+
+    if (!validSeasons.length && config?.activeList?.length) {
+      validSeasons.push({
+        id: config.activeSeasonId ?? "active-season",
+        title: config.activeTitle || config.title || fallbackTitle.value,
+        description: "",
+        list: config.activeList,
+      })
+    }
+
+    if (!validSeasons.length && config?.fallbackList?.length) {
+      validSeasons.push({
+        id: "fallback-season",
+        title: config.title || fallbackTitle.value,
+        description: "",
+        list: config.fallbackList,
+      })
+    }
+
+    seasons.value = validSeasons
+    fallbackTitle.value = config?.activeTitle || config?.title || fallbackTitle.value
+
+    const presetId = config?.activeSeasonId
+    if (presetId && validSeasons.some((season) => season.id === presetId)) {
+      activeSeasonId.value = presetId
+    } else {
+      activeSeasonId.value = validSeasons[0]?.id || ""
+    }
+  } catch (error) {
+    console.error("加载新番配置失败", error)
+    loadError.value = error?.message || "加载失败，请稍后重试"
+  } finally {
+    isLoading.value = false
+  }
+}
+
+onMounted(loadSeasonConfig)
+</script>
+
+<style scoped>
+.new-anime-page {
+  padding-block: var(--section-spacing);
+}
+
+.page-header {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 16px;
+  margin-bottom: 20px;
+}
+
+.page-title {
+  font-size: clamp(1.6rem, 1.4rem + 0.8vw, 2.2rem);
+  font-weight: 700;
+  color: #111;
+}
+
+.page-desc {
+  margin-top: 6px;
+  color: #555;
+}
+
+.back-btn {
+  border-radius: 999px;
+  border: 1px solid rgba(15, 23, 42, 0.15);
+  padding: 8px 18px;
+  background: transparent;
+  cursor: pointer;
+}
+
+.season-tabs {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 10px;
+  margin-bottom: 20px;
+}
+
+.season-tabs button {
+  padding: 6px 14px;
+  border-radius: 999px;
+  border: 1px solid rgba(15, 23, 42, 0.18);
+  background: transparent;
+  cursor: pointer;
+}
+
+.season-tabs button.active {
+  background: #1f2933;
+  color: #fff;
+  border-color: #1f2933;
+}
+
+.status-tip {
+  padding: 20px;
+  text-align: center;
+  color: #4b5563;
+}
+
+.status-tip.error {
+  color: #dc2626;
+}
+
+.empty-tip {
+  padding: 40px;
+  text-align: center;
+  color: #6b7280;
+}
+
+.history-section {
+  margin-top: 40px;
+}
+
+.history-section h2 {
+  font-size: 1.25rem;
+  margin-bottom: 16px;
+}
+
+.history-list {
+  display: flex;
+  flex-direction: column;
+  gap: 24px;
+}
+
+@media (max-width: 640px) {
+  .page-header {
+    flex-direction: column;
+    align-items: flex-start;
+  }
+
+  .back-btn {
+    width: 100%;
+  }
+}
+</style>

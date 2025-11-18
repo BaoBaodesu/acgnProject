@@ -3,7 +3,14 @@
   <section class="content-section anime-section">
     <div class="section-header">
       <h2 class="page-title">{{ title }}</h2>
-      <button type="button" class="more-btn" @click="$emit('more')">▷ 更多</button>
+      <button
+          v-if="showMoreButton"
+          type="button"
+          class="more-btn"
+          @click="$emit('more')"
+      >
+        ▷ 更多
+      </button>
     </div>
 
     <div class="anime-list">
@@ -13,7 +20,14 @@
           :key="anime.id"
           @click="$emit('enter', anime.id)"
       >
-        <div class="anime-tag" :class="anime.tagClass">{{ anime.tag }}</div>
+        <div v-if="anime.tag" class="anime-tag" :class="anime.tagClass">{{ anime.tag }}</div>
+        <div
+            v-if="anime.badge"
+            class="anime-badge"
+            :class="anime.badgeClass"
+        >
+          {{ anime.badge }}
+        </div>
         <img :src="anime.cover" alt="cover" class="anime-cover" />
         <div class="anime-info">
           <h3 class="anime-title">{{ anime.title }}</h3>
@@ -33,7 +47,8 @@
  */
 defineProps({
   title: { type: String, default: "本季新番" },
-  list: { type: Array, default: () => [] }
+  list: { type: Array, default: () => [] },
+  showMoreButton: { type: Boolean, default: true }
 })
 
 defineEmits(["more", "enter"])
@@ -109,14 +124,21 @@ defineEmits(["more", "enter"])
 .anime-date { font-size: 13px; color: #666; margin: 5px 0; }
 .anime-desc { font-size: 14px; color: #333; }
 
-.anime-tag {
+.anime-tag,
+.anime-badge {
   position: absolute;
   top: 8px;
-  left: 8px;
   padding: 2px 6px;
   font-size: 12px;
   color: #fff;
   border-radius: 4px;
+}
+
+.anime-tag { left: 8px; }
+
+.anime-badge {
+  right: 8px;
+  background: rgba(15, 23, 42, 0.85);
 }
 .tag-new { background: #e74c3c; }
 .tag-continue { background: #3498db; }

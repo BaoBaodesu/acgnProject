@@ -22,7 +22,7 @@
                   {{ day }}
                 </button>
               </div>
-              <button type="button" class="more-btn" @click="goMore">▷ 更多</button>
+              <button type="button" class="more-btn" @click="goScheduleMore">▷ 更多</button>
             </div>
             <div class="card-grid grid-6">
               <div
@@ -61,7 +61,7 @@
           <NewSeasonAnime
               :title="seasonTitle"
               :list="animeList"
-              @more="goMore"
+              @more="goNewAnimeView"
               @enter="goDetail"
           />
         </div>
@@ -87,12 +87,13 @@ import FollowAnime from "@/components/anime/FollowAnime.vue"
 import AnimeRankList from "@/components/anime/AnimeRankList.vue"
 import NewSeasonAnime from "@/components/anime/NewSeasonAnime.vue"
 import AnimeList from "@/views/AnimeList.vue"
-import { getAnimeList, getAnimeEpisodes } from "@/api/animeApi.js"
+import { getAnimeList, getAnimeEpisodes, getSeasonAnimeConfig } from "@/api/animeApi.js"
 
 // ========== 路由 ==========
 const router = useRouter()
 const goDetail = (id) => router.push(`/anime/${id}`)
-const goMore = () => router.push("/anime-list")
+const goScheduleMore = () => router.push("/anime-list")
+const goNewAnimeView = () => router.push("/new-anime")
 const goNewRank = () => router.push("/new-rank")
 const goHotRank = () => router.push("/hot-rank")
 const goEpisode = (animeId, episode) => {
@@ -210,8 +211,34 @@ async function loadData() {
   isLoading.value = true
   loadError.value = ""
   try {
-    const { items } = await getAnimeList({ page: 1, pageSize: 40 })
-    animeList.value = buildSeasonCards(items)
+    const [animeRes, seasonConfig] = await Promise.all([
+      getAnimeList({ page: 1, pageSize: 40 }),
+      getSeasonAnimeConfig().catch((error) => {
+        console.warn("加载新番配置失败", error)
+        return null
+      })
+    ])
+    const items = animeRes.items
+    const fallbackSeasonCards = buildSeasonCards(items)
+
+    if (seasonConfig?.activeTitle) {
+      seasonTitle.value = seasonConfig.activeTitle
+    }
+    if (seasonConfig?.activeList?.length) {
+      animeList.value = seasonConfig.activeList
+    } else if (seasonConfig?.fallbackList?.length) {
+      animeList.value = seasonConfig.fallbackList
+      if (seasonConfig?.title) {
+        seasonTitle.value = seasonConfig.title
+      }
+    } else {
+      animeList.value = fallbackSeasonCards
+    }
+
+    if (!animeList.value.length) {
+      animeList.value = fallbackSeasonCards
+    }
+
     scheduleList.value = await buildSchedule(items.slice(0, 14))
     myFollowList.value = buildFollowList(items)
     newRank.value = buildRankList(items.slice(0, 10))
@@ -246,7 +273,8 @@ defineExpose({
   currentDay,
   weekFilters,
   goDetail,
-  goMore,
+  goScheduleMore,
+  goNewAnimeView,
   goNewRank,
   goHotRank,
   goEpisode,

@@ -5,6 +5,22 @@ import request, { BASE_URL } from "@/api/request.js"
 
 const PLACEHOLDER_COVER = "/covers/demo.jpg"
 
+const TYPE_TAG_CONFIG = {
+    continue: { label: "续作", className: "tag-continue" },
+    sequel: { label: "续作", className: "tag-continue" },
+    ongoing: { label: "续作", className: "tag-continue" },
+    new: { label: "新作", className: "tag-new" },
+    original: { label: "新作", className: "tag-new" },
+    fresh: { label: "新作", className: "tag-new" },
+}
+
+const seasonQuarterLabelMap = new Map([
+    [1, "一月"],
+    [2, "四月"],
+    [3, "七月"],
+    [4, "十月"],
+])
+
 const statusLabelMap = new Map([
     [0, "草稿"],
     [1, "连载中"],
@@ -194,6 +210,116 @@ const mapAnimeBase = (base, meta) => {
         statusCode: meta?.status ?? base.status ?? null,
         status: statusLabelMap.get(meta?.status ?? base.status ?? -1) || "",
         totalEpisodes: base.totalEpisodes ?? 0,
+    }
+}
+
+const pickSeasonTitle = (season, fallback = "本季新番") => {
+    if (!season) return fallback
+    if (season.title) return season.title
+    const year = season.year ?? season.seasonYear
+    const month = season.month ?? season.monthValue
+    if (year && month) {
+        return `${year}年${String(month).padStart(2, "0")}月新番`
+    }
+    const quarter = season.quarter ?? season.seasonQuarter ?? season.quarterIndex
+    if (year && quarter) {
+        const label = seasonQuarterLabelMap.get(Number(quarter)) || `Q${quarter}`
+        return `${year}年${label}新番`
+    }
+    if (season.quarterLabel) return season.quarterLabel
+    return fallback
+}
+
+const normalizeTypeInfo = (rawType, fallbackTag = "") => {
+    if (!rawType && !fallbackTag) return { tag: "", className: "" }
+    const typeKey = String(rawType || "").trim().toLowerCase()
+    if (TYPE_TAG_CONFIG[typeKey]) {
+        return TYPE_TAG_CONFIG[typeKey]
+    }
+    if (fallbackTag) {
+        return {
+            label: fallbackTag,
+            className: fallbackTag.includes("续") ? "tag-continue" : "tag-new",
+        }
+    }
+    return { label: "", className: "" }
+}
+
+const normalizeSeasonCardItem = (item, index = 0) => {
+    if (!item) return null
+    const id = item.id ?? item.animeId ?? item.contentId ?? item.workId ?? `anime-${index}`
+    const cover = toAbsoluteUrl(item.cover || item.coverUrl || item.image || item.pic) || PLACEHOLDER_COVER
+    const date = formatDate(item.releaseDate || item.date || item.publishTime)
+    const desc = item.desc || item.summary || item.brief || item.description || ""
+    const typeInfo = normalizeTypeInfo(item.type, item.tag)
+    return {
+        id,
+        title: item.title || item.name || item.titleCn || item.titleJp || "未命名番剧",
+        cover,
+        date: date || item.dateText || "",
+        desc,
+        tag: item.tag ?? item.tagName ?? typeInfo.label,
+        tagClass: item.tagClass ?? typeInfo.className ?? "",
+        badge: item.badge ?? item.cornerTag ?? item.cornerText ?? item.badgeText ?? "",
+        badgeClass: item.badgeClass ?? item.cornerClass ?? "",
+        type: item.type || "",
+    }
+}
+
+const normalizeSeasonList = (list = []) => {
+    if (!Array.isArray(list)) return []
+    return list.map((item, idx) => normalizeSeasonCardItem(item, idx)).filter(Boolean)
+}
+
+export async function getSeasonAnimeConfig() {
+    const res = await request.get("/portal/new-anime")
+    const payload = res?.data ?? res ?? {}
+    const rawSeasons = Array.isArray(payload.seasons)
+        ? payload.seasons
+        : Array.isArray(payload.data?.seasons)
+            ? payload.data.seasons
+            : []
+
+    const seasons = rawSeasons.map((season, index) => ({
+        id: season?.id ?? season?.seasonId ?? season?.key ?? `season-${index}`,
+        title: pickSeasonTitle(season),
+        description: season?.description ?? season?.desc ?? "",
+        list: normalizeSeasonList(season?.list ?? season?.items ?? season?.animeList ?? []),
+        raw: season,
+    })).filter(Boolean)
+
+    const fallbackList = normalizeSeasonList(
+        payload.list
+        ?? payload.items
+        ?? payload.animeList
+        ?? payload.data?.list
+        ?? payload.data?.items
+        ?? [],
+    )
+
+    let activeSeasonId = payload.activeSeasonId
+        ?? payload.currentSeasonId
+        ?? payload.seasonId
+        ?? payload.data?.activeSeasonId
+        ?? payload.data?.currentSeasonId
+        ?? null
+
+    if (activeSeasonId && !seasons.some(season => season.id === activeSeasonId)) {
+        activeSeasonId = null
+    }
+
+    const activeSeason = seasons.find(season => season.raw?.isCurrent)
+        ?? seasons.find(season => season.id === activeSeasonId)
+        ?? seasons[0]
+        ?? null
+
+    return {
+        title: payload.title ?? payload.seasonTitle ?? activeSeason?.title ?? "本季新番",
+        activeTitle: activeSeason?.title ?? payload.title ?? payload.seasonTitle ?? "本季新番",
+        activeSeasonId: activeSeason?.id ?? null,
+        activeList: activeSeason?.list?.length ? activeSeason.list : fallbackList,
+        seasons,
+        fallbackList,
     }
 }
 
