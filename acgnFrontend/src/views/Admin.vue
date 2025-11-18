@@ -77,6 +77,7 @@
           <el-menu-item index="3-1">番剧列表</el-menu-item>
           <el-menu-item index="3-2">添加番剧</el-menu-item>
           <el-menu-item index="3-3">评分管理</el-menu-item>
+          <el-menu-item index="3-4">新番管理</el-menu-item>
         </el-sub-menu>
 
         <!-- 漫画管理 -->
@@ -154,6 +155,7 @@ import VideoUpload from "@/components/video/VideoUpload.vue"
 import AdminSetting from "@/components/adminList/AdminSetting.vue"
 import TagManage from "@/components/adminList/TagManage.vue"
 import ComicManage from "@/components/adminList/ComicManage.vue"
+import NewAnimeManage from "@/components/adminList/NewAnimeManage.vue"
 
 // import CarouselManager from "@/components/home/CarouselManager.vue"
 // import AlbumRecommend from "@/components/home/AlbumRecommend.vue"
@@ -177,6 +179,7 @@ const componentConfig = {
   '2-1': { title: '视频列表', comp: VideoManage },
   '2-2': { title: '视频上传', comp: VideoUpload },
   '3-1': { title: '番剧列表', comp: AnimeManage },
+  '3-4': { title: '新番管理', comp: NewAnimeManage },
   '4-1': { title: '漫画列表', comp: ComicManage },
   '8-1': { title: '标签维护', comp: TagManage },
   '9-1': { title: '后台偏好设置', comp: AdminSetting }

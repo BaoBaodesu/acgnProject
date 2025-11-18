@@ -2,7 +2,7 @@
   <div>
     <!-- 打开按钮 -->
     <el-button type="primary" @click="openDialog">
-      {{ selectedAnime ? selectedAnime.title : "选择关联番剧" }}
+      {{ (props.displaySelectedTitle && selectedAnime) ? selectedAnime.title : props.buttonText }}
     </el-button>
 
     <!-- 弹窗 -->
@@ -76,6 +76,16 @@ import { getAnimeList } from "@/api/animeApi.js"
 import AnimeCard from "@/components/anime/AnimeCard.vue"
 
 const emit = defineEmits(["selected"])
+const props = defineProps({
+  buttonText: {
+    type: String,
+    default: "选择关联番剧",
+  },
+  displaySelectedTitle: {
+    type: Boolean,
+    default: true,
+  },
+})
 const visible = ref(false)
 const keyword = ref("")
 const animeList = ref([])
@@ -93,6 +103,10 @@ function openDialog() {
   currentPage.value = 1
   fetchAnimeList()
 }
+
+defineExpose({
+  openDialog,
+})
 
 // 搜索
 function handleSearch() {

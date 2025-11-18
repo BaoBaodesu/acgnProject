@@ -323,6 +323,16 @@ export async function getSeasonAnimeConfig() {
     }
 }
 
+export async function getAdminSeasonAnimeConfig() {
+    const res = await request.get("/admin/new-anime")
+    return res?.data ?? res ?? {}
+}
+
+export async function saveAdminSeasonAnimeConfig(payload) {
+    const res = await request.put("/admin/new-anime", payload)
+    return res?.data ?? res ?? {}
+}
+
 export async function getAnimeList(params = {}) {
     const {
         page = 1,
