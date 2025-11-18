@@ -2,113 +2,156 @@
   <!-- Bottom Toolbar -->
   <div
       :class="[
-    'fixed bottom-0 left-0 right-0 bg-black/90 backdrop-blur-sm z-50',
-    'transition-all duration-300 ease-in-out',
-    showToolbar
-      ? 'translate-y-0 opacity-100 scale-100'
-      : 'translate-y-full opacity-0 scale-95'
+    'fixed bottom-4 left-1/2 -translate-x-1/2 z-40',
+    'flex flex-col items-center gap-3',
+    'transition-all duration-300 ease-in-out pointer-events-none',
+    showToolbar ? 'opacity-100 translate-y-0' : 'opacity-0 translate-y-6'
   ]"
   >
-
-    <!-- Top Row -->
-    <div class=" flex items-center justify-center space-x-8 px-4 py-3 border-b border-gray-800">
-      <button class="common-btn flex flex-col items-center space-y-1">
+    <!-- 功能按钮区域：椭圆 -->
+    <div
+        class="pointer-events-auto flex items-center gap-6 px-6 py-2
+           bg-black/80 backdrop-blur rounded-full shadow-lg"
+    >
+      <button class="common-btn flex flex-col items-center text-xs space-y-0.5">
         <Menu class="w-5 h-5" />
-        <span class="text-xs">单话评论</span>
-        <span class="text-xs text-gray-400">99+</span>
+        <span>单话评论</span>
       </button>
-      <button class="common-btn flex flex-col items-center space-y-1">
+
+      <button class="common-btn flex flex-col items-center text-xs space-y-0.5">
         <Star class="w-5 h-5" />
-        <span class="text-xs">收藏本话</span>
+        <span>收藏本话</span>
       </button>
+
       <button
-          class="common-btn flex flex-col items-center space-y-1"
+          class="common-btn flex flex-col items-center text-xs space-y-0.5"
           @click="$emit('match')"
       >
         <Sparkles class="w-5 h-5" />
-        <span class="text-xs">匹配</span>
+        <span>匹配</span>
       </button>
+
       <button
-          class="common-btn flex flex-col items-center space-y-1"
+          class="common-btn flex flex-col items-center text-xs space-y-0.5"
           @click="$emit('update:showSettings', !showSettings)"
       >
         <Settings class="w-5 h-5" />
-        <span class="text-xs">阅读设置</span>
+        <span>阅读设置</span>
       </button>
+
       <button
-          class="common-btn flex flex-col items-center space-y-1"
+          class="common-btn flex flex-col items-center text-xs space-y-0.5"
           @click="$emit('update:showChapters', !showChapters)"
       >
         <List class="w-5 h-5" />
-        <span class="text-xs">目录</span>
+        <span>目录</span>
       </button>
-      <button class="common-btn flex flex-col items-center space-y-1">
+
+      <button class="common-btn flex flex-col items-center text-xs space-y-0.5">
         <Maximize class="w-5 h-5" />
-        <span class="text-xs">全屏</span>
+        <span>全屏</span>
       </button>
     </div>
 
-    <!-- Bottom Row -->
-    <div class="flex items-center justify-between px-4 py-3">
-      <div class="flex items-center space-x-4">
-        <button @click="store.zoom = Math.max(store.zoom - 10, 50)" class="p-2 hover:bg-gray-800 rounded">
+    <!-- 缩放 + 导航条 + 话数：三段椭圆 -->
+    <div
+        class="pointer-events-auto flex items-center gap-6
+           w-[72vw] max-w-5xl justify-center"
+    >
+      <!-- 缩放：椭圆 -->
+      <div
+          class="flex items-center gap-2 px-4 py-1.5
+             bg-black/70 rounded-full shadow"
+      >
+        <button
+            @click="store.zoom = Math.max(store.zoom - 10, 50)"
+            class="p-1.5 rounded-full hover:bg-white/10"
+        >
           <Minus class="w-4 h-4" />
         </button>
-        <span class="text-sm min-w-[60px] text-center">{{ store.zoom }}%</span>
-        <button @click="store.zoom = Math.min(store.zoom + 10, 200)" class="p-2 hover:bg-gray-800 rounded">
+        <span class="text-xs min-w-[48px] text-center">
+        {{ store.zoom }}%
+      </span>
+        <button
+            @click="store.zoom = Math.min(store.zoom + 10, 200)"
+            class="p-1.5 rounded-full hover:bg-white/10"
+        >
           <Plus class="w-4 h-4" />
         </button>
       </div>
 
-      <div class="flex items-center space-x-4 flex-1 mx-8">
+      <!-- 导航条：椭圆 -->
+      <div
+          class="flex-1 flex items-center gap-3 px-5 py-1.5
+             bg-black/70 rounded-full shadow"
+      >
         <button
-            @click="store.prevPage"
-            :disabled="store.currentPage === 1"
-            class="p-2 hover:bg-gray-800 rounded disabled:opacity-50"
+            @click="store.flipMode === 'manga' ? store.nextPage() : store.prevPage()"
+            :disabled="store.flipMode === 'manga'
+              ? store.currentPage === store.totalPages
+              : store.currentPage === 1"
+            class="p-1.5 rounded-full hover:bg-white/10 disabled:opacity-50"
         >
-          <ChevronLeft class="w-5 h-5" />
+          <ChevronLeft class="w-4 h-4" />
         </button>
-        <span class="text-sm min-w-[60px] text-center">{{ store.currentPage }} / {{ store.totalPages }}</span>
-        <input
-            type="range"
-            min="1"
-            :max="store.totalPages"
-            v-model="store.currentPage"
-            :dir="store.flipMode === 'manga' ? 'rtl' : 'ltr'"
-            class="flex-1 h-1 rounded-lg appearance-none cursor-pointer"
-            :style="{
-                      background:
-                        store.flipMode === 'manga'
-                          ? `linear-gradient(to left, #3B82F6 0%, #3B82F6 ${
-                              ((store.currentPage - 1) / (store.totalPages - 1)) * 100
-                            }%, #374151 ${
-                              ((store.currentPage - 1) / (store.totalPages - 1)) * 100
-                            }%, #374151 100%)`
-                          : `linear-gradient(to right, #3B82F6 0%, #3B82F6 ${
-                              ((store.currentPage - 1) / (store.totalPages - 1)) * 100
-                            }%, #374151 ${
-                              ((store.currentPage - 1) / (store.totalPages - 1)) * 100
-                            }%, #374151 100%)`
-                    }"
-        />
 
 
+        <!-- 进度条 -->
+        <div class="flex-1 flex items-center gap-2">
+        <span class="text-xs w-8 text-right">
+          {{ store.currentPage }}
+        </span>
+
+          <input
+              type="range"
+              min="1"
+              :max="store.totalPages"
+              v-model="store.currentPage"
+              :dir="store.flipMode === 'manga' ? 'rtl' : 'ltr'"
+              class="flex-1 h-1 rounded-full appearance-none cursor-pointer bg-gray-700"
+              :style="{
+            background:
+              store.flipMode === 'manga'
+                ? `linear-gradient(to left, #3B82F6 0%, #3B82F6 ${
+                    ((store.currentPage - 1) / (store.totalPages - 1 || 1)) * 100
+                  }%, #374151 ${
+                    ((store.currentPage - 1) / (store.totalPages - 1 || 1)) * 100
+                  }%, #374151 100%)`
+                : `linear-gradient(to right, #3B82F6 0%, #3B82F6 ${
+                    ((store.currentPage - 1) / (store.totalPages - 1 || 1)) * 100
+                  }%, #374151 ${
+                    ((store.currentPage - 1) / (store.totalPages - 1 || 1)) * 100
+                  }%, #374151 100%)`
+          }"
+          />
+
+          <span class="text-xs w-8">
+          {{ store.totalPages }}
+        </span>
+        </div>
 
         <button
-            @click="store.nextPage"
-            :disabled="store.currentPage === store.totalPages"
-            class="p-2 hover:bg-gray-800 rounded disabled:opacity-50"
+            @click="store.flipMode === 'manga' ? store.prevPage() : store.nextPage()"
+            :disabled="store.flipMode === 'manga'
+              ? store.currentPage === 1
+              : store.currentPage === store.totalPages"
+            class="p-1.5 rounded-full hover:bg-white/10 disabled:opacity-50"
         >
-          <ChevronRight class="w-5 h-5" />
+          <ChevronRight class="w-4 h-4" />
         </button>
+
       </div>
 
-      <div class="flex items-center">
-        <span class="text-xs px-3 py-1 bg-gray-800 rounded">{{ store.totalPages }}P</span>
-        <span class="text-xs ml-2">第 1 话</span>
+      <!-- 话数信息：椭圆 -->
+      <div
+          class="px-4 py-1.5 bg-black/70 rounded-full shadow
+             text-xs text-white/80 whitespace-nowrap"
+      >
+        {{ store.totalPages }}P · 第 1 话
       </div>
     </div>
   </div>
+
 
   <!-- Settings Panel -->
   <!-- 遮罩层淡入淡出 -->
@@ -240,9 +283,9 @@
       leave-to-class="opacity-0"
   >
     <div
-        v-if="showSettings"
+        v-if="showChapters"
         class="fixed inset-0 bg-black/50 z-50"
-        @click="$emit('update:showSettings', false)"
+        @click="$emit('update:showChapters', false)"
     ></div>
   </Transition>
 
@@ -255,11 +298,11 @@
       leave-to-class="opacity-0 translate-y-4 translate-x-4 scale-95"
   >
     <div
-        v-if="showSettings"
+        v-if="showChapters"
         class="fixed inset-0 z-50 flex items-center justify-center pointer-events-none"
     >
       <div
-          class="bg-gray-900 rounded-lg p-6 w-[800px] origin-bottom pointer-events-auto"
+          class="bg-gray-900 rounded-lg p-6 w-[500px] max-h-[600px] overflow-y-auto origin-bottom-right pointer-events-auto"
           @click.stop
       >
         <div class="flex items-center justify-between mb-6">
@@ -286,7 +329,8 @@
 </template>
 
 <script setup>
-import { ChevronLeft, ChevronRight, Minus, Plus, Menu, Star, Settings, List, Maximize, Lock, Sparkles } from 'lucide-vue-next'
+import { ref, onMounted, onUnmounted } from 'vue'
+import { ChevronLeft, ChevronRight, Minus, Plus, Menu, Star, Settings, List, Maximize, Minimize, Lock, Sparkles } from 'lucide-vue-next'
 import { useReaderStore } from '@/js/useReaderStore.js'
 
 defineProps({
@@ -314,6 +358,54 @@ defineEmits([
 
 
 const store = useReaderStore()
+
+const isFullscreen = ref(false)
+
+// 切换全屏
+const toggleFullscreen = async () => {
+  if (!isFullscreen.value) {
+    await enterFullscreen()
+  } else {
+    await exitFullscreen()
+  }
+}
+
+// 进入全屏
+const enterFullscreen = () => {
+  const elem = document.documentElement
+  if (elem.requestFullscreen) return elem.requestFullscreen()
+  if (elem.webkitRequestFullscreen) return elem.webkitRequestFullscreen()
+  if (elem.mozRequestFullScreen) return elem.mozRequestFullScreen()
+  if (elem.msRequestFullscreen) return elem.msRequestFullscreen()
+}
+
+// 退出全屏
+const exitFullscreen = () => {
+  if (document.exitFullscreen) return document.exitFullscreen()
+  if (document.webkitExitFullscreen) return document.webkitExitFullscreen()
+  if (document.mozCancelFullScreen) return document.mozCancelFullScreen()
+  if (document.msExitFullscreen) return document.msExitFullscreen()
+}
+
+// 监听 fullscreenchange，自动更新状态
+const fullscreenListener = () => {
+  isFullscreen.value = !!(
+      document.fullscreenElement ||
+      document.webkitFullscreenElement ||
+      document.mozFullScreenElement ||
+      document.msFullscreenElement
+  )
+}
+
+onMounted(() => {
+  document.addEventListener('fullscreenchange', fullscreenListener)
+  document.addEventListener('webkitfullscreenchange', fullscreenListener)
+})
+
+onUnmounted(() => {
+  document.removeEventListener('fullscreenchange', fullscreenListener)
+  document.removeEventListener('webkitfullscreenchange', fullscreenListener)
+})
 </script>
 
 <style scoped>
@@ -349,5 +441,6 @@ input[type='range']::-moz-range-thumb {
   background: #3B82F6;
   cursor: pointer;
 }
+
 </style>
 
