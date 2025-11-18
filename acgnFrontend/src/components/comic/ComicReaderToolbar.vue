@@ -47,9 +47,12 @@
         <span>目录</span>
       </button>
 
-      <button class="common-btn flex flex-col items-center text-xs space-y-0.5">
-        <Maximize class="w-5 h-5" />
-        <span>全屏</span>
+      <button
+          class="common-btn flex flex-col items-center text-xs space-y-0.5"
+          @click="$emit('toggle-fullscreen')"
+      >
+        <component :is="isFullscreen ? Minimize : Maximize" class="w-5 h-5" />
+        <span>{{ isFullscreen ? '退出全屏' : '全屏' }}</span>
       </button>
     </div>
 
@@ -329,7 +332,6 @@
 </template>
 
 <script setup>
-import { ref, onMounted, onUnmounted } from 'vue'
 import { ChevronLeft, ChevronRight, Minus, Plus, Menu, Star, Settings, List, Maximize, Minimize, Lock, Sparkles } from 'lucide-vue-next'
 import { useReaderStore } from '@/js/useReaderStore.js'
 
@@ -338,7 +340,8 @@ defineProps({
   showSettings: Boolean,
   showChapters: Boolean,
   pageMode: String,
-  chapters: Array
+  chapters: Array,
+  isFullscreen: Boolean
 })
 
 defineEmits([
@@ -353,59 +356,12 @@ defineEmits([
   'zoom-out',
   'prev-page',
   'next-page',
-  'update:currentPage'
+  'update:currentPage',
+  'toggle-fullscreen'
 ])
 
-
 const store = useReaderStore()
-
-const isFullscreen = ref(false)
-
-// 切换全屏
-const toggleFullscreen = async () => {
-  if (!isFullscreen.value) {
-    await enterFullscreen()
-  } else {
-    await exitFullscreen()
-  }
-}
-
-// 进入全屏
-const enterFullscreen = () => {
-  const elem = document.documentElement
-  if (elem.requestFullscreen) return elem.requestFullscreen()
-  if (elem.webkitRequestFullscreen) return elem.webkitRequestFullscreen()
-  if (elem.mozRequestFullScreen) return elem.mozRequestFullScreen()
-  if (elem.msRequestFullscreen) return elem.msRequestFullscreen()
-}
-
-// 退出全屏
-const exitFullscreen = () => {
-  if (document.exitFullscreen) return document.exitFullscreen()
-  if (document.webkitExitFullscreen) return document.webkitExitFullscreen()
-  if (document.mozCancelFullScreen) return document.mozCancelFullScreen()
-  if (document.msExitFullscreen) return document.msExitFullscreen()
-}
-
-// 监听 fullscreenchange，自动更新状态
-const fullscreenListener = () => {
-  isFullscreen.value = !!(
-      document.fullscreenElement ||
-      document.webkitFullscreenElement ||
-      document.mozFullScreenElement ||
-      document.msFullscreenElement
-  )
-}
-
-onMounted(() => {
-  document.addEventListener('fullscreenchange', fullscreenListener)
-  document.addEventListener('webkitfullscreenchange', fullscreenListener)
-})
-
-onUnmounted(() => {
-  document.removeEventListener('fullscreenchange', fullscreenListener)
-  document.removeEventListener('webkitfullscreenchange', fullscreenListener)
-})
+// 全屏逻辑交由父组件控制
 </script>
 
 <style scoped>

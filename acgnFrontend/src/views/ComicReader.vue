@@ -21,6 +21,8 @@
         :cursor="store.cursor"
         @update:cursor="store.cursor = $event"
         @reader-center-click="handleReaderCenterClick"
+        @shortcut-triggered="handleShortcutActivity"
+        @toggle-fullscreen="toggleFullscreen"
     />
 
     <!-- Bottom Toolbar -->
@@ -35,6 +37,7 @@
         :flipMode="store.flipMode"
         :showChapters="showChapters"
         :chapters="chapters"
+        :isFullscreen="isFullscreen"
         @update:showSettings="showSettings = $event"
         @update:readingMode="store.readingMode = $event"
         @update:pageMode="pageMode = $event"
@@ -47,6 +50,7 @@
         @next-page="store.nextPage"
         @update:currentPage="store.currentPage = $event"
         @match="handleMatchRequest"
+        @toggle-fullscreen="toggleFullscreen"
     />
 
     <!-- Shortcut & toolbar helper buttons -->
@@ -169,6 +173,7 @@ const matchPanelTimeoutRef = ref(null)
 const MATCH_PANEL_AUTO_CLOSE_DELAY = 2000
 const matchOriginalSettings = ref(null)
 const matchActive = ref(false)
+const isFullscreen = ref(false)
 
 const shortcutGroups = [
   {
@@ -279,6 +284,12 @@ const handleMouseActivity = () => {
   mouseIdleTimeoutRef.value = setTimeout(() => {
     startToolbarHideTimer()
   }, MOUSE_IDLE_DELAY)
+}
+
+const handleShortcutActivity = () => {
+  if (!showToolbar.value) return
+  clearMouseIdleTimer()
+  startToolbarHideTimer()
 }
 
 const goToPrevPage = () => {
@@ -396,14 +407,14 @@ const handleKeydown = (event) => {
   if (prevKeys.includes(event.key)) {
     event.preventDefault()
     goToPrevPage()
-    showToolbarTemporarily()
+    handleShortcutActivity()
     return
   }
 
   if (nextKeys.includes(event.key)) {
     event.preventDefault()
     goToNextPage()
-    showToolbarTemporarily()
+    handleShortcutActivity()
     return
   }
 
@@ -421,14 +432,56 @@ const handleKeydown = (event) => {
 }
 
 // 生命周期
+const getFullscreenElement = () =>
+    document.fullscreenElement ||
+    document.webkitFullscreenElement ||
+    document.mozFullScreenElement ||
+    document.msFullscreenElement
+
+const updateFullscreenState = () => {
+  isFullscreen.value = !!getFullscreenElement()
+}
+
+const enterFullscreen = () => {
+  const elem = document.documentElement
+  if (elem.requestFullscreen) return elem.requestFullscreen()
+  if (elem.webkitRequestFullscreen) return elem.webkitRequestFullscreen()
+  if (elem.mozRequestFullScreen) return elem.mozRequestFullScreen()
+  if (elem.msRequestFullscreen) return elem.msRequestFullscreen()
+}
+
+const exitFullscreen = () => {
+  if (document.exitFullscreen) return document.exitFullscreen()
+  if (document.webkitExitFullscreen) return document.webkitExitFullscreen()
+  if (document.mozCancelFullScreen) return document.mozCancelFullScreen()
+  if (document.msExitFullscreen) return document.msExitFullscreen()
+}
+
+const toggleFullscreen = async () => {
+  if (isFullscreen.value) {
+    await exitFullscreen()
+  } else {
+    await enterFullscreen()
+  }
+}
+
 onMounted(() => {
   window.addEventListener('keydown', handleKeydown)
   window.addEventListener('mousemove', handleMouseActivity)
+  document.addEventListener('fullscreenchange', updateFullscreenState)
+  document.addEventListener('webkitfullscreenchange', updateFullscreenState)
+  document.addEventListener('mozfullscreenchange', updateFullscreenState)
+  document.addEventListener('MSFullscreenChange', updateFullscreenState)
   showToolbarTemporarily()
+  updateFullscreenState()
 })
 onUnmounted(() => {
   window.removeEventListener('keydown', handleKeydown)
   window.removeEventListener('mousemove', handleMouseActivity)
+  document.removeEventListener('fullscreenchange', updateFullscreenState)
+  document.removeEventListener('webkitfullscreenchange', updateFullscreenState)
+  document.removeEventListener('mozfullscreenchange', updateFullscreenState)
+  document.removeEventListener('MSFullscreenChange', updateFullscreenState)
   clearToolbarHideTimer()
   clearMouseIdleTimer()
   clearMatchPanelTimer()

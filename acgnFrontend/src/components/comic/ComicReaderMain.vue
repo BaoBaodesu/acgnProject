@@ -8,6 +8,8 @@
       'flex items-center justify-center overflow-hidden': store.readingMode === 'leftRight'
     }"
       @click="handleReaderClick"
+      @wheel="handleWheelScroll"
+      @auxclick="handleAuxClick"
       @mousemove="handleMouseMoveEvent"
       :style="{ cursor: getCursorStyle() }"
   >
@@ -126,7 +128,7 @@ const store = useReaderStore()
 const readerRef = ref(null)
 const showHint = ref(false)
 const hintText = ref('')
-const emit = defineEmits(['readerCenterClick'])
+const emit = defineEmits(['readerCenterClick', 'shortcutTriggered', 'toggleFullscreen'])
 
 // 静态漫画图片测试
 const staticImages = [
@@ -161,6 +163,27 @@ const showNextConfirm = ref(false)
 // 翻页逻辑（左右阅读）
 const CENTER_ZONE_RATIO = 0.3
 
+const tryGoToPrevPage = () => {
+  if (store.currentPage <= 1) {
+    showPageHint('没有上一话了')
+    return
+  }
+  store.prevPage()
+}
+
+const tryGoToNextPage = () => {
+  if (store.currentPage >= store.totalPages) {
+    if (nextChapterTitle) {
+      showNextConfirm.value = true
+    } else {
+      showPageHint('没有下一话了')
+    }
+    return
+  }
+  store.nextPage()
+}
+
+
 const handleReaderClick = (e) => {
   if (!readerRef.value) return
   const rect = readerRef.value.getBoundingClientRect()
@@ -189,21 +212,9 @@ const handleReaderClick = (e) => {
   const isNext = isManga ? isLeft : !isLeft
 
   if (isPrev) {
-    if (store.currentPage <= 1) {
-      showPageHint('没有上一话了')
-    } else {
-      store.prevPage()
-    }
+    tryGoToPrevPage()
   } else if (isNext) {
-    if (store.currentPage >= store.totalPages) {
-      if (nextChapterTitle) {
-        showNextConfirm.value = true
-      } else {
-        showPageHint('没有下一话了')
-      }
-    } else {
-      store.nextPage()
-    }
+    tryGoToNextPage()
   }
 }
 
@@ -216,6 +227,23 @@ const confirmNextChapter = () => {
 
 const cancelNextChapter = () => {
   showNextConfirm.value = false
+}
+
+const handleWheelScroll = (event) => {
+  if (store.readingMode !== 'leftRight') return
+  event.preventDefault()
+  emit('shortcutTriggered')
+  if (event.deltaY < 0) {
+    tryGoToPrevPage()
+  } else if (event.deltaY > 0) {
+    tryGoToNextPage()
+  }
+}
+
+const handleAuxClick = (event) => {
+  if (event.button !== 1) return
+  event.preventDefault()
+  emit('toggleFullscreen')
 }
 
 // 鼠标样式逻辑（箭头方向同步）
