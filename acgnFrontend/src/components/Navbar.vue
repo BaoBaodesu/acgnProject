@@ -17,13 +17,16 @@
             <router-link to="/anime">番剧</router-link>
           </li>
           <li>
-            <router-link to="/new-anime">新番</router-link>
-          </li>
-          <li>
             <router-link to="/comic">漫画</router-link>
           </li>
           <li>
+            <router-link to="/novel">小说</router-link>
+          </li>
+          <li>
             <router-link to="/game">游戏</router-link>
+          </li>
+          <li>
+            <router-link to="/music">音乐</router-link>
           </li>
         </ul>
       </nav>

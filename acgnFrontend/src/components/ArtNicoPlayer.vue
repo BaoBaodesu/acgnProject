@@ -13,26 +13,177 @@ const props = defineProps({
   autoPlay: { type: Boolean, default: false },
   muted: { type: Boolean, default: false },
   initialTime: { type: Number, default: 0 },
-  downloadUrl: { type: String, default: '' },  // 下载直链（后端建议加 attachment 响应头）
+  qualities: { type: Array, default: () => [] },
+  quality: { type: String, default: '' },
+  subtitles: { type: Array, default: () => [] },
+  subtitle: { type: String, default: '' },
 })
+
+const emit = defineEmits(['select-quality', 'select-subtitle'])
 
 const wrap = ref(null)
 let art = null
+let extraControlsEl = null
+const dropdownCleanups = []
 
-// 画质菜单（如不需要可设为空数组）
-const qualities = [
-  { html: '自动',  url: '/m3u8/index.m3u8', default: true },
-  { html: '1080p', url: '/m3u8/1080/index.m3u8' },
-  { html: '720p',  url: '/m3u8/720/index.m3u8'  },
-  { html: '480p',  url: '/m3u8/480/index.m3u8'  },
-]
+function getQualityList() {
+  if (!Array.isArray(props.qualities)) return []
+  return props.qualities
+      .map(item => {
+        if (typeof item === 'string') {
+          const raw = item.trim()
+          const value = raw ? raw.toUpperCase() : '默认'
+          return { label: value, value }
+        }
+        if (item && typeof item === 'object') {
+          const label = item.label || item.lang || item.value || '默认'
+          const value = (item.value || item.url || label || '默认').toString().toUpperCase()
+          return { label: value, value }
+        }
+        return null
+      })
+      .filter(Boolean)
+}
 
-// 字幕菜单（如不需要可设为空数组）
-const subs = [
-  { html: '中文字幕', url: '/sub/zh.vtt' },
-  { html: '英文字幕', url: '/sub/en.vtt' },
-  { html: '关闭',     url: '' },
-]
+function getSubtitleList() {
+  if (!Array.isArray(props.subtitles)) return []
+  const list = props.subtitles
+      .map(item => {
+        if (typeof item === 'string') {
+          const label = item || '字幕'
+          return { label, value: item }
+        }
+        if (item && typeof item === 'object') {
+          return { label: item.lang || item.label || '字幕', value: item.url || item.value || '' }
+        }
+        return null
+      })
+      .filter(Boolean)
+  if (!list.some(item => !item.value)) {
+    list.push({ label: '关闭字幕', value: '' })
+  }
+  return list
+}
+
+function destroyExtraControls() {
+  dropdownCleanups.splice(0).forEach(fn => fn?.())
+  if (extraControlsEl) {
+    extraControlsEl.remove()
+    extraControlsEl = null
+  }
+}
+
+function createDropdown({ title, value, items, onSelect }) {
+  const control = document.createElement('div')
+  control.className = 'extra-control'
+
+  const button = document.createElement('button')
+  button.type = 'button'
+  button.className = 'extra-btn'
+  const current = items.find(item => item.value === value) || items[0] || { label: title, value: value }
+  button.textContent = `${title}：${current?.label || ''}`
+  control.appendChild(button)
+
+  const menu = document.createElement('ul')
+  menu.className = 'extra-menu'
+  const menuItems = []
+  items.forEach(item => {
+    const li = document.createElement('li')
+    li.textContent = item.label
+    if (item.value === value) li.classList.add('active')
+    li.addEventListener('click', (e) => {
+      e.stopPropagation()
+      menuItems.forEach(entry => entry.el.classList.toggle('active', entry.value === item.value))
+      button.textContent = `${title}：${item.label}`
+      onSelect?.(item.value)
+      closeMenu()
+    })
+    menuItems.push({ el: li, value: item.value })
+    menu.appendChild(li)
+  })
+  control.appendChild(menu)
+
+  const handleOutside = (event) => {
+    if (!control.contains(event.target)) {
+      closeMenu()
+    }
+  }
+
+  function openMenu() {
+    control.classList.add('open')
+    document.addEventListener('click', handleOutside, true)
+  }
+
+  function closeMenu() {
+    control.classList.remove('open')
+    document.removeEventListener('click', handleOutside, true)
+  }
+
+  dropdownCleanups.push(() => document.removeEventListener('click', handleOutside, true))
+
+  button.addEventListener('click', (e) => {
+    e.stopPropagation()
+    if (control.classList.contains('open')) closeMenu()
+    else openMenu()
+  })
+
+  return control
+}
+
+function renderExtraControls() {
+  destroyExtraControls()
+  if (!wrap.value) return
+  const qList = getQualityList()
+  const sList = getSubtitleList()
+  if (!qList.length && !sList.length) return
+
+  extraControlsEl = document.createElement('div')
+  extraControlsEl.className = 'art-extra-controls'
+
+  if (qList.length) {
+    const control = createDropdown({
+      title: '画质',
+      value: props.quality || qList[0].value,
+      items: qList,
+      onSelect: (val) => emit('quality-change', val),
+    })
+    extraControlsEl.appendChild(control)
+  }
+
+  if (sList.length) {
+    const control = createDropdown({
+      title: '设置',
+      value: props.subtitle,
+      items: sList,
+      onSelect: (val) => emit('subtitle-change', val),
+    })
+    extraControlsEl.appendChild(control)
+  }
+
+  wrap.value.appendChild(extraControlsEl)
+}
+
+function applySubtitle() {
+  if (!art) return
+  const url = props.subtitle || ''
+  if (!url) {
+    if (art.subtitle) art.subtitle.show = false
+    return
+  }
+  const type = url.endsWith('.ass') ? 'ass' : 'vtt'
+  if (!art.subtitle || typeof art.subtitle.switch !== 'function') {
+    art.subtitle = {
+      url,
+      type,
+      encoding: 'utf-8',
+      style: { color: '#fff', 'font-size': '18px', 'text-shadow': '0 1px 2px rgba(0,0,0,.6)' },
+    }
+  } else {
+    art.subtitle.switch(url)
+    art.subtitle.type = type
+  }
+  art.subtitle.show = true
+}
 
 function createArt() {
   if (!props.src) {
@@ -40,6 +191,7 @@ function createArt() {
     return
   }
   if (art) { art.destroy(false); art = null }
+  destroyExtraControls()
 
   art = new Artplayer({
     container: wrap.value,
@@ -113,78 +265,29 @@ function createArt() {
     tooltip: '前进10秒',
     click: (ctx) => ctx.seek(Math.min(ctx.currentTime + 10, ctx.duration || 0)),
   })
-
-  art.controls.add({
-    position: 'right',
-    html: '下载',
-    tooltip: '下载视频',
-    click() {
-      if (props.downloadUrl) {
-        const a = document.createElement('a')
-        a.href = props.downloadUrl
-        a.download = ''
-        document.body.appendChild(a)
-        a.click()
-        a.remove()
-      } else {
-        art.notice.show = '暂无下载链接'
-      }
-    },
-  })
-
-  // 字幕菜单（可选）
-  if (subs.length) {
-    const def = subs.find(s => s.url) || null
-    if (def) {
-      art.subtitle = {
-        url: def.url,
-        type: def.url.endsWith('.ass') ? 'ass' : 'vtt',
-        encoding: 'utf-8',
-        style: { color: '#fff', 'font-size': '18px', 'text-shadow': '0 1px 2px rgba(0,0,0,.6)' },
-      }
-    }
-    art.setting.add({
-      name: 'subtitle',
-      html: '字幕',
-      selector: subs.map(s => ({
-        html: s.html,
-        url: s.url,
-        default: def ? s.url === def.url : false,
-      })),
-      onSelect(item) {
-        if (item.url) { art.subtitle.switch(item.url); art.subtitle.show = true }
-        else { art.subtitle.show = false }
-        return item.html
-      },
-    })
-  }
-
-  // 画质菜单（可选）
-  if (qualities.length) {
-    const defQ = qualities.find(q => q.default) || qualities[0]
-    art.setting.add({
-      name: 'quality',
-      html: '画质',
-      tooltip: defQ.html,
-      selector: qualities.map(q => ({
-        html: q.html,
-        url: q.url,
-        default: q === defQ,
-      })),
-      onSelect(item) {
-        art.setting.update({ name: 'quality', tooltip: item.html })
-        art.switchUrl(item.url)
-        return item.html
-      },
-    })
-  }
+  applySubtitle()
+  renderExtraControls()
 }
 
 onMounted(createArt)
 onBeforeUnmount(() => art?.destroy?.())
+onBeforeUnmount(destroyExtraControls)
 
 // 切换视频地址时平滑切换
 watch(() => props.src, (val) => { if (art) art.switchUrl(val) })
+
+watch(() => props.qualities, () => { if (art) renderExtraControls() }, { deep: true })
+watch(() => props.quality, () => { if (art) renderExtraControls() })
+watch(() => props.subtitles, () => {
+  if (!art) return
+  renderExtraControls()
+  applySubtitle()
+}, { deep: true })
+watch(() => props.subtitle, () => {
+  if (!art) return
+  renderExtraControls()
+  applySubtitle()
+})
 </script>
 
 <style scoped>
@@ -196,6 +299,7 @@ watch(() => props.src, (val) => { if (art) art.switchUrl(val) })
   background:#000;
   border-radius:10px;
   overflow:hidden;
+  position:relative;
 }
 .art-wrap .art-control svg {
   transition: transform .15s ease, filter .15s ease, color .15s ease;
@@ -204,6 +308,70 @@ watch(() => props.src, (val) => { if (art) art.switchUrl(val) })
   transform: scale(1.18);
   color: #3596e5; /* 或用当前 Artplayer theme 色 */
   filter: drop-shadow(0 0 4px rgba(53,150,229,.6));
+}
+
+.art-extra-controls {
+  position: absolute;
+  right: 16px;
+  bottom: 16px;
+  display: flex;
+  gap: 10px;
+  z-index: 10;
+}
+
+.extra-control {
+  position: relative;
+}
+
+.extra-btn {
+  background: rgba(0, 0, 0, 0.6);
+  color: #fff;
+  border: 1px solid rgba(255, 255, 255, 0.3);
+  border-radius: 999px;
+  padding: 4px 14px;
+  font-size: 13px;
+  cursor: pointer;
+  transition: all 0.2s ease;
+}
+
+.extra-btn:hover {
+  background: rgba(0, 0, 0, 0.8);
+}
+
+.extra-control .extra-menu {
+  position: absolute;
+  right: 0;
+  bottom: calc(100% + 8px);
+  background: rgba(0, 0, 0, 0.85);
+  border: 1px solid rgba(255, 255, 255, 0.2);
+  border-radius: 8px;
+  padding: 6px 0;
+  min-width: 120px;
+  list-style: none;
+  margin: 0;
+  opacity: 0;
+  pointer-events: none;
+  transform: translateY(6px);
+  transition: all 0.15s ease;
+  backdrop-filter: blur(4px);
+}
+
+.extra-control.open .extra-menu {
+  opacity: 1;
+  pointer-events: auto;
+  transform: translateY(0);
+}
+
+.extra-control .extra-menu li {
+  padding: 6px 14px;
+  cursor: pointer;
+  color: #fff;
+  font-size: 13px;
+}
+
+.extra-control .extra-menu li:hover,
+.extra-control .extra-menu li.active {
+  background: rgba(255, 255, 255, 0.1);
 }
 
 </style>

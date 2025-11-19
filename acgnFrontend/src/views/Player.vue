@@ -16,6 +16,12 @@
                 :autoPlay="false"
                 :muted="false"
                 :initialTime="0"
+                :qualities="qualityOptions"
+                :current-quality="quality"
+                :subtitles="subtitleOptions"
+                :current-subtitle="subtitle"
+                @select-quality="onQualitySelect"
+                @select-subtitle="onSubtitleSelect"
                 @timeupdate="onTime"
                 @ended="onEnded"
             />
@@ -29,15 +35,10 @@
                 v-model:disliked="state.disliked"
                 :collected="state.collected"
                 :subscribed="state.subscribed"
-                :quality="quality"
-                :qualities="qualityOptions"
-                :subtitle="subtitle"
-                :subtitles="subtitleOptions"
-                @quality-change="onQualityChange"
-                @subtitle-change="v => subtitle = v"
                 @collect="toggleCollect"
                 @subscribe="toggleSubscribe"
                 @share="share"
+                @download="downloadEpisode"
             />
           </div>
 
@@ -232,7 +233,11 @@ function updateCurrentEpisode(rawId) {
       quality.value = qualityOptions.value[0]   // 质量值用大写
     }
     subtitleOptions.value = (target.subtitles || []).map(s => ({ lang: s.lang || '字幕', url: s.url }))
-    subtitle.value = subtitleOptions.value[0]?.url || ''
+    if (!subtitleOptions.value.some(item => !item.url)) {
+      subtitleOptions.value.push({ lang: '关闭字幕', url: '' })
+    }
+    const firstSubtitle = subtitleOptions.value.find(item => item.url)
+    subtitle.value = firstSubtitle?.url || ''
     commentTotal.value = target.commentCount ?? commentTotal.value
   }
 }
@@ -255,7 +260,32 @@ watch(() => route.query.episodeId, (val) => {
 })
 
 
-function onQualityChange(){ }
+function onQualitySelect(val){
+  if (!val) return
+  const match = qualityOptions.value.find(item => String(item).toUpperCase() === String(val).toUpperCase())
+  if (match) {
+    quality.value = match
+  }
+}
+
+function onSubtitleSelect(val){
+  subtitle.value = val || ''
+}
+
+function downloadEpisode(){
+  const url = ep.value?.downloadUrl || currentPlayUrl.value
+  if (!url) {
+    if (typeof window !== 'undefined') window.alert('暂无可下载的视频链接')
+    else console.warn('暂无可下载的视频链接')
+    return
+  }
+  const a = document.createElement('a')
+  a.href = url
+  a.download = ''
+  document.body.appendChild(a)
+  a.click()
+  a.remove()
+}
 let tick = 0
 async function onTime(e){
   tick++
