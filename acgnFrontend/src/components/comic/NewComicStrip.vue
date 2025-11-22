@@ -32,7 +32,7 @@
  * - list：漫画数据数组（id, tag, tagClass, title, date, cover, desc）
  */
 defineProps({
-  title: { type: String, default: "本季新漫" },
+  title: { type: String, default: "最新连载" },
   list: { type: Array, default: () => [] }
 })
 

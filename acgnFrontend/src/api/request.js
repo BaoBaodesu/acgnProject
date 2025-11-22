@@ -31,10 +31,13 @@ request.interceptors.request.use(config => {
 
         if (!isTokenValid()) {
             clearSession();
-            // 立刻跳转登录，带上当前路由作为回跳
-                router.replace({ name: 'LoginRegister', query: { redirect: router.currentRoute.value.fullPath } });
-            // 中断这次请求，避免继续发到服务端
-                return Promise.reject(new axios.Cancel('Token expired'));
+            // // 立刻跳转登录，带上当前路由作为回跳
+            //     router.replace({ name: 'LoginRegister', query: { redirect: router.currentRoute.value.fullPath } });
+            // // 中断这次请求，避免继续发到服务端
+            //     return Promise.reject(new axios.Cancel('Token expired'));
+
+            // 路由守卫关闭后，提示后终止本次请求即可
+            return Promise.reject(new axios.Cancel('Token expired'));
         }
     }
 

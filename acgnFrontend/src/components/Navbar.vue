@@ -20,7 +20,7 @@
             <router-link to="/comic">漫画</router-link>
           </li>
           <li>
-            <router-link to="/novel">小说</router-link>
+            <router-link to="/novel">轻小说</router-link>
           </li>
           <li>
             <router-link to="/game">游戏</router-link>
@@ -328,7 +328,7 @@ const goHome = () => router.push("/home")
 .login-btn {
   padding: 5px 12px;
   border: none;
-  background-color: #ffcc00;
+  background-color: #3596e5;
   border-radius: 4px;
   cursor: pointer;
 }

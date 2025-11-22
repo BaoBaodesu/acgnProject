@@ -32,12 +32,12 @@ async function validateLoginOnBoot() {
     // 本地无效直接清理并跳登录
     if (!isTokenValid()) {
         clearAuth();
-        if (router.currentRoute.value.name !== "LoginRegister") {
-            await router.replace({
-                name: "LoginRegister",
-                query: { redirect: router.currentRoute.value.fullPath },
-            });
-        }
+        // if (router.currentRoute.value.name !== "LoginRegister") {
+        //     await router.replace({
+        //         name: "LoginRegister",
+        //         query: { redirect: router.currentRoute.value.fullPath },
+        //     });
+        // }
         return;
     }
 
@@ -52,28 +52,29 @@ async function validateLoginOnBoot() {
                 ElMessage.error("登录已过期，请重新登录");
                 clearAuth();
                 store.clear();
-                router.replace({
-                    name: "LoginRegister",
-                    query: { redirect: router.currentRoute.value.fullPath },
-                });
+                // router.replace({
+                //     name: "LoginRegister",
+                //     query: { redirect: router.currentRoute.value.fullPath },
+                // });
+                // 路由守卫关闭时不再强制跳转登录页
             });
         } else {
             const store = useUserStore();
             clearAuth();
             store.clear();
-            await router.replace({
-                name: "LoginRegister",
-                query: { redirect: router.currentRoute.value.fullPath },
-            });
+            // await router.replace({
+            //     name: "LoginRegister",
+            //     query: { redirect: router.currentRoute.value.fullPath },
+            // });
         }
     } catch {
         const store = useUserStore();
         clearAuth();
         store.clear();
-        await router.replace({
-            name: "LoginRegister",
-            query: { redirect: router.currentRoute.value.fullPath },
-        });
+        // await router.replace({
+        //     name: "LoginRegister",
+        //     query: { redirect: router.currentRoute.value.fullPath },
+        // });
     }
 }
 
