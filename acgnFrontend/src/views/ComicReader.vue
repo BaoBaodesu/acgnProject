@@ -146,7 +146,7 @@
 <script setup>
 import { ref, onMounted, onUnmounted, computed } from 'vue'
 import { HelpCircle, X, Eye, EyeOff } from 'lucide-vue-next'
-import { useReaderStore } from '@/js/useReaderStore.js'
+import { useReaderStore } from '@/stores/useReaderStore.js'
 import { useUserStore } from '@/js/user.js'
 import { BASE_URL } from '@/api/request.js'
 import ComicReaderHeader from '@/components/comic/ComicReaderHeader.vue'

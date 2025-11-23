@@ -333,7 +333,7 @@
 
 <script setup>
 import { ChevronLeft, ChevronRight, Minus, Plus, Menu, Star, Settings, List, Maximize, Minimize, Lock, Sparkles } from 'lucide-vue-next'
-import { useReaderStore } from '@/js/useReaderStore.js'
+import { useReaderStore } from '@/stores/useReaderStore.js'
 
 defineProps({
   showToolbar: Boolean,

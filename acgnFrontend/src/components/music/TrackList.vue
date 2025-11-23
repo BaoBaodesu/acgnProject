@@ -1,0 +1,102 @@
+<script setup>
+import { Clock } from 'lucide-vue-next';
+import TrackRow from './TrackRow.vue';
+
+const props = defineProps({
+  tracks: {
+    type: Array,
+    default: () => []
+  },
+  showHeader: {
+    type: Boolean,
+    default: true
+  },
+  sortable: {
+    type: Boolean,
+    default: false
+  },
+  // 用于判定哪一行高亮
+  currentTrackId: {
+    type: [String, Number],
+    default: null
+  }
+});
+
+const emit = defineEmits(['play-track', 'more-click', 'sort-change']);
+
+// 处理排序点击
+const handleSort = (field) => {
+  if (!props.sortable) return;
+  // 简单起见，这里只传出字段名，具体排序逻辑（升序/降序）由父组件维护
+  emit('sort-change', { field });
+};
+
+// 事件转发
+const onPlay = (track, index) => {
+  emit('play-track', { track, index });
+};
+
+const onDblClick = (track, index) => {
+  // 双击也是播放
+  emit('play-track', { track, index });
+};
+
+const onMoreClick = (track, index) => {
+  emit('more-click', { track, index });
+};
+</script>
+
+<template>
+  <div class="w-full flex flex-col">
+
+    <div
+        v-if="showHeader"
+        class="flex items-center px-4 pb-2 mb-1 border-b border-gray-200/60 text-xs font-medium text-gray-500 uppercase tracking-wider sticky top-0 bg-white/95 backdrop-blur z-10"
+    >
+      <div class="w-10 flex-none text-center mr-2">#</div>
+
+      <div
+          class="flex-1 cursor-pointer hover:text-gray-800 transition-colors"
+          @click="handleSort('title')"
+      >
+        标题
+      </div>
+
+      <div
+          class="w-1/4 hidden md:block cursor-pointer hover:text-gray-800 transition-colors"
+          @click="handleSort('artist')"
+      >
+        艺人
+      </div>
+
+      <div
+          class="w-1/4 hidden lg:block cursor-pointer hover:text-gray-800 transition-colors"
+          @click="handleSort('album')"
+      >
+        专辑
+      </div>
+
+      <div class="w-16 flex-none text-right pr-2">
+        <Clock class="w-4 h-4 ml-auto" />
+      </div>
+    </div>
+
+    <div class="flex flex-col pb-10">
+      <TrackRow
+          v-for="(track, index) in tracks"
+          :key="track.id || index"
+          :track="track"
+          :index="index"
+          :active="currentTrackId === track.id"
+          @play="onPlay(track, index)"
+          @dblclick="onDblClick(track, index)"
+          @more-click="onMoreClick(track, index)"
+      />
+
+      <div v-if="tracks.length === 0" class="py-10 text-center text-gray-400 text-sm">
+        没有找到歌曲
+      </div>
+    </div>
+
+  </div>
+</template>

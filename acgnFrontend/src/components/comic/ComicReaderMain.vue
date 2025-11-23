@@ -122,7 +122,7 @@
 
 <script setup>
 import { ref, defineEmits } from 'vue'
-import { useReaderStore } from '@/js/useReaderStore.js'
+import { useReaderStore } from '@/stores/useReaderStore.js'
 
 const store = useReaderStore()
 const readerRef = ref(null)
