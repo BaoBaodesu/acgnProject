@@ -83,7 +83,7 @@
 <script setup>
 import { ref, computed } from 'vue'
 import NovelCard from '@/components/novel/NovelCard.vue'
-import testCover from '@/assets/images/Ave Mujica123.png'
+import testCover from '@/assets/images/AveMujica123.png'
 
 const props = defineProps({
   // 当前季度的新作小说列表（不传时使用本地静态数据）

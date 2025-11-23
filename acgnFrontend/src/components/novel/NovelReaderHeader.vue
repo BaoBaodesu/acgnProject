@@ -110,7 +110,7 @@
 
 <script setup>
 import { computed } from 'vue'
-import defaultAvatar from '@/assets/default-avatar.png'
+import defaultAvatar from '@/assets/avatar.png'
 
 const props = defineProps({
   showHeader: {

@@ -86,7 +86,7 @@ import { useRouter } from "vue-router"
 import FollowAnime from "@/components/anime/FollowAnime.vue"
 import AnimeRankList from "@/components/anime/AnimeRankList.vue"
 import NewSeasonAnime from "@/components/anime/NewSeasonAnime.vue"
-import AnimeList from "@/views/AnimeList.vue"
+import AnimeList from "@/views/anime/AnimeList.vue"
 import { getAnimeList, getAnimeEpisodes, getSeasonAnimeConfig } from "@/api/animeApi.js"
 
 // ========== 路由 ==========

@@ -87,7 +87,7 @@ const searchMusic = async (kw) => {
 const doSearch = (kw) => {
   if (!kw) return;
   // 更新 URL query，这会触发下方的 watch 从而调用 searchMusic
-  router.push({ name: 'search-result', query: { q: kw } });
+  router.push({ name: 'music-search', query: { q: kw } });
 };
 
 // 监听路由参数变化 (包括首次加载和后续搜索)

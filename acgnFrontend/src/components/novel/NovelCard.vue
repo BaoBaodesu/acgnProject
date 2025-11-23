@@ -68,6 +68,8 @@
 </template>
 
 <script setup>
+import { computed } from 'vue'
+
 const props = defineProps({
   cover: {
     type: String,
@@ -124,3 +126,4 @@ const wordDisplay = computed(() => {
   return `${n} 字`
 })
 </script>
+

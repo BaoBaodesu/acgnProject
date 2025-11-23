@@ -1,25 +1,25 @@
-<!-- src/views/NovelDetail.vue：小说详情页 -->
+<!-- src/views/NovelDetail.vue：小说详情页（浅色主题版） -->
 <template>
-  <div class="min-h-screen bg-slate-950 text-gray-100">
+  <div class="min-h-screen bg-gray-100 text-slate-900">
     <div class="max-w-6xl mx-auto px-4 py-6 space-y-6">
       <!-- 面包屑 -->
-      <nav class="text-xs text-gray-400 flex items-center gap-1">
-        <button class="hover:text-gray-200" @click="goHome">首页</button>
-        <span>/</span>
-        <button class="hover:text-gray-200" @click="goNovelHome">小说</button>
-        <span>/</span>
-        <span class="text-gray-300 truncate">{{ novel.title }}</span>
-      </nav>
+<!--      <nav class="text-xs text-gray-500 flex items-center gap-1">-->
+<!--        <button class="hover:text-gray-800" @click="goHome">首页</button>-->
+<!--        <span>/</span>-->
+<!--        <button class="hover:text-gray-800" @click="goNovelHome">小说</button>-->
+<!--        <span>/</span>-->
+<!--        <span class="text-gray-700 truncate">{{ novel.title }}</span>-->
+<!--      </nav>-->
 
       <!-- 顶部：封面 + 基本信息 -->
       <section
-          class="flex flex-col gap-4 md:flex-row md:gap-6 rounded-2xl bg-slate-900/80 p-4 md:p-5 border border-slate-800 shadow-sm"
+          class="flex flex-col gap-4 md:flex-row md:gap-6 rounded-2xl bg-white p-4 md:p-5 border border-gray-200 shadow-sm"
       >
         <!-- 封面 -->
         <div class="flex-shrink-0">
           <div
               class="relative w-40 sm:w-44 md:w-48 lg:w-52 aspect-[148/210]
-                   rounded-xl overflow-hidden bg-slate-800 border border-slate-700/80"
+                   rounded-xl overflow-hidden bg-gray-100 border border-gray-200"
           >
             <img
                 :src="novel.cover"
@@ -29,7 +29,7 @@
             <div
                 v-if="novel.statusLabel"
                 class="absolute top-2 left-2 px-2 py-0.5 rounded text-[11px] font-medium
-                     bg-black/70 text-white backdrop-blur"
+                     bg-black/70 text-white"
             >
               {{ novel.statusLabel }}
             </div>
@@ -40,11 +40,12 @@
         <div class="flex-1 flex flex-col gap-3">
           <!-- 标题 + 作者 -->
           <div class="space-y-1">
-            <h1 class="text-2xl md:text-3xl font-semibold leading-tight">
+            <h1 class="text-2xl md:text-3xl font-semibold leading-tight text-gray-900">
               {{ novel.title }}
             </h1>
-            <p v-if="novel.author" class="text-sm text-gray-300">
-              作者：<span class="text-gray-100">{{ novel.author }}</span>
+            <p v-if="novel.author" class="text-sm text-gray-600">
+              作者：
+              <span class="text-gray-900">{{ novel.author }}</span>
             </p>
           </div>
 
@@ -53,14 +54,14 @@
             <span
                 v-for="tag in novel.tags"
                 :key="tag"
-                class="px-2 py-0.5 rounded-full bg-slate-800 text-[11px] text-gray-200 border border-slate-700"
+                class="px-2 py-0.5 rounded-full bg-gray-100 text-[11px] text-gray-700 border border-gray-200"
             >
               {{ tag }}
             </span>
           </div>
 
           <!-- Meta 信息：状态 / 字数 / 更新 / 人气 -->
-          <div class="flex flex-wrap gap-x-4 gap-y-1 text-xs text-gray-300">
+          <div class="flex flex-wrap gap-x-4 gap-y-1 text-xs text-gray-600">
             <span v-if="novel.statusLabel">状态：{{ novel.statusLabel }}</span>
             <span v-if="novel.wordCountDisplay">字数：{{ novel.wordCountDisplay }}</span>
             <span v-if="novel.updatedAtDisplay">最近更新：{{ novel.updatedAtDisplay }}</span>
@@ -69,7 +70,7 @@
           </div>
 
           <!-- 简介 -->
-          <p class="mt-1 text-sm leading-relaxed text-gray-200 line-clamp-4 md:line-clamp-none">
+          <p class="mt-1 text-sm leading-relaxed text-gray-700">
             {{ novel.intro }}
           </p>
 
@@ -88,8 +89,8 @@
             <button
                 v-if="novel.lastReadChapterId"
                 type="button"
-                class="inline-flex items-center justify-center rounded-full border border-slate-600
-                     px-4 py-2 text-xs text-gray-100 hover:bg-slate-800 transition"
+                class="inline-flex items-center justify-center rounded-full border border-gray-300
+                     px-4 py-2 text-xs text-gray-700 bg-white hover:bg-gray-50 transition"
                 @click="continueReading"
             >
               续看：{{ novel.lastReadChapterTitle }}
@@ -97,8 +98,8 @@
 
             <button
                 type="button"
-                class="inline-flex items-center justify-center rounded-full border border-slate-600
-                     px-4 py-2 text-xs text-gray-100 hover:bg-slate-800 transition"
+                class="inline-flex items-center justify-center rounded-full border border-gray-300
+                     px-4 py-2 text-xs text-gray-700 bg-white hover:bg-gray-50 transition"
                 @click="toggleShelf"
             >
               {{ inShelf ? '已在书架' : '加入书架' }}
@@ -111,21 +112,21 @@
       <section class="grid gap-4 lg:grid-cols-[minmax(0,_2fr)_minmax(0,_1.1fr)]">
         <!-- 左侧：章节列表 -->
         <div
-            class="rounded-2xl bg-slate-900/80 p-4 md:p-5 border border-slate-800 shadow-sm space-y-3"
+            class="rounded-2xl bg-white p-4 md:p-5 border border-gray-200 shadow-sm space-y-3"
         >
           <div class="flex items-center justify-between mb-1">
-            <h2 class="text-base font-semibold text-gray-100">章节目录</h2>
-            <span class="text-xs text-gray-400">
+            <h2 class="text-base font-semibold text-gray-900">章节目录</h2>
+            <span class="text-xs text-gray-500">
               共 {{ chapters.length }} 章
             </span>
           </div>
 
           <!-- 排序切换 -->
           <div class="flex items-center justify-between text-xs mb-1">
-            <span class="text-gray-500">点击章节标题即可开始阅读</span>
+            <span class="text-gray-400">点击章节标题即可开始阅读</span>
             <button
                 type="button"
-                class="text-gray-300 hover:text-blue-400"
+                class="text-gray-600 hover:text-blue-500"
                 @click="toggleOrder"
             >
               {{ ascOrder ? '升序（1 → N）' : '倒序（N → 1）' }}
@@ -133,13 +134,13 @@
           </div>
 
           <div
-              class="max-h-[520px] overflow-y-auto rounded-xl border border-slate-800/80 bg-slate-950/40"
+              class="max-h-[520px] overflow-y-auto rounded-xl border border-gray-200 bg-gray-50/80"
           >
-            <ul class="divide-y divide-slate-800/80">
+            <ul class="divide-y divide-gray-200">
               <li
                   v-for="chapter in orderedChapters"
                   :key="chapter.id"
-                  class="px-3 py-2.5 text-sm flex items-center gap-3 cursor-pointer hover:bg-slate-800/80"
+                  class="px-3 py-2.5 text-sm flex items-center gap-3 cursor-pointer hover:bg-gray-100"
                   @click="readChapter(chapter.id)"
               >
                 <span class="text-xs text-gray-500 shrink-0 w-10">
@@ -147,7 +148,7 @@
                 </span>
                 <div class="flex-1 min-w-0">
                   <p
-                      class="text-gray-100 truncate hover:text-blue-400"
+                      class="text-gray-900 truncate hover:text-blue-500"
                       :title="chapter.title"
                   >
                     {{ chapter.title }}
@@ -158,7 +159,7 @@
                 </div>
                 <span
                     v-if="chapter.isVip"
-                    class="text-[11px] px-1.5 py-0.5 rounded-full bg-amber-500/15 text-amber-300 border border-amber-500/50"
+                    class="text-[11px] px-1.5 py-0.5 rounded-full bg-amber-100 text-amber-700 border border-amber-300"
                 >
                   VIP
                 </span>
@@ -169,11 +170,11 @@
 
         <!-- 右侧：作品信息面板 -->
         <aside
-            class="rounded-2xl bg-slate-900/80 p-4 md:p-5 border border-slate-800 shadow-sm space-y-4"
+            class="rounded-2xl bg-white p-4 md:p-5 border border-gray-200 shadow-sm space-y-4"
         >
-          <h2 class="text-base font-semibold text-gray-100">作品信息</h2>
+          <h2 class="text-base font-semibold text-gray-900">作品信息</h2>
 
-          <dl class="space-y-2 text-xs text-gray-300">
+          <dl class="space-y-2 text-xs text-gray-700">
             <div class="flex">
               <dt class="w-20 text-gray-500 shrink-0">作品类型</dt>
               <dd class="flex-1">{{ novel.categoryLabel }}</dd>
@@ -213,7 +214,7 @@
                   <span
                       v-for="tag in novel.tags"
                       :key="tag"
-                      class="px-2 py-0.5 rounded-full bg-slate-800 text-[11px] text-gray-200 border border-slate-700"
+                      class="px-2 py-0.5 rounded-full bg-gray-100 text-[11px] text-gray-700 border border-gray-200"
                   >
                     {{ tag }}
                   </span>
@@ -222,8 +223,7 @@
             </div>
           </dl>
 
-          <!-- 简短说明 -->
-          <div class="pt-2 border-t border-slate-800/80 text-xs text-gray-400 leading-relaxed">
+          <div class="pt-2 border-t border-gray-200 text-xs text-gray-500 leading-relaxed">
             本页为小说详情与章节目录展示页面。后续接入后端时，只需要用实际接口数据替换
             novel 与 chapters 的静态数据即可，无需调整整体结构。
           </div>
@@ -236,15 +236,13 @@
 <script setup>
 import { computed, ref } from 'vue'
 import { useRoute, useRouter } from 'vue-router'
-import testCover from '@/assets/images/Ave Mujica123.png'
+import testCover from '@/assets/images/AveMujica123.png'
 
 const route = useRoute()
 const router = useRouter()
 
-// 路由中的小说 ID（实际项目中可用它去请求后端）
 const novelId = route.params.id
 
-// 静态测试数据：后续可替换为接口返回
 const novel = ref({
   id: Number(novelId) || 1,
   title: '葬送的芙莉莲：旅途的起点',
@@ -367,10 +365,8 @@ const chapters = ref([
   }
 ])
 
-// 书架状态（实际项目可从用户接口或 Pinia 里拿）
 const inShelf = ref(false)
 
-// 字数展示
 const novelWordCountDisplay = computed(() => {
   const n = novel.value.wordCount || 0
   if (n >= 10000) {
@@ -390,16 +386,13 @@ chapters.value = chapters.value.map((c) => ({
           : `${c.wordCount} 字`
 }))
 
-// 目录排序：true 升序，false 倒序
 const ascOrder = ref(true)
 
 const orderedChapters = computed(() => {
   const arr = [...chapters.value]
-  if (ascOrder.value) return arr
-  return arr.slice().reverse()
+  return ascOrder.value ? arr : arr.slice().reverse()
 })
 
-// 路由跳转相关
 const goHome = () => {
   router.push('/')
 }
@@ -424,16 +417,14 @@ const continueReading = () => {
 
 const readChapter = (chapterId) => {
   if (!chapterId) return
-  // 这里的路由路径按你的阅读页实际路由来改，这里示例为 /novel/:id/read?chapterId=
   router.push({
     path: `/novel/${novel.value.id}/read`,
-    query: { chapterId: chapterId }
+    query: { chapterId }
   })
 }
 
 const toggleShelf = () => {
   inShelf.value = !inShelf.value
-  // 实际项目中可在这里调用「加入/移除书架」接口
 }
 
 const toggleOrder = () => {

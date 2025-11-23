@@ -1,6 +1,6 @@
 <script setup>
-import { ref, onMounted, computed } from 'vue';
-import { useRouter } from 'vue-router';
+import { ref, onMounted, computed, watch } from 'vue';
+import { useRouter, useRoute } from 'vue-router';
 import { useMusicPlayerStore } from '@/stores/useMusicPlayerStore';
 import { Plus } from 'lucide-vue-next';
 
@@ -11,9 +11,11 @@ import ArtistCard from '@/components/music/ArtistCard.vue';
 import TrackList from '@/components/music/TrackList.vue';
 
 const router = useRouter();
+const route = useRoute();
 const playerStore = useMusicPlayerStore();
 
 // 状态管理
+const validSections = ['recent', 'artists', 'albums', 'tracks'];
 const activeSection = ref('recent'); // 'recent' | 'artists' | 'albums' | 'tracks'
 const loading = ref(true);
 const libraryData = ref(null);
@@ -68,6 +70,29 @@ const getLibraryData = async () => {
 onMounted(() => {
   getLibraryData();
 });
+
+watch(
+    () => route.query.section,
+    (section) => {
+      if (section && validSections.includes(section)) {
+        activeSection.value = section;
+      }
+    },
+    { immediate: true }
+);
+
+watch(
+    () => activeSection.value,
+    (section) => {
+      const nextQuery = { ...route.query };
+      if (section && validSections.includes(section)) {
+        nextQuery.section = section;
+      } else {
+        delete nextQuery.section;
+      }
+      router.replace({ name: 'music-library', query: nextQuery });
+    }
+);
 
 // ----------------------------------------------------------------
 // 交互处理

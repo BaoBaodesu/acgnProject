@@ -1,7 +1,7 @@
 <script setup>
 import { computed } from 'vue';
 import { useRoute, useRouter } from 'vue-router';
-import { useMusicPlayerStore } from '@/stores/musicPlayer';
+import { useMusicPlayerStore } from '@/stores/useMusicPlayerStore';
 
 // 引入子组件
 import MusicSidebar from './MusicSidebar.vue';
@@ -15,6 +15,7 @@ const playerStore = useMusicPlayerStore();
 
 // 计算当前激活的路由名称，传给 Sidebar 高亮使用
 const activeRouteName = computed(() => route.name);
+const activeLibrarySection = computed(() => route.query.section || 'recent');
 
 // 模拟播放列表数据（通常这部分也可以放在 Store 中，这里为了适配 Sidebar props）
 // 实际项目中应从 playerStore 或 userStore 获取
@@ -29,8 +30,8 @@ const playlists = computed(() => playerStore.playlists || [
 // ----------------------------------------------------------------
 
 // 导航跳转
-const handleNavigate = (name) => {
-  if (name) router.push({ name });
+const handleNavigate = (target) => {
+  if (target?.name) router.push(target);
 };
 
 // 选择播放列表
@@ -62,6 +63,7 @@ const handlePlayQueueItem = (item) => {
     <div class="flex-shrink-0 h-full z-20">
       <MusicSidebar
           :active-route-name="activeRouteName"
+          :active-library-section="activeLibrarySection"
           :playlists="playlists"
           @navigate="handleNavigate"
           @select-playlist="handleSelectPlaylist"

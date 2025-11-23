@@ -73,7 +73,7 @@ import NovelReaderHeader from '@/components/novel/NovelReaderHeader.vue'
 import NovelReaderMain from '@/components/novel/NovelReaderMain.vue'
 import NovelReaderToolbar from '@/components/novel/NovelReaderToolbar.vue'
 import ChapterList from '@/components/novel/ChapterList.vue'
-import testCover from '@/assets/images/Ave Mujica123.png'
+import testCover from '@/assets/images/AveMujica123.png'
 
 const route = useRoute()
 const router = useRouter()

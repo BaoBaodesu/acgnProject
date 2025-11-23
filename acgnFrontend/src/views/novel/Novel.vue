@@ -1,13 +1,14 @@
 <!-- src/views/Novel.vue：轻小说首页 -->
 <template>
-  <div class="min-h-screen bg-slate-950 text-gray-100">
+  <!-- 背景改成和番剧类似的浅色 -->
+  <div class="min-h-screen bg-gray-100 text-slate-900">
     <div class="max-w-6xl mx-auto px-4 py-6 space-y-6">
       <!-- 顶部标题 + 导航 -->
       <header class="space-y-3">
         <div class="flex items-center justify-between">
           <div>
             <h1 class="text-2xl font-semibold">小说</h1>
-            <p class="mt-1 text-sm text-gray-400">
+            <p class="mt-1 text-sm text-gray-500">
               轻小说 / 网文阅读专区，支持书架、最近更新、新作小说等功能。
             </p>
           </div>
@@ -15,40 +16,40 @@
           <!-- 简单入口按钮 -->
           <button
               type="button"
-              class="hidden sm:inline-flex items-center rounded-full border border-gray-500/60
-                   px-4 py-1.5 text-xs text-gray-100 hover:bg-gray-800 transition"
+              class="hidden sm:inline-flex items-center rounded-full border border-gray-300
+                   px-4 py-1.5 text-xs text-gray-700 bg-white hover:bg-gray-50 transition"
               @click="goAllNovel"
           >
             前往全部小说
           </button>
         </div>
 
-        <!-- 模块导航提示（非必须，可删掉） -->
+        <!-- 模块导航提示 -->
         <nav
-            class="flex flex-wrap items-center gap-2 rounded-full bg-slate-900/70 px-3 py-2 text-xs text-gray-300"
+            class="flex flex-wrap items-center gap-2 rounded-full bg-white/90 px-3 py-2 text-xs text-gray-600 shadow-sm border border-gray-200"
         >
-          <span class="text-gray-500">模块：</span>
+          <span class="text-gray-400">模块：</span>
           <button
               type="button"
-              class="rounded-full bg-slate-800 px-3 py-1"
+              class="rounded-full bg-gray-900 text-white px-3 py-1"
           >
             我的书架
           </button>
           <button
               type="button"
-              class="rounded-full bg-slate-800 px-3 py-1"
+              class="rounded-full bg-gray-100 px-3 py-1 text-gray-700"
           >
             最近更新
           </button>
           <button
               type="button"
-              class="rounded-full bg-slate-800 px-3 py-1"
+              class="rounded-full bg-gray-100 px-3 py-1 text-gray-700"
           >
             新作小说
           </button>
           <button
               type="button"
-              class="rounded-full bg-slate-800 px-3 py-1"
+              class="rounded-full bg-gray-100 px-3 py-1 text-gray-700"
               @click="goAllNovel"
           >
             全部小说
@@ -59,17 +60,26 @@
       <!-- 内容区：三块模块 -->
 
       <!-- 1. 我的小说书架 -->
-      <section class="rounded-2xl bg-slate-900/80 p-4 shadow-sm border border-slate-800">
+      <section
+          class="rounded-2xl bg-white p-4 shadow-sm border border-gray-200"
+      >
         <FollowNovel @enter="goNovelDetail" />
       </section>
 
       <!-- 2. 最近更新小说 -->
-      <section class="rounded-2xl bg-slate-900/80 p-4 shadow-sm border border-slate-800">
-        <RecentUpdateNovel @enter="goNovelDetail" @range-change="handleRecentRangeChange" />
+      <section
+          class="rounded-2xl bg-white p-4 shadow-sm border border-gray-200"
+      >
+        <RecentUpdateNovel
+            @enter="goNovelDetail"
+            @range-change="handleRecentRangeChange"
+        />
       </section>
 
       <!-- 3. 新作小说 / 新书上架 -->
-      <section class="rounded-2xl bg-slate-900/80 p-4 shadow-sm border border-slate-800">
+      <section
+          class="rounded-2xl bg-white p-4 shadow-sm border border-gray-200"
+      >
         <NewSeasonNovel
             @enter="goNovelDetail"
             @more="goNewNovelPage"
@@ -112,7 +122,7 @@ const goAllNovel = () => {
   router.push('/novel/all')
 }
 
-// 前往新作小说更多页面（这里示例直接跳转到全部小说并带上查询参数）
+// 前往新作小说更多页面（示例：跳到全部小说并携带参数）
 const goNewNovelPage = (payload) => {
   const query = {}
   if (payload?.season) query.season = payload.season
@@ -122,23 +132,17 @@ const goNewNovelPage = (payload) => {
   router.push({ path: '/novel/all', query })
 }
 
-// 下面这几个回调先预留出来，后端接入时可以在这里触发请求
+// 下面这些回调先预留，后面接后端接口可以在这里触发请求
 
-// 切换最近更新的时间范围（近 7 日 / 近 30 日）
 const handleRecentRangeChange = (range) => {
-  // 例如：根据 range 去请求 /novel/recent?range=7d 或 30d
-  // console.log('recent range change:', range)
+  // TODO: 根据 range 请求最近更新接口
 }
 
-// 新作小说切换季度
 const handleSeasonChange = (season) => {
-  // 例如：根据 season 请求 /novel/new-season?season=2025Q4
-  // console.log('season change:', season)
+  // TODO: 根据季节请求新作小说接口
 }
 
-// 新作小说切换新作 / 续作
 const handleSeriesTypeChange = (type) => {
-  // 例如：根据 type 刷新新作列表
-  // console.log('series type change:', type)
+  // TODO: 根据新作 / 续作刷新新作列表
 }
 </script>

@@ -65,7 +65,7 @@
 <script setup>
 import { ref, computed } from 'vue'
 import NovelCard from '@/components/novel/NovelCard.vue'
-import testCover from '@/assets/images/Ave Mujica123.png'
+import testCover from '@/assets/images/AveMujica123.png'
 
 // 父组件传入书架列表
 const props = defineProps({

@@ -45,19 +45,19 @@ const routes = [
     {
         path: "/anime",
         name: "Anime",
-        component: () => import("@/views/Anime.vue"),
+        component: () => import("@/views/anime/Anime.vue"),
         meta: { requiresAuth: true, breadcrumb: "番剧", breadcrumbParent: "Home", breadcrumbLevel: 1 }, // 受保护
     },
     {
         path: "/new-anime",
         name: "NewAnime",
-        component: () => import("@/views/NewAnime.vue"),
+        component: () => import("@/views/anime/NewAnime.vue"),
         meta: { requiresAuth: true, breadcrumb: "新番速览", breadcrumbParent: "Anime", breadcrumbLevel: 2 },
     },
     {
         path: "/comic",
         name: "Comic",
-        component: () => import("@/views/Comic.vue"), // 你可以先建个占位页面
+        component: () => import("@/views/comic/Comic.vue"), // 你可以先建个占位页面
         meta: { breadcrumb: "漫画", breadcrumbParent: "Home", breadcrumbLevel: 1 },
     },
     {
@@ -65,6 +65,37 @@ const routes = [
         name: "Game",
         component: () => import("@/views/Game.vue"),
         meta: { breadcrumb: "游戏", breadcrumbParent: "Home", breadcrumbLevel: 1 },
+    },
+    {
+        path: "/novel",
+        name: "Novel",
+        component: () => import("@/views/novel/Novel.vue"),
+        meta: { requiresAuth: true, breadcrumb: "轻小说", breadcrumbParent: "Home", breadcrumbLevel: 1 },
+    },
+    {
+        path: "/novel/all",
+        name: "NovelList",
+        component: () => import("@/views/novel/NovelList.vue"),
+        meta: { requiresAuth: true, breadcrumb: "全部小说", breadcrumbParent: "Novel", breadcrumbLevel: 2 },
+    },
+    {
+        path: "/novel/:id",
+        name: "NovelDetail",
+        component: () => import("@/views/novel/NovelDetail.vue"),
+        props: true,
+        meta: {
+            requiresAuth: true,
+            breadcrumb: (route) => route.params?.title || `小说 ${route.params.id || ""}` || "小说详情",
+            breadcrumbParent: "Novel",
+            breadcrumbLevel: 2,
+        },
+    },
+    {
+        path: "/novel/:id/read",
+        name: "NovelReader",
+        component: () => import("@/views/novel/NovelReader.vue"),
+        props: true,
+        meta: { requiresAuth: true, breadcrumb: "阅读", breadcrumbParent: "NovelDetail", breadcrumbLevel: 3, hideNavbar: true, hideFooter: true, },
     },
     {
         path: "/user/:uid",
@@ -83,7 +114,7 @@ const routes = [
     {
         path: "/anime-list",
         name: "AnimeList",
-        component: () => import("@/views/AnimeList.vue"),
+        component: () => import("@/views/anime/AnimeList.vue"),
         meta: { breadcrumb: "番剧列表", breadcrumbParent: "Anime", breadcrumbLevel: 2 },
     },
 
@@ -91,7 +122,7 @@ const routes = [
     {
         path: "/anime/:id",
         name: "AnimeDetail",
-        component: () => import("@/views/AnimeDetail.vue"),
+        component: () => import("@/views/anime/AnimeDetail.vue"),
         props: true,
         meta: {
             breadcrumb: (route) =>
@@ -118,7 +149,7 @@ const routes = [
     {
         path: "/comic-reader",
         name: "ComicReader",
-        component: () => import("@/views/ComicReader.vue"),
+        component: () => import("@/views/comic/ComicReader.vue"),
         meta: {
             breadcrumb: "漫画阅读器",
             breadcrumbParent: "Comic",
@@ -128,7 +159,71 @@ const routes = [
             hideFooter: true,
         },
     },
-
+    {
+        path: "/music",
+        component: () => import("@/components/music/MusicLayout.vue"),
+        meta: { hideNavbar: false, hideFooter: false, hideBreadcrumb: true, requiresAuth: true },
+        children: [
+            { path: "", redirect: { name: "music-home" } },
+            {
+                path: "home",
+                name: "music-home",
+                component: () => import("@/views/music/MusicHome.vue"),
+                meta: { breadcrumb: "音乐", breadcrumbParent: "Home", breadcrumbLevel: 1 },
+            },
+            {
+                path: "discover",
+                name: "music-discover",
+                component: () => import("@/views/music/MusicDiscover.vue"),
+                meta: { breadcrumb: "音乐发现", breadcrumbParent: "music-home", breadcrumbLevel: 2 },
+            },
+            {
+                path: "library",
+                name: "music-library",
+                component: () => import("@/views/music/MusicLibrary.vue"),
+                meta: { breadcrumb: "音乐资料库", breadcrumbParent: "music-home", breadcrumbLevel: 2 },
+            },
+            {
+                path: "search",
+                name: "music-search",
+                component: () => import("@/views/music/MusicSearchResult.vue"),
+                meta: { breadcrumb: "音乐搜索", breadcrumbParent: "music-home", breadcrumbLevel: 2 },
+            },
+            {
+                path: "playlist/:id",
+                name: "playlist-detail",
+                component: () => import("@/views/music/PlaylistDetail.vue"),
+                props: true,
+                meta: {
+                    breadcrumb: (route) => route.params?.title || `歌单 ${route.params.id || ""}` || "歌单详情",
+                    breadcrumbParent: "music-home",
+                    breadcrumbLevel: 2,
+                },
+            },
+            {
+                path: "artist/:id",
+                name: "artist-detail",
+                component: () => import("@/views/music/ArtistDetail.vue"),
+                props: true,
+                meta: {
+                    breadcrumb: (route) => route.params?.title || `艺人 ${route.params.id || ""}` || "艺人详情",
+                    breadcrumbParent: "music-home",
+                    breadcrumbLevel: 2,
+                },
+            },
+            {
+                path: "album/:id",
+                name: "album-detail",
+                component: () => import("@/views/music/PlaylistDetail.vue"),
+                props: true,
+                meta: {
+                    breadcrumb: (route) => route.params?.title || `专辑 ${route.params.id || ""}` || "专辑详情",
+                    breadcrumbParent: "music-home",
+                    breadcrumbLevel: 2,
+                },
+            },
+        ],
+    },
 ];
 
 const router = createRouter({

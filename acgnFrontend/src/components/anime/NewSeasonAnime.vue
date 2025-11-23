@@ -1,4 +1,4 @@
-<!-- src/components/anime/NewSeasonAnime.vue -->
+<!-- src/components/anime/NewSeasonNovel.vue -->
 <template>
   <section class="content-section anime-section">
     <div class="section-header">

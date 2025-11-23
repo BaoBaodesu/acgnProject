@@ -211,7 +211,7 @@
 import { ref, computed } from 'vue'
 import { useRouter } from 'vue-router'
 import NovelCard from '@/components/novel/NovelCard.vue'
-import testCover from '@/assets/images/Ave Mujica123.png'
+import testCover from '@/assets/images/AveMujica123.png'
 
 const router = useRouter()
 

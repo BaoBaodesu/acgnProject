@@ -2,10 +2,9 @@
 import {
   Home,
   Compass,
-  Radio,
+  Search,
   Clock,
   User,
-  Library,
   Music,
   ListMusic,
   Disc
@@ -16,6 +15,10 @@ const props = defineProps({
   activeRouteName: {
     type: String,
     default: ''
+  },
+  activeLibrarySection: {
+    type: String,
+    default: 'recent'
   },
   playlists: {
     type: Array,
@@ -28,21 +31,25 @@ const emit = defineEmits(['navigate', 'select-playlist']);
 
 // 导航菜单数据配置
 const mainNavItems = [
-  { name: '主页', route: 'home', icon: Home },
-  { name: '新发现', route: 'browse', icon: Compass },
-  { name: '广播', route: 'radio', icon: Radio },
+  { name: '主页', route: 'music-home', icon: Home },
+  { name: '新发现', route: 'music-discover', icon: Compass },
+  { name: '搜索', route: 'music-search', icon: Search },
 ];
 
 const libraryNavItems = [
-  { name: '最近添加', route: 'recent', icon: Clock },
-  { name: '艺人', route: 'artists', icon: User },
-  { name: '专辑', route: 'albums', icon: Disc },
-  { name: '歌曲', route: 'songs', icon: Music },
+  { name: '最近添加', route: 'music-library', section: 'recent', icon: Clock },
+  { name: '艺人', route: 'music-library', section: 'artists', icon: User },
+  { name: '专辑', route: 'music-library', section: 'albums', icon: Disc },
+  { name: '歌曲', route: 'music-library', section: 'tracks', icon: Music },
 ];
 
 // 处理导航点击
-const handleNavigate = (routeName) => {
-  emit('navigate', routeName);
+const handleNavigate = (item) => {
+  const target = { name: item.route };
+  if (item.section) {
+    target.query = { section: item.section };
+  }
+  emit('navigate', target);
 };
 
 // 处理播放列表点击
@@ -68,7 +75,7 @@ const handlePlaylistClick = (playlist) => {
           <li
               v-for="item in mainNavItems"
               :key="item.route"
-              @click="handleNavigate(item.route)"
+              @click="handleNavigate(item)"
               :class="[
               'flex items-center px-3 py-2 rounded-md cursor-pointer transition-colors duration-200 text-[0.95rem]',
               activeRouteName === item.route
@@ -90,10 +97,10 @@ const handlePlaylistClick = (playlist) => {
           <li
               v-for="item in libraryNavItems"
               :key="item.route"
-              @click="handleNavigate(item.route)"
+              @click="handleNavigate(item)"
               :class="[
               'flex items-center px-3 py-2 rounded-md cursor-pointer transition-colors duration-200 text-[0.95rem]',
-              activeRouteName === item.route
+              activeRouteName === item.route && (!item.section || item.section === activeLibrarySection)
                 ? 'bg-gray-200/70 text-red-600 font-medium'
                 : 'hover:bg-gray-200/40 text-gray-600'
             ]"
