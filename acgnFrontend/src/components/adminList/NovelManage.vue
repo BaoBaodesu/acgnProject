@@ -1,0 +1,1006 @@
+<template>
+  <div class="novel-manage">
+    <div class="novel-container">
+      <h3 class="novel-title">轻小说管理</h3>
+      <div class="novel-card">
+        <div class="novel-toolbar">
+          <el-input
+              v-model="keyword"
+              placeholder="书名/作者关键字"
+              clearable
+              class="novel-input"
+              @keyup.enter="handleSearch"
+          />
+          <el-select
+              v-model="statusFilter"
+              placeholder="状态"
+              clearable
+              class="novel-input"
+              @change="handleSearch"
+          >
+            <el-option v-for="item in statusOptions" :key="item.value" :label="item.label" :value="item.value" />
+          </el-select>
+          <el-select
+              v-model="categoryFilter"
+              placeholder="分类"
+              clearable
+              class="novel-input"
+              @change="handleSearch"
+          >
+            <el-option v-for="item in categoryOptions" :key="item.value" :label="item.label" :value="item.value" />
+          </el-select>
+          <el-button type="primary" @click="handleSearch">查询</el-button>
+          <el-button @click="resetFilters">重置</el-button>
+          <el-button type="success" @click="openEditDialog()">添加小说</el-button>
+        </div>
+
+        <el-table
+            ref="tableRef"
+            :data="tableData"
+            stripe
+            v-loading="isLoading"
+            border
+            class="novel-table"
+        >
+          <el-table-column label="封面" width="120" align="center">
+            <template #default="{ row }">
+              <div class="novel-cover">
+                <el-image :src="row.cover" fit="cover" :preview-src-list="row.cover ? [row.cover] : []">
+                  <template #error>
+                    <div class="novel-cover-placeholder">无封面</div>
+                  </template>
+                </el-image>
+              </div>
+            </template>
+          </el-table-column>
+          <el-table-column prop="title" label="书名" min-width="180" show-overflow-tooltip />
+          <el-table-column prop="author" label="作者" min-width="120" show-overflow-tooltip />
+          <el-table-column label="状态" width="100">
+            <template #default="{ row }">
+              <el-tag :type="statusTagType(row.status)">{{ statusMap[row.status] || '未知' }}</el-tag>
+            </template>
+          </el-table-column>
+          <el-table-column prop="totalChapters" label="总章节数" width="110" />
+          <el-table-column prop="totalWords" label="总字数" width="110" />
+          <el-table-column prop="latestChapter" label="最近更新章节" min-width="160" show-overflow-tooltip />
+          <el-table-column prop="latestUpdateTime" label="最近更新时间" min-width="160">
+            <template #default="{ row }">{{ formatDate(row.latestUpdateTime) }}</template>
+          </el-table-column>
+          <el-table-column label="操作" width="240" fixed="right">
+            <template #default="{ row }">
+              <el-button type="primary" size="small" @click="openEditDialog(row)">编辑</el-button>
+              <el-button type="info" size="small" @click="openChapterDrawer(row)">管理章节</el-button>
+              <el-button type="danger" size="small" @click="handleDelete(row)">删除</el-button>
+            </template>
+          </el-table-column>
+        </el-table>
+
+        <div class="novel-pagination">
+          <el-pagination
+              v-model:current-page="currentPage"
+              v-model:page-size="pageSize"
+              layout="prev, pager, next, jumper"
+              :total="total"
+              @current-change="fetchNovelList"
+          />
+        </div>
+      </div>
+    </div>
+
+    <el-dialog
+        v-model="dialogVisible"
+        :title="dialogMode === 'create' ? '添加小说' : '编辑小说'"
+        width="760px"
+        destroy-on-close
+    >
+      <el-form :model="novelForm" label-width="110px" class="novel-form">
+        <el-form-item label="书名">
+          <el-input v-model="novelForm.title" />
+        </el-form-item>
+        <el-form-item label="作者">
+          <el-input v-model="novelForm.author" />
+        </el-form-item>
+        <el-form-item label="分类">
+          <el-select v-model="novelForm.categories" multiple filterable allow-create default-first-option>
+            <el-option v-for="item in categoryOptions" :key="item.value" :label="item.label" :value="item.value" />
+          </el-select>
+        </el-form-item>
+        <el-form-item label="标签">
+          <el-select
+              v-model="novelForm.tags"
+              multiple
+              filterable
+              allow-create
+              default-first-option
+              placeholder="输入或选择标签"
+          >
+            <el-option v-for="tag in tagOptions" :key="tag" :label="tag" :value="tag" />
+          </el-select>
+        </el-form-item>
+        <el-form-item label="状态">
+          <el-select v-model="novelForm.status">
+            <el-option v-for="item in statusOptions" :key="item.value" :label="item.label" :value="item.value" />
+          </el-select>
+        </el-form-item>
+        <el-form-item label="简介" class="novel-form-full">
+          <el-input v-model="novelForm.description" type="textarea" rows="4" />
+        </el-form-item>
+        <el-form-item label="封面" class="novel-form-full">
+          <div class="novel-cover-upload">
+            <div class="cover-box" @click="openCoverCropper">
+              <img v-if="coverPreview" :src="coverPreview" alt="cover" class="cover-preview" />
+              <div v-else class="cover-placeholder">点击上传</div>
+            </div>
+            <div class="cover-actions">
+              <el-button size="small" @click.prevent="triggerCoverSelect">选择图片</el-button>
+              <el-button size="small" text v-if="coverPreview" @click.prevent="clearCover">清除</el-button>
+            </div>
+            <div class="cover-hint">推荐 A5 纵向比例，点击图片可重新裁剪</div>
+            <input
+                ref="coverFileInputRef"
+                type="file"
+                accept="image/*"
+                class="hidden-file"
+                @change="onCoverFileChange"
+            />
+          </div>
+        </el-form-item>
+      </el-form>
+      <template #footer>
+        <el-button @click="dialogVisible = false">取消</el-button>
+        <el-button type="primary" @click="saveNovelInfo">保存</el-button>
+      </template>
+    </el-dialog>
+
+    <el-dialog
+        v-model="coverCropperVisible"
+        title="裁剪封面"
+        width="760px"
+        :close-on-click-modal="false"
+        @closed="destroyCoverCropper"
+    >
+      <div class="cover-dialog-toolbar">
+        <el-button @click="triggerCoverSelect">重新选择</el-button>
+      </div>
+      <div v-if="coverCropperPreviewUrl" class="cover-cropper-wrap">
+        <img
+            ref="coverCropperImgRef"
+            :src="coverCropperPreviewUrl"
+            alt="to-crop"
+            class="cropper-img"
+            @load="initCoverCropper"
+        />
+      </div>
+      <template #footer>
+        <el-button @click="cancelCoverCrop">取消</el-button>
+        <el-button type="primary" @click="confirmCoverCrop">完成</el-button>
+      </template>
+    </el-dialog>
+
+    <el-drawer
+        v-model="chapterDrawerVisible"
+        title="章节管理"
+        direction="rtl"
+        size="640px"
+        :destroy-on-close="true"
+    >
+      <div class="drawer-header">
+        <div class="drawer-title-text">共 {{ chapterList.length }} 章</div>
+        <div class="drawer-actions">
+          <el-button text type="primary" @click="toggleChapterOrder">
+            {{ sortOrder === 'asc' ? '升序' : '降序' }}
+          </el-button>
+          <el-button type="primary" @click="openChapterDialog()">添加章节</el-button>
+          <el-button type="success" @click="openImportDialog">上传小说文件导入章节</el-button>
+        </div>
+      </div>
+      <el-table
+          ref="chapterTableRef"
+          :data="chapterList"
+          height="100%"
+          size="small"
+          v-loading="chapterLoading"
+          class="chapter-table"
+      >
+        <el-table-column label="序号" width="70">
+          <template #default="{ $index }">
+            <div class="episode-drag-handle">≡</div>
+            {{ $index + 1 }}
+          </template>
+        </el-table-column>
+        <el-table-column prop="title" label="标题" min-width="200" show-overflow-tooltip />
+        <el-table-column label="会员" width="80">
+          <template #default="{ row }">
+            <el-tag size="small" :type="row.isVip ? 'danger' : 'info'">{{ row.isVip ? 'VIP' : '免费' }}</el-tag>
+          </template>
+        </el-table-column>
+        <el-table-column prop="wordCount" label="字数" width="100" />
+        <el-table-column label="发布时间" width="150">
+          <template #default="{ row }">{{ formatDate(row.publishTime) }}</template>
+        </el-table-column>
+        <el-table-column label="操作" width="200">
+          <template #default="{ row }">
+            <el-button size="small" @click="openChapterDialog(row)">编辑元数据</el-button>
+            <el-button size="small" type="primary" text @click="openContentEditor(row)">内容编辑</el-button>
+          </template>
+        </el-table-column>
+      </el-table>
+    </el-drawer>
+
+    <el-dialog
+        v-model="chapterDialogVisible"
+        :title="chapterDialogMode === 'create' ? '添加章节' : '编辑章节'"
+        width="520px"
+    >
+      <el-form :model="chapterForm" label-width="100px">
+        <el-form-item label="标题">
+          <el-input v-model="chapterForm.title" />
+        </el-form-item>
+        <el-form-item label="字数">
+          <el-input-number v-model="chapterForm.wordCount" :min="0" :step="500" />
+        </el-form-item>
+        <el-form-item label="VIP 章节">
+          <el-switch v-model="chapterForm.isVip" />
+        </el-form-item>
+        <el-form-item label="发布时间">
+          <el-date-picker
+              v-model="chapterForm.publishTime"
+              type="datetime"
+              placeholder="选择时间"
+              value-format="YYYY-MM-DD HH:mm:ss"
+          />
+        </el-form-item>
+      </el-form>
+      <template #footer>
+        <el-button @click="chapterDialogVisible = false">取消</el-button>
+        <el-button type="primary" @click="saveChapter">保存</el-button>
+      </template>
+    </el-dialog>
+
+    <el-dialog
+        v-model="importDialogVisible"
+        title="上传小说文件导入章节"
+        width="640px"
+    >
+      <el-form :model="importForm" label-width="140px">
+        <el-form-item label="上传文件">
+          <el-upload
+              drag
+              :auto-upload="false"
+              :limit="1"
+              accept=".txt,.epub,.zip"
+              :file-list="importFileList"
+              :on-change="handleImportFileChange"
+              :on-remove="handleImportFileRemove"
+          >
+            <el-icon class="upload-icon"><UploadFilled /></el-icon>
+            <div class="el-upload__text">将文件拖到此处，或 <em>点击上传</em></div>
+            <div class="el-upload__tip">支持 .txt / .epub / .zip</div>
+          </el-upload>
+        </el-form-item>
+        <el-form-item label="文件编码">
+          <el-select v-model="importForm.encoding" placeholder="UTF-8">
+            <el-option label="UTF-8" value="UTF-8" />
+            <el-option label="GBK" value="GBK" />
+          </el-select>
+        </el-form-item>
+        <el-form-item label="分章策略">
+          <el-select v-model="importForm.strategy">
+            <el-option label="自动识别" value="auto" />
+            <el-option label="正则分章" value="regex" />
+          </el-select>
+        </el-form-item>
+        <el-form-item label="分章正则" v-if="importForm.strategy === 'regex'">
+          <el-input v-model="importForm.regex" placeholder="例如：第(\\d+)章" />
+        </el-form-item>
+        <el-form-item label="导入模式">
+          <el-select v-model="importForm.mode">
+            <el-option label="仅追加" value="append" />
+            <el-option label="覆盖同编号" value="overwrite" />
+            <el-option label="清空后导入" value="reset" />
+          </el-select>
+        </el-form-item>
+        <el-form-item label="起始章节序号">
+          <el-input-number v-model="importForm.startIndex" :min="1" />
+        </el-form-item>
+        <el-form-item label="是否 VIP">
+          <el-switch v-model="importForm.isVip" />
+        </el-form-item>
+      </el-form>
+      <template #footer>
+        <el-button @click="importDialogVisible = false">取消</el-button>
+        <el-button type="primary" @click="submitImport">开始导入</el-button>
+      </template>
+    </el-dialog>
+  </div>
+</template>
+
+<script setup>
+import { nextTick, onBeforeUnmount, onMounted, reactive, ref, watch } from 'vue'
+import { ElMessage, ElMessageBox } from 'element-plus'
+import Sortable from 'sortablejs'
+import { useAvatarCropper } from '@/js/useAvatarCropper.js'
+import { uploadCover } from '@/api/animeApi.js'
+import {
+  deleteNovel,
+  getNovelChapters,
+  getNovelPage,
+  importNovelChapters,
+  reorderChapters,
+  saveNovel,
+  toAbsoluteUrl,
+  updateChapter,
+  updateNovel,
+} from '@/api/novelApi.js'
+import { UploadFilled } from '@element-plus/icons-vue'
+
+const keyword = ref('')
+const statusFilter = ref()
+const categoryFilter = ref()
+const tableData = ref([])
+const total = ref(0)
+const currentPage = ref(1)
+const pageSize = ref(10)
+const isLoading = ref(false)
+const tableRef = ref(null)
+
+const statusOptions = [
+  { label: '连载', value: 'ONGOING' },
+  { label: '完结', value: 'FINISHED' },
+  { label: '下架', value: 'OFFLINE' },
+]
+const statusMap = {
+  ONGOING: '连载',
+  FINISHED: '完结',
+  OFFLINE: '下架',
+}
+const categoryOptions = [
+  { label: '奇幻', value: '奇幻' },
+  { label: '校园', value: '校园' },
+  { label: '恋爱', value: '恋爱' },
+  { label: '悬疑', value: '悬疑' },
+  { label: '其他', value: '其他' },
+]
+const tagOptions = ['冒险', '治愈', '穿越', '异世界', '群像']
+
+const dialogVisible = ref(false)
+const dialogMode = ref('create')
+const novelForm = reactive({
+  id: null,
+  title: '',
+  author: '',
+  categories: [],
+  tags: [],
+  status: 'ONGOING',
+  description: '',
+  coverUrl: '',
+})
+
+const coverPreview = ref('')
+const coverBlob = ref(null)
+let coverObjectUrl = ''
+const {
+  fileInputRef: coverFileInputRef,
+  cropperVisible: coverCropperVisible,
+  cropperImgRef: coverCropperImgRef,
+  cropperPreviewUrl: coverCropperPreviewUrl,
+  triggerSelectFile: triggerCoverSelect,
+  onFileChange: onCoverFileChange,
+  initCropper: initCoverCropper,
+  destroyCropper: destroyCoverCropper,
+  cancelCrop: cancelCoverCrop,
+  getCroppedBlob: getCoverCroppedBlob,
+} = useAvatarCropper({
+  mode: 'crop-only',
+  aspectRatio: 148 / 210,
+  outputWidth: 1480,
+  outputHeight: 2100,
+  toPNG: true,
+})
+
+function statusTagType(status) {
+  if (status === 'ONGOING') return 'success'
+  if (status === 'FINISHED') return 'info'
+  if (status === 'OFFLINE') return 'warning'
+  return 'info'
+}
+
+function formatDate(val) {
+  if (!val) return '-'
+  try {
+    const date = new Date(val)
+    if (Number.isNaN(date.getTime())) return val
+    return date.toLocaleString()
+  } catch (e) {
+    return String(val)
+  }
+}
+
+async function fetchNovelList() {
+  isLoading.value = true
+  try {
+    const { items, total: totalCount } = await getNovelPage({
+      page: currentPage.value,
+      pageSize: pageSize.value,
+      keyword: keyword.value?.trim() || undefined,
+      status: statusFilter.value || undefined,
+      category: categoryFilter.value || undefined,
+    })
+    tableData.value = items.map(item => ({
+      ...item,
+      cover: item.cover || toAbsoluteUrl(item.coverUrl),
+    }))
+    total.value = totalCount ?? items.length
+  } catch (error) {
+    console.error('获取小说列表失败', error)
+    ElMessage.error(error?.message || '获取小说列表失败')
+  } finally {
+    isLoading.value = false
+  }
+}
+
+function handleSearch() {
+  currentPage.value = 1
+  fetchNovelList()
+}
+
+function resetFilters() {
+  keyword.value = ''
+  statusFilter.value = undefined
+  categoryFilter.value = undefined
+  currentPage.value = 1
+  fetchNovelList()
+}
+
+function openEditDialog(row) {
+  if (row) {
+    dialogMode.value = 'edit'
+    Object.assign(novelForm, {
+      id: row.id,
+      title: row.title,
+      author: row.author,
+      categories: Array.isArray(row.categories) ? row.categories.slice() : [],
+      tags: Array.isArray(row.tags) ? row.tags.slice() : [],
+      status: row.status || 'ONGOING',
+      description: row.raw?.description || row.description || '',
+      coverUrl: row.coverUrl || '',
+    })
+    setCoverPreview(row.cover || row.coverUrl)
+  } else {
+    dialogMode.value = 'create'
+    Object.assign(novelForm, {
+      id: null,
+      title: '',
+      author: '',
+      categories: [],
+      tags: [],
+      status: 'ONGOING',
+      description: '',
+      coverUrl: '',
+    })
+    resetCoverState()
+  }
+  dialogVisible.value = true
+}
+
+function setCoverPreview(url) {
+  if (coverObjectUrl) {
+    URL.revokeObjectURL(coverObjectUrl)
+    coverObjectUrl = ''
+  }
+  coverBlob.value = null
+  coverPreview.value = url ? toAbsoluteUrl(url) : ''
+}
+
+function clearCover() {
+  setCoverPreview('')
+  novelForm.coverUrl = ''
+}
+
+async function confirmCoverCrop() {
+  try {
+    const blob = await getCoverCroppedBlob()
+    if (!blob) {
+      ElMessage.error('裁剪失败，请重试')
+      return
+    }
+    coverBlob.value = blob
+    if (coverObjectUrl) URL.revokeObjectURL(coverObjectUrl)
+    coverObjectUrl = URL.createObjectURL(blob)
+    coverPreview.value = coverObjectUrl
+    coverCropperVisible.value = false
+  } catch (error) {
+    ElMessage.error(error?.message || '裁剪失败，请重试')
+  }
+}
+
+function resetCoverState() {
+  setCoverPreview('')
+  coverBlob.value = null
+  if (coverCropperPreviewUrl.value) {
+    destroyCoverCropper()
+  }
+}
+
+function openCoverCropper() {
+  if (coverPreview.value && !coverCropperPreviewUrl.value) {
+    coverCropperPreviewUrl.value = coverPreview.value
+  }
+  coverCropperVisible.value = true
+  if (!coverCropperPreviewUrl.value) {
+    triggerCoverSelect()
+  }
+}
+
+function sanitizeFileName(name) {
+  if (!name) return ''
+  return name.replace(/[\\/:*?"<>|]/g, '').replace(/\s+/g, '')
+}
+
+async function saveNovelInfo() {
+  if (!novelForm.title) {
+    ElMessage.warning('请填写书名')
+    return
+  }
+  try {
+    if (coverBlob.value) {
+      const blob = coverBlob.value
+      const ext = blob.type === 'image/png' ? 'png' : 'jpg'
+      const fileNameBase = sanitizeFileName(novelForm.title || `novel-${novelForm.id || ''}`)
+      const file = new File([blob], `${fileNameBase || 'novel-cover'}.${ext}`, { type: blob.type })
+      const res = await uploadCover({
+        file,
+        type: 'novel',
+        contentId: novelForm.id || undefined,
+        title: novelForm.title,
+      })
+      if (res?.code && res.code !== 200) throw new Error(res.message || '封面上传失败')
+      const url = res?.data ?? ''
+      if (url) {
+        novelForm.coverUrl = url
+        setCoverPreview(url)
+      }
+      coverBlob.value = null
+    }
+
+    const payload = {
+      title: novelForm.title,
+      author: novelForm.author,
+      categories: novelForm.categories,
+      tags: novelForm.tags,
+      status: novelForm.status,
+      description: novelForm.description,
+      coverUrl: novelForm.coverUrl,
+    }
+
+    if (dialogMode.value === 'create') {
+      await saveNovel(payload)
+      ElMessage.success('添加成功')
+    } else {
+      await updateNovel(novelForm.id, payload)
+      ElMessage.success('更新成功')
+    }
+    dialogVisible.value = false
+    fetchNovelList()
+  } catch (error) {
+    console.error('保存小说失败', error)
+    ElMessage.error(error?.message || '保存失败')
+  }
+}
+
+async function handleDelete(row) {
+  try {
+    await ElMessageBox.confirm(`确定删除《${row.title}》吗？此操作会同步删除文件与记录。`, '提示', { type: 'warning' })
+    await deleteNovel(row.id)
+    ElMessage.success('删除成功')
+    fetchNovelList()
+  } catch (error) {
+    if (error !== 'cancel') {
+      ElMessage.error(error?.message || '删除失败')
+    }
+  }
+}
+
+const chapterDrawerVisible = ref(false)
+const chapterTableRef = ref(null)
+const chapterList = ref([])
+const chapterLoading = ref(false)
+const chapterDialogVisible = ref(false)
+const chapterDialogMode = ref('create')
+const chapterForm = reactive({
+  id: null,
+  title: '',
+  isVip: false,
+  wordCount: 0,
+  publishTime: '',
+})
+const currentNovel = ref(null)
+const sortOrder = ref('asc')
+let chapterSortable = null
+
+function openChapterDrawer(row) {
+  currentNovel.value = row
+  chapterDrawerVisible.value = true
+  fetchChapters()
+}
+
+async function fetchChapters() {
+  if (!currentNovel.value?.id) return
+  chapterLoading.value = true
+  try {
+    const { items } = await getNovelChapters(currentNovel.value.id)
+    const sorted = items.slice().sort((a, b) => (a.orderNo || 0) - (b.orderNo || 0))
+    chapterList.value = sortOrder.value === 'asc' ? sorted : sorted.reverse()
+    await nextTick()
+    initChapterSortable()
+  } catch (error) {
+    console.error('获取章节失败', error)
+    ElMessage.error(error?.message || '获取章节失败')
+  } finally {
+    chapterLoading.value = false
+  }
+}
+
+function toggleChapterOrder() {
+  sortOrder.value = sortOrder.value === 'asc' ? 'desc' : 'asc'
+  chapterList.value = chapterList.value.slice().reverse()
+  nextTick(() => initChapterSortable())
+}
+
+function openChapterDialog(row) {
+  if (row) {
+    chapterDialogMode.value = 'edit'
+    Object.assign(chapterForm, {
+      id: row.id,
+      title: row.title,
+      isVip: !!row.isVip,
+      wordCount: row.wordCount || 0,
+      publishTime: row.publishTime || '',
+    })
+  } else {
+    chapterDialogMode.value = 'create'
+    Object.assign(chapterForm, {
+      id: null,
+      title: '',
+      isVip: false,
+      wordCount: 0,
+      publishTime: '',
+    })
+  }
+  chapterDialogVisible.value = true
+}
+
+function openContentEditor(row) {
+  const title = row?.title || ''
+  ElMessage.info(`打开章节编辑器：${title}`)
+}
+
+async function saveChapter() {
+  if (!chapterForm.title) {
+    ElMessage.warning('请填写章节标题')
+    return
+  }
+  if (!currentNovel.value?.id) return
+  try {
+    const payload = {
+      title: chapterForm.title,
+      isVip: chapterForm.isVip,
+      wordCount: chapterForm.wordCount,
+      publishTime: chapterForm.publishTime,
+    }
+    await updateChapter(currentNovel.value.id, chapterForm.id, payload)
+    ElMessage.success('章节已保存')
+    chapterDialogVisible.value = false
+    fetchChapters()
+  } catch (error) {
+    console.error('保存章节失败', error)
+    ElMessage.error(error?.message || '保存章节失败')
+  }
+}
+
+function destroyChapterSortable() {
+  if (chapterSortable) {
+    chapterSortable.destroy()
+    chapterSortable = null
+  }
+}
+
+async function initChapterSortable() {
+  await nextTick()
+  if (!chapterDrawerVisible.value) {
+    destroyChapterSortable()
+    return
+  }
+  const table = chapterTableRef.value?.$el
+  const tbody = table?.querySelector('.el-table__body tbody')
+  if (!tbody) {
+    destroyChapterSortable()
+    return
+  }
+  destroyChapterSortable()
+  chapterSortable = Sortable.create(tbody, {
+    handle: '.episode-drag-handle',
+    animation: 150,
+    onEnd: (evt) => {
+      handleChapterDragEnd(evt).catch(err => console.error('章节排序失败', err))
+    },
+  })
+}
+
+async function handleChapterDragEnd(evt) {
+  if (!currentNovel.value?.id) return
+  const { oldIndex, newIndex } = evt
+  if (oldIndex === newIndex || oldIndex == null || newIndex == null) return
+  const updated = chapterList.value.slice()
+  const [moved] = updated.splice(oldIndex, 1)
+  if (!moved) return
+  updated.splice(newIndex, 0, moved)
+  chapterList.value = updated.map((item, idx) => ({ ...item, orderNo: idx + 1 }))
+  const orderedIds = chapterList.value.map(item => item.id)
+  try {
+    chapterSortable?.option('disabled', true)
+    await reorderChapters(currentNovel.value.id, orderedIds)
+    ElMessage.success('章节顺序已更新')
+  } catch (error) {
+    console.error('章节重排失败', error)
+    ElMessage.error(error?.message || '章节排序失败')
+    fetchChapters()
+  } finally {
+    chapterSortable?.option('disabled', false)
+  }
+}
+
+watch(() => chapterDrawerVisible.value, (visible) => {
+  if (!visible) {
+    destroyChapterSortable()
+  } else {
+    nextTick(() => initChapterSortable())
+  }
+})
+
+watch(() => chapterList.value.length, () => {
+  if (chapterDrawerVisible.value) {
+    nextTick(() => initChapterSortable())
+  }
+})
+
+const importDialogVisible = ref(false)
+const importForm = reactive({
+  encoding: 'UTF-8',
+  strategy: 'auto',
+  regex: '',
+  mode: 'append',
+  startIndex: 1,
+  isVip: false,
+})
+const importFileList = ref([])
+const importFile = ref(null)
+
+function openImportDialog() {
+  importDialogVisible.value = true
+}
+
+function handleImportFileChange(file) {
+  importFile.value = file.raw
+  importFileList.value = [file]
+}
+
+function handleImportFileRemove() {
+  importFile.value = null
+  importFileList.value = []
+}
+
+async function submitImport() {
+  if (!currentNovel.value?.id) return
+  if (!importFile.value) {
+    ElMessage.warning('请上传文件')
+    return
+  }
+  try {
+    await importNovelChapters(currentNovel.value.id, {
+      file: importFile.value,
+      encoding: importForm.encoding,
+      strategy: importForm.strategy,
+      regex: importForm.regex,
+      mode: importForm.mode,
+      startIndex: importForm.startIndex,
+      isVip: importForm.isVip,
+    })
+    ElMessage.success('导入任务已提交')
+    importDialogVisible.value = false
+    handleImportFileRemove()
+    fetchChapters()
+  } catch (error) {
+    console.error('导入章节失败', error)
+    ElMessage.error(error?.message || '导入失败')
+  }
+}
+
+onMounted(() => {
+  fetchNovelList()
+})
+
+onBeforeUnmount(() => {
+  destroyChapterSortable()
+  destroyCoverCropper()
+  if (coverObjectUrl) {
+    URL.revokeObjectURL(coverObjectUrl)
+    coverObjectUrl = ''
+  }
+})
+</script>
+
+<style scoped>
+.novel-manage {
+  min-height: 100vh;
+  background: #f4f5f7;
+  padding: 24px;
+}
+
+.novel-container {
+  max-width: 1200px;
+  margin: 0 auto;
+}
+
+.novel-title {
+  font-size: 22px;
+  font-weight: 700;
+  margin-bottom: 16px;
+  color: #1f2d3d;
+}
+
+.novel-card {
+  background: #fff;
+  border-radius: 12px;
+  box-shadow: 0 6px 24px rgba(0, 0, 0, 0.06);
+  padding: 16px;
+}
+
+.novel-toolbar {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 12px;
+  margin-bottom: 12px;
+  align-items: center;
+}
+
+.novel-input {
+  width: 200px;
+}
+
+.novel-table {
+  --el-table-header-bg-color: #f6f8fb;
+}
+
+.novel-cover {
+  width: 80px;
+  height: 114px;
+  border-radius: 8px;
+  overflow: hidden;
+  box-shadow: 0 4px 12px rgba(0, 0, 0, 0.1);
+  background: #f2f2f2;
+  display: inline-flex;
+}
+
+.novel-cover :deep(img),
+.novel-cover :deep(.el-image__inner) {
+  width: 100%;
+  height: 100%;
+  object-fit: cover;
+}
+
+.novel-cover-placeholder {
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  width: 100%;
+  height: 100%;
+  color: #999;
+  font-size: 12px;
+}
+
+.novel-pagination {
+  margin-top: 12px;
+  display: flex;
+  justify-content: flex-end;
+}
+
+.novel-form {
+  display: grid;
+  grid-template-columns: repeat(2, 1fr);
+  gap: 12px 16px;
+}
+
+.novel-form .el-form-item {
+  margin-bottom: 12px;
+}
+
+.novel-form-full {
+  grid-column: span 2;
+}
+
+.novel-cover-upload {
+  display: flex;
+  flex-direction: column;
+  gap: 10px;
+}
+
+.cover-box {
+  width: 200px;
+  height: 280px;
+  border: 1px dashed #dcdfe6;
+  border-radius: 10px;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  overflow: hidden;
+  background: #f8fafc;
+  cursor: pointer;
+}
+
+.cover-preview {
+  width: 100%;
+  height: 100%;
+  object-fit: cover;
+}
+
+.cover-placeholder {
+  color: #a0aec0;
+  font-size: 14px;
+}
+
+.cover-actions {
+  display: flex;
+  gap: 8px;
+  align-items: center;
+}
+
+.cover-hint {
+  font-size: 12px;
+  color: #8a8a8a;
+}
+
+.hidden-file {
+  display: none;
+}
+
+.cover-dialog-toolbar {
+  margin-bottom: 12px;
+}
+
+.cover-cropper-wrap {
+  width: 100%;
+  max-height: 520px;
+  overflow: auto;
+}
+
+.cropper-img {
+  display: block;
+  max-width: 100%;
+  margin: 0 auto;
+}
+
+.drawer-header {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 8px;
+  margin-bottom: 12px;
+}
+
+.drawer-actions {
+  display: flex;
+  gap: 8px;
+}
+
+.chapter-table :deep(.episode-drag-handle) {
+  cursor: grab;
+  color: #9aa4b5;
+  margin-right: 6px;
+}
+
+.upload-icon {
+  font-size: 32px;
+  color: #409eff;
+}
+</style>
