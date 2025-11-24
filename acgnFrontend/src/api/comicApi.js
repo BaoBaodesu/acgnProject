@@ -97,6 +97,17 @@ export async function getComicDetail(comicId) {
     }
 }
 
+export async function getRelatedComics(comicId, limit = 8) {
+    if (!comicId) throw new Error("缺少漫画ID")
+    try {
+        const { items } = await getComicList({ page: 1, pageSize: Math.max(limit, 8) })
+        return items.slice(0, limit)
+    } catch (error) {
+        console.warn("获取相关漫画失败，使用空列表", error)
+        return []
+    }
+}
+
 export function createComic(payload) {
     return request.post("/comics", payload)
 }

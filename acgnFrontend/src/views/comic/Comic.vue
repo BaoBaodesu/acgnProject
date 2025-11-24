@@ -166,7 +166,7 @@ async function buildSchedule(items) {
   const tasks = items.map(async (item) => {
     let chapters = []
     try {
-      const list = await getComicChapters(item.id)
+      const { items: list } = await getComicChapters(item.id)
       chapters = Array.isArray(list) ? list : []
     } catch (error) {
       console.warn(`获取漫画 ${item.id} 章节失败`, error)

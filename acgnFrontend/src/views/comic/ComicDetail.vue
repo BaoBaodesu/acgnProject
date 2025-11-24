@@ -121,7 +121,7 @@ async function loadDetail() {
       getRelatedComics(id.value)
     ])
     detail.value = detailData || null
-    chapters.value = Array.isArray(chaptersData) ? chaptersData : []
+    chapters.value = Array.isArray(chaptersData?.items) ? chaptersData.items : []
     related.value = Array.isArray(relatedData) ? relatedData : []
   } catch (error) {
     console.error('加载漫画详情失败', error)

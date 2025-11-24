@@ -61,6 +61,20 @@ const routes = [
         meta: { breadcrumb: "漫画", breadcrumbParent: "Home", breadcrumbLevel: 1 },
     },
     {
+        path: "/comic-list",
+        name: "ComicList",
+        component: () => import("@/views/comic/ComicList.vue"),
+        alias: ["/comic-new-rank", "/comic-hot-rank"],
+        meta: { breadcrumb: "漫画列表", breadcrumbParent: "Comic", breadcrumbLevel: 2 },
+    },
+    {
+        path: "/comic/:id",
+        name: "ComicDetail",
+        component: () => import("@/views/comic/ComicDetail.vue"),
+        props: true,
+        meta: { breadcrumb: (route) => route.params?.title || `漫画 ${route.params.id || ""}` || "漫画详情", breadcrumbParent: "Comic", breadcrumbLevel: 2 },
+    },
+    {
         path: "/game",
         name: "Game",
         component: () => import("@/views/Game.vue"),
@@ -147,9 +161,11 @@ const routes = [
 
 // 漫画阅读器测试页
     {
-        path: "/comic-reader",
-        name: "ComicReader",
+        path: "/comic/:id/read",
+        name: "ReaderModule",
         component: () => import("@/views/comic/ComicReader.vue"),
+        props: true,
+        alias: "/comic-reader",
         meta: {
             breadcrumb: "漫画阅读器",
             breadcrumbParent: "Comic",
