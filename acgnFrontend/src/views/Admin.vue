@@ -156,6 +156,7 @@ import AdminSetting from "@/components/adminList/AdminSetting.vue"
 import TagManage from "@/components/adminList/TagManage.vue"
 import ComicManage from "@/components/adminList/ComicManage.vue"
 import NewAnimeManage from "@/components/adminList/NewAnimeManage.vue"
+import NovelManage from "@/components/adminList/NovelManage.vue"
 
 // import CarouselManager from "@/components/home/CarouselManager.vue"
 // import AlbumRecommend from "@/components/home/AlbumRecommend.vue"
@@ -181,6 +182,8 @@ const componentConfig = {
   '3-1': { title: '番剧列表', comp: AnimeManage },
   '3-4': { title: '新番管理', comp: NewAnimeManage },
   '4-1': { title: '漫画列表', comp: ComicManage },
+  '6-1': { title: '小说列表', comp: NovelManage },
+  '6-2': { title: '添加小说', comp: NovelManage },
   '8-1': { title: '标签维护', comp: TagManage },
   '9-1': { title: '后台偏好设置', comp: AdminSetting }
 }
