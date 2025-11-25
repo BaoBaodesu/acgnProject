@@ -35,7 +35,7 @@ public class AdminAuthenticationFilter extends OncePerRequestFilter {
     protected void doFilterInternal(HttpServletRequest request, HttpServletResponse response, FilterChain filterChain)
             throws ServletException, IOException {
         String uri = request.getRequestURI();
-        if (!uri.startsWith("/admin/novel")) {
+        if (!uri.startsWith("/novel")) {
             filterChain.doFilter(request, response);
             return;
         }
