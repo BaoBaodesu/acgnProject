@@ -1,0 +1,16 @@
+package com.acgn.service.novel;
+
+import com.acgn.entity.Novel;
+import com.baomidou.mybatisplus.extension.plugins.pagination.Page;
+import com.baomidou.mybatisplus.extension.service.IService;
+
+public interface NovelService extends IService<Novel> {
+
+    Long createWithContent(Novel novel, String title, String coverUrl, Integer status);
+
+    boolean updateWithContent(Novel novel, String title, String coverUrl, Integer status);
+
+    Page<Novel> pageQuery(Page<Novel> page, String title, String author, Integer status, String category);
+
+    boolean removeAll(Long id);
+}

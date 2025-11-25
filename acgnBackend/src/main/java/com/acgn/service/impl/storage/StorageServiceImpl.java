@@ -374,6 +374,33 @@ public class StorageServiceImpl implements StorageService {
         return deleted;
     }
 
+    @Override
+    public String saveNovelRaw(MultipartFile file, Long novelId, String fileNameHint) throws IOException {
+        if (file == null || file.isEmpty()) {
+            throw new IllegalArgumentException("上传文件为空");
+        }
+        if (novelId == null) {
+            throw new IllegalArgumentException("缺少小说ID");
+        }
+        Path base = Paths.get(props.getNovelRawPath()).toAbsolutePath().normalize();
+        Path dir = base.resolve(String.valueOf(novelId));
+        Files.createDirectories(dir);
+
+        String ext = getExt(file.getOriginalFilename());
+        if (!StringUtils.hasText(ext)) {
+            ext = "txt";
+        }
+        String safeName = StringUtils.hasText(fileNameHint) ? fileNameHint : "novel";
+        safeName = INVALID_FILENAME_CHARS.matcher(safeName).replaceAll("_");
+        String stamp = DateTimeFormatter.ofPattern("yyyyMMddHHmmss").format(LocalDateTime.now());
+        String filename = stamp + "_" + safeName + "." + ext;
+
+        Path target = dir.resolve(filename);
+        Files.copy(file.getInputStream(), target, StandardCopyOption.REPLACE_EXISTING);
+
+        return Paths.get("novel", "raw", String.valueOf(novelId), filename).toString().replace("\\", "/");
+    }
+
     private CompletableFuture<ComicArchiveResult> processComicArchive(MultipartFile archive,
                                                                       Long contentId,
                                                                       Integer chapterNo,

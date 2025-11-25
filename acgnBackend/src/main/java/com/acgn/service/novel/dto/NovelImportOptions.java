@@ -1,0 +1,38 @@
+package com.acgn.service.novel.dto;
+
+import lombok.Data;
+import org.springframework.util.StringUtils;
+
+@Data
+public class NovelImportOptions {
+
+    private Long novelId;
+
+    private ImportMode importMode = ImportMode.APPEND;
+
+    private SplitStrategy splitStrategy = SplitStrategy.AUTO;
+
+    /** 自定义章节正则，仅在 REGEX 模式下生效 */
+    private String chapterPattern;
+
+    /** 当 append 时是否继承已有章节索引，否则从 1 开始 */
+    private boolean continueIndex = true;
+
+    public String resolvedPattern() {
+        if (splitStrategy == SplitStrategy.REGEX && StringUtils.hasText(chapterPattern)) {
+            return chapterPattern;
+        }
+        return "^\\s*第[\\s\\S]{0,20}章\\s*[\\S]*$";
+    }
+
+    public enum SplitStrategy {
+        AUTO,
+        REGEX
+    }
+
+    public enum ImportMode {
+        APPEND,
+        REPLACE_SAME_INDEX,
+        CLEAR_AND_IMPORT
+    }
+}

@@ -71,6 +71,12 @@ public interface StorageService {
                                           String chapterTitle) throws IOException;
 
     /**
+     * 保存原始小说文件，按 novelId 归档在 /novel/raw/{novelId}/ 目录下。
+     * @return 相对存储路径（便于后续定位）
+     */
+    String saveNovelRaw(MultipartFile file, Long novelId, String fileNameHint) throws IOException;
+
+    /**
      * 删除漫画章节目录。
      */
     boolean deleteComicAssets(Long contentId, Integer chapterNo, Long chapterId) throws IOException;

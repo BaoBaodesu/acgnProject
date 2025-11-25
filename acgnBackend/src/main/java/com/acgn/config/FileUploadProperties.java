@@ -29,6 +29,9 @@ public class FileUploadProperties {
     /** /comics/** */
     private String comicAccessPath;
 
+    /** file:FileData/novel/raw/ */
+    private String novelRawPath;
+
     /** ffmpeg 可执行文件路径 */
     private String ffmpegPath;
 
