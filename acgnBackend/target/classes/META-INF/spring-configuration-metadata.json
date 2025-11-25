@@ -62,6 +62,12 @@
       "sourceType": "com.acgn.config.FileUploadProperties"
     },
     {
+      "name": "file.upload.novel-raw-path",
+      "type": "java.lang.String",
+      "description": "file:FileData\/novel\/raw\/",
+      "sourceType": "com.acgn.config.FileUploadProperties"
+    },
+    {
       "name": "file.upload.transcode-thread-pool-size",
       "type": "java.lang.Integer",
       "description": "视频转码线程池大小",

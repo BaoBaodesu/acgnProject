@@ -18,10 +18,10 @@ import org.springframework.web.multipart.MultipartFile;
 import java.util.List;
 
 @RestController
-@RequestMapping("/admin/novel")
+@RequestMapping("/novel")
 @RequiredArgsConstructor
 @PreAuthorize("hasRole('ADMIN')")
-public class NovelAdminController {
+public class NovelController {
 
     private final NovelService novelService;
     private final NovelChapterService chapterService;

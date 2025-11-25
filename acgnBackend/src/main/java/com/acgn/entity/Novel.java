@@ -54,4 +54,116 @@ public class Novel {
     @TableLogic(value = "0", delval = "1")
     @TableField(value = "is_deleted", insertStrategy = FieldStrategy.NOT_NULL)
     private Integer isDeleted;
+
+    public Integer getTotalChapters() {
+        return totalChapters;
+    }
+
+    public void setTotalChapters(Integer totalChapters) {
+        this.totalChapters = totalChapters;
+    }
+
+    public Long getId() {
+        return id;
+    }
+
+    public void setId(Long id) {
+        this.id = id;
+    }
+
+    public String getTitle() {
+        return title;
+    }
+
+    public void setTitle(String title) {
+        this.title = title;
+    }
+
+    public String getAuthor() {
+        return author;
+    }
+
+    public void setAuthor(String author) {
+        this.author = author;
+    }
+
+    public Integer getStatus() {
+        return status;
+    }
+
+    public void setStatus(Integer status) {
+        this.status = status;
+    }
+
+    public Long getWordCount() {
+        return wordCount;
+    }
+
+    public void setWordCount(Long wordCount) {
+        this.wordCount = wordCount;
+    }
+
+    public Long getLatestChapterId() {
+        return latestChapterId;
+    }
+
+    public void setLatestChapterId(Long latestChapterId) {
+        this.latestChapterId = latestChapterId;
+    }
+
+    public String getLatestChapterTitle() {
+        return latestChapterTitle;
+    }
+
+    public void setLatestChapterTitle(String latestChapterTitle) {
+        this.latestChapterTitle = latestChapterTitle;
+    }
+
+    public LocalDateTime getLatestUpdateTime() {
+        return latestUpdateTime;
+    }
+
+    public void setLatestUpdateTime(LocalDateTime latestUpdateTime) {
+        this.latestUpdateTime = latestUpdateTime;
+    }
+
+    public Integer getReadingDirection() {
+        return readingDirection;
+    }
+
+    public void setReadingDirection(Integer readingDirection) {
+        this.readingDirection = readingDirection;
+    }
+
+    public String getCategory() {
+        return category;
+    }
+
+    public void setCategory(String category) {
+        this.category = category;
+    }
+
+    public LocalDateTime getCreateTime() {
+        return createTime;
+    }
+
+    public void setCreateTime(LocalDateTime createTime) {
+        this.createTime = createTime;
+    }
+
+    public LocalDateTime getUpdateTime() {
+        return updateTime;
+    }
+
+    public void setUpdateTime(LocalDateTime updateTime) {
+        this.updateTime = updateTime;
+    }
+
+    public Integer getIsDeleted() {
+        return isDeleted;
+    }
+
+    public void setIsDeleted(Integer isDeleted) {
+        this.isDeleted = isDeleted;
+    }
 }
