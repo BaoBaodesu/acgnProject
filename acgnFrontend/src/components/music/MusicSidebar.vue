@@ -1,63 +1,3 @@
-<script setup>
-import {
-  Home,
-  Compass,
-  Search,
-  Clock,
-  User,
-  Music,
-  ListMusic,
-  Disc
-} from 'lucide-vue-next';
-
-// 定义 Props
-const props = defineProps({
-  activeRouteName: {
-    type: String,
-    default: ''
-  },
-  activeLibrarySection: {
-    type: String,
-    default: 'recent'
-  },
-  playlists: {
-    type: Array,
-    default: () => []
-  }
-});
-
-// 定义 Emits
-const emit = defineEmits(['navigate', 'select-playlist']);
-
-// 导航菜单数据配置
-const mainNavItems = [
-  { name: '主页', route: 'music-home', icon: Home },
-  { name: '新发现', route: 'music-discover', icon: Compass },
-  { name: '搜索', route: 'music-search', icon: Search },
-];
-
-const libraryNavItems = [
-  { name: '最近添加', route: 'music-library', section: 'recent', icon: Clock },
-  { name: '艺人', route: 'music-library', section: 'artists', icon: User },
-  { name: '专辑', route: 'music-library', section: 'albums', icon: Disc },
-  { name: '歌曲', route: 'music-library', section: 'tracks', icon: Music },
-];
-
-// 处理导航点击
-const handleNavigate = (item) => {
-  const target = { name: item.route };
-  if (item.section) {
-    target.query = { section: item.section };
-  }
-  emit('navigate', target);
-};
-
-// 处理播放列表点击
-const handlePlaylistClick = (playlist) => {
-  emit('select-playlist', playlist);
-};
-</script>
-
 <template>
   <aside class="flex flex-col w-64 h-full bg-zinc-50/95 border-r border-gray-200/80 text-gray-700 select-none backdrop-blur-xl">
 
@@ -131,3 +71,64 @@ const handlePlaylistClick = (playlist) => {
     </div>
   </aside>
 </template>
+
+<script setup>
+import {
+  Home,
+  Compass,
+  Search,
+  Clock,
+  User,
+  Music,
+  ListMusic,
+  Disc
+} from 'lucide-vue-next';
+
+// 定义 Props
+const props = defineProps({
+  activeRouteName: {
+    type: String,
+    default: ''
+  },
+  activeLibrarySection: {
+    type: String,
+    default: 'recent'
+  },
+  playlists: {
+    type: Array,
+    default: () => []
+  }
+});
+
+// 定义 Emits
+const emit = defineEmits(['navigate', 'select-playlist']);
+
+// 导航菜单数据配置
+const mainNavItems = [
+  { name: '主页', route: 'music-home', icon: Home },
+  { name: '新发现', route: 'music-discover', icon: Compass },
+  { name: '搜索', route: 'music-search', icon: Search },
+];
+
+const libraryNavItems = [
+  { name: '最近添加', route: 'music-library', section: 'recent', icon: Clock },
+  { name: '艺人', route: 'music-library', section: 'artists', icon: User },
+  { name: '专辑', route: 'music-library', section: 'albums', icon: Disc },
+  { name: '歌曲', route: 'music-library', section: 'tracks', icon: Music },
+];
+
+// 处理导航点击
+const handleNavigate = (item) => {
+  const target = { name: item.route };
+  if (item.section) {
+    target.query = { section: item.section };
+  }
+  emit('navigate', target);
+};
+
+// 处理播放列表点击
+const handlePlaylistClick = (playlist) => {
+  emit('select-playlist', playlist);
+};
+</script>
+

@@ -1,47 +1,3 @@
-<script setup>
-import { Play, Music } from 'lucide-vue-next';
-
-const props = defineProps({
-  id: {
-    type: [String, Number],
-    required: true
-  },
-  coverUrl: {
-    type: String,
-    default: ''
-  },
-  title: {
-    type: String,
-    default: '未知标题'
-  },
-  description: {
-    type: String,
-    default: ''
-  },
-  // 'album' | 'playlist' | 'artist'
-  type: {
-    type: String,
-    default: 'album'
-  },
-  badge: {
-    type: String,
-    default: ''
-  }
-});
-
-const emit = defineEmits(['click', 'play']);
-
-const handleClick = () => {
-  emit('click', props.id);
-};
-
-const handlePlay = (event) => {
-  // 阻止冒泡，避免触发进入详情页
-  event.stopPropagation();
-  emit('play', props.id);
-};
-</script>
-
 <template>
   <div
       class="group flex flex-col w-44 cursor-pointer"
@@ -88,3 +44,48 @@ const handlePlay = (event) => {
     </div>
   </div>
 </template>
+
+<script setup>
+import { Play, Music } from 'lucide-vue-next';
+
+const props = defineProps({
+  id: {
+    type: [String, Number],
+    required: true
+  },
+  coverUrl: {
+    type: String,
+    default: ''
+  },
+  title: {
+    type: String,
+    default: '未知标题'
+  },
+  description: {
+    type: String,
+    default: ''
+  },
+  // 'album' | 'playlist' | 'artist'
+  type: {
+    type: String,
+    default: 'album'
+  },
+  badge: {
+    type: String,
+    default: ''
+  }
+});
+
+const emit = defineEmits(['click', 'play']);
+
+const handleClick = () => {
+  emit('click', props.id);
+};
+
+const handlePlay = (event) => {
+  // 阻止冒泡，避免触发进入详情页
+  event.stopPropagation();
+  emit('play', props.id);
+};
+</script>
+

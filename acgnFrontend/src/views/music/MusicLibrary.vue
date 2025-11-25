@@ -1,3 +1,92 @@
+<template>
+  <div class="w-full min-h-full pb-20 bg-white">
+
+    <!-- 1. Header & Tabs -->
+    <div class="px-8 pt-8 pb-4 sticky top-0 bg-white/95 backdrop-blur z-20 border-b border-gray-100/50">
+      <div class="flex flex-col space-y-4">
+        <div class="flex items-center justify-between">
+          <h1 class="text-3xl font-bold text-gray-900 tracking-tight">资料库</h1>
+
+          <!-- 可选：添加按钮 (仅作展示) -->
+          <button class="p-2 text-red-500 hover:bg-red-50 rounded-full transition-colors">
+            <Plus class="w-6 h-6" />
+          </button>
+        </div>
+
+        <!-- 资料库子导航 Tabs -->
+        <LibraryTabs v-model="activeSection" />
+      </div>
+    </div>
+
+    <!-- 2. 内容区域 -->
+    <div class="px-8 py-6">
+
+      <!-- Loading State -->
+      <div v-if="loading" class="flex items-center justify-center h-64">
+        <div class="animate-spin rounded-full h-8 w-8 border-b-2 border-red-600"></div>
+      </div>
+
+      <!-- Content Views -->
+      <div v-else-if="libraryData">
+
+        <!-- Section: 最近添加 -->
+        <div v-if="activeSection === 'recent'" class="animate-fade-in">
+          <div class="grid grid-cols-2 md:grid-cols-3 lg:grid-cols-4 xl:grid-cols-5 2xl:grid-cols-6 gap-6">
+            <MusicCard
+                v-for="item in libraryData.recent"
+                :key="item.id"
+                v-bind="item"
+                @click="handleAlbumClick(item)"
+                @play="handlePlayAlbum(item)"
+            />
+          </div>
+          <div v-if="libraryData.recent.length === 0" class="text-gray-400 py-10 text-center">
+            暂无最近添加的内容
+          </div>
+        </div>
+
+        <!-- Section: 艺人 -->
+        <div v-else-if="activeSection === 'artists'" class="animate-fade-in">
+          <div class="grid grid-cols-2 md:grid-cols-3 lg:grid-cols-4 xl:grid-cols-5 gap-y-8 gap-x-6 justify-items-center sm:justify-items-start">
+            <ArtistCard
+                v-for="artist in libraryData.artists"
+                :key="artist.id"
+                :artist="artist"
+                @click="handleArtistClick"
+            />
+          </div>
+        </div>
+
+        <!-- Section: 专辑 -->
+        <div v-else-if="activeSection === 'albums'" class="animate-fade-in">
+          <div class="grid grid-cols-2 md:grid-cols-3 lg:grid-cols-4 xl:grid-cols-5 2xl:grid-cols-6 gap-6">
+            <MusicCard
+                v-for="album in libraryData.albums"
+                :key="album.id"
+                v-bind="album"
+                @click="handleAlbumClick(album)"
+                @play="handlePlayAlbum(album)"
+            />
+          </div>
+        </div>
+
+        <!-- Section: 歌曲 -->
+        <div v-else-if="activeSection === 'tracks'" class="animate-fade-in">
+          <TrackList
+              :tracks="libraryData.tracks"
+              :show-header="true"
+              :sortable="true"
+              :current-track-id="playerStore.currentTrack?.id"
+              @play-track="handlePlayTrack"
+          />
+        </div>
+
+      </div>
+
+    </div>
+  </div>
+</template>
+
 <script setup>
 import { ref, onMounted, computed, watch } from 'vue';
 import { useRouter, useRoute } from 'vue-router';
@@ -133,95 +222,6 @@ const handlePlayAlbum = (album) => {
 };
 
 </script>
-
-<template>
-  <div class="w-full min-h-full pb-20 bg-white">
-
-    <!-- 1. Header & Tabs -->
-    <div class="px-8 pt-8 pb-4 sticky top-0 bg-white/95 backdrop-blur z-20 border-b border-gray-100/50">
-      <div class="flex flex-col space-y-4">
-        <div class="flex items-center justify-between">
-          <h1 class="text-3xl font-bold text-gray-900 tracking-tight">资料库</h1>
-
-          <!-- 可选：添加按钮 (仅作展示) -->
-          <button class="p-2 text-red-500 hover:bg-red-50 rounded-full transition-colors">
-            <Plus class="w-6 h-6" />
-          </button>
-        </div>
-
-        <!-- 资料库子导航 Tabs -->
-        <LibraryTabs v-model="activeSection" />
-      </div>
-    </div>
-
-    <!-- 2. 内容区域 -->
-    <div class="px-8 py-6">
-
-      <!-- Loading State -->
-      <div v-if="loading" class="flex items-center justify-center h-64">
-        <div class="animate-spin rounded-full h-8 w-8 border-b-2 border-red-600"></div>
-      </div>
-
-      <!-- Content Views -->
-      <div v-else-if="libraryData">
-
-        <!-- Section: 最近添加 -->
-        <div v-if="activeSection === 'recent'" class="animate-fade-in">
-          <div class="grid grid-cols-2 md:grid-cols-3 lg:grid-cols-4 xl:grid-cols-5 2xl:grid-cols-6 gap-6">
-            <MusicCard
-                v-for="item in libraryData.recent"
-                :key="item.id"
-                v-bind="item"
-                @click="handleAlbumClick(item)"
-                @play="handlePlayAlbum(item)"
-            />
-          </div>
-          <div v-if="libraryData.recent.length === 0" class="text-gray-400 py-10 text-center">
-            暂无最近添加的内容
-          </div>
-        </div>
-
-        <!-- Section: 艺人 -->
-        <div v-else-if="activeSection === 'artists'" class="animate-fade-in">
-          <div class="grid grid-cols-2 md:grid-cols-3 lg:grid-cols-4 xl:grid-cols-5 gap-y-8 gap-x-6 justify-items-center sm:justify-items-start">
-            <ArtistCard
-                v-for="artist in libraryData.artists"
-                :key="artist.id"
-                :artist="artist"
-                @click="handleArtistClick"
-            />
-          </div>
-        </div>
-
-        <!-- Section: 专辑 -->
-        <div v-else-if="activeSection === 'albums'" class="animate-fade-in">
-          <div class="grid grid-cols-2 md:grid-cols-3 lg:grid-cols-4 xl:grid-cols-5 2xl:grid-cols-6 gap-6">
-            <MusicCard
-                v-for="album in libraryData.albums"
-                :key="album.id"
-                v-bind="album"
-                @click="handleAlbumClick(album)"
-                @play="handlePlayAlbum(album)"
-            />
-          </div>
-        </div>
-
-        <!-- Section: 歌曲 -->
-        <div v-else-if="activeSection === 'tracks'" class="animate-fade-in">
-          <TrackList
-              :tracks="libraryData.tracks"
-              :show-header="true"
-              :sortable="true"
-              :current-track-id="playerStore.currentTrack?.id"
-              @play-track="handlePlayTrack"
-          />
-        </div>
-
-      </div>
-
-    </div>
-  </div>
-</template>
 
 <style scoped>
 .animate-fade-in {

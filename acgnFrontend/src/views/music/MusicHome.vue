@@ -1,3 +1,39 @@
+<template>
+  <div class="w-full min-h-full pb-20">
+
+    <div class="px-8 pt-8 pb-4 border-b border-gray-100/50">
+      <h1 class="text-3xl font-bold text-gray-900 tracking-tight">主页</h1>
+    </div>
+
+    <div class="space-y-2">
+
+      <MusicSectionRow
+          title="专属精选推荐"
+          subtitle="根据你的口味量身定制"
+          :items="recommendedPlaylists"
+          @card-click="handleCardClick"
+          @play-item="handlePlayItem"
+      />
+
+      <MusicSectionRow
+          title="最新发行"
+          subtitle="本周新碟上架"
+          :items="newReleases"
+          @card-click="handleCardClick"
+          @play-item="handlePlayItem"
+      />
+
+      <MusicSectionRow
+          title="你可能喜欢的艺人"
+          :items="recommendedArtists"
+          @card-click="handleCardClick"
+          @play-item="handlePlayItem"
+      />
+
+    </div>
+  </div>
+</template>
+
 <script setup>
 import { useRouter } from 'vue-router';
 import MusicSectionRow from '@/components/music/MusicSectionRow.vue';
@@ -151,39 +187,3 @@ const handlePlayItem = (item) => {
 };
 
 </script>
-
-<template>
-  <div class="w-full min-h-full pb-20">
-
-    <div class="px-8 pt-8 pb-4 border-b border-gray-100/50">
-      <h1 class="text-3xl font-bold text-gray-900 tracking-tight">主页</h1>
-    </div>
-
-    <div class="space-y-2">
-
-      <MusicSectionRow
-          title="专属精选推荐"
-          subtitle="根据你的口味量身定制"
-          :items="recommendedPlaylists"
-          @card-click="handleCardClick"
-          @play-item="handlePlayItem"
-      />
-
-      <MusicSectionRow
-          title="最新发行"
-          subtitle="本周新碟上架"
-          :items="newReleases"
-          @card-click="handleCardClick"
-          @play-item="handlePlayItem"
-      />
-
-      <MusicSectionRow
-          title="你可能喜欢的艺人"
-          :items="recommendedArtists"
-          @card-click="handleCardClick"
-          @play-item="handlePlayItem"
-      />
-
-    </div>
-  </div>
-</template>

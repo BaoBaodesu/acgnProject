@@ -1,30 +1,3 @@
-<script setup>
-import { computed } from 'vue';
-import { User } from 'lucide-vue-next';
-
-const props = defineProps({
-  artist: {
-    type: Object,
-    required: true,
-    // 预期结构: { id, name, avatarUrl?, description? }
-  }
-});
-
-const emit = defineEmits(['click']);
-
-// 处理点击
-const handleClick = () => {
-  emit('click', props.artist);
-};
-
-// 计算兜底的名称首字母 (用于没有图片时显示)
-const initials = computed(() => {
-  const name = props.artist.name || '';
-  // 取前两个字符并转大写，适用于中英文
-  return name.slice(0, 2).toUpperCase();
-});
-</script>
-
 <template>
   <div
       class="group flex flex-col items-center w-44 p-4 bg-white rounded-2xl border border-gray-100 shadow-sm transition-all duration-300 hover:shadow-lg hover:-translate-y-1 cursor-pointer select-none"
@@ -70,3 +43,30 @@ const initials = computed(() => {
 
   </div>
 </template>
+
+<script setup>
+import { computed } from 'vue';
+import { User } from 'lucide-vue-next';
+
+const props = defineProps({
+  artist: {
+    type: Object,
+    required: true,
+    // 预期结构: { id, name, avatarUrl?, description? }
+  }
+});
+
+const emit = defineEmits(['click']);
+
+// 处理点击
+const handleClick = () => {
+  emit('click', props.artist);
+};
+
+// 计算兜底的名称首字母 (用于没有图片时显示)
+const initials = computed(() => {
+  const name = props.artist.name || '';
+  // 取前两个字符并转大写，适用于中英文
+  return name.slice(0, 2).toUpperCase();
+});
+</script>

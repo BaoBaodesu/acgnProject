@@ -1,3 +1,118 @@
+<template>
+  <div class="w-full min-h-full pb-20 bg-white">
+
+    <!-- 1. 顶部搜索栏 (Sticky) -->
+    <div class="sticky top-0 z-30 bg-white/95 backdrop-blur border-b border-gray-100/50 px-8 py-6">
+      <div class="max-w-3xl">
+        <h1 class="text-3xl font-bold text-gray-900 tracking-tight mb-4">搜索</h1>
+        <MusicSearchBar
+            v-model="keyword"
+            @search="doSearch"
+            placeholder="搜索歌曲、歌单、艺人..."
+        />
+      </div>
+    </div>
+
+    <!-- 2. 内容区域 -->
+    <div class="px-8 py-6 max-w-7xl mx-auto">
+
+      <!-- Loading -->
+      <div v-if="loading" class="flex flex-col items-center justify-center h-64 text-gray-400">
+        <div class="animate-spin rounded-full h-8 w-8 border-b-2 border-red-600 mb-4"></div>
+        <p>正在搜索 "{{ keyword }}" ...</p>
+      </div>
+
+      <!-- Result Container -->
+      <div v-else-if="hasSearched">
+
+        <!-- 全局空状态 -->
+        <div v-if="!hasAnyResult" class="flex flex-col items-center justify-center h-64 text-gray-400">
+          <SearchX class="w-16 h-16 mb-4 opacity-20" />
+          <h3 class="text-lg font-medium text-gray-600">未找到与 "{{ keyword }}" 相关的内容</h3>
+          <p class="text-sm mt-1">请尝试检查拼写或使用不同的关键词。</p>
+        </div>
+
+        <!-- 有结果显示 -->
+        <div v-else class="space-y-10">
+
+          <!-- 1. 歌曲结果 -->
+          <section v-if="searchResult.tracks.length > 0">
+            <div class="flex items-end justify-between mb-4 border-b border-gray-100 pb-2">
+              <h2 class="text-xl font-bold text-gray-900 flex items-center">
+                <Music2 class="w-5 h-5 mr-2 text-red-500" />
+                歌曲
+              </h2>
+              <button
+                  @click="handleViewAll('tracks')"
+                  class="text-sm font-medium text-gray-500 hover:text-red-600 transition-colors"
+              >
+                查看全部
+              </button>
+            </div>
+
+            <TrackList
+                :tracks="searchResult.tracks"
+                :show-header="true"
+                :current-track-id="playerStore.currentTrack?.id"
+                @play-track="handlePlayTrack"
+            />
+          </section>
+
+          <div v-else-if="searchResult.tracks.length === 0 && (searchResult.playlists.length > 0 || searchResult.artists.length > 0)" class="text-gray-400 text-sm italic py-4">
+            没有找到相关歌曲
+          </div>
+
+          <!-- 2. 歌单 / 专辑结果 -->
+          <section v-if="searchResult.playlists.length > 0">
+            <div class="flex items-end justify-between mb-4 border-b border-gray-100 pb-2">
+              <h2 class="text-xl font-bold text-gray-900 flex items-center">
+                <Disc class="w-5 h-5 mr-2 text-red-500" />
+                歌单与专辑
+              </h2>
+            </div>
+
+            <div class="grid grid-cols-2 md:grid-cols-3 lg:grid-cols-4 xl:grid-cols-5 gap-6">
+              <MusicCard
+                  v-for="item in searchResult.playlists"
+                  :key="item.id"
+                  v-bind="item"
+                  @click="handlePlaylistClick(item)"
+                  @play="handlePlaylistPlay(item)"
+              />
+            </div>
+          </section>
+
+          <!-- 3. 艺人结果 -->
+          <section v-if="searchResult.artists.length > 0">
+            <div class="flex items-end justify-between mb-4 border-b border-gray-100 pb-2">
+              <h2 class="text-xl font-bold text-gray-900 flex items-center">
+                <User class="w-5 h-5 mr-2 text-red-500" />
+                艺人
+              </h2>
+            </div>
+
+            <div class="grid grid-cols-2 md:grid-cols-3 lg:grid-cols-4 xl:grid-cols-5 gap-6 justify-items-center sm:justify-items-start">
+              <ArtistCard
+                  v-for="artist in searchResult.artists"
+                  :key="artist.id"
+                  :artist="artist"
+                  @click="handleArtistClick"
+              />
+            </div>
+          </section>
+
+        </div>
+      </div>
+
+      <!-- 初始未搜索状态 -->
+      <div v-else class="h-64 flex items-center justify-center text-gray-400">
+        <p>输入关键词开始搜索音乐</p>
+      </div>
+
+    </div>
+  </div>
+</template>
+
 <script setup>
 import { ref, watch, onMounted, computed } from 'vue';
 import { useRoute, useRouter } from 'vue-router';
@@ -140,118 +255,3 @@ const handleViewAll = (type) => {
 };
 
 </script>
-
-<template>
-  <div class="w-full min-h-full pb-20 bg-white">
-
-    <!-- 1. 顶部搜索栏 (Sticky) -->
-    <div class="sticky top-0 z-30 bg-white/95 backdrop-blur border-b border-gray-100/50 px-8 py-6">
-      <div class="max-w-3xl">
-        <h1 class="text-3xl font-bold text-gray-900 tracking-tight mb-4">搜索</h1>
-        <MusicSearchBar
-            v-model="keyword"
-            @search="doSearch"
-            placeholder="搜索歌曲、歌单、艺人..."
-        />
-      </div>
-    </div>
-
-    <!-- 2. 内容区域 -->
-    <div class="px-8 py-6 max-w-7xl mx-auto">
-
-      <!-- Loading -->
-      <div v-if="loading" class="flex flex-col items-center justify-center h-64 text-gray-400">
-        <div class="animate-spin rounded-full h-8 w-8 border-b-2 border-red-600 mb-4"></div>
-        <p>正在搜索 "{{ keyword }}" ...</p>
-      </div>
-
-      <!-- Result Container -->
-      <div v-else-if="hasSearched">
-
-        <!-- 全局空状态 -->
-        <div v-if="!hasAnyResult" class="flex flex-col items-center justify-center h-64 text-gray-400">
-          <SearchX class="w-16 h-16 mb-4 opacity-20" />
-          <h3 class="text-lg font-medium text-gray-600">未找到与 "{{ keyword }}" 相关的内容</h3>
-          <p class="text-sm mt-1">请尝试检查拼写或使用不同的关键词。</p>
-        </div>
-
-        <!-- 有结果显示 -->
-        <div v-else class="space-y-10">
-
-          <!-- 1. 歌曲结果 -->
-          <section v-if="searchResult.tracks.length > 0">
-            <div class="flex items-end justify-between mb-4 border-b border-gray-100 pb-2">
-              <h2 class="text-xl font-bold text-gray-900 flex items-center">
-                <Music2 class="w-5 h-5 mr-2 text-red-500" />
-                歌曲
-              </h2>
-              <button
-                  @click="handleViewAll('tracks')"
-                  class="text-sm font-medium text-gray-500 hover:text-red-600 transition-colors"
-              >
-                查看全部
-              </button>
-            </div>
-
-            <TrackList
-                :tracks="searchResult.tracks"
-                :show-header="true"
-                :current-track-id="playerStore.currentTrack?.id"
-                @play-track="handlePlayTrack"
-            />
-          </section>
-
-          <div v-else-if="searchResult.tracks.length === 0 && (searchResult.playlists.length > 0 || searchResult.artists.length > 0)" class="text-gray-400 text-sm italic py-4">
-            没有找到相关歌曲
-          </div>
-
-          <!-- 2. 歌单 / 专辑结果 -->
-          <section v-if="searchResult.playlists.length > 0">
-            <div class="flex items-end justify-between mb-4 border-b border-gray-100 pb-2">
-              <h2 class="text-xl font-bold text-gray-900 flex items-center">
-                <Disc class="w-5 h-5 mr-2 text-red-500" />
-                歌单与专辑
-              </h2>
-            </div>
-
-            <div class="grid grid-cols-2 md:grid-cols-3 lg:grid-cols-4 xl:grid-cols-5 gap-6">
-              <MusicCard
-                  v-for="item in searchResult.playlists"
-                  :key="item.id"
-                  v-bind="item"
-                  @click="handlePlaylistClick(item)"
-                  @play="handlePlaylistPlay(item)"
-              />
-            </div>
-          </section>
-
-          <!-- 3. 艺人结果 -->
-          <section v-if="searchResult.artists.length > 0">
-            <div class="flex items-end justify-between mb-4 border-b border-gray-100 pb-2">
-              <h2 class="text-xl font-bold text-gray-900 flex items-center">
-                <User class="w-5 h-5 mr-2 text-red-500" />
-                艺人
-              </h2>
-            </div>
-
-            <div class="grid grid-cols-2 md:grid-cols-3 lg:grid-cols-4 xl:grid-cols-5 gap-6 justify-items-center sm:justify-items-start">
-              <ArtistCard
-                  v-for="artist in searchResult.artists"
-                  :key="artist.id"
-                  :artist="artist"
-                  @click="handleArtistClick"
-              />
-            </div>
-          </section>
-
-        </div>
-      </div>
-
-      <!-- 初始未搜索状态 -->
-      <div v-else class="h-64 flex items-center justify-center text-gray-400">
-        <p>输入关键词开始搜索音乐</p>
-      </div>
-
-    </div>
-  </div>
-</template>

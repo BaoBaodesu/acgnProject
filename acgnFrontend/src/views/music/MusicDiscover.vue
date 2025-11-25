@@ -1,3 +1,94 @@
+<template>
+  <div class="w-full min-h-full pb-20 bg-white">
+
+    <!-- Header -->
+    <div class="px-8 pt-8 pb-4 border-b border-gray-100/50 sticky top-0 bg-white/95 backdrop-blur z-10">
+      <h1 class="text-3xl font-bold text-gray-900 tracking-tight">发现</h1>
+    </div>
+
+    <div v-if="loading" class="flex justify-center items-center h-80">
+      <div class="animate-spin rounded-full h-8 w-8 border-b-2 border-red-600"></div>
+    </div>
+
+    <div v-else-if="discoverData" class="space-y-4">
+
+      <!-- 区块 1: 新歌速递 (Track Cards) -->
+      <!-- 由于 MusicSectionRow 主要适配 MusicCard，这里手动实现横向滚动以适配歌曲展示 -->
+      <section class="flex flex-col py-6 border-b border-gray-100/50">
+        <div class="flex items-end justify-between px-8 mb-5">
+          <h2 class="text-xl font-bold text-gray-900 tracking-tight">新歌速递</h2>
+          <button @click="handleViewMore('新歌速递')" class="group flex items-center text-sm font-medium text-red-500 hover:text-red-600 transition-colors">
+            查看全部 <ChevronRight class="w-4 h-4 ml-0.5" />
+          </button>
+        </div>
+
+        <div class="flex overflow-x-auto overflow-y-hidden px-8 pb-4 space-x-4 snap-x snap-mandatory">
+          <div
+              v-for="track in discoverData.newTracks"
+              :key="track.id"
+              class="flex-shrink-0 w-64 snap-start group cursor-pointer"
+              @click="handlePlayNewTrack(track)"
+          >
+            <!-- 封面图 + 播放按钮 -->
+            <div class="relative aspect-video w-full mb-2 overflow-hidden rounded-lg bg-gray-200">
+              <img :src="track.coverUrl" class="w-full h-full object-cover transition-transform duration-500 group-hover:scale-105" />
+              <div class="absolute inset-0 bg-black/10 group-hover:bg-black/20 transition-colors"></div>
+              <div class="absolute bottom-2 right-2 w-8 h-8 bg-red-600 text-white rounded-full flex items-center justify-center opacity-0 translate-y-2 group-hover:opacity-100 group-hover:translate-y-0 transition-all shadow-lg">
+                <Play class="w-4 h-4 fill-current ml-0.5" />
+              </div>
+            </div>
+            <!-- 信息 -->
+            <div>
+              <h3 class="text-sm font-bold text-gray-900 truncate group-hover:text-red-600 transition-colors">{{ track.title }}</h3>
+              <p class="text-xs text-gray-500 truncate">{{ track.artistName }}</p>
+            </div>
+          </div>
+        </div>
+      </section>
+
+      <!-- 区块 2: 排行榜 (使用 MusicSectionRow) -->
+      <MusicSectionRow
+          title="排行榜"
+          subtitle="全球热榜实时更新"
+          :items="discoverData.topCharts"
+          @card-click="handlePlaylistClick"
+          @play-item="handlePlaylistPlay"
+      />
+
+      <!-- 区块 3: 热门歌单 (使用 MusicSectionRow) -->
+      <MusicSectionRow
+          title="热门歌单"
+          subtitle="编辑精选 mood playlist"
+          :items="discoverData.hotPlaylists"
+          @card-click="handlePlaylistClick"
+          @play-item="handlePlaylistPlay"
+      />
+
+      <!-- 区块 4: 推荐艺人 (Artist Cards) -->
+      <!-- 手动实现横向滚动以适配 ArtistCard -->
+      <section class="flex flex-col py-6">
+        <div class="flex items-end justify-between px-8 mb-5">
+          <h2 class="text-xl font-bold text-gray-900 tracking-tight">推荐艺人</h2>
+          <button @click="handleViewMore('推荐艺人')" class="group flex items-center text-sm font-medium text-red-500 hover:text-red-600 transition-colors">
+            查看全部 <ChevronRight class="w-4 h-4 ml-0.5" />
+          </button>
+        </div>
+
+        <div class="flex overflow-x-auto overflow-y-hidden px-8 pb-8 space-x-6 snap-x snap-mandatory">
+          <ArtistCard
+              v-for="artist in discoverData.recommendArtists"
+              :key="artist.id"
+              :artist="artist"
+              class="flex-shrink-0 snap-start"
+              @click="handleArtistClick"
+          />
+        </div>
+      </section>
+
+    </div>
+  </div>
+</template>
+
 <script setup>
 import { ref, onMounted } from 'vue';
 import { useRouter } from 'vue-router';
@@ -104,97 +195,6 @@ const handleArtistClick = (artist) => {
 };
 
 </script>
-
-<template>
-  <div class="w-full min-h-full pb-20 bg-white">
-
-    <!-- Header -->
-    <div class="px-8 pt-8 pb-4 border-b border-gray-100/50 sticky top-0 bg-white/95 backdrop-blur z-10">
-      <h1 class="text-3xl font-bold text-gray-900 tracking-tight">发现</h1>
-    </div>
-
-    <div v-if="loading" class="flex justify-center items-center h-80">
-      <div class="animate-spin rounded-full h-8 w-8 border-b-2 border-red-600"></div>
-    </div>
-
-    <div v-else-if="discoverData" class="space-y-4">
-
-      <!-- 区块 1: 新歌速递 (Track Cards) -->
-      <!-- 由于 MusicSectionRow 主要适配 MusicCard，这里手动实现横向滚动以适配歌曲展示 -->
-      <section class="flex flex-col py-6 border-b border-gray-100/50">
-        <div class="flex items-end justify-between px-8 mb-5">
-          <h2 class="text-xl font-bold text-gray-900 tracking-tight">新歌速递</h2>
-          <button @click="handleViewMore('新歌速递')" class="group flex items-center text-sm font-medium text-red-500 hover:text-red-600 transition-colors">
-            查看全部 <ChevronRight class="w-4 h-4 ml-0.5" />
-          </button>
-        </div>
-
-        <div class="flex overflow-x-auto overflow-y-hidden px-8 pb-4 space-x-4 scrollbar-hide snap-x snap-mandatory">
-          <div
-              v-for="track in discoverData.newTracks"
-              :key="track.id"
-              class="flex-shrink-0 w-64 snap-start group cursor-pointer"
-              @click="handlePlayNewTrack(track)"
-          >
-            <!-- 封面图 + 播放按钮 -->
-            <div class="relative aspect-video w-full mb-2 overflow-hidden rounded-lg bg-gray-200">
-              <img :src="track.coverUrl" class="w-full h-full object-cover transition-transform duration-500 group-hover:scale-105" />
-              <div class="absolute inset-0 bg-black/10 group-hover:bg-black/20 transition-colors"></div>
-              <div class="absolute bottom-2 right-2 w-8 h-8 bg-red-600 text-white rounded-full flex items-center justify-center opacity-0 translate-y-2 group-hover:opacity-100 group-hover:translate-y-0 transition-all shadow-lg">
-                <Play class="w-4 h-4 fill-current ml-0.5" />
-              </div>
-            </div>
-            <!-- 信息 -->
-            <div>
-              <h3 class="text-sm font-bold text-gray-900 truncate group-hover:text-red-600 transition-colors">{{ track.title }}</h3>
-              <p class="text-xs text-gray-500 truncate">{{ track.artistName }}</p>
-            </div>
-          </div>
-        </div>
-      </section>
-
-      <!-- 区块 2: 排行榜 (使用 MusicSectionRow) -->
-      <MusicSectionRow
-          title="排行榜"
-          subtitle="全球热榜实时更新"
-          :items="discoverData.topCharts"
-          @card-click="handlePlaylistClick"
-          @play-item="handlePlaylistPlay"
-      />
-
-      <!-- 区块 3: 热门歌单 (使用 MusicSectionRow) -->
-      <MusicSectionRow
-          title="热门歌单"
-          subtitle="编辑精选 mood playlist"
-          :items="discoverData.hotPlaylists"
-          @card-click="handlePlaylistClick"
-          @play-item="handlePlaylistPlay"
-      />
-
-      <!-- 区块 4: 推荐艺人 (Artist Cards) -->
-      <!-- 手动实现横向滚动以适配 ArtistCard -->
-      <section class="flex flex-col py-6">
-        <div class="flex items-end justify-between px-8 mb-5">
-          <h2 class="text-xl font-bold text-gray-900 tracking-tight">推荐艺人</h2>
-          <button @click="handleViewMore('推荐艺人')" class="group flex items-center text-sm font-medium text-red-500 hover:text-red-600 transition-colors">
-            查看全部 <ChevronRight class="w-4 h-4 ml-0.5" />
-          </button>
-        </div>
-
-        <div class="flex overflow-x-auto overflow-y-hidden px-8 pb-8 space-x-6 scrollbar-hide snap-x snap-mandatory">
-          <ArtistCard
-              v-for="artist in discoverData.recommendArtists"
-              :key="artist.id"
-              :artist="artist"
-              class="flex-shrink-0 snap-start"
-              @click="handleArtistClick"
-          />
-        </div>
-      </section>
-
-    </div>
-  </div>
-</template>
 
 <style scoped>
 .scrollbar-hide::-webkit-scrollbar {

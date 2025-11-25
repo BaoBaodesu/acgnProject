@@ -1,51 +1,3 @@
-<script setup>
-import { Clock } from 'lucide-vue-next';
-import TrackRow from './TrackRow.vue';
-
-const props = defineProps({
-  tracks: {
-    type: Array,
-    default: () => []
-  },
-  showHeader: {
-    type: Boolean,
-    default: true
-  },
-  sortable: {
-    type: Boolean,
-    default: false
-  },
-  // 用于判定哪一行高亮
-  currentTrackId: {
-    type: [String, Number],
-    default: null
-  }
-});
-
-const emit = defineEmits(['play-track', 'more-click', 'sort-change']);
-
-// 处理排序点击
-const handleSort = (field) => {
-  if (!props.sortable) return;
-  // 简单起见，这里只传出字段名，具体排序逻辑（升序/降序）由父组件维护
-  emit('sort-change', { field });
-};
-
-// 事件转发
-const onPlay = (track, index) => {
-  emit('play-track', { track, index });
-};
-
-const onDblClick = (track, index) => {
-  // 双击也是播放
-  emit('play-track', { track, index });
-};
-
-const onMoreClick = (track, index) => {
-  emit('more-click', { track, index });
-};
-</script>
-
 <template>
   <div class="w-full flex flex-col">
 
@@ -100,3 +52,52 @@ const onMoreClick = (track, index) => {
 
   </div>
 </template>
+
+<script setup>
+import { Clock } from 'lucide-vue-next';
+import TrackRow from './TrackRow.vue';
+
+const props = defineProps({
+  tracks: {
+    type: Array,
+    default: () => []
+  },
+  showHeader: {
+    type: Boolean,
+    default: true
+  },
+  sortable: {
+    type: Boolean,
+    default: false
+  },
+  // 用于判定哪一行高亮
+  currentTrackId: {
+    type: [String, Number],
+    default: null
+  }
+});
+
+const emit = defineEmits(['play-track', 'more-click', 'sort-change']);
+
+// 处理排序点击
+const handleSort = (field) => {
+  if (!props.sortable) return;
+  // 简单起见，这里只传出字段名，具体排序逻辑（升序/降序）由父组件维护
+  emit('sort-change', { field });
+};
+
+// 事件转发
+const onPlay = (track, index) => {
+  emit('play-track', { track, index });
+};
+
+const onDblClick = (track, index) => {
+  // 双击也是播放
+  emit('play-track', { track, index });
+};
+
+const onMoreClick = (track, index) => {
+  emit('more-click', { track, index });
+};
+</script>
+

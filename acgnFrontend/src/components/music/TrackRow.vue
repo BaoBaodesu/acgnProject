@@ -1,55 +1,3 @@
-<script setup>
-import { computed } from 'vue';
-import { Play, Pause, AudioLines, MoreHorizontal } from 'lucide-vue-next';
-
-const props = defineProps({
-  track: {
-    type: Object,
-    required: true
-  },
-  index: {
-    type: Number,
-    required: true
-  },
-  active: {
-    type: Boolean,
-    default: false
-  },
-  isPlaying: { // 补充：用于区分是仅仅选中还是正在播放
-    type: Boolean,
-    default: false
-  },
-  showIndex: {
-    type: Boolean,
-    default: true
-  }
-});
-
-const emit = defineEmits(['play', 'dblclick', 'more-click']);
-
-// 格式化时长
-const formattedDuration = computed(() => {
-  if (!props.track.duration) return '-:-';
-  const m = Math.floor(props.track.duration / 60);
-  const s = Math.floor(props.track.duration % 60);
-  return `${m}:${s.toString().padStart(2, '0')}`;
-});
-
-const handlePlay = (e) => {
-  e.stopPropagation();
-  emit('play', props.track);
-};
-
-const handleDblClick = () => {
-  emit('dblclick', props.track);
-};
-
-const handleMore = (e) => {
-  e.stopPropagation();
-  emit('more-click', props.track);
-};
-</script>
-
 <template>
   <div
       class="group flex items-center py-2 px-4 rounded-md select-none transition-colors duration-200 hover:bg-gray-100/60 cursor-default"
@@ -115,3 +63,56 @@ const handleMore = (e) => {
 
   </div>
 </template>
+
+<script setup>
+import { computed } from 'vue';
+import { Play, Pause, AudioLines, MoreHorizontal } from 'lucide-vue-next';
+
+const props = defineProps({
+  track: {
+    type: Object,
+    required: true
+  },
+  index: {
+    type: Number,
+    required: true
+  },
+  active: {
+    type: Boolean,
+    default: false
+  },
+  isPlaying: { // 补充：用于区分是仅仅选中还是正在播放
+    type: Boolean,
+    default: false
+  },
+  showIndex: {
+    type: Boolean,
+    default: true
+  }
+});
+
+const emit = defineEmits(['play', 'dblclick', 'more-click']);
+
+// 格式化时长
+const formattedDuration = computed(() => {
+  if (!props.track.duration) return '-:-';
+  const m = Math.floor(props.track.duration / 60);
+  const s = Math.floor(props.track.duration % 60);
+  return `${m}:${s.toString().padStart(2, '0')}`;
+});
+
+const handlePlay = (e) => {
+  e.stopPropagation();
+  emit('play', props.track);
+};
+
+const handleDblClick = () => {
+  emit('dblclick', props.track);
+};
+
+const handleMore = (e) => {
+  e.stopPropagation();
+  emit('more-click', props.track);
+};
+</script>
+

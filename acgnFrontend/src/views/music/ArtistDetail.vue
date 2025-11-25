@@ -1,115 +1,3 @@
-<script setup>
-import { ref, onMounted, computed, watch } from 'vue';
-import { useRoute, useRouter } from 'vue-router';
-import { useMusicPlayerStore } from '@/stores/useMusicPlayerStore';
-import { Play, Heart, Share2, Disc, Mic2, Users } from 'lucide-vue-next';
-
-// 引入子组件
-import TrackList from '@/components/music/TrackList.vue';
-import MusicCard from '@/components/music/MusicCard.vue';
-
-// 路由与状态
-const route = useRoute();
-const router = useRouter();
-const playerStore = useMusicPlayerStore();
-
-// 响应式数据
-const loading = ref(true);
-const artistData = ref(null);
-const activeTab = ref('hotTracks'); // 'hotTracks' | 'albums'
-const isFollowing = ref(false); // 模拟关注状态
-
-// ----------------------------------------------------------------
-// Mock Data Fetching
-// ----------------------------------------------------------------
-
-const fetchArtistDetail = async (id) => {
-  loading.value = true;
-  // 模拟网络延迟
-  await new Promise(resolve => setTimeout(resolve, 600));
-
-  // 模拟返回数据
-  artistData.value = {
-    artist: {
-      id: id,
-      name: 'Aimer',
-      avatarUrl: 'https://images.unsplash.com/photo-1516450360452-9312f5e86fc7?w=600&h=600&fit=crop',
-      bannerUrl: 'https://images.unsplash.com/photo-1493225255756-d9584f8606e9?w=1200&h=600&fit=crop',
-      description: '日本女歌手，艺名取自法语词汇"J\'aime"（我爱），意为"爱"之意。以其独特深沉的嗓音著称，为多部热门动画作品演唱主题曲。',
-      stats: {
-        songs: 124,
-        albums: 18,
-        fans: '234.5w'
-      }
-    },
-    hotTracks: [
-      { id: 101, title: 'Zankyosanka (残響散歌)', artistName: 'Aimer', albumName: 'Hoshi no Kieu Yoru ni', duration: 184, coverUrl: 'https://images.unsplash.com/photo-1614613535308-eb5fbd3d2c17?w=100&h=100&fit=crop' },
-      { id: 102, title: 'Brave Shine', artistName: 'Aimer', albumName: 'Dawn', duration: 232, coverUrl: 'https://images.unsplash.com/photo-1470225620780-dba8ba36b745?w=100&h=100&fit=crop' },
-      { id: 103, title: 'Kataomoi (カタオモイ)', artistName: 'Aimer', albumName: 'daydream', duration: 207, coverUrl: 'https://images.unsplash.com/photo-1496293455970-f8581aae0e3c?w=100&h=100&fit=crop' },
-      { id: 104, title: 'Ref:rain', artistName: 'Aimer', albumName: 'Penny Rain', duration: 288, coverUrl: 'https://images.unsplash.com/photo-1507838153414-b4b713384ebd?w=100&h=100&fit=crop' },
-      { id: 105, title: 'Deep down', artistName: 'Aimer', albumName: 'Deep down', duration: 245, coverUrl: 'https://images.unsplash.com/photo-1511671782779-c97d3d27a1d4?w=100&h=100&fit=crop' }
-    ],
-    albums: [
-      { id: 201, title: 'Walpurgis', description: '2021 • 专辑', coverUrl: 'https://images.unsplash.com/photo-1621360841012-3f6f252b06a7?w=300&h=300&fit=crop', type: 'album' },
-      { id: 202, title: 'Sun Dance', description: '2019 • 专辑', coverUrl: 'https://images.unsplash.com/photo-1532012197267-da84d127e765?w=300&h=300&fit=crop', type: 'album' },
-      { id: 203, title: 'Penny Rain', description: '2019 • 专辑', coverUrl: 'https://images.unsplash.com/photo-1519834785169-98be25ec3f84?w=300&h=300&fit=crop', type: 'album' },
-      { id: 204, title: 'daydream', description: '2016 • 专辑', coverUrl: 'https://images.unsplash.com/photo-1619983081563-430f63602796?w=300&h=300&fit=crop', type: 'album' }
-    ]
-  };
-
-  loading.value = false;
-};
-
-// 监听路由变化重新获取数据 (防止同路由参数变化不刷新)
-watch(() => route.params.id, (newId) => {
-  if (newId) fetchArtistDetail(newId);
-}, { immediate: true });
-
-
-// ----------------------------------------------------------------
-// 交互逻辑
-// ----------------------------------------------------------------
-
-// 播放所有热门歌曲 (替换队列)
-const handlePlayHotTracks = () => {
-  if (artistData.value?.hotTracks.length > 0) {
-    const list = artistData.value.hotTracks;
-    // 播放列表第一首，并将整个列表设为队列
-    playerStore.play(list[0], list);
-  }
-};
-
-// 播放单首歌曲 (点击列表)
-const handlePlayTrack = ({ track }) => {
-  // 播放选中的歌曲，并将当前热门歌曲列表设为队列上下文
-  // 这样播放完这首可以自动播放下一首
-  playerStore.play(track, artistData.value.hotTracks);
-};
-
-// 关注/取消关注
-const toggleFollow = () => {
-  isFollowing.value = !isFollowing.value;
-  // TODO: 调用 API
-};
-
-// 跳转专辑详情
-const handleAlbumClick = (album) => {
-  router.push({ name: 'album-detail', params: { id: album.id } });
-};
-
-// 播放专辑 (Mock)
-const handlePlayAlbum = (albumId) => {
-  console.log('Play all songs in album:', albumId);
-  // TODO: fetch album tracks -> playerStore.play(tracks[0], tracks)
-};
-
-// 格式化数字 (例如 12000 -> 1.2w)
-const formatNumber = (num) => {
-  return num; // 简单返回，实际可做 K/M 转换
-};
-
-</script>
-
 <template>
   <div class="w-full min-h-full pb-20 bg-white">
 
@@ -252,6 +140,118 @@ const formatNumber = (num) => {
     </div>
   </div>
 </template>
+
+<script setup>
+import { ref, onMounted, computed, watch } from 'vue';
+import { useRoute, useRouter } from 'vue-router';
+import { useMusicPlayerStore } from '@/stores/useMusicPlayerStore';
+import { Play, Heart, Share2, Disc, Mic2, Users } from 'lucide-vue-next';
+
+// 引入子组件
+import TrackList from '@/components/music/TrackList.vue';
+import MusicCard from '@/components/music/MusicCard.vue';
+
+// 路由与状态
+const route = useRoute();
+const router = useRouter();
+const playerStore = useMusicPlayerStore();
+
+// 响应式数据
+const loading = ref(true);
+const artistData = ref(null);
+const activeTab = ref('hotTracks'); // 'hotTracks' | 'albums'
+const isFollowing = ref(false); // 模拟关注状态
+
+// ----------------------------------------------------------------
+// Mock Data Fetching
+// ----------------------------------------------------------------
+
+const fetchArtistDetail = async (id) => {
+  loading.value = true;
+  // 模拟网络延迟
+  await new Promise(resolve => setTimeout(resolve, 600));
+
+  // 模拟返回数据
+  artistData.value = {
+    artist: {
+      id: id,
+      name: 'Aimer',
+      avatarUrl: 'https://images.unsplash.com/photo-1516450360452-9312f5e86fc7?w=600&h=600&fit=crop',
+      bannerUrl: 'https://images.unsplash.com/photo-1493225255756-d9584f8606e9?w=1200&h=600&fit=crop',
+      description: '日本女歌手，艺名取自法语词汇"J\'aime"（我爱），意为"爱"之意。以其独特深沉的嗓音著称，为多部热门动画作品演唱主题曲。',
+      stats: {
+        songs: 124,
+        albums: 18,
+        fans: '234.5w'
+      }
+    },
+    hotTracks: [
+      { id: 101, title: 'Zankyosanka (残響散歌)', artistName: 'Aimer', albumName: 'Hoshi no Kieu Yoru ni', duration: 184, coverUrl: 'https://images.unsplash.com/photo-1614613535308-eb5fbd3d2c17?w=100&h=100&fit=crop' },
+      { id: 102, title: 'Brave Shine', artistName: 'Aimer', albumName: 'Dawn', duration: 232, coverUrl: 'https://images.unsplash.com/photo-1470225620780-dba8ba36b745?w=100&h=100&fit=crop' },
+      { id: 103, title: 'Kataomoi (カタオモイ)', artistName: 'Aimer', albumName: 'daydream', duration: 207, coverUrl: 'https://images.unsplash.com/photo-1496293455970-f8581aae0e3c?w=100&h=100&fit=crop' },
+      { id: 104, title: 'Ref:rain', artistName: 'Aimer', albumName: 'Penny Rain', duration: 288, coverUrl: 'https://images.unsplash.com/photo-1507838153414-b4b713384ebd?w=100&h=100&fit=crop' },
+      { id: 105, title: 'Deep down', artistName: 'Aimer', albumName: 'Deep down', duration: 245, coverUrl: 'https://images.unsplash.com/photo-1511671782779-c97d3d27a1d4?w=100&h=100&fit=crop' }
+    ],
+    albums: [
+      { id: 201, title: 'Walpurgis', description: '2021 • 专辑', coverUrl: 'https://images.unsplash.com/photo-1621360841012-3f6f252b06a7?w=300&h=300&fit=crop', type: 'album' },
+      { id: 202, title: 'Sun Dance', description: '2019 • 专辑', coverUrl: 'https://images.unsplash.com/photo-1532012197267-da84d127e765?w=300&h=300&fit=crop', type: 'album' },
+      { id: 203, title: 'Penny Rain', description: '2019 • 专辑', coverUrl: 'https://images.unsplash.com/photo-1519834785169-98be25ec3f84?w=300&h=300&fit=crop', type: 'album' },
+      { id: 204, title: 'daydream', description: '2016 • 专辑', coverUrl: 'https://images.unsplash.com/photo-1619983081563-430f63602796?w=300&h=300&fit=crop', type: 'album' }
+    ]
+  };
+
+  loading.value = false;
+};
+
+// 监听路由变化重新获取数据 (防止同路由参数变化不刷新)
+watch(() => route.params.id, (newId) => {
+  if (newId) fetchArtistDetail(newId);
+}, { immediate: true });
+
+
+// ----------------------------------------------------------------
+// 交互逻辑
+// ----------------------------------------------------------------
+
+// 播放所有热门歌曲 (替换队列)
+const handlePlayHotTracks = () => {
+  if (artistData.value?.hotTracks.length > 0) {
+    const list = artistData.value.hotTracks;
+    // 播放列表第一首，并将整个列表设为队列
+    playerStore.play(list[0], list);
+  }
+};
+
+// 播放单首歌曲 (点击列表)
+const handlePlayTrack = ({ track }) => {
+  // 播放选中的歌曲，并将当前热门歌曲列表设为队列上下文
+  // 这样播放完这首可以自动播放下一首
+  playerStore.play(track, artistData.value.hotTracks);
+};
+
+// 关注/取消关注
+const toggleFollow = () => {
+  isFollowing.value = !isFollowing.value;
+  // TODO: 调用 API
+};
+
+// 跳转专辑详情
+const handleAlbumClick = (album) => {
+  router.push({ name: 'album-detail', params: { id: album.id } });
+};
+
+// 播放专辑 (Mock)
+const handlePlayAlbum = (albumId) => {
+  console.log('Play all songs in album:', albumId);
+  // TODO: fetch album tracks -> playerStore.play(tracks[0], tracks)
+};
+
+// 格式化数字 (例如 12000 -> 1.2w)
+const formatNumber = (num) => {
+  return num; // 简单返回，实际可做 K/M 转换
+};
+
+</script>
 
 <style scoped>
 .animate-fade-in {

@@ -1,99 +1,3 @@
-<script setup>
-import { computed } from 'vue';
-import {
-  X,
-  Trash2,
-  Play,
-  Music,
-  History,
-  ListMusic
-} from 'lucide-vue-next';
-
-const props = defineProps({
-  queue: {
-    type: Array,
-    default: () => []
-  },
-  history: {
-    type: Array,
-    default: () => []
-  },
-  // 当前播放歌曲，用于高亮
-  currentTrack: {
-    type: Object,
-    default: null
-  },
-  visible: {
-    type: Boolean,
-    default: false
-  },
-  // 'queue' | 'history'
-  activeTab: {
-    type: String,
-    default: 'queue'
-  }
-});
-
-const emit = defineEmits([
-  'update:visible',
-  'update:activeTab',
-  'play-track',
-  'remove-track',
-  'clear-queue',
-  'clear-history'
-]);
-
-// ----------------------------------------------------------------
-// 逻辑处理
-// ----------------------------------------------------------------
-
-// 切换 Tab
-const handleTabSwitch = (tab) => {
-  emit('update:activeTab', tab);
-};
-
-// 关闭面板
-const closePanel = () => {
-  emit('update:visible', false);
-};
-
-// 获取当前显示的列表数据
-const currentList = computed(() => {
-  return props.activeTab === 'queue' ? props.queue : props.history;
-});
-
-// 格式化时长
-const formatDuration = (seconds) => {
-  if (!seconds) return '-:-';
-  const m = Math.floor(seconds / 60);
-  const s = Math.floor(seconds % 60);
-  return `${m}:${s.toString().padStart(2, '0')}`;
-};
-
-// 清空当前列表
-const handleClear = () => {
-  if (props.activeTab === 'queue') {
-    emit('clear-queue');
-  } else {
-    emit('clear-history');
-  }
-};
-
-// 播放歌曲
-const handlePlay = (track) => {
-  emit('play-track', track);
-};
-
-// 移除歌曲 (仅在队列模式下允许移除单曲，历史记录通常只支持清空)
-const handleRemove = (track, event) => {
-  event.stopPropagation(); // 防止触发播放
-  if (props.activeTab === 'queue') {
-    emit('remove-track', track.id);
-  }
-};
-
-</script>
-
 <template>
   <div class="flex flex-col h-full bg-gray-50/95 backdrop-blur-xl text-gray-800 select-none">
 
@@ -209,6 +113,102 @@ const handleRemove = (track, event) => {
 
   </div>
 </template>
+
+<script setup>
+import { computed } from 'vue';
+import {
+  X,
+  Trash2,
+  Play,
+  Music,
+  History,
+  ListMusic
+} from 'lucide-vue-next';
+
+const props = defineProps({
+  queue: {
+    type: Array,
+    default: () => []
+  },
+  history: {
+    type: Array,
+    default: () => []
+  },
+  // 当前播放歌曲，用于高亮
+  currentTrack: {
+    type: Object,
+    default: null
+  },
+  visible: {
+    type: Boolean,
+    default: false
+  },
+  // 'queue' | 'history'
+  activeTab: {
+    type: String,
+    default: 'queue'
+  }
+});
+
+const emit = defineEmits([
+  'update:visible',
+  'update:activeTab',
+  'play-track',
+  'remove-track',
+  'clear-queue',
+  'clear-history'
+]);
+
+// ----------------------------------------------------------------
+// 逻辑处理
+// ----------------------------------------------------------------
+
+// 切换 Tab
+const handleTabSwitch = (tab) => {
+  emit('update:activeTab', tab);
+};
+
+// 关闭面板
+const closePanel = () => {
+  emit('update:visible', false);
+};
+
+// 获取当前显示的列表数据
+const currentList = computed(() => {
+  return props.activeTab === 'queue' ? props.queue : props.history;
+});
+
+// 格式化时长
+const formatDuration = (seconds) => {
+  if (!seconds) return '-:-';
+  const m = Math.floor(seconds / 60);
+  const s = Math.floor(seconds % 60);
+  return `${m}:${s.toString().padStart(2, '0')}`;
+};
+
+// 清空当前列表
+const handleClear = () => {
+  if (props.activeTab === 'queue') {
+    emit('clear-queue');
+  } else {
+    emit('clear-history');
+  }
+};
+
+// 播放歌曲
+const handlePlay = (track) => {
+  emit('play-track', track);
+};
+
+// 移除歌曲 (仅在队列模式下允许移除单曲，历史记录通常只支持清空)
+const handleRemove = (track, event) => {
+  event.stopPropagation(); // 防止触发播放
+  if (props.activeTab === 'queue') {
+    emit('remove-track', track.id);
+  }
+};
+
+</script>
 
 <style scoped>
 /* 针对 Webkit 浏览器的滚动条美化 */
