@@ -16,6 +16,14 @@
       />
 
       <MusicSectionRow
+          title="最近播放"
+          subtitle="快速回到你热爱的节奏"
+          :items="recentPlayedItems"
+          @card-click="handleCardClick"
+          @play-item="handlePlayItem"
+      />
+
+      <MusicSectionRow
           title="最新发行"
           subtitle="本周新碟上架"
           :items="newReleases"
@@ -35,6 +43,7 @@
 </template>
 
 <script setup>
+import { computed, onMounted, ref } from 'vue';
 import { useRouter } from 'vue-router';
 import MusicSectionRow from '@/components/music/MusicSectionRow.vue';
 import { useMusicPlayerStore } from '@/stores/useMusicPlayerStore';
@@ -42,9 +51,43 @@ import { useMusicPlayerStore } from '@/stores/useMusicPlayerStore';
 const router = useRouter();
 const playerStore = useMusicPlayerStore();
 
+const fallbackRecent = ref([]);
+
 // ----------------------------------------------------------------
 // Mock Data (模拟数据)
 // ----------------------------------------------------------------
+
+// 最近播放空状态时的模拟数据
+const mockRecentPlays = [
+  {
+    id: 'recent-1',
+    title: 'Shinunoga E-Wa',
+    description: 'Fujii Kaze • HELP EVER HURT NEVER',
+    coverUrl: 'https://images.unsplash.com/photo-1511671782779-c97d3d27a1d4?w=300&h=300&fit=crop',
+    type: 'track'
+  },
+  {
+    id: 'recent-2',
+    title: '梦灯笼',
+    description: 'RADWIMPS • 君の名は。',
+    coverUrl: 'https://images.unsplash.com/photo-1507838153414-b4b713384ebd?w=300&h=300&fit=crop',
+    type: 'track'
+  },
+  {
+    id: 'recent-3',
+    title: 'Brave Shine',
+    description: 'Aimer • Brave Shine',
+    coverUrl: 'https://images.unsplash.com/photo-1516450360452-9312f5e86fc7?w=300&h=300&fit=crop',
+    type: 'track'
+  },
+  {
+    id: 'recent-4',
+    title: '打上花火',
+    description: 'DAOKO × 米津玄師 • 单曲',
+    coverUrl: 'https://images.unsplash.com/photo-1470225620780-dba8ba36b745?w=300&h=300&fit=crop',
+    type: 'track'
+  }
+];
 
 // 1. 专属推荐
 const recommendedPlaylists = [
@@ -144,9 +187,31 @@ const recommendedArtists = [
   }
 ];
 
+const recentPlayedItems = computed(() => {
+  if (playerStore.history.length) {
+    return playerStore.history.map((track) => ({
+      id: track.id,
+      title: track.title,
+      description: [track.artistName, track.albumName].filter(Boolean).join(' • '),
+      coverUrl: track.coverUrl,
+      type: track.type || 'track'
+    }));
+  }
+  return fallbackRecent.value;
+});
+
 // ----------------------------------------------------------------
 // 交互逻辑
 // ----------------------------------------------------------------
+
+onMounted(() => {
+  if (!playerStore.history.length) {
+    setTimeout(() => {
+      // TODO: 替换为从后端获取最近播放记录的接口调用
+      fallbackRecent.value = mockRecentPlays;
+    }, 500);
+  }
+});
 
 // 处理卡片点击 -> 导航
 const handleCardClick = (item) => {
