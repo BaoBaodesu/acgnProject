@@ -1,5 +1,5 @@
 <template>
-  <div class="flex h-screen w-full bg-white overflow-hidden text-slate-900 font-sans">
+  <div class="flex h-screen w-full bg-gradient-to-br from-slate-50 via-white to-slate-100 overflow-hidden text-slate-900 font-sans">
 
     <div class="flex-shrink-0 h-full z-20">
       <MusicSidebar
@@ -11,9 +11,9 @@
       />
     </div>
 
-    <div class="flex flex-col flex-1 min-w-0 bg-white">
+    <div class="flex flex-col flex-1 min-w-0 bg-white/50 backdrop-blur">
 
-      <div class="flex-shrink-0 z-30 border-b border-gray-200/80 bg-white/95 backdrop-blur">
+      <div class="flex-shrink-0 z-30 border-b border-white/60 bg-white/85 backdrop-blur-xl shadow-sm">
         <MusicPlayerBar
             :current-track="playerStore.currentTrack"
             :is-playing="playerStore.isPlaying"
@@ -34,18 +34,20 @@
 
       <div class="flex flex-1 overflow-hidden relative">
 
-        <main class="flex-1 h-full overflow-y-auto scroll-smooth bg-white">
-          <router-view v-slot="{ Component }">
-            <transition name="fade" mode="out-in">
-              <component :is="Component" />
-            </transition>
-          </router-view>
+        <main class="flex-1 h-full overflow-y-auto scroll-smooth bg-white/60 backdrop-blur">
+          <div class="max-w-screen-2xl mx-auto px-8 lg:px-12 2xl:px-16">
+            <router-view v-slot="{ Component }">
+              <transition name="fade" mode="out-in">
+                <component :is="Component" />
+              </transition>
+            </router-view>
+          </div>
         </main>
 
         <transition name="slide-right">
           <aside
               v-if="playerStore.isQueuePanelOpen"
-              class="w-80 h-full border-l border-gray-200 bg-gray-50/80 backdrop-blur-xl shadow-lg flex-shrink-0 z-10"
+              class="w-72 lg:w-80 h-full border-l border-white/60 bg-white/70 backdrop-blur-2xl shadow-xl flex-shrink-0 z-10"
           >
             <MusicQueuePanel
                 :queue="playerStore.queue"
