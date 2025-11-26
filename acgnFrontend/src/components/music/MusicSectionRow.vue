@@ -1,7 +1,6 @@
 <template>
   <section class="flex flex-col py-6 border-b border-gray-100/50 last:border-0">
-    <!-- 标题行 -->
-    <div class="flex items-end justify-between px-8 mb-5">
+    <div class="flex items-end justify-between px-6 sm:px-8 mb-5">
       <div>
         <h2 class="text-xl font-bold text-gray-900 tracking-tight">
           {{ title }}
@@ -21,27 +20,47 @@
       </button>
     </div>
 
-    <!-- 卡片横向列表：保留左右内边距，显示横向滚动条 -->
-    <div
-        class="flex overflow-x-auto overflow-y-hidden px-8 pb-6 space-x-6 scroll-smooth snap-x snap-mandatory"
-    >
-      <MusicCard
-          v-for="item in items"
-          :key="item.id"
-          v-bind="item"
-          class="flex-shrink-0 snap-start"
-          @click="handleCardClick"
-          @play="handlePlayItem"
-      />
+    <div ref="listWrapper" class="relative group/list px-6 sm:px-8 pb-7">
+      <button
+          type="button"
+          class="absolute left-0 top-1/2 -translate-y-1/2 -translate-x-1/2 z-10 h-11 w-11 rounded-full bg-white shadow-lg ring-1 ring-black/5 flex items-center justify-center text-gray-700 transition duration-300 opacity-0 pointer-events-none group-hover/list:opacity-100 group-hover/list:pointer-events-auto hover:scale-105 focus:outline-none"
+          :class="{ 'pointer-events-none opacity-0': isAtStart }"
+          @click="() => scrollByStep('left')"
+      >
+        <ChevronLeft class="w-5 h-5" />
+      </button>
 
-      <!-- 末尾预留一点空白 -->
-      <div class="w-2 flex-shrink-0"></div>
+      <div
+          ref="scrollContainer"
+          class="flex overflow-x-auto overflow-y-hidden gap-5 scroll-smooth snap-x snap-mandatory scrollbar-hide"
+          @scroll="handleScroll"
+      >
+        <MusicCard
+            v-for="item in slicedItems"
+            :key="item.id"
+            v-bind="item"
+            class="flex-shrink-0 snap-start"
+            :style="{ width: cardWidthStyle }"
+            @click="handleCardClick"
+            @play="handlePlayItem"
+        />
+      </div>
+
+      <button
+          type="button"
+          class="absolute right-0 top-1/2 -translate-y-1/2 translate-x-1/2 z-10 h-11 w-11 rounded-full bg-white shadow-lg ring-1 ring-black/5 flex items-center justify-center text-gray-700 transition duration-300 opacity-0 pointer-events-none group-hover/list:opacity-100 group-hover/list:pointer-events-auto hover:scale-105 focus:outline-none"
+          :class="{ 'pointer-events-none opacity-0': isAtEnd }"
+          @click="() => scrollByStep('right')"
+      >
+        <ChevronRight class="w-5 h-5" />
+      </button>
     </div>
   </section>
 </template>
 
 <script setup>
-import { ChevronRight } from 'lucide-vue-next';
+import { computed, nextTick, onBeforeUnmount, onMounted, ref, watch } from 'vue';
+import { ChevronLeft, ChevronRight } from 'lucide-vue-next';
 import MusicCard from './MusicCard.vue';
 
 const props = defineProps({
@@ -60,6 +79,73 @@ const props = defineProps({
 });
 
 const emit = defineEmits(['card-click', 'play-item']);
+
+const scrollContainer = ref(null);
+const listWrapper = ref(null);
+const containerWidth = ref(0);
+const isAtStart = ref(true);
+const isAtEnd = ref(false);
+
+const visibleCount = computed(() => {
+  if (containerWidth.value > 1440) return 6;
+  if (containerWidth.value > 1200) return 5;
+  return 4;
+});
+
+const gapPx = 20; // gap-5
+const horizontalPadding = computed(() => (containerWidth.value > 640 ? 32 : 24));
+
+const cardWidthNumber = computed(() => {
+  const wrapperWidth = containerWidth.value || window.innerWidth;
+  const available = Math.max(wrapperWidth - horizontalPadding.value * 2 - gapPx * (visibleCount.value - 1), 0);
+  const width = available / visibleCount.value;
+  return Math.min(Math.max(width, 160), 220);
+});
+
+const cardWidthStyle = computed(() => `${cardWidthNumber.value}px`);
+
+const slicedItems = computed(() => props.items.slice());
+
+const updateContainerWidth = () => {
+  containerWidth.value = listWrapper.value?.clientWidth || window.innerWidth;
+  nextTick(updateScrollState);
+};
+
+const updateScrollState = () => {
+  const container = scrollContainer.value;
+  if (!container) return;
+  const maxScrollLeft = container.scrollWidth - container.clientWidth - 1;
+  isAtStart.value = container.scrollLeft <= 0;
+  isAtEnd.value = container.scrollLeft >= maxScrollLeft;
+};
+
+const handleScroll = () => {
+  updateScrollState();
+};
+
+const scrollByStep = (direction) => {
+  const container = scrollContainer.value;
+  if (!container) return;
+  const step = (cardWidthNumber.value + gapPx) * (visibleCount.value - 1);
+  container.scrollBy({
+    left: direction === 'left' ? -step : step,
+    behavior: 'smooth'
+  });
+};
+
+onMounted(() => {
+  updateContainerWidth();
+  updateScrollState();
+  window.addEventListener('resize', updateContainerWidth);
+});
+
+onBeforeUnmount(() => {
+  window.removeEventListener('resize', updateContainerWidth);
+});
+
+watch(() => props.items.length, () => {
+  nextTick(updateScrollState);
+});
 
 const handleCardClick = (id) => {
   const item = props.items.find((i) => i.id === id);
