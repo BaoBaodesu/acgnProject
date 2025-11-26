@@ -184,7 +184,7 @@ const routes = [
             {
                 path: "home",
                 name: "music-home",
-                component: () => import("@/views/music/MusicHome.vue"),
+                component: () => import("@/views/music/Music.vue"),
                 meta: { breadcrumb: "音乐", breadcrumbParent: "Home", breadcrumbLevel: 1 },
             },
             {

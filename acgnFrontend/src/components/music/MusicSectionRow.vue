@@ -10,9 +10,13 @@
         </p>
       </div>
 
-      <button class="group flex items-center text-sm font-medium text-red-500 hover:text-red-600 transition-colors focus:outline-none">
+      <button
+          class="group flex items-center text-sm font-medium text-red-500 hover:text-red-600 transition-colors focus:outline-none"
+      >
         查看全部
-        <ChevronRight class="w-4 h-4 ml-0.5 transition-transform group-hover:translate-x-0.5" />
+        <ChevronRight
+            class="w-4 h-4 ml-0.5 transition-transform group-hover:translate-x-0.5"
+        />
       </button>
     </div>
 
@@ -144,23 +148,16 @@ watch(() => props.items.length, () => {
 });
 
 const handleCardClick = (id) => {
-  const item = props.items.find(i => i.id === id);
+  const item = props.items.find((i) => i.id === id);
   emit('card-click', item);
 };
 
 const handlePlayItem = (id) => {
-  const item = props.items.find(i => i.id === id);
+  const item = props.items.find((i) => i.id === id);
   emit('play-item', item);
 };
 </script>
 
 <style scoped>
-/* 隐藏滚动条但保留滚动功能 */
-.scrollbar-hide::-webkit-scrollbar {
-  display: none;
-}
-.scrollbar-hide {
-  -ms-overflow-style: none;
-  scrollbar-width: none;
-}
+
 </style>
