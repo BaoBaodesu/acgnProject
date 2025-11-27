@@ -53,9 +53,16 @@ import java.util.concurrent.Executors;
 import java.util.concurrent.TimeUnit;
 import java.util.regex.Pattern;
 import java.util.stream.Collectors;
+import java.util.stream.StreamSupport;
 import java.util.stream.Stream;
 import java.util.zip.ZipEntry;
 import java.util.zip.ZipFile;
+
+import com.github.junrar.Archive;
+import com.github.junrar.exception.RarException;
+import com.github.junrar.rarfile.FileHeader;
+import org.apache.commons.compress.archivers.sevenz.SevenZArchiveEntry;
+import org.apache.commons.compress.archivers.sevenz.SevenZFile;
 
 @Slf4j
 @Service
@@ -483,52 +490,24 @@ public class StorageServiceImpl implements StorageService {
                 chapterNo != null ? String.valueOf(chapterNo) : "chapter");
         String chapterSegment = resolveChapterSegment(chapterNo, chapterId);
 
-        List<ComicPageInfo> pages = new ArrayList<>();
-        long totalSize = 0L;
+        ArchiveExtractionResult extraction = extractArchiveImages(archiveFile, chapterDir, sanitizedTitle, sanitizedChapter,
+                chapterSegment, contentId);
 
-        try (ZipFile zipFile = openZipFile(archiveFile)) {
-            List<ZipEntry> imageEntries = zipFile.stream()
-                    .filter(entry -> !entry.isDirectory())
-                    .filter(entry -> isSupportedImage(entry.getName()))
-                    .sorted((a, b) -> compareNatural(fileNameOf(a), fileNameOf(b)))
-                    .collect(Collectors.toList());
-
-            if (imageEntries.isEmpty()) {
-                log.warn("压缩包不包含有效的图片文件: {}", archiveFile);
-                deleteDirectoryRecursively(chapterDir);
-                return ComicArchiveResult.builder()
-                        .status(UploadStatus.FAILED)
-                        .contentId(contentId)
-                        .chapterId(chapterId)
-                        .chapterNo(chapterNo)
-                        .directory(chapterDir.toString())
-                        .progress(0)
-                        .pageCount(0)
-                        .totalSizeBytes(0L)
-                        .overwritten(overwrite)
-                        .pages(new ArrayList<>())
-                        .build();
-            }
-
-            int index = 1;
-            for (ZipEntry entry : imageEntries) {
-                String ext = getExt(entry.getName());
-                if (!StringUtils.hasText(ext)) {
-                    ext = "jpg";
-                }
-                String pageName = buildComicPageName(sanitizedTitle, sanitizedChapter, index, ext);
-                Path pagePath = chapterDir.resolve(pageName);
-                try (InputStream is = zipFile.getInputStream(entry)) {
-                    Files.copy(is, pagePath, StandardCopyOption.REPLACE_EXISTING);
-                }
-                long size = Files.size(pagePath);
-                totalSize += size;
-                pages.add(buildPageInfo(pagePath,
-                        normalizeUrl(props.getComicAccessPath(), contentId, chapterSegment, pageName),
-                        index,
-                        size));
-                index++;
-            }
+        if (extraction.pages().isEmpty()) {
+            log.warn("压缩包不包含有效的图片文件: {}", archiveFile);
+            deleteDirectoryRecursively(chapterDir);
+            return ComicArchiveResult.builder()
+                    .status(UploadStatus.FAILED)
+                    .contentId(contentId)
+                    .chapterId(chapterId)
+                    .chapterNo(chapterNo)
+                    .directory(chapterDir.toString())
+                    .progress(0)
+                    .pageCount(0)
+                    .totalSizeBytes(0L)
+                    .overwritten(overwrite)
+                    .pages(new ArrayList<>())
+                    .build();
         }
 
         return ComicArchiveResult.builder()
@@ -536,12 +515,12 @@ public class StorageServiceImpl implements StorageService {
                 .contentId(contentId)
                 .chapterId(chapterId)
                 .chapterNo(chapterNo)
-                .pageCount(pages.size())
-                .totalSizeBytes(totalSize)
+                .pageCount(extraction.pages().size())
+                .totalSizeBytes(extraction.totalBytes())
                 .directory(chapterDir.toString())
                 .overwritten(overwrite)
                 .progress(100)
-                .pages(pages)
+                .pages(extraction.pages())
                 .build();
     }
 
@@ -719,6 +698,17 @@ public class StorageServiceImpl implements StorageService {
         return name;
     }
 
+    private static String fileNameOf(String path) {
+        if (path == null) {
+            return "";
+        }
+        int idx = Math.max(path.lastIndexOf('/'), path.lastIndexOf('\\'));
+        if (idx >= 0 && idx + 1 < path.length()) {
+            return path.substring(idx + 1);
+        }
+        return path;
+    }
+
     private ZipFile openZipFile(Path archiveFile) throws IOException {
         try {
             return new ZipFile(archiveFile.toFile(), StandardCharsets.UTF_8);
@@ -726,6 +716,191 @@ public class StorageServiceImpl implements StorageService {
             Charset gbk = Charset.forName("GBK");
             return new ZipFile(archiveFile.toFile(), gbk);
         }
+    }
+
+    private ArchiveExtractionResult extractArchiveImages(Path archiveFile,
+                                                         Path chapterDir,
+                                                         String sanitizedTitle,
+                                                         String sanitizedChapter,
+                                                         String chapterSegment,
+                                                         Long contentId) throws IOException {
+        String ext = getExt(archiveFile.getFileName().toString());
+        if ("7z".equals(ext) || "cb7".equals(ext)) {
+            return extractSevenZImages(archiveFile, chapterDir, sanitizedTitle, sanitizedChapter, chapterSegment, contentId);
+        }
+        if ("rar".equals(ext) || "cbr".equals(ext)) {
+            return extractRarImages(archiveFile, chapterDir, sanitizedTitle, sanitizedChapter, chapterSegment, contentId);
+        }
+        return extractZipImages(archiveFile, chapterDir, sanitizedTitle, sanitizedChapter, chapterSegment, contentId);
+    }
+
+    private ArchiveExtractionResult extractZipImages(Path archiveFile,
+                                                     Path chapterDir,
+                                                     String sanitizedTitle,
+                                                     String sanitizedChapter,
+                                                     String chapterSegment,
+                                                     Long contentId) throws IOException {
+        List<ComicPageInfo> pages = new ArrayList<>();
+        long totalSize = 0L;
+        int index = 1;
+
+        try (ZipFile zipFile = openZipFile(archiveFile)) {
+            List<ZipEntry> imageEntries = zipFile.stream()
+                    .filter(entry -> !entry.isDirectory())
+                    .filter(entry -> isSupportedImage(entry.getName()))
+                    .sorted((a, b) -> compareNatural(fileNameOf(a), fileNameOf(b)))
+                    .collect(Collectors.toList());
+
+            for (ZipEntry entry : imageEntries) {
+                try (InputStream is = zipFile.getInputStream(entry)) {
+                    ArchiveCopyResult result = writeArchiveEntry(is, entry.getName(), chapterDir, sanitizedTitle, sanitizedChapter, chapterSegment, contentId, index);
+                    pages.add(result.pageInfo());
+                    totalSize += result.bytesWritten();
+                    index++;
+                }
+            }
+        }
+
+        return new ArchiveExtractionResult(pages, totalSize);
+    }
+
+    private ArchiveExtractionResult extractSevenZImages(Path archiveFile,
+                                                        Path chapterDir,
+                                                        String sanitizedTitle,
+                                                        String sanitizedChapter,
+                                                        String chapterSegment,
+                                                        Long contentId) throws IOException {
+        List<ComicPageInfo> pages = new ArrayList<>();
+        long totalSize = 0L;
+        int index = 1;
+
+        try (SevenZFile sevenZFile = new SevenZFile(archiveFile.toFile())) {
+            List<SevenZArchiveEntry> entries = StreamSupport.stream(sevenZFile.getEntries().spliterator(), false)
+                    .filter(entry -> !entry.isDirectory())
+                    .filter(entry -> isSupportedImage(entry.getName()))
+                    .sorted((a, b) -> compareNatural(fileNameOf(a), fileNameOf(b)))
+                    .collect(Collectors.toList());
+
+            for (SevenZArchiveEntry entry : entries) {
+                try (InputStream is = sevenZFile.getInputStream(entry)) {
+                    ArchiveCopyResult result = writeArchiveEntry(is, entry.getName(), chapterDir, sanitizedTitle, sanitizedChapter, chapterSegment, contentId, index);
+                    pages.add(result.pageInfo());
+                    totalSize += result.bytesWritten();
+                    index++;
+                }
+            }
+        }
+
+        return new ArchiveExtractionResult(pages, totalSize);
+    }
+
+    private ArchiveExtractionResult extractRarImages(Path archiveFile,
+                                                     Path chapterDir,
+                                                     String sanitizedTitle,
+                                                     String sanitizedChapter,
+                                                     String chapterSegment,
+                                                     Long contentId) throws IOException {
+        List<ComicPageInfo> pages = new ArrayList<>();
+        long totalSize = 0L;
+        int index = 1;
+
+        try (Archive archive = new Archive(archiveFile.toFile())) {
+            List<FileHeader> headers = archive.getFileHeaders().stream()
+                    .filter(header -> !header.isDirectory())
+                    .filter(header -> isSupportedImage(getRarFileName(header)))
+                    .sorted((a, b) -> compareNatural(fileNameOf(getRarFileName(a)), fileNameOf(getRarFileName(b))))
+                    .collect(Collectors.toList());
+
+            for (FileHeader header : headers) {
+                String name = getRarFileName(header);
+                ArchiveCopyResult result = writeArchiveEntry(archive, header, name, chapterDir, sanitizedTitle, sanitizedChapter, chapterSegment, contentId, index);
+                if (result != null) {
+                    pages.add(result.pageInfo());
+                    totalSize += result.bytesWritten();
+                    index++;
+                }
+            }
+        }
+
+        return new ArchiveExtractionResult(pages, totalSize);
+    }
+
+    private String getRarFileName(FileHeader header) {
+        return StringUtils.hasText(header.getFileNameW()) ? header.getFileNameW() : header.getFileNameString();
+    }
+
+    private ArchiveCopyResult writeArchiveEntry(InputStream source,
+                                                String entryName,
+                                                Path chapterDir,
+                                                String sanitizedTitle,
+                                                String sanitizedChapter,
+                                                String chapterSegment,
+                                                Long contentId,
+                                                int index) throws IOException {
+        Path pagePath = resolvePagePath(chapterDir, sanitizedTitle, sanitizedChapter, index, entryName);
+        long size = copyToFile(source, pagePath);
+        ComicPageInfo pageInfo = buildPageInfo(pagePath,
+                normalizeUrl(props.getComicAccessPath(), contentId, chapterSegment, pagePath.getFileName().toString()),
+                index,
+                size);
+        return new ArchiveCopyResult(pageInfo, size);
+    }
+
+    private ArchiveCopyResult writeArchiveEntry(Archive archive,
+                                                FileHeader header,
+                                                String entryName,
+                                                Path chapterDir,
+                                                String sanitizedTitle,
+                                                String sanitizedChapter,
+                                                String chapterSegment,
+                                                Long contentId,
+                                                int index) throws IOException {
+        Path pagePath = resolvePagePath(chapterDir, sanitizedTitle, sanitizedChapter, index, entryName);
+        try (OutputStream os = Files.newOutputStream(pagePath, StandardOpenOption.CREATE, StandardOpenOption.TRUNCATE_EXISTING)) {
+            archive.extractFile(header, os);
+        } catch (RarException ex) {
+            log.warn("读取 RAR 文件失败: {}", entryName, ex);
+            return null;
+        }
+
+        long size = Files.size(pagePath);
+        ComicPageInfo pageInfo = buildPageInfo(pagePath,
+                normalizeUrl(props.getComicAccessPath(), contentId, chapterSegment, pagePath.getFileName().toString()),
+                index,
+                size);
+        return new ArchiveCopyResult(pageInfo, size);
+    }
+
+    private Path resolvePagePath(Path chapterDir,
+                                 String sanitizedTitle,
+                                 String sanitizedChapter,
+                                 int index,
+                                 String entryName) {
+        String ext = getExt(entryName);
+        if (!StringUtils.hasText(ext)) {
+            ext = "jpg";
+        }
+        String pageName = buildComicPageName(sanitizedTitle, sanitizedChapter, index, ext);
+        return chapterDir.resolve(pageName);
+    }
+
+    private long copyToFile(InputStream is, Path destination) throws IOException {
+        try (OutputStream os = Files.newOutputStream(destination, StandardOpenOption.CREATE, StandardOpenOption.TRUNCATE_EXISTING)) {
+            byte[] buffer = new byte[8192];
+            long total = 0L;
+            int len;
+            while ((len = is.read(buffer)) != -1) {
+                os.write(buffer, 0, len);
+                total += len;
+            }
+            return total;
+        }
+    }
+
+    private record ArchiveCopyResult(ComicPageInfo pageInfo, long bytesWritten) {
+    }
+
+    private record ArchiveExtractionResult(List<ComicPageInfo> pages, long totalBytes) {
     }
 
     private String sanitizeForFileName(String value, String defaultValue) {

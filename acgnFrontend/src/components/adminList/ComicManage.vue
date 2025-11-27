@@ -330,7 +330,7 @@
               drag
               :auto-upload="false"
               :limit="1"
-              accept=".zip,.cbz"
+              accept=".zip,.cbz,.rar,.cbr,.7z,.cb7"
               :file-list="chapterUploadFileList"
               :on-change="handleChapterUploadFileChange"
               :on-remove="handleChapterUploadFileRemove"
@@ -338,7 +338,7 @@
           >
             <el-icon class="upload-icon"><UploadFilled /></el-icon>
             <div class="el-upload__text">将章节压缩包拖到此处，或 <em>点击上传</em></div>
-            <div class="el-upload__tip">上传后会交由后端解压并写入对应章节的图片</div>
+            <div class="el-upload__tip">支持 zip/cbz/rar/7z，上传后会交由后端解压并写入对应章节的图片</div>
           </el-upload>
         </el-form-item>
         <el-form-item label="覆盖现有页面">

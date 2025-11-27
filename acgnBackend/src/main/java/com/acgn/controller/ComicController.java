@@ -70,7 +70,7 @@ import java.util.stream.Collectors;
 public class ComicController {
 
     private static final List<String> SUPPORTED_ARCHIVE_EXT =
-            java.util.Arrays.asList("zip", "cbz");
+            java.util.Arrays.asList("zip", "cbz", "rar", "cbr", "7z", "cb7");
 
     private final ComicService comicService;
     private final ComicChapterService chapterService;
@@ -596,7 +596,7 @@ public class ComicController {
         }
         String ext = getExt(original);
         if (!SUPPORTED_ARCHIVE_EXT.contains(ext)) {
-            throw new IllegalArgumentException("仅支持上传 zip/cbz 压缩包");
+            throw new IllegalArgumentException("仅支持上传 zip/cbz/rar/7z 压缩包");
         }
     }
 
@@ -701,6 +701,7 @@ public class ComicController {
         response.setChapterId(page.getChapterId());
         response.setPageNo(page.getPageNo());
         response.setImageUrl(page.getImageUrl());
+        response.setPreviewUrl(page.getImageUrl());
         response.setWidth(page.getWidth());
         response.setHeight(page.getHeight());
         response.setSizeBytes(page.getSizeBytes());
@@ -857,6 +858,7 @@ public class ComicController {
         private Long chapterId;
         private Integer pageNo;
         private String imageUrl;
+        private String previewUrl;
         private Integer width;
         private Integer height;
         private Long sizeBytes;
