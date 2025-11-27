@@ -1,6 +1,7 @@
 // src/main/java/com/acgn/service/storage/impl/StorageServiceImpl.java
 package com.acgn.service.impl.storage;
 
+import java.io.OutputStream;
 import com.acgn.config.FileUploadProperties;
 import com.acgn.entity.Comic;
 import com.acgn.entity.ComicChapter;
@@ -778,7 +779,7 @@ public class StorageServiceImpl implements StorageService {
             List<SevenZArchiveEntry> entries = StreamSupport.stream(sevenZFile.getEntries().spliterator(), false)
                     .filter(entry -> !entry.isDirectory())
                     .filter(entry -> isSupportedImage(entry.getName()))
-                    .sorted((a, b) -> compareNatural(fileNameOf(a), fileNameOf(b)))
+                    .sorted((a, b) -> compareNatural(fileNameOf(String.valueOf(a)), fileNameOf(String.valueOf(b))))
                     .collect(Collectors.toList());
 
             for (SevenZArchiveEntry entry : entries) {
@@ -820,6 +821,8 @@ public class StorageServiceImpl implements StorageService {
                     index++;
                 }
             }
+        } catch (RarException e) {
+            throw new RuntimeException(e);
         }
 
         return new ArchiveExtractionResult(pages, totalSize);
@@ -897,11 +900,49 @@ public class StorageServiceImpl implements StorageService {
         }
     }
 
-    private record ArchiveCopyResult(ComicPageInfo pageInfo, long bytesWritten) {
+    /**
+     * 替代原来的 record ArchiveCopyResult(ComicPageInfo pageInfo, long bytesWritten)
+     */
+    private static final class ArchiveCopyResult {
+        private final ComicPageInfo pageInfo;
+        private final long bytesWritten;
+
+        private ArchiveCopyResult(ComicPageInfo pageInfo, long bytesWritten) {
+            this.pageInfo = pageInfo;
+            this.bytesWritten = bytesWritten;
+        }
+
+        // 保持与 record 一样的方法名，调用处不用修改
+        ComicPageInfo pageInfo() {
+            return pageInfo;
+        }
+
+        long bytesWritten() {
+            return bytesWritten;
+        }
     }
 
-    private record ArchiveExtractionResult(List<ComicPageInfo> pages, long totalBytes) {
+    /**
+     * 替代原来的 record ArchiveExtractionResult(List<ComicPageInfo> pages, long totalBytes)
+     */
+    private static final class ArchiveExtractionResult {
+        private final List<ComicPageInfo> pages;
+        private final long totalBytes;
+
+        private ArchiveExtractionResult(List<ComicPageInfo> pages, long totalBytes) {
+            this.pages = pages;
+            this.totalBytes = totalBytes;
+        }
+
+        List<ComicPageInfo> pages() {
+            return pages;
+        }
+
+        long totalBytes() {
+            return totalBytes;
+        }
     }
+
 
     private String sanitizeForFileName(String value, String defaultValue) {
         String text = StringUtils.hasText(value) ? value : defaultValue;
