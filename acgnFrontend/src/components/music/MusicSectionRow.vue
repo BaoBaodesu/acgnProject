@@ -23,7 +23,7 @@
     <div ref="listWrapper" class="relative group/list px-6 sm:px-8 pb-7">
       <button
           type="button"
-          class="absolute left-0 top-1/2 -translate-y-1/2 -translate-x-1/2 z-10 h-11 w-11 rounded-full bg-white shadow-lg ring-1 ring-black/5 flex items-center justify-center text-gray-700 transition duration-300 opacity-0 pointer-events-none group-hover/list:opacity-100 group-hover/list:pointer-events-auto hover:scale-105 focus:outline-none"
+          class="absolute left-0 top-1/2 -translate-y-1/2 -translate-x-1/2 z-10 h-11 w-11 rounded-full bg-white shadow-lg ring-1 ring-black/5 flex items-center justify-center text-gray-700 transition-opacity duration-300 opacity-0 pointer-events-none group-hover/list:opacity-100 group-hover/list:pointer-events-auto hover:scale-105 focus:outline-none"
           :class="{ 'pointer-events-none opacity-0': isAtStart }"
           @click="() => scrollByStep('left')"
       >
@@ -35,6 +35,7 @@
           class="flex overflow-x-auto overflow-y-hidden gap-5 scroll-smooth snap-x snap-mandatory scrollbar-hide"
           @scroll="handleScroll"
       >
+        <div ref="startSentinel" class="shrink-0 w-px h-px" aria-hidden="true" />
         <MusicCard
             v-for="item in slicedItems"
             :key="item.id"
@@ -45,10 +46,11 @@
             @play="handlePlayItem"
         />
       </div>
+      <div ref="endSentinel" class="shrink-0 w-px h-px" aria-hidden="true" />
 
       <button
           type="button"
-          class="absolute right-0 top-1/2 -translate-y-1/2 translate-x-1/2 z-10 h-11 w-11 rounded-full bg-white shadow-lg ring-1 ring-black/5 flex items-center justify-center text-gray-700 transition duration-300 opacity-0 pointer-events-none group-hover/list:opacity-100 group-hover/list:pointer-events-auto hover:scale-105 focus:outline-none"
+          class="absolute right-0 top-1/2 -translate-y-1/2 translate-x-1/2 z-10 h-11 w-11 rounded-full bg-white shadow-lg ring-1 ring-black/5 flex items-center justify-center text-gray-700 transition-opacity duration-300 opacity-0 pointer-events-none group-hover/list:opacity-100 group-hover/list:pointer-events-auto hover:scale-105 focus:outline-none"
           :class="{ 'pointer-events-none opacity-0': isAtEnd }"
           @click="() => scrollByStep('right')"
       >
@@ -82,9 +84,12 @@ const emit = defineEmits(['card-click', 'play-item']);
 
 const scrollContainer = ref(null);
 const listWrapper = ref(null);
+const startSentinel = ref(null);
+const endSentinel = ref(null);
 const containerWidth = ref(0);
 const isAtStart = ref(true);
 const isAtEnd = ref(false);
+let observer = null;
 
 const visibleCount = computed(() => {
   if (containerWidth.value > 1440) return 6;
@@ -119,6 +124,40 @@ const updateScrollState = () => {
   isAtEnd.value = container.scrollLeft >= maxScrollLeft;
 };
 
+const cleanupObserver = () => {
+  if (observer) {
+    observer.disconnect();
+    observer = null;
+  }
+};
+
+const setupObserver = () => {
+  const container = scrollContainer.value;
+  if (!container) return;
+
+  cleanupObserver();
+
+  observer = new IntersectionObserver(
+      (entries) => {
+        entries.forEach((entry) => {
+          if (entry.target === startSentinel.value) {
+            isAtStart.value = entry.isIntersecting;
+          }
+          if (entry.target === endSentinel.value) {
+            isAtEnd.value = entry.isIntersecting;
+          }
+        });
+      },
+      {
+        root: container,
+        threshold: 1
+      }
+  );
+
+  if (startSentinel.value) observer.observe(startSentinel.value);
+  if (endSentinel.value) observer.observe(endSentinel.value);
+};
+
 const handleScroll = () => {
   updateScrollState();
 };
@@ -126,9 +165,15 @@ const handleScroll = () => {
 const scrollByStep = (direction) => {
   const container = scrollContainer.value;
   if (!container) return;
-  const step = (cardWidthNumber.value + gapPx) * (visibleCount.value - 1);
-  container.scrollBy({
-    left: direction === 'left' ? -step : step,
+  const step = (cardWidthNumber.value + gapPx) * visibleCount.value;
+  const maxScroll = container.scrollWidth - container.clientWidth;
+  const target = Math.min(
+      Math.max(container.scrollLeft + (direction === 'left' ? -step : step), 0),
+      maxScroll
+  );
+
+  container.scrollTo({
+    left: target,
     behavior: 'smooth'
   });
 };
@@ -136,15 +181,20 @@ const scrollByStep = (direction) => {
 onMounted(() => {
   updateContainerWidth();
   updateScrollState();
+  nextTick(setupObserver);
   window.addEventListener('resize', updateContainerWidth);
 });
 
 onBeforeUnmount(() => {
   window.removeEventListener('resize', updateContainerWidth);
+  cleanupObserver();
 });
 
 watch(() => props.items.length, () => {
-  nextTick(updateScrollState);
+  nextTick(() => {
+    updateScrollState();
+    setupObserver();
+  });
 });
 
 const handleCardClick = (id) => {

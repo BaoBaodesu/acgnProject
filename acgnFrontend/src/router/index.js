@@ -37,6 +37,12 @@ const routes = [
         meta: { requiresAuth: true, breadcrumb: "首页", breadcrumbRoot: true, breadcrumbLevel: 1 }, // 受保护
     },
     {
+        path: "/history",
+        name: "History",
+        component: () => import("@/views/History.vue"),
+        meta: { requiresAuth: true, breadcrumb: "历史记录", breadcrumbParent: "Home", breadcrumbLevel: 1 },
+    },
+    {
         path: "/admin",
         name: "Admin",
         component: () => import("@/views/Admin.vue"),

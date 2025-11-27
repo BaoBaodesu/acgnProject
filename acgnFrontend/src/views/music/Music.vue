@@ -97,35 +97,40 @@ const recommendedPlaylists = [
     description: '燃烧你的中二之魂！',
     coverUrl: 'https://images.unsplash.com/photo-1532012197267-da84d127e765?w=300&h=300&fit=crop',
     type: 'playlist',
-    badge: '精选'
+    badge: '精选',
+    ratio: '4:5'
   },
   {
     id: 102,
     title: 'City Pop 霓虹夜行',
     description: '80年代的浪漫都市传说',
     coverUrl: 'https://images.unsplash.com/photo-1493225255756-d9584f8606e9?w=300&h=300&fit=crop',
-    type: 'playlist'
+    type: 'playlist',
+    ratio: '4:5'
   },
   {
     id: 103,
     title: 'Lo-Fi 学习时光',
     description: '专注、放松、写代码',
     coverUrl: 'https://images.unsplash.com/photo-1516280440614-6697288d5d38?w=300&h=300&fit=crop',
-    type: 'playlist'
+    type: 'playlist',
+    ratio: '4:5'
   },
   {
     id: 104,
     title: '周杰伦全集',
     description: '华语乐坛的青春记忆',
     coverUrl: 'https://images.unsplash.com/photo-1621360841012-3f6f252b06a7?w=300&h=300&fit=crop',
-    type: 'playlist'
+    type: 'playlist',
+    ratio: '4:5'
   },
   {
     id: 105,
     title: '睡眠辅助',
     description: '伴你入眠的轻柔旋律',
     coverUrl: 'https://images.unsplash.com/photo-1519834785169-98be25ec3f84?w=300&h=300&fit=crop',
-    type: 'playlist'
+    type: 'playlist',
+    ratio: '4:5'
   }
 ];
 
