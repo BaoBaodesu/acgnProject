@@ -375,9 +375,6 @@
           <div class="drawer-title-text">
             页面管理<span v-if="pageContext"> - 第 {{ pageContext.chapterNo }} 章 {{ pageContext.title }}</span>
           </div>
-          <div>
-            <el-button type="primary" size="small" :disabled="!pageContext" @click="openPageDialog('create')">添加图片</el-button>
-          </div>
         </div>
       </template>
       <div class="episode-toolbar">
