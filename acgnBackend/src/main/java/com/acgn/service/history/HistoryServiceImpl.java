@@ -1,0 +1,208 @@
+package com.acgn.service.history;
+
+import com.acgn.dto.history.HistoryGroupDTO;
+import com.acgn.dto.history.HistoryPageDTO;
+import com.acgn.dto.history.HistoryRecordDTO;
+import com.acgn.dto.history.HistoryRecordRaw;
+import com.acgn.entity.UserAction;
+import com.acgn.mapper.UserActionMapper;
+import com.baomidou.mybatisplus.core.conditions.query.LambdaQueryWrapper;
+import com.fasterxml.jackson.core.JsonProcessingException;
+import com.fasterxml.jackson.databind.JsonNode;
+import com.fasterxml.jackson.databind.ObjectMapper;
+import lombok.RequiredArgsConstructor;
+import org.springframework.data.redis.core.StringRedisTemplate;
+import org.springframework.stereotype.Service;
+import org.springframework.util.CollectionUtils;
+import org.springframework.util.StringUtils;
+
+import java.time.LocalDate;
+import java.util.ArrayList;
+import java.util.Arrays;
+import java.util.LinkedHashMap;
+import java.util.List;
+import java.util.Map;
+import java.util.stream.Collectors;
+
+@Service
+@RequiredArgsConstructor
+public class HistoryServiceImpl implements HistoryService {
+
+    private static final String PAUSE_KEY_PREFIX = "history:paused:";
+
+    private final UserActionMapper userActionMapper;
+    private final StringRedisTemplate redisTemplate;
+    private final ObjectMapper objectMapper;
+
+    @Override
+    public HistoryPageDTO getUserHistory(Long userId, String type, String keyword, int page, int size) {
+        Integer contentType = mapTypeToContentType(type);
+        int offset = (page - 1) * size;
+
+        List<HistoryRecordRaw> rawList = userActionMapper.selectHistoryPage(userId, contentType, keyword, offset, size);
+        long total = userActionMapper.countHistory(userId, contentType, keyword);
+
+        List<HistoryRecordDTO> records = new ArrayList<>();
+        for (HistoryRecordRaw raw : rawList) {
+            HistoryRecordDTO dto = new HistoryRecordDTO();
+            dto.setHistoryId(raw.getId());
+            dto.setContentId(raw.getContentId());
+            dto.setContentType(raw.getContentType());
+            dto.setTitle(raw.getTitle());
+            dto.setCoverUrl(raw.getCoverUrl());
+            dto.setLastViewedAt(raw.getCreatedAt());
+            dto.setProgressValue(raw.getProgressValue());
+
+            if (StringUtils.hasText(raw.getExtra())) {
+                try {
+                    JsonNode extra = objectMapper.readTree(raw.getExtra());
+                    dto.setMedia(asText(extra, "media"));
+                    dto.setEpisodeId(asLong(extra, "episodeId"));
+                    dto.setEpisodeNo(asInteger(extra, "episodeNo"));
+                    dto.setEpisodeTitle(asText(extra, "episodeTitle"));
+
+                    dto.setChapterId(asLong(extra, "chapterId"));
+                    dto.setChapterIndex(asInteger(extra, "chapterIndex"));
+                    dto.setChapterTitle(asText(extra, "chapterTitle"));
+
+                    dto.setPageNo(asInteger(extra, "pageNo"));
+                    dto.setTotalPages(asInteger(extra, "totalPages"));
+                } catch (JsonProcessingException ignored) {
+                }
+            }
+            records.add(dto);
+        }
+
+        Map<LocalDate, List<HistoryRecordDTO>> grouped = records.stream()
+                .collect(Collectors.groupingBy(
+                        r -> r.getLastViewedAt().toLocalDate(),
+                        LinkedHashMap::new,
+                        Collectors.toList()
+                ));
+
+        List<HistoryGroupDTO> groups = new ArrayList<>();
+        LocalDate today = LocalDate.now();
+        LocalDate yesterday = today.minusDays(1);
+
+        for (Map.Entry<LocalDate, List<HistoryRecordDTO>> entry : grouped.entrySet()) {
+            LocalDate date = entry.getKey();
+            HistoryGroupDTO group = new HistoryGroupDTO();
+            group.setDate(date);
+            if (date.equals(today)) {
+                group.setDisplayLabel("今天");
+            } else if (date.equals(yesterday)) {
+                group.setDisplayLabel("昨天");
+            } else {
+                group.setDisplayLabel(date.toString());
+            }
+            group.setItems(entry.getValue());
+            groups.add(group);
+        }
+
+        HistoryPageDTO pageDTO = new HistoryPageDTO();
+        pageDTO.setGroups(groups);
+        pageDTO.setPage(page);
+        pageDTO.setSize(size);
+        pageDTO.setTotal(total);
+        pageDTO.setHasMore((long) page * size < total);
+        return pageDTO;
+    }
+
+    @Override
+    public void clearHistory(Long userId) {
+        LambdaQueryWrapper<UserAction> wrapper = new LambdaQueryWrapper<>();
+        wrapper.eq(UserAction::getUid, userId)
+                .in(UserAction::getAction, Arrays.asList(1, 7));
+        userActionMapper.delete(wrapper);
+    }
+
+    @Override
+    public void removeHistoryItem(Long userId, Long historyId) {
+        LambdaQueryWrapper<UserAction> wrapper = new LambdaQueryWrapper<>();
+        wrapper.eq(UserAction::getUid, userId)
+                .eq(UserAction::getId, historyId);
+        userActionMapper.delete(wrapper);
+    }
+
+    @Override
+    public boolean isPaused(Long userId) {
+        String val = redisTemplate.opsForValue().get(PAUSE_KEY_PREFIX + userId);
+        return "1".equals(val);
+    }
+
+    @Override
+    public void setPaused(Long userId, boolean paused) {
+        String key = PAUSE_KEY_PREFIX + userId;
+        if (paused) {
+            redisTemplate.opsForValue().set(key, "1");
+        } else {
+            redisTemplate.delete(key);
+        }
+    }
+
+    @Override
+    public void recordView(Long userId, Long contentId, Integer contentType, long progressValue, Map<String, Object> extra) {
+        if (isPaused(userId)) {
+            return;
+        }
+        UserAction userAction = new UserAction();
+        userAction.setUid(userId);
+        userAction.setContentId(contentId);
+        userAction.setContentType(contentType);
+        userAction.setAction(7);
+        userAction.setValue(progressValue);
+
+        if (!CollectionUtils.isEmpty(extra)) {
+            try {
+                userAction.setExtra(objectMapper.writeValueAsString(extra));
+            } catch (JsonProcessingException ignored) {
+            }
+        }
+
+        userActionMapper.insert(userAction);
+    }
+
+    private Integer mapTypeToContentType(String type) {
+        if (!StringUtils.hasText(type) || "all".equals(type)) {
+            return null;
+        }
+        switch (type) {
+            case "anime":
+                return 6;
+            case "comic":
+                return 2;
+            case "novel":
+                return 3;
+            case "game":
+                return 4;
+            case "music":
+                return 5;
+            default:
+                return null;
+        }
+    }
+
+    private String asText(JsonNode node, String field) {
+        if (node == null || node.get(field) == null) {
+            return null;
+        }
+        JsonNode value = node.get(field);
+        return value.isNull() ? null : value.asText();
+    }
+
+    private Long asLong(JsonNode node, String field) {
+        if (node == null || node.get(field) == null) {
+            return null;
+        }
+        JsonNode value = node.get(field);
+        return value.isNumber() ? value.asLong() : null;
+    }
+
+    private Integer asInteger(JsonNode node, String field) {
+        if (node == null || node.get(field) == null) {
+            return null;
+        }
+        JsonNode value = node.get(field);
+        return value.isNumber() ? value.asInt() : null;
+    }
+}
