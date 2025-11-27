@@ -5,8 +5,11 @@ export const useReaderStore = defineStore('reader', () => {
     // 当前页码
     const currentPage = ref(1)
 
-    // 总页数（测试数据可改为 3）
-    const totalPages = ref(3)
+    // 总页数（由页面数据决定）
+    const totalPages = ref(0)
+
+    // 页面数据
+    const pages = ref([])
 
     // 是否正在加载图片
     const isLoading = ref(false)
@@ -23,6 +26,21 @@ export const useReaderStore = defineStore('reader', () => {
     // 页面模式：single（单页） 或 double（双页）
     const pageMode = ref('single')
 
+    // 设置页面列表
+    const setPages = (list = []) => {
+        pages.value = Array.isArray(list) ? list : []
+        totalPages.value = pages.value.length
+        if (totalPages.value <= 0) {
+            currentPage.value = 0
+            return
+        }
+        if (currentPage.value < 1) {
+            currentPage.value = 1
+        } else if (currentPage.value > totalPages.value) {
+            currentPage.value = totalPages.value
+        }
+    }
+
     // 当前鼠标光标状态：default / next / prev
     const cursor = ref('default')
 
@@ -30,6 +48,7 @@ export const useReaderStore = defineStore('reader', () => {
     const nextPage = () => {
         // 双页模式时每次翻两页
         const step = pageMode.value === 'double' ? 2 : 1
+        if (totalPages.value <= 0) return
         if (currentPage.value + step <= totalPages.value) {
             currentPage.value += step
         } else {
@@ -39,6 +58,7 @@ export const useReaderStore = defineStore('reader', () => {
 
     const prevPage = () => {
         const step = pageMode.value === 'double' ? 2 : 1
+        if (totalPages.value <= 0) return
         if (currentPage.value - step >= 1) {
             currentPage.value -= step
         } else {
@@ -65,9 +85,11 @@ export const useReaderStore = defineStore('reader', () => {
         flipMode,
         pageMode,
         cursor,
+        pages,
         nextPage,
         prevPage,
         progress,
-        setLoading
+        setLoading,
+        setPages
     }
 })
