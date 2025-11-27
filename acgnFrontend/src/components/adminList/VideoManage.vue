@@ -264,11 +264,16 @@
         <el-form-item label="标题">
           <el-input v-model="episodeForm.title" />
         </el-form-item>
-        <el-form-item label="时长(s)">
-          <el-input-number v-model="episodeForm.durationSeconds" :min="0" />
+        <el-form-item label="定时发布">
+          <el-switch v-model="episodeForm.schedulePublish" :active-value="true" :inactive-value="false" />
         </el-form-item>
         <el-form-item label="发布时间">
-          <el-date-picker v-model="episodeForm.publishTime" type="datetime" value-format="YYYY-MM-DDTHH:mm:ss" />
+          <el-date-picker
+              v-model="episodeForm.publishTime"
+              type="datetime"
+              value-format="YYYY-MM-DDTHH:mm:ss"
+              :disabled="!episodeForm.schedulePublish"
+          />
         </el-form-item>
         <el-form-item label="状态">
           <el-switch v-model="episodeForm.status" :active-value="1" :inactive-value="0" />
@@ -304,18 +309,44 @@
       <el-dialog v-model="mediaFormVisible" title="媒资信息" width="520px" append-to-body>
         <el-form :model="mediaForm" label-width="110px">
           <el-form-item label="清晰度">
-            <el-input v-model="mediaForm.quality" placeholder="1080P" />
+            <el-input v-model="mediaForm.quality" placeholder="上传后自动获取，亦可手动填写" />
+          </el-form-item>
+          <el-form-item label="上传视频">
+            <div class="media-upload-wrap">
+              <el-upload
+                  class="media-upload"
+                  drag
+                  :auto-upload="false"
+                  :show-file-list="false"
+                  accept="video/*"
+                  :before-upload="beforeMediaFileSelect"
+                  :on-change="onMediaUploadSelected"
+              >
+                <el-icon class="upload-icon"><UploadFilled /></el-icon>
+                <div class="el-upload__text">点击或拖拽视频到此处</div>
+                <template #tip>
+                  <div class="el-upload__tip">上传后将自动填充播放地址、清晰度与编码信息</div>
+                </template>
+              </el-upload>
+              <div v-if="pendingMediaFileName" class="media-upload-file">
+                <el-tag type="info">{{ pendingMediaFileName }}</el-tag>
+              </div>
+              <el-button
+                  class="upload-action-btn"
+                  type="primary"
+                  :loading="videoUploadLoading"
+                  :disabled="!pendingMediaFile"
+                  @click.prevent="uploadSelectedMedia"
+              >
+                开始上传
+              </el-button>
+            </div>
           </el-form-item>
           <el-form-item label="播放地址">
-            <el-input v-model="mediaForm.url" placeholder="/videos/...">
-              <template #append>
-                <el-button text type="primary" :loading="videoUploadLoading" @click.prevent="triggerVideoUpload">上传视频</el-button>
-              </template>
-            </el-input>
-            <input ref="videoFileInputRef" type="file" accept="video/*" class="hidden-file" @change="onVideoFileChange" />
+            <el-input v-model="mediaForm.url" placeholder="上传成功后自动填充，亦可手动粘贴播放地址" />
           </el-form-item>
           <el-form-item label="编码">
-            <el-input v-model="mediaForm.codec" />
+            <el-input v-model="mediaForm.codec" placeholder="上传后自动获取，亦可手动填写" />
           </el-form-item>
           <!--          <el-form-item label="码率">-->
           <!--            <el-input-number v-model="mediaForm.bitrateKbps" :min="0" />-->
@@ -363,7 +394,7 @@ import VideoUploadPanel from "@/components/video/VideoUploadPanel.vue";
 import AnimeSelectDialog from "@/components/video/AnimeSelect.vue"
 import { useAdminSettings } from '@/js/adminSettings.js'
 import Sortable from 'sortablejs'
-import { Menu as MenuIcon } from '@element-plus/icons-vue'
+import { Menu as MenuIcon, UploadFilled } from '@element-plus/icons-vue'
 
 const { getSettings } = useAdminSettings()
 const adminSettings = getSettings()
@@ -714,6 +745,51 @@ function extractVideoDuration(file) {
   })
 }
 
+function guessQualityFromHeight(height) {
+  if (!height) return ''
+  if (height >= 2160) return '4K'
+  if (height >= 1440) return '1440P'
+  if (height >= 1080) return '1080P'
+  if (height >= 720) return '720P'
+  if (height >= 540) return '540P'
+  if (height >= 480) return '480P'
+  if (height >= 360) return '360P'
+  return ''
+}
+
+function guessCodecFromFile(file) {
+  const type = (file?.type || '').toLowerCase()
+  if (type.includes('mp4') || type.includes('quicktime')) return 'H.264'
+  if (type.includes('webm')) return 'VP9/AV1'
+  if (type.includes('matroska') || (file?.name || '').toLowerCase().endsWith('.mkv')) return 'H.265/HEVC'
+  if ((file?.name || '').toLowerCase().endsWith('.ts')) return 'MPEG-TS'
+  return ''
+}
+
+function extractVideoMeta(file) {
+  return new Promise((resolve) => {
+    try {
+      const url = URL.createObjectURL(file)
+      const video = document.createElement('video')
+      video.preload = 'metadata'
+      video.src = url
+      video.onloadedmetadata = () => {
+        const duration = Number.isFinite(video.duration) ? Math.round(video.duration || 0) : 0
+        const qualityLabel = guessQualityFromHeight(video.videoHeight)
+        const codec = guessCodecFromFile(file)
+        URL.revokeObjectURL(url)
+        resolve({ duration, width: video.videoWidth, height: video.videoHeight, qualityLabel, codec })
+      }
+      video.onerror = () => {
+        URL.revokeObjectURL(url)
+        resolve({ duration: 0, width: 0, height: 0, qualityLabel: '', codec: guessCodecFromFile(file) })
+      }
+    } catch {
+      resolve({ duration: 0, width: 0, height: 0, qualityLabel: '', codec: guessCodecFromFile(file) })
+    }
+  })
+}
+
 /* ───────────── 添加/编辑弹窗内：上传视频（按钮 + 隐藏 input） ───────────── */
 const createVideoQuality = ref('1080P')
 const videoFileInputInCreateRef = ref(null)
@@ -873,8 +949,9 @@ async function fetchEpisodeList(videoId) {
   try {
     const episodes = await getAnimeEpisodes(videoId)
     const list = Array.isArray(episodes) ? episodes : []
-    episodeTable.value = list
-    const total = sumEpisodeDurations(list)
+    const normalized = await normalizeEpisodeOrder(list)
+    episodeTable.value = normalized
+    const total = sumEpisodeDurations(normalized)
     if (episodeContext.value) {
       if (total != null) {
         episodeContext.value.durationSeconds = total
@@ -887,6 +964,37 @@ async function fetchEpisodeList(videoId) {
   } finally {
     episodeLoading.value = false
   }
+}
+
+async function normalizeEpisodeOrder(list) {
+  const sorted = [...list].sort((a, b) => {
+    const aNo = Number.isFinite(a?.epNo) ? a.epNo : Number.MAX_SAFE_INTEGER
+    const bNo = Number.isFinite(b?.epNo) ? b.epNo : Number.MAX_SAFE_INTEGER
+    if (aNo !== bNo) return aNo - bNo
+    return (a?.id ?? 0) - (b?.id ?? 0)
+  })
+
+  let changed = false
+  const normalized = sorted.map((item, index) => {
+    const epNo = index + 1
+    if (item.epNo !== epNo) changed = true
+    return { ...item, epNo }
+  })
+
+  if (changed && episodeContext.value?.id) {
+    try {
+      await reorderVideoEpisodes(
+          episodeContext.value.id,
+          normalized.map(item => ({ id: item.id, epNo: item.epNo })),
+      )
+      ElMessage.success('已自动整理分集顺序')
+    } catch (err) {
+      console.error('自动整理分集顺序失败', err)
+      ElMessage.warning('分集已重新排序，但同步后台失败')
+    }
+  }
+
+  return normalized
 }
 
 function destroyEpisodeSortable() {
@@ -972,8 +1080,8 @@ const episodeForm = reactive({
   id: null,
   epNo: 1,
   title: '',
-  durationSeconds: 0,
   publishTime: '',
+  schedulePublish: false,
   status: 1,
 })
 
@@ -984,8 +1092,8 @@ function openEpisodeDialog(mode, row) {
       id: row.id,
       epNo: row.epNo,
       title: row.title,
-      durationSeconds: resolveDurationSeconds(row) ?? 0,
       publishTime: row.publishTime || '',
+      schedulePublish: !!row.publishTime,
       status: row.status ?? 1,
     })
   } else {
@@ -993,8 +1101,8 @@ function openEpisodeDialog(mode, row) {
       id: null,
       epNo: episodeTable.value.length + 1,
       title: '',
-      durationSeconds: 0,
       publishTime: '',
+      schedulePublish: false,
       status: 1,
     })
   }
@@ -1006,8 +1114,7 @@ async function saveEpisode() {
   const payload = {
     epNo: episodeForm.epNo,
     title: episodeForm.title,
-    durationSeconds: episodeForm.durationSeconds,
-    publishTime: episodeForm.publishTime || null,
+    publishTime: episodeForm.schedulePublish && episodeForm.publishTime ? episodeForm.publishTime : null,
     status: episodeForm.status,
   }
   try {
@@ -1066,10 +1173,14 @@ async function fetchMediaList() {
   mediaLoading.value = true
   try {
     const list = await getVideoMediaList(episodeContext.value.id, mediaContext.value.id)
-    mediaTable.value = (Array.isArray(list) ? list : []).map(item => ({
-      ...item,
-      displayUrl: toAbsoluteUrl(item.url),
-    }))
+    const seen = new Set()
+    mediaTable.value = (Array.isArray(list) ? list : []).reduce((acc, item) => {
+      const key = item.id ?? `${item.quality}|${item.url}`
+      if (seen.has(key)) return acc
+      seen.add(key)
+      acc.push({ ...item, displayUrl: toAbsoluteUrl(item.url) })
+      return acc
+    }, [])
   } catch (e) {
     console.error('获取媒资失败', e)
     ElMessage.error(e?.message || '获取媒资失败')
@@ -1077,33 +1188,61 @@ async function fetchMediaList() {
     mediaLoading.value = false
   }
 }
-const videoFileInputRef = ref(null)
 const videoUploadLoading = ref(false)
-function triggerVideoUpload() {
-  if (!episodeContext.value || !mediaContext.value) return ElMessage.warning('请先选择分集')
-  videoFileInputRef.value?.click()
+const pendingMediaFile = ref(null)
+const pendingMediaFileName = ref('')
+const pendingMediaMeta = ref(null)
+
+function beforeMediaFileSelect() {
+  pendingMediaMeta.value = null
+  return true
 }
-async function onVideoFileChange(event) {
-  const file = event.target.files && event.target.files[0]
-  event.target.value = ''
-  if (!file) return
+
+async function onMediaUploadSelected(uploadFile) {
+  const file = uploadFile?.raw || uploadFile
+  if (!file) return false
+  if (!file.type?.startsWith('video/')) {
+    ElMessage.error('仅支持视频文件')
+    return false
+  }
+  pendingMediaFile.value = file
+  pendingMediaFileName.value = file.name
+  pendingMediaMeta.value = await extractVideoMeta(file)
+
+  if (pendingMediaMeta.value?.qualityLabel) {
+    mediaForm.quality = pendingMediaMeta.value.qualityLabel
+  }
+  if (pendingMediaMeta.value?.codec) {
+    mediaForm.codec = pendingMediaMeta.value.codec
+  }
+  return false
+}
+
+async function uploadSelectedMedia() {
   if (!episodeContext.value || !mediaContext.value) return ElMessage.warning('请先选择分集')
+  if (!pendingMediaFile.value) return ElMessage.warning('请先选择要上传的视频文件')
 
   videoUploadLoading.value = true
   try {
-    const durationSeconds = await extractVideoDuration(file)
-    const normalizedDuration = Number.isFinite(durationSeconds) ? Math.max(0, Math.round(durationSeconds)) : 0
+    const meta = pendingMediaMeta.value || await extractVideoMeta(pendingMediaFile.value)
+    const normalizedDuration = Number.isFinite(meta?.duration)
+        ? Math.max(0, Math.round(meta.duration))
+        : 0
+    const quality = mediaForm.quality || meta?.qualityLabel || '1080P'
     const res = await uploadVideoFile({
-      file,
+      file: pendingMediaFile.value,
       animeId: episodeContext.value.id,
       episodeNo: mediaContext.value.epNo,
-      quality: mediaForm.quality,
+      quality,
       durationSeconds: normalizedDuration,
     })
     if (res?.code && res.code !== 200) throw new Error(res.message || '上传失败')
     const url = res?.data ?? ''
     if (url) {
       mediaForm.url = url
+      if (quality) mediaForm.quality = quality
+      if (meta?.codec) mediaForm.codec = meta.codec
+
       let successMsg = '上传成功'
       if (mediaContext.value?.id) {
         try {
@@ -1131,10 +1270,16 @@ async function onVideoFileChange(event) {
     ElMessage.error(e?.message || '上传失败')
   } finally {
     videoUploadLoading.value = false
+    pendingMediaFile.value = null
+    pendingMediaFileName.value = ''
+    pendingMediaMeta.value = null
   }
 }
 function openMediaForm(mode, row) {
   mediaFormMode.value = mode
+  pendingMediaFile.value = null
+  pendingMediaFileName.value = ''
+  pendingMediaMeta.value = null
   if (mode === 'edit' && row) {
     Object.assign(mediaForm, {
       id: row.id,
@@ -1319,6 +1464,32 @@ fetchVideos()
 
 .form-grid .full {
   grid-column: 1 / -1;
+}
+
+.media-upload-wrap {
+  display: flex;
+  align-items: center;
+  gap: 12px;
+  flex-wrap: wrap;
+}
+
+.media-upload {
+  width: 260px;
+}
+
+.media-upload .upload-icon {
+  font-size: 26px;
+  color: var(--el-color-primary);
+}
+
+.media-upload-file {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+}
+
+.upload-action-btn {
+  height: 40px;
 }
 
 .cover-upload {
