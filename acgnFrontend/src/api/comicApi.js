@@ -237,7 +237,27 @@ export async function uploadComicCover({ file, type = "comic", contentId, title 
     return { code: 200, message: "OK", data }
 }
 
-export function getUploadTaskStatus(taskId) {
+export async function uploadComicChapterArchive({ comicId, chapterId, file, overwrite = false, onProgress }) {
+    if (!comicId) throw new Error("缺少漫画ID")
+    if (!chapterId) throw new Error("缺少章节ID")
+    if (!file) throw new Error("缺少上传文件")
+    const formData = new FormData()
+    formData.append("file", file)
+    formData.append("overwrite", overwrite)
+    const res = await request.post(`/comics/${comicId}/chapters/${chapterId}/upload`, formData, {
+        headers: { "Content-Type": "multipart/form-data" },
+        onUploadProgress: (event) => {
+            if (onProgress && event?.total) {
+                onProgress(Math.round((event.loaded / event.total) * 100))
+            }
+        },
+    })
+    const data = unwrap(res)
+    return { code: 200, message: "OK", data }
+}
+
+export async function getComicUploadTaskStatus(taskId) {
     if (!taskId) throw new Error("缺少任务ID")
-    return request.get(`${BASE_PATH}/uploads/${taskId}`)
+    const res = await request.get(`/comics/uploads/${taskId}`)
+    return unwrap(res)
 }

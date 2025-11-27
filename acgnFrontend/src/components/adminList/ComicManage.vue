@@ -1,7 +1,6 @@
 <template>
   <div class="video-manage comic-manage">
     <h3 class="list-title">漫画管理</h3>
-
     <div class="toolbar">
       <el-input
           v-model="keyword"
@@ -18,15 +17,6 @@
           @change="handleSearch"
       >
         <el-option v-for="item in comicStatusOptions" :key="item.value" :value="item.value" :label="item.label" />
-      </el-select>
-      <el-select
-          v-model="sourceTypeFilter"
-          placeholder="来源"
-          clearable
-          style="width: 140px;"
-          @change="handleSearch"
-      >
-        <el-option v-for="item in sourceTypeOptions" :key="item.value" :value="item.value" :label="item.label" />
       </el-select>
       <el-select
           v-model="seriesTypeFilter"
@@ -52,16 +42,17 @@
       <el-table-column label="漫画信息" min-width="640">
         <template #default="{ row }">
           <div
-              class="video-row"
+              class="video-row comic-row"
               :class="{ 'is-hover': hoverRowId === row.id }"
               @mouseenter="hoverRowId = row.id"
               @mouseleave="hoverRowId = null"
           >
-            <div class="thumb-wrap">
+            <!-- A5 封面 -->
+            <div class="thumb-wrap comic-thumb-wrap">
               <el-image
                   :src="row.cover"
                   fit="cover"
-                  class="video-thumb"
+                  class="comic-thumb"
                   :preview-src-list="row.cover ? [row.cover] : []"
                   :preview-teleported="true"
               >
@@ -70,67 +61,47 @@
                 </template>
               </el-image>
             </div>
+
+            <!-- 信息部分 -->
             <div class="video-info">
               <div class="video-title-row">
                 <div class="video-title" :title="row.title">
                   {{ row.title || '未命名漫画' }}
                 </div>
-                <el-tag
-                    size="small"
-                    :type="statusTagType(row.status)"
-                >
+                <el-tag size="small" :type="statusTagType(row.status)">
                   {{ comicStatusMap[row.status] || '未知状态' }}
                 </el-tag>
               </div>
+
               <div class="video-sub">
                 <span class="video-meta-item">漫画 ID：{{ row.id }}</span>
               </div>
+
               <div class="video-meta">
-                <span class="video-meta-item">
-                  来源：{{ sourceTypeMap[row.sourceType] || '-' }}
-                </span>
-                <span class="video-meta-item">
-                  系列：{{ seriesTypeMap[row.seriesType] || '-' }}
-                </span>
-                <span class="video-meta-item">
-                  章节数：{{ row.totalChapters ?? 0 }}
-                </span>
+                <span class="video-meta-item">系列：{{ seriesTypeMap[row.seriesType] || '-' }}</span>
+                <span class="video-meta-item">章节数：{{ row.totalChapters ?? 0 }}</span>
               </div>
+
               <div class="video-meta">
-                <span class="video-meta-item">
-                  阅读模式：{{ readingModeMap[row.readingMode] || '-' }}
-                </span>
+                <span class="video-meta-item">阅读模式：{{ readingModeMap[row.readingMode] || '-' }}</span>
                 <span v-if="row.pageTurnDirection" class="video-meta-item">
-                  翻页方向：{{ pageTurnMap[row.pageTurnDirection] || '-' }}
-                </span>
+            翻页方向：{{ pageTurnMap[row.pageTurnDirection] || '-' }}
+          </span>
               </div>
+
+              <!-- 操作按钮 -->
               <div
                   class="video-action-bar"
                   :class="{ 'is-visible': adminSettings.actionButtonMode === 'always' || hoverRowId === row.id }"
               >
                 <div class="video-action-buttons">
-                  <el-button
-                      class="video-action-btn"
-                      type="primary"
-                      size="small"
-                      @click="openChapterDrawer(row)"
-                  >
+                  <el-button class="video-action-btn" type="primary" size="small" @click="openChapterDrawer(row)">
                     章节管理
                   </el-button>
-                  <el-button
-                      class="video-action-btn"
-                      type="primary"
-                      size="small"
-                      @click="openEditDialog(row)"
-                  >
+                  <el-button class="video-action-btn" type="primary" size="small" @click="openEditDialog(row)">
                     编辑信息
                   </el-button>
-                  <el-button
-                      class="video-delete-btn"
-                      size="small"
-                      type="danger"
-                      @click="deleteComicRow(row)"
-                  >
+                  <el-button class="video-delete-btn" size="small" type="danger" @click="deleteComicRow(row)">
                     删除
                   </el-button>
                 </div>
@@ -158,33 +129,33 @@
           <el-input v-model="comicForm.title" placeholder="请输入标题" />
         </el-form-item>
         <el-form-item label="封面" class="full">
-          <div class="cover-upload">
-            <div class="cover-box" @click="openCoverCropper">
-              <img v-if="coverPreview" :src="coverPreview" alt="cover" class="cover-preview" />
-              <div v-else class="cover-placeholder">+</div>
+          <el-upload
+              class="comic-cover-uploader"
+              drag
+              :auto-upload="false"
+              accept="image/*"
+              :show-file-list="false"
+              :on-change="onCoverFileChange"
+          >
+            <!-- 有封面时的预览 -->
+            <div v-if="coverPreview" class="cover-preview-box">
+              <img :src="coverPreview" class="cover-preview-img" />
+              <div class="cover-reupload-hint">拖拽或点击重新上传</div>
             </div>
-            <div class="cover-actions">
-              <el-button size="small" @click.prevent="triggerCoverSelect">选择图片</el-button>
-              <el-button size="small" text v-if="coverPreview || comicForm.coverUrl" @click.prevent="clearCover">清除</el-button>
+
+            <!-- 无封面时 -->
+            <div v-else class="cover-drag-placeholder">
+              将图片拖到此处 或 点击上传
             </div>
-            <div class="cover-hint">建议上传 A5 比例（约 148×210）图片，点击预览可重新裁剪</div>
-            <input
-                ref="coverFileInputRef"
-                type="file"
-                accept="image/*"
-                class="hidden-file"
-                @change="onCoverFileChange"
-            />
-          </div>
+          </el-upload>
+
+          <el-button size="small" @click="openCoverCropper">裁剪封面</el-button>
+          <el-button size="small" text v-if="coverPreview || comicForm.coverUrl" @click.prevent="clearCover">清除</el-button>
         </el-form-item>
+
         <el-form-item label="状态">
           <el-select v-model="comicForm.status" placeholder="选择状态">
             <el-option v-for="item in comicStatusOptions" :key="item.value" :label="item.label" :value="item.value" />
-          </el-select>
-        </el-form-item>
-        <el-form-item label="来源类型">
-          <el-select v-model="comicForm.sourceType">
-            <el-option v-for="item in sourceTypeOptions" :key="item.value" :label="item.label" :value="item.value" />
           </el-select>
         </el-form-item>
         <el-form-item label="系列类型">
@@ -249,9 +220,6 @@
           <div class="drawer-title-text">
             章节管理<span v-if="chapterContext"> - {{ chapterContext.title }}</span>
           </div>
-          <div>
-            <el-button type="primary" size="small" :disabled="!chapterContext" @click="openChapterDialog('create')">新建章节</el-button>
-          </div>
         </div>
       </template>
       <div class="episode-toolbar">
@@ -291,8 +259,9 @@
             </el-tag>
           </template>
         </el-table-column>
-        <el-table-column label="操作" width="220" align="right">
+        <el-table-column label="操作" width="280" align="right">
           <template #default="{ row }">
+            <el-button size="small" text type="primary" @click="openChapterUploadDialog(row)">上传压缩包</el-button>
             <el-button size="small" @click="openPageDrawer(row)">图片管理</el-button>
             <el-button size="small" type="primary" @click="openChapterDialog('edit', row)">编辑</el-button>
             <el-button size="small" type="danger" @click="deleteChapter(row)">删除</el-button>
@@ -331,6 +300,62 @@
         <el-button type="primary" @click="saveChapter">保存</el-button>
       </template>
     </el-dialog>
+
+    <el-dialog
+        v-model="chapterUploadDialogVisible"
+        title="上传章节压缩包"
+        width="640px"
+        destroy-on-close
+        @closed="resetChapterUploadState"
+    >
+      <el-form :model="chapterUploadForm" label-width="120px">
+        <el-form-item label="选择章节">
+          <el-select v-model="chapterUploadForm.chapterId" placeholder="请选择章节" :disabled="chapterUploadLoading">
+            <el-option
+                v-for="item in chapterList"
+                :key="item.id"
+                :label="`第 ${item.chapterNo} 章 - ${item.title}`"
+                :value="item.id"
+            />
+          </el-select>
+        </el-form-item>
+        <el-form-item label="上传文件">
+          <el-upload
+              drag
+              :auto-upload="false"
+              :limit="1"
+              accept=".zip,.cbz"
+              :file-list="chapterUploadFileList"
+              :on-change="handleChapterUploadFileChange"
+              :on-remove="handleChapterUploadFileRemove"
+              :disabled="chapterUploadLoading"
+          >
+            <el-icon class="upload-icon"><UploadFilled /></el-icon>
+            <div class="el-upload__text">将章节压缩包拖到此处，或 <em>点击上传</em></div>
+            <div class="el-upload__tip">上传后会交由后端解压并写入对应章节的图片</div>
+          </el-upload>
+        </el-form-item>
+        <el-form-item label="覆盖现有页面">
+          <el-switch v-model="chapterUploadForm.overwrite" :disabled="chapterUploadLoading" />
+        </el-form-item>
+        <el-form-item label="上传进度" v-if="chapterUploadProgress > 0 || chapterUploadPolling">
+          <el-progress :percentage="chapterUploadProgress" :status="chapterUploadStatusType" />
+          <div class="upload-status-text">{{ chapterUploadStatus || '正在上传' }}</div>
+        </el-form-item>
+      </el-form>
+      <template #footer>
+        <el-button @click="chapterUploadDialogVisible = false" :disabled="chapterUploadLoading">取消</el-button>
+        <el-button
+            type="primary"
+            @click="submitChapterUpload"
+            :loading="chapterUploadLoading"
+            :disabled="chapterUploadLoading"
+        >
+          {{ chapterUploadPolling ? '后台处理中' : '开始上传' }}
+        </el-button>
+      </template>
+    </el-dialog>
+
 
     <el-drawer
         v-model="pageDrawerVisible"
@@ -428,7 +453,7 @@
 import { ref, reactive, computed, onMounted, nextTick, watch, onBeforeUnmount } from 'vue'
 import { ElMessage, ElMessageBox } from 'element-plus'
 import Sortable from 'sortablejs'
-import { Menu as MenuIcon } from '@element-plus/icons-vue'
+import { Menu as MenuIcon, UploadFilled } from '@element-plus/icons-vue'
 import { useAdminSettings } from '@/js/adminSettings.js'
 import { useAvatarCropper } from '@/js/useAvatarCropper.js'
 import {
@@ -449,6 +474,8 @@ import {
   reorderChapterPages,
   toAbsoluteUrl,
   uploadComicCover,
+  uploadComicChapterArchive,
+  getComicUploadTaskStatus,
 } from '@/api/comicApi.js'
 
 const { getSettings } = useAdminSettings()
@@ -456,7 +483,6 @@ const adminSettings = getSettings()
 
 const keyword = ref('')
 const statusFilter = ref()
-const sourceTypeFilter = ref()
 const seriesTypeFilter = ref()
 const currentPage = ref(1)
 const pageSize = ref(10)
@@ -471,11 +497,6 @@ const comicStatusOptions = [
   { label: '已下架', value: 3 },
 ]
 const comicStatusMap = { 1: '连载中', 2: '已完结', 3: '已下架' }
-const sourceTypeOptions = [
-  { label: '原创', value: 0 },
-  { label: '转载', value: 1 },
-]
-const sourceTypeMap = { 0: '原创', 1: '转载' }
 const seriesTypeOptions = [
   { label: '单卷', value: 0 },
   { label: '连载', value: 1 },
@@ -499,7 +520,6 @@ const comicForm = reactive({
   title: '',
   coverUrl: '',
   status: 1,
-  sourceType: 0,
   seriesType: 1,
   totalChapters: 0,
   readingMode: 'HORIZONTAL_FLIP',
@@ -530,6 +550,11 @@ const {
 })
 
 const showPageTurn = computed(() => comicForm.readingMode === 'HORIZONTAL_FLIP')
+const chapterUploadStatusType = computed(() => {
+  if (chapterUploadStatus.value && /失败|错误/i.test(chapterUploadStatus.value)) return 'exception'
+  if (chapterUploadProgress.value >= 100 && !chapterUploadPolling.value) return 'success'
+  return undefined
+})
 
 function openCoverCropper() {
   if (coverPreview.value && !coverCropperPreviewUrl.value) {
@@ -597,7 +622,6 @@ async function fetchComics() {
       pageSize: pageSize.value,
       keyword: keyword.value?.trim() || undefined,
       status: statusFilter.value ?? undefined,
-      sourceType: sourceTypeFilter.value ?? undefined,
       seriesType: seriesTypeFilter.value ?? undefined,
     })
     tableData.value = items.map(item => ({
@@ -621,7 +645,6 @@ function handleSearch() {
 function resetFilters() {
   keyword.value = ''
   statusFilter.value = undefined
-  sourceTypeFilter.value = undefined
   seriesTypeFilter.value = undefined
   currentPage.value = 1
   fetchComics()
@@ -641,7 +664,6 @@ function openCreateDialog() {
     title: '',
     coverUrl: '',
     status: 1,
-    sourceType: 0,
     seriesType: 1,
     totalChapters: 0,
     readingMode: 'HORIZONTAL_FLIP',
@@ -662,7 +684,6 @@ async function openEditDialog(row) {
       title: detail.title ?? row.title ?? '',
       coverUrl: detail.coverUrl ?? row.coverUrl ?? '',
       status: detail.status ?? row.status ?? 1,
-      sourceType: detail.sourceType ?? row.sourceType ?? 0,
       seriesType: detail.seriesType ?? row.seriesType ?? 1,
       totalChapters: detail.totalChapters ?? row.totalChapters ?? 0,
       readingMode: detail.readingMode ?? row.readingMode ?? 'HORIZONTAL_FLIP',
@@ -686,7 +707,6 @@ async function saveComic() {
     title: comicForm.title,
     coverUrl: comicForm.coverUrl,
     status: comicForm.status,
-    sourceType: comicForm.sourceType,
     seriesType: comicForm.seriesType,
     totalChapters: comicForm.totalChapters ?? 0,
     readingMode: comicForm.readingMode,
@@ -771,6 +791,19 @@ const chapterForm = reactive({
 const chapterOrdering = ref(false)
 let chapterSortable = null
 
+const chapterUploadDialogVisible = ref(false)
+const chapterUploadForm = reactive({
+  chapterId: null,
+  overwrite: false,
+})
+const chapterUploadFileList = ref([])
+const chapterUploadProgress = ref(0)
+const chapterUploadStatus = ref('')
+const chapterUploadTaskId = ref('')
+const chapterUploadLoading = ref(false)
+const chapterUploadPolling = ref(false)
+let chapterUploadCancelled = false
+
 function openChapterDrawer(row) {
   chapterContext.value = row
   chapterDrawerVisible.value = true
@@ -786,6 +819,9 @@ async function fetchChapterList() {
       ...item,
       id: item.id,
     }))
+    if (!chapterUploadForm.chapterId && chapterList.value.length) {
+      chapterUploadForm.chapterId = chapterList.value[0].id
+    }
     await nextTick()
     initChapterSortable()
   } catch (e) {
@@ -868,6 +904,128 @@ async function deleteChapter(row) {
       console.error('删除章节失败', e)
       ElMessage.error(e?.message || '删除章节失败')
     }
+  }
+}
+
+function openChapterUploadDialog(row) {
+  if (!chapterContext.value?.id) return
+  chapterUploadCancelled = false
+  chapterUploadDialogVisible.value = true
+  chapterUploadForm.chapterId = row?.id ?? chapterUploadForm.chapterId ?? (chapterList.value[0]?.id ?? null)
+  chapterUploadForm.overwrite = false
+  chapterUploadFileList.value = []
+  chapterUploadProgress.value = 0
+  chapterUploadStatus.value = ''
+  chapterUploadTaskId.value = ''
+}
+
+function handleChapterUploadFileChange(file, fileList) {
+  chapterUploadFileList.value = fileList.slice(-1)
+}
+
+function handleChapterUploadFileRemove(file, fileList) {
+  chapterUploadFileList.value = fileList.slice()
+}
+
+function resetChapterUploadState() {
+  chapterUploadCancelled = true
+  chapterUploadFileList.value = []
+  chapterUploadProgress.value = 0
+  chapterUploadStatus.value = ''
+  chapterUploadTaskId.value = ''
+  chapterUploadPolling.value = false
+  chapterUploadLoading.value = false
+}
+
+async function pollChapterUploadTask(taskId, targetChapterId) {
+  if (!taskId) return
+  chapterUploadPolling.value = true
+  chapterUploadTaskId.value = taskId
+  try {
+    for (let i = 0; i < 40; i += 1) {
+      if (chapterUploadCancelled) return
+      try {
+        const status = await getComicUploadTaskStatus(taskId)
+        if (status?.progress != null) {
+          chapterUploadProgress.value = Math.max(chapterUploadProgress.value, status.progress)
+        }
+        if (status?.status === 'COMPLETED' || status?.status === 'REORDERED') {
+          chapterUploadProgress.value = 100
+          chapterUploadStatus.value = '处理完成'
+          ElMessage.success('章节图片上传并处理完成')
+          chapterUploadDialogVisible.value = false
+          fetchChapterList()
+          if (pageDrawerVisible.value && pageContext.value?.id === targetChapterId) {
+            fetchPageList()
+          }
+          return
+        }
+        if (status?.status === 'FAILED') {
+          const errMsg = status?.error || '上传处理失败'
+          chapterUploadStatus.value = errMsg
+          ElMessage.error(errMsg)
+          return
+        }
+        chapterUploadStatus.value = status?.error || '后台处理中，请稍候...'
+      } catch (err) {
+        console.error('查询上传任务失败', err)
+        chapterUploadStatus.value = err?.message || '查询任务失败'
+      }
+      await new Promise(resolve => setTimeout(resolve, 1500))
+    }
+    ElMessage.warning('处理时间较长，请稍后在章节页面查看最新结果')
+  } finally {
+    chapterUploadPolling.value = false
+  }
+}
+
+async function submitChapterUpload() {
+  if (!chapterContext.value?.id) return
+  const targetChapterId = chapterUploadForm.chapterId || chapterList.value[0]?.id
+  if (!targetChapterId) {
+    ElMessage.warning('请选择章节')
+    return
+  }
+  const fileItem = chapterUploadFileList.value[0]
+  if (!fileItem?.raw) {
+    ElMessage.warning('请上传压缩包文件')
+    return
+  }
+  chapterUploadLoading.value = true
+  chapterUploadProgress.value = 0
+  chapterUploadStatus.value = ''
+  chapterUploadCancelled = false
+  try {
+    const res = await uploadComicChapterArchive({
+      comicId: chapterContext.value.id,
+      chapterId: targetChapterId,
+      file: fileItem.raw,
+      overwrite: chapterUploadForm.overwrite,
+      onProgress: (p) => {
+        chapterUploadProgress.value = p
+      },
+    })
+    const taskId = res?.data?.taskId
+    chapterUploadStatus.value = '上传完成，后台处理中...'
+    if (taskId) {
+      await pollChapterUploadTask(taskId, targetChapterId)
+    } else {
+      chapterUploadProgress.value = 100
+      chapterUploadStatus.value = '处理完成'
+      ElMessage.success('章节图片上传完成')
+      chapterUploadDialogVisible.value = false
+      fetchChapterList()
+      if (pageDrawerVisible.value && pageContext.value?.id === targetChapterId) {
+        fetchPageList()
+      }
+    }
+  } catch (e) {
+    console.error('章节上传失败', e)
+    chapterUploadStatus.value = e?.message || '上传失败'
+    ElMessage.error(e?.message || '上传失败')
+  } finally {
+    chapterUploadLoading.value = false
+    chapterUploadPolling.value = false
   }
 }
 
@@ -1194,10 +1352,23 @@ onBeforeUnmount(() => {
     URL.revokeObjectURL(coverObjectUrl)
     coverObjectUrl = ''
   }
+  chapterUploadCancelled = true
 })
 </script>
 
 <style scoped>
+.list-title{
+  font-size: 20px;
+  margin-bottom: 16px;
+  font-weight: 600;
+}
+.toolbar {
+  display: flex;
+  gap: 10px;
+  align-items: center;
+  margin-bottom: 16px;
+  flex-wrap: wrap;
+}
 .comic-manage .thumb-placeholder {
   display: flex;
   align-items: center;
@@ -1265,6 +1436,18 @@ onBeforeUnmount(() => {
 .page-size {
   font-size: 12px;
   color: #909399;
+}
+
+.upload-icon {
+  font-size: 46px;
+  color: #409eff;
+  margin-bottom: 12px;
+}
+
+.upload-status-text {
+  margin-top: 6px;
+  font-size: 12px;
+  color: #606266;
 }
 
 .cover-upload {
@@ -1346,4 +1529,67 @@ onBeforeUnmount(() => {
   background: #f5f7fa;
   border-radius: 8px;
 }
+
+/* 卡片模式（复用 VideoManage 风格） */
+.comic-row {
+  display: flex;
+  gap: 18px;
+  padding: 16px 10px;
+  background: #fff;
+  transition: box-shadow 0.2s ease, transform 0.2s ease;
+}
+.comic-row.is-hover {
+  box-shadow: 0 10px 24px rgba(0,0,0,0.12);
+  transform: translateY(-2px);
+}
+
+/* 封面 A5 竖向比例（180px 宽） */
+.comic-thumb-wrap {
+  flex: 0 0 180px;
+  max-width: 180px;
+}
+.comic-thumb {
+  width: 100%;
+  height: calc(180px * 1.414);
+  border-radius: 8px;
+  object-fit: cover;
+  background: #f5f7fa;
+}
+
+/* 封面上传 */
+.comic-cover-uploader {
+  width: 220px;
+  height: 312px; /* A5 比例缩放 */
+}
+.cover-preview-box {
+  width: 100%;
+  height: 100%;
+  position: relative;
+}
+.cover-preview-img {
+  width: 100%;
+  height: 100%;
+  object-fit: cover;
+  border-radius: 6px;
+}
+.cover-reupload-hint {
+  position: absolute;
+  bottom: 4px;
+  right: 6px;
+  font-size: 12px;
+  color: #fff;
+  text-shadow: 0 0 4px #000;
+}
+.cover-drag-placeholder {
+  width: 100%;
+  height: 100%;
+  border: 1px dashed #c0c4cc;
+  border-radius: 6px;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  color: #999;
+  background: #fafafa;
+}
+
 </style>
