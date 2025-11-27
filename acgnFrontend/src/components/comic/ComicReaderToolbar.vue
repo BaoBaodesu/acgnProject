@@ -150,7 +150,7 @@
           class="px-4 py-1.5 bg-black/70 rounded-full shadow
              text-xs text-white/80 whitespace-nowrap"
       >
-        {{ store.totalPages }}P · 第 1 话
+        {{ store.totalPages }}P · {{ currentChapterTitle || '未选章节' }}
       </div>
     </div>
   </div>
@@ -341,7 +341,8 @@ defineProps({
   showChapters: Boolean,
   pageMode: String,
   chapters: Array,
-  isFullscreen: Boolean
+  isFullscreen: Boolean,
+  currentChapterTitle: String
 })
 
 defineEmits([

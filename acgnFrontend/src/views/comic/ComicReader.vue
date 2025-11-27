@@ -19,10 +19,12 @@
         :nextPage="store.nextPage"
         :prevPage="store.prevPage"
         :cursor="store.cursor"
+        :next-chapter-title="nextChapterTitle"
         @update:cursor="store.cursor = $event"
         @reader-center-click="handleReaderCenterClick"
         @shortcut-triggered="handleShortcutActivity"
         @toggle-fullscreen="toggleFullscreen"
+        @request-next-chapter="handleRequestNextChapter"
     />
 
     <!-- Bottom Toolbar -->
@@ -38,6 +40,7 @@
         :showChapters="showChapters"
         :chapters="chapters"
         :isFullscreen="isFullscreen"
+        :current-chapter-title="currentChapterTitle"
         @update:showSettings="showSettings = $event"
         @update:readingMode="store.readingMode = $event"
         @update:pageMode="pageMode = $event"
@@ -144,11 +147,13 @@
 </template>
 
 <script setup>
-import { ref, onMounted, onUnmounted, computed } from 'vue'
+import { ref, onMounted, onUnmounted, computed, watch } from 'vue'
+import { useRoute, useRouter } from 'vue-router'
 import { HelpCircle, X, Eye, EyeOff } from 'lucide-vue-next'
 import { useReaderStore } from '@/stores/useReaderStore.js'
 import { useUserStore } from '@/js/user.js'
 import { BASE_URL } from '@/api/request.js'
+import { getComicDetail, getComicChapters, getChapterPages, toAbsoluteUrl } from '@/api/comicApi.js'
 import ComicReaderHeader from '@/components/comic/ComicReaderHeader.vue'
 import ComicReaderMain from '@/components/comic/ComicReaderMain.vue'
 import ComicReaderToolbar from '@/components/comic/ComicReaderToolbar.vue'
@@ -156,12 +161,27 @@ import ComicReaderToolbar from '@/components/comic/ComicReaderToolbar.vue'
 // 初始化 Pinia 状态
 const store = useReaderStore()
 const userStore = useUserStore()
+const route = useRoute()
+const router = useRouter()
+
+// 业务数据
+const comicId = ref(route.params.id ? String(route.params.id) : '')
+const detail = ref(null)
+const chapters = ref([])
+const currentChapterId = ref(route.query.chapterId ? Number(route.query.chapterId) : null)
+const isLoading = ref(false)
+const loadError = ref(null)
 
 // 本组件自身的 UI 状态
 const showToolbar = ref(true)
 const showSettings = ref(false)
 const showChapters = ref(false)
-const pageMode = ref('double') // 双页/单页模式
+const pageMode = computed({
+  get: () => store.pageMode,
+  set: (val) => {
+    store.pageMode = val
+  }
+})
 const toolbarTimeoutRef = ref(null)
 const mouseIdleTimeoutRef = ref(null)
 const TOOLBAR_HIDE_DELAY = 3000
@@ -193,26 +213,21 @@ const shortcutGroups = [
   }
 ]
 
-// 章节测试数据
-const chapters = [
-  { id: 1, title: '第 1 话 冒险的终点', locked: false },
-  { id: 2, title: '第 2 话 僧侣的谎言', locked: false },
-  { id: 3, title: '第 3 话 苍月草', locked: false },
-  { id: 4, title: '第 4 话 魔法使的秘密', locked: false },
-  { id: 5, title: '第 5 话 杀人魔法', locked: false },
-  { id: 6, title: '第 6 话 新年祭', locked: false },
-  { id: 7, title: '第 7 话 魂眠之地', locked: true }
-]
+const formatChapterName = (item) => {
+  if (!item) return ''
+  const no = item.chapterNo != null ? `第 ${item.chapterNo} 话` : ''
+  return [no, item.title].filter(Boolean).join(' · ') || item.title || ''
+}
 
-const currentChapterTitle = ref(chapters[0]?.title || '')
-const breadcrumbBase = ref([
-  { label: '首页', to: '/' },
-  { label: '葬送的芙莉莲', to: '/comic/1' }
-])
+const currentChapterTitle = computed(() => {
+  const chapter = chapters.value.find((c) => (c.id ?? c.chapterId) === currentChapterId.value)
+  return formatChapterName(chapter)
+})
 
 const breadcrumbTrail = computed(() => [
-  ...breadcrumbBase.value,
-  { label: currentChapterTitle.value }
+  { label: '首页', to: '/' },
+  { label: detail.value?.title || '漫画', to: comicId.value ? `/comic/${comicId.value}` : '/comic' },
+  { label: currentChapterTitle.value || '章节' }
 ])
 
 const resolveAvatarUrl = (avatarPath) => {
@@ -228,6 +243,108 @@ const userStatus = computed(() => {
   if (userStore.user.vip === 1) return '会员用户'
   return '普通用户'
 })
+
+const normalizeChapterId = (val) => {
+  const num = Number(val)
+  return Number.isFinite(num) ? num : null
+}
+
+const applyReadingPreferences = (comic) => {
+  if (!comic) return
+  if (comic.readingMode === 'VERTICAL_SCROLL') {
+    store.readingMode = 'upDown'
+    store.pageMode = 'single'
+  } else {
+    store.readingMode = 'leftRight'
+    store.pageMode = 'double'
+  }
+  const direction = comic.pageTurnDirection || comic.readingDirection
+  store.flipMode = ['MANGA', 'RIGHT_TO_LEFT'].includes(direction) ? 'manga' : 'normal'
+}
+
+const loadChapterPages = async (chapterId) => {
+  if (!comicId.value || !chapterId) return
+  store.setLoading(true)
+  try {
+    const { items } = await getChapterPages(comicId.value, chapterId)
+    const normalized = (items || []).map((item) => ({
+      ...item,
+      imageUrl: toAbsoluteUrl(item.imageUrl),
+      previewUrl: toAbsoluteUrl(item.imageUrl)
+    }))
+    store.setPages(normalized)
+    store.currentPage = normalized.length > 0 ? 1 : 0
+    currentChapterId.value = normalizeChapterId(chapterId)
+  } catch (error) {
+    console.error('加载章节失败', error)
+    loadError.value = error?.message || '章节加载失败'
+    store.setPages([])
+    store.currentPage = 0
+  } finally {
+    store.setLoading(false)
+  }
+}
+
+const loadComicData = async () => {
+  if (!comicId.value) return
+  isLoading.value = true
+  loadError.value = null
+  store.setLoading(true)
+  try {
+    const [detailRes, chaptersRes] = await Promise.all([
+      getComicDetail(comicId.value),
+      getComicChapters(comicId.value, { pageSize: 200 })
+    ])
+    detail.value = detailRes
+    applyReadingPreferences(detailRes)
+
+    const fromDetail = Array.isArray(detailRes?.chapters) ? detailRes.chapters : []
+    const fetchedChapters = fromDetail.length ? fromDetail : (chaptersRes?.items || [])
+    chapters.value = fetchedChapters.sort((a, b) => (a.chapterNo ?? 0) - (b.chapterNo ?? 0))
+
+    const targetChapterId = normalizeChapterId(route.query.chapterId)
+        ?? normalizeChapterId(chapters.value[0]?.id)
+        ?? normalizeChapterId(chapters.value[0]?.chapterId)
+    if (targetChapterId) {
+      await loadChapterPages(targetChapterId)
+    } else {
+      store.setPages([])
+      store.currentPage = 0
+    }
+  } catch (error) {
+    console.error('加载漫画数据失败', error)
+    loadError.value = error?.message || '加载失败，请稍后重试'
+    detail.value = null
+    chapters.value = []
+    store.setPages([])
+  } finally {
+    isLoading.value = false
+    store.setLoading(false)
+  }
+}
+
+const handleSelectChapter = async (chapterId) => {
+  if (!chapterId || !comicId.value) return
+  await router.replace({ name: 'ReaderModule', params: { id: comicId.value }, query: { chapterId } })
+  await loadChapterPages(chapterId)
+  showChapters.value = false
+}
+
+const nextChapterTitle = computed(() => {
+  const idx = chapters.value.findIndex((c) => (c.id ?? c.chapterId) === currentChapterId.value)
+  if (idx >= 0 && idx < chapters.value.length - 1) {
+    return formatChapterName(chapters.value[idx + 1])
+  }
+  return ''
+})
+
+const handleRequestNextChapter = () => {
+  const idx = chapters.value.findIndex((c) => (c.id ?? c.chapterId) === currentChapterId.value)
+  if (idx >= 0 && idx < chapters.value.length - 1) {
+    const nextId = chapters.value[idx + 1].id ?? chapters.value[idx + 1].chapterId
+    handleSelectChapter(nextId)
+  }
+}
 
 // 工具栏显示控制
 const clearToolbarHideTimer = () => {
@@ -431,6 +548,20 @@ const handleKeydown = (event) => {
   }
 }
 
+watch(() => route.params.id, (next) => {
+  if (next != null) {
+    comicId.value = String(next)
+    loadComicData()
+  }
+})
+
+watch(() => route.query.chapterId, (next) => {
+  const normalized = normalizeChapterId(next)
+  if (normalized && normalized !== currentChapterId.value) {
+    loadChapterPages(normalized)
+  }
+})
+
 // 生命周期
 const getFullscreenElement = () =>
     document.fullscreenElement ||
@@ -472,6 +603,7 @@ onMounted(() => {
   document.addEventListener('webkitfullscreenchange', updateFullscreenState)
   document.addEventListener('mozfullscreenchange', updateFullscreenState)
   document.addEventListener('MSFullscreenChange', updateFullscreenState)
+  loadComicData()
   showToolbarTemporarily()
   updateFullscreenState()
 })
@@ -493,16 +625,5 @@ const handleZoomIn = () => {
 }
 const handleZoomOut = () => {
   store.zoom = Math.max(store.zoom - 10, 50)
-}
-
-// 章节选择
-const handleSelectChapter = (chapterId) => {
-  console.log(`Selecting chapter: ${chapterId}`)
-  const selectedChapter = chapters.find((chapter) => chapter.id === chapterId)
-  if (selectedChapter) {
-    currentChapterTitle.value = selectedChapter.title
-  }
-  showChapters.value = false
-  store.currentPage = 1
 }
 </script>

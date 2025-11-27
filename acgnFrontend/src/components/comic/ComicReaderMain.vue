@@ -27,7 +27,7 @@
           >
             <div class="bg-white/5 shadow-2xl shadow-black/50 border border-white/10 overflow-hidden">
               <img
-                  :src="staticImages[store.currentPage - 1]"
+                  :src="displayImages[store.currentPage - 1]"
                   :alt="`Page ${store.currentPage}`"
                   class="max-h-screen w-full object-contain select-none"
                   draggable="false"
@@ -64,7 +64,7 @@
           class="w-full max-w-5xl lg:max-w-6xl xl:max-w-7xl 2xl:max-w-[1400px] mx-auto flex flex-col items-center space-y-6"
       >
         <div
-            v-for="(img, index) in staticImages"
+            v-for="(img, index) in displayImages"
             :key="index"
             class="relative transition-transform duration-300 w-full"
             :style="{ transform: `scale(${store.zoom / 100})` }"
@@ -121,31 +121,49 @@
 </template>
 
 <script setup>
-import { ref, defineEmits } from 'vue'
+import { computed, ref, defineEmits, defineProps, watch } from 'vue'
 import { useReaderStore } from '@/stores/useReaderStore.js'
 
 const store = useReaderStore()
 const readerRef = ref(null)
 const showHint = ref(false)
 const hintText = ref('')
-const emit = defineEmits(['readerCenterClick', 'shortcutTriggered', 'toggleFullscreen'])
+const emit = defineEmits(['readerCenterClick', 'shortcutTriggered', 'toggleFullscreen', 'request-next-chapter'])
 
-// 静态漫画图片测试
-const staticImages = [
+const props = defineProps({
+  nextChapterTitle: {
+    type: String,
+    default: ''
+  }
+})
+
+// 静态占位图（当章节暂无数据时使用）
+const fallbackImages = [
   new URL('@/assets/images/AveMujica123.png', import.meta.url).href,
   new URL('@/assets/images/ave mujica2233.png', import.meta.url).href,
   new URL('@/assets/images/mygo!!!!.png', import.meta.url).href
 ]
 
-// 模拟下一话标题
-const nextChapterTitle = '第 2 话 僧侣的谎言'
+const nextChapterTitle = ref('')
+
+watch(() => props.nextChapterTitle, (val) => {
+  nextChapterTitle.value = val || ''
+}, { immediate: true })
+
+const displayImages = computed(() => {
+  const list = Array.isArray(store.pages) && store.pages.length ? store.pages : fallbackImages
+  return list.map((item) => {
+    if (typeof item === 'string') return item
+    return item.previewUrl || item.imageUrl || item.url || ''
+  }).filter(Boolean)
+})
 
 // 双页显示（根据阅读方向决定左右顺序）
 const getDoublePages = () => {
   const i = store.currentPage - 1
   const imgs = []
-  if (staticImages[i]) imgs.push(staticImages[i])
-  if (staticImages[i + 1]) imgs.push(staticImages[i + 1])
+  if (displayImages.value[i]) imgs.push(displayImages.value[i])
+  if (displayImages.value[i + 1]) imgs.push(displayImages.value[i + 1])
   return store.flipMode === 'manga' ? imgs.reverse() : imgs
 }
 
@@ -172,11 +190,11 @@ const tryGoToPrevPage = () => {
 }
 
 const tryGoToNextPage = () => {
-  if (store.currentPage >= store.totalPages) {
-    if (nextChapterTitle) {
-      showNextConfirm.value = true
-    } else {
-      showPageHint('没有下一话了')
+    if (store.currentPage >= store.totalPages) {
+        if (nextChapterTitle.value) {
+            showNextConfirm.value = true
+        } else {
+            showPageHint('没有下一话了')
     }
     return
   }
@@ -222,7 +240,8 @@ const handleReaderClick = (e) => {
 const confirmNextChapter = () => {
   store.currentPage = 1
   showNextConfirm.value = false
-  showPageHint(`已进入 ${nextChapterTitle}`)
+  showPageHint(`已进入 ${nextChapterTitle.value}`)
+  emit('request-next-chapter')
 }
 
 const cancelNextChapter = () => {
