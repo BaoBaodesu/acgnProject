@@ -1,0 +1,51 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<!DOCTYPE mapper PUBLIC "-//mybatis.org//DTD Mapper 3.0//EN"
+        "http://mybatis.org/dtd/mybatis-3-mapper.dtd">
+<mapper namespace="com.acgn.mapper.UserActionMapper">
+
+    <select id="selectHistoryPage" resultType="com.acgn.dto.history.HistoryRecordRaw">
+        SELECT
+            ua.id,
+            ua.content_id   AS contentId,
+            ua.content_type AS contentType,
+            ua.value        AS progressValue,
+            ua.extra,
+            ua.created_at   AS createdAt,
+            c.title,
+            c.cover_url     AS coverUrl
+        FROM user_action ua
+                 JOIN (
+            SELECT
+                MAX(id) AS id
+            FROM user_action
+            WHERE uid = #{userId}
+              AND action IN (1, 7)
+              <if test="contentType != null">
+                AND content_type = #{contentType}
+              </if>
+            GROUP BY content_id, content_type
+        ) last ON ua.id = last.id
+                 JOIN content c ON c.id = ua.content_id
+        <where>
+            <if test="keyword != null and keyword != ''">
+                AND c.title LIKE CONCAT('%', #{keyword}, '%')
+            </if>
+        </where>
+        ORDER BY ua.created_at DESC
+        LIMIT #{offset}, #{size}
+    </select>
+
+    <select id="countHistory" resultType="long">
+        SELECT COUNT(1)
+        FROM (
+                 SELECT 1
+                 FROM user_action
+                 WHERE uid = #{userId}
+                   AND action IN (1, 7)
+                   <if test="contentType != null">
+                     AND content_type = #{contentType}
+                   </if>
+                 GROUP BY content_id, content_type
+             ) t
+    </select>
+</mapper>
