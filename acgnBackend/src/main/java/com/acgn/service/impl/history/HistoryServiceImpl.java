@@ -1,4 +1,4 @@
-package com.acgn.service.history;
+package com.acgn.service.impl.history;
 
 import com.acgn.dto.history.HistoryGroupDTO;
 import com.acgn.dto.history.HistoryPageDTO;
@@ -6,6 +6,7 @@ import com.acgn.dto.history.HistoryRecordDTO;
 import com.acgn.dto.history.HistoryRecordRaw;
 import com.acgn.entity.UserAction;
 import com.acgn.mapper.UserActionMapper;
+import com.acgn.service.history.HistoryService;
 import com.baomidou.mybatisplus.core.conditions.query.LambdaQueryWrapper;
 import com.fasterxml.jackson.core.JsonProcessingException;
 import com.fasterxml.jackson.databind.JsonNode;
@@ -16,6 +17,7 @@ import org.springframework.stereotype.Service;
 import org.springframework.util.CollectionUtils;
 import org.springframework.util.StringUtils;
 
+import java.io.IOException;
 import java.time.LocalDate;
 import java.util.ArrayList;
 import java.util.Arrays;
@@ -67,7 +69,7 @@ public class HistoryServiceImpl implements HistoryService {
 
                     dto.setPageNo(asInteger(extra, "pageNo"));
                     dto.setTotalPages(asInteger(extra, "totalPages"));
-                } catch (JsonProcessingException ignored) {
+                } catch (IOException ignored) {
                 }
             }
             records.add(dto);
@@ -155,7 +157,7 @@ public class HistoryServiceImpl implements HistoryService {
         if (!CollectionUtils.isEmpty(extra)) {
             try {
                 userAction.setExtra(objectMapper.writeValueAsString(extra));
-            } catch (JsonProcessingException ignored) {
+            } catch (IOException ignored) {
             }
         }
 
