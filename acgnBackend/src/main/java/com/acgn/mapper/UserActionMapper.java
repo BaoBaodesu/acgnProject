@@ -1,0 +1,27 @@
+package com.acgn.mapper;
+
+import com.acgn.dto.history.HistoryRecordRaw;
+import com.acgn.entity.UserAction;
+import com.baomidou.mybatisplus.core.mapper.BaseMapper;
+import org.apache.ibatis.annotations.Mapper;
+import org.apache.ibatis.annotations.Param;
+
+import java.util.List;
+
+@Mapper
+public interface UserActionMapper extends BaseMapper<UserAction> {
+
+    List<HistoryRecordRaw> selectHistoryPage(
+            @Param("userId") Long userId,
+            @Param("contentType") Integer contentType,
+            @Param("keyword") String keyword,
+            @Param("offset") int offset,
+            @Param("size") int size
+    );
+
+    long countHistory(
+            @Param("userId") Long userId,
+            @Param("contentType") Integer contentType,
+            @Param("keyword") String keyword
+    );
+}
