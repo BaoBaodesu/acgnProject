@@ -171,55 +171,58 @@ public class AnimeServiceImpl extends ServiceImpl<AnimeMapper, Anime> implements
         Video video = videoService.getById(id);
         final String oldCover = (content != null) ? content.getCoverUrl() : null;
         final boolean existed = content != null || anime != null || video != null;
+        final boolean hasVideo = video != null;
 
-        // 删除关联的视频信息、分集和媒资
-        videoService.removeByIdForce(id);
-        mediaService.remove(new LambdaQueryWrapper<VideoMedia>()
-                .eq(VideoMedia::getContentId, id));
-        episodeService.remove(new LambdaQueryWrapper<VideoEpisode>()
-                .eq(VideoEpisode::getContentId, id));
-
-        // 1) 删 detail
+        // 1) 删 detail 与 anime 本体
         detailMapper.deleteById(id);
-
-        // 2) 删统计
-        statsService.remove(new LambdaQueryWrapper<ContentStats>()
-                .eq(ContentStats::getContentId, id));
-
-        // 3) 删标签关联
-        contentTagService.replaceTags(id, ContentType.ANIME.getCode(), Collections.emptyList());
-
-        // 4) 删 content
-        contentService.removeByIdForce(id);
-
-        // 5) 删 anime
         if (anime != null) {
             this.removeById(id);
         }
 
-        // 6) 提交后删物理文件（若无其他引用）
-        if (existed) {
-            if (oldCover != null && !oldCover.isEmpty()) {
-                boolean stillReferenced = contentService.lambdaQuery()
-                        .eq(Content::getCoverUrl, oldCover)
-                        .ne(Content::getId, id)
-                        .count() > 0;
-                if (!stillReferenced) {
-                    txCallbacks.runAfterCommit(new Runnable() {
-                        @Override
-                        public void run() {
-                            storageService.deleteCoverByUrl(oldCover);
-                        }
-                    });
+        // 2) 若没有关联视频，再执行彻底删除（保留有视频的数据及文件）
+        if (!hasVideo) {
+            // 删除关联的视频信息、分集和媒资（无视频时清理残留）
+            videoService.removeByIdForce(id);
+            mediaService.remove(new LambdaQueryWrapper<VideoMedia>()
+                    .eq(VideoMedia::getContentId, id));
+            episodeService.remove(new LambdaQueryWrapper<VideoEpisode>()
+                    .eq(VideoEpisode::getContentId, id));
+
+            // 删统计
+            statsService.remove(new LambdaQueryWrapper<ContentStats>()
+                    .eq(ContentStats::getContentId, id));
+
+            // 删标签关联
+            contentTagService.replaceTags(id, ContentType.ANIME.getCode(), Collections.emptyList());
+
+            // 删 content
+            contentService.removeByIdForce(id);
+
+            // 提交后删物理文件（若无其他引用）
+            if (existed) {
+                if (oldCover != null && !oldCover.isEmpty()) {
+                    boolean stillReferenced = contentService.lambdaQuery()
+                            .eq(Content::getCoverUrl, oldCover)
+                            .ne(Content::getId, id)
+                            .count() > 0;
+                    if (!stillReferenced) {
+                        txCallbacks.runAfterCommit(new Runnable() {
+                            @Override
+                            public void run() {
+                                storageService.deleteCoverByUrl(oldCover);
+                            }
+                        });
+                    }
                 }
+                txCallbacks.runAfterCommit(new Runnable() {
+                    @Override
+                    public void run() {
+                        storageService.deleteVideosByContentId(id);
+                    }
+                });
             }
-            txCallbacks.runAfterCommit(new Runnable() {
-                @Override
-                public void run() {
-                    storageService.deleteVideosByContentId(id);
-                }
-            });
         }
+
         return existed;
     }
 

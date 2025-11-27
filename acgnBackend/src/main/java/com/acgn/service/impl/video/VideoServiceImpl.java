@@ -180,6 +180,7 @@ public class VideoServiceImpl extends ServiceImpl<VideoMapper, Video> implements
 
         Video existingVideo = this.getById(id);
         Content content = contentService.getById(id);
+        final boolean isAnimeContent = content != null && Objects.equals(content.getContentType(), ContentType.ANIME.getCode());
         final String oldCover = content != null ? content.getCoverUrl() : null;
         final boolean existed = existingVideo != null || content != null;
 
@@ -192,15 +193,16 @@ public class VideoServiceImpl extends ServiceImpl<VideoMapper, Video> implements
         // 先删 video 主表（包含逻辑删除和物理删除）
         this.removeByIdForce(id);
 
-        // 再删统计
-        statsService.remove(new LambdaQueryWrapper<ContentStats>()
-                .eq(ContentStats::getContentId, id));
+        // 若内容归属番剧，则仅清理视频信息，保留番剧的 Content/封面
+        if (!isAnimeContent) {
+            // 再删统计
+            statsService.remove(new LambdaQueryWrapper<ContentStats>()
+                    .eq(ContentStats::getContentId, id));
 
-        // 最后删 content
-        contentService.removeByIdForce(id);
+            // 最后删 content
+            contentService.removeByIdForce(id);
 
-        if (existed) {
-            if (shouldDeleteOldCover(oldCover, null)) {
+            if (existed && shouldDeleteOldCover(oldCover, null)) {
                 boolean stillReferenced = contentService.lambdaQuery()
                         .eq(Content::getCoverUrl, oldCover)
                         .ne(Content::getId, id)
@@ -209,6 +211,9 @@ public class VideoServiceImpl extends ServiceImpl<VideoMapper, Video> implements
                     txCallbacks.runAfterCommit(() -> storageService.deleteCoverByUrl(oldCover));
                 }
             }
+        }
+
+        if (existed) {
             txCallbacks.runAfterCommit(() -> storageService.deleteVideosByContentId(id));
         }
 
