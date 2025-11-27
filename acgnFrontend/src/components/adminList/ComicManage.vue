@@ -148,7 +148,13 @@
               将图片拖到此处 或 点击上传
             </div>
           </el-upload>
-
+          <input
+              ref="coverFileInputRef"
+              type="file"
+              accept="image/*"
+              class="hidden-file"
+              @change="onCropperFileChange"
+          />
           <el-button size="small" @click="openCoverCropper">裁剪封面</el-button>
           <el-button size="small" text v-if="coverPreview || comicForm.coverUrl" @click.prevent="clearCover">清除</el-button>
         </el-form-item>
@@ -536,7 +542,7 @@ const {
   cropperImgRef: coverCropperImgRef,
   cropperPreviewUrl: coverCropperPreviewUrl,
   triggerSelectFile: triggerCoverSelect,
-  onFileChange: onCoverFileChange,
+  onFileChange: onCropperFileChange,
   initCropper: initCoverCropper,
   destroyCropper: destroyCoverCropper,
   cancelCrop: cancelCoverCrop,
@@ -613,6 +619,19 @@ function sanitizeFileName(name) {
   if (!name) return ''
   return name.replace(/[\\/:*?"<>|]/g, '').replace(/\s+/g, '')
 }
+
+function onCoverFileChange(uploadFile) {
+  const file = uploadFile?.raw
+  if (!file) return
+  if (coverObjectUrl) {
+    URL.revokeObjectURL(coverObjectUrl)
+  }
+  coverObjectUrl = URL.createObjectURL(file)
+  coverPreview.value = coverObjectUrl
+  coverBlob.value = file
+  coverCropperPreviewUrl.value = coverObjectUrl
+}
+
 
 async function fetchComics() {
   isLoading.value = true
