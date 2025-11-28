@@ -202,8 +202,9 @@ public class StorageServiceImpl implements StorageService {
         final Integer asyncDuration = normalizedDuration;
         final String asyncCodec = codec;
         final Integer asyncBitrate = bitrateKbps;
+        final Integer sourceHeight = sourceInfo != null ? sourceInfo.getHeight() : null;
         scheduleTranscodeVariants(target, dir, baseName, animeId, episodeId, episodeNo,
-                asyncDuration, asyncCodec, asyncBitrate, q);
+                asyncDuration, asyncCodec, asyncBitrate, q, sourceHeight);
         return url;
     }
 
@@ -1151,7 +1152,7 @@ public class StorageServiceImpl implements StorageService {
     private void scheduleTranscodeVariants(Path source, Path dir, String baseName,
                                            Long contentId, Long episodeId, Integer episodeNo,
                                            Integer durationSeconds, String codec, Integer bitrateKbps,
-                                           String originalQuality) {
+                                           String originalQuality, Integer sourceHeight) {
         if (!StringUtils.hasText(props.getFfmpegPath())) {
             log.warn("未配置 ffmpegPath，跳过转码: {}", source);
             return;
@@ -1163,6 +1164,7 @@ public class StorageServiceImpl implements StorageService {
         String normalizedQuality = StringUtils.hasText(originalQuality)
                 ? originalQuality.trim().toUpperCase(Locale.ROOT)
                 : null;
+        Integer qualityHeight = resolveQualityHeight(normalizedQuality, sourceHeight);
         List<TranscodeTarget> targets = Arrays.asList(
                 new TranscodeTarget("720P", 720),
                 new TranscodeTarget("480P", 480)
@@ -1170,6 +1172,10 @@ public class StorageServiceImpl implements StorageService {
         for (TranscodeTarget target : targets) {
             if (normalizedQuality != null && normalizedQuality.equals(target.getQuality().toUpperCase(Locale.ROOT))) {
                 log.debug("原视频已是目标清晰度({})，跳过转码", target.getQuality());
+                continue;
+            }
+            if (qualityHeight != null && qualityHeight <= target.getHeight()) {
+                log.info("原视频清晰度 {} (高度 {} )，跳过不会降级的目标 {}", normalizedQuality, qualityHeight, target.getQuality());
                 continue;
             }
             Path output = dir.resolve(baseName + "_" + target.getQuality() + ".mp4");
@@ -1299,8 +1305,7 @@ public class StorageServiceImpl implements StorageService {
                     props.getFfprobePath(),
                     "-v", "error",
                     "-select_streams", "v:0",
-                    "-show_entries", "stream=codec_name,bit_rate",
-                    "-show_entries", "format=duration,bit_rate",
+                    "-show_entries", "stream=codec_name,bit_rate,width,height:format=duration,bit_rate",
                     "-of", "json",
                     file.toAbsolutePath().toString()
             );
@@ -1330,6 +1335,9 @@ public class StorageServiceImpl implements StorageService {
                 }
                 if (stream.hasNonNull("bit_rate")) {
                     info.setBitrateKbps(parseBitrate(stream.get("bit_rate").asText()));
+                }
+                if (stream.hasNonNull("height")) {
+                    info.setHeight(parseIntSafe(stream.get("height").asText()));
                 }
             }
             if (root.has("format")) {
@@ -1379,6 +1387,40 @@ public class StorageServiceImpl implements StorageService {
             return (int) Math.max(1, Math.round(bitRate / 1000.0));
         } catch (NumberFormatException ex) {
             return null;
+        }
+    }
+
+    private Integer parseIntSafe(String text) {
+        if (!StringUtils.hasText(text)) {
+            return null;
+        }
+        try {
+            return Integer.parseInt(text.trim());
+        } catch (NumberFormatException ex) {
+            return null;
+        }
+    }
+
+    private Integer resolveQualityHeight(String quality, Integer sourceHeight) {
+        if (sourceHeight != null && sourceHeight > 0) {
+            return sourceHeight;
+        }
+        if (!StringUtils.hasText(quality)) {
+            return null;
+        }
+        switch (quality.toUpperCase(Locale.ROOT)) {
+            case "4K":
+                return 2160;
+            case "1440P":
+                return 1440;
+            case "1080P":
+                return 1080;
+            case "720P":
+                return 720;
+            case "480P":
+                return 480;
+            default:
+                return null;
         }
     }
 
@@ -1445,6 +1487,7 @@ public class StorageServiceImpl implements StorageService {
         private String codec;
         private Integer bitrateKbps;
         private Integer durationSeconds;
+        private Integer height;
 
         public String getCodec() {
             return codec;
@@ -1468,6 +1511,14 @@ public class StorageServiceImpl implements StorageService {
 
         public void setDurationSeconds(Integer durationSeconds) {
             this.durationSeconds = durationSeconds;
+        }
+
+        public Integer getHeight() {
+            return height;
+        }
+
+        public void setHeight(Integer height) {
+            this.height = height;
         }
     }
 }
