@@ -24,4 +24,6 @@ public interface UserActionMapper extends BaseMapper<UserAction> {
             @Param("contentType") Integer contentType,
             @Param("keyword") String keyword
     );
+
+    List<Long> selectRecentContentIds(@Param("userId") Long userId, @Param("limit") int limit);
 }

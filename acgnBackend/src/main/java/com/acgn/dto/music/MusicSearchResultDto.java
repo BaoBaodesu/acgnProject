@@ -1,0 +1,21 @@
+package com.acgn.dto.music;
+
+import lombok.AllArgsConstructor;
+import lombok.Builder;
+import lombok.Data;
+import lombok.NoArgsConstructor;
+
+import java.util.List;
+
+@Data
+@NoArgsConstructor
+@AllArgsConstructor
+@Builder
+public class MusicSearchResultDto {
+
+    private List<TrackDto> tracks;
+
+    private List<PlaylistCardDto> playlists;
+
+    private List<ArtistDto> artists;
+}

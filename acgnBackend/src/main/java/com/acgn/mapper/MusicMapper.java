@@ -1,0 +1,29 @@
+package com.acgn.mapper;
+
+import com.acgn.dto.music.MusicSourceDto;
+import com.acgn.dto.music.TrackDetailDto;
+import com.acgn.dto.music.TrackDto;
+import com.acgn.entity.Music;
+import com.baomidou.mybatisplus.core.mapper.BaseMapper;
+import org.apache.ibatis.annotations.Mapper;
+import org.apache.ibatis.annotations.Param;
+
+import java.util.List;
+
+@Mapper
+public interface MusicMapper extends BaseMapper<Music> {
+
+    List<TrackDto> selectNewReleases(@Param("limit") int limit);
+
+    List<TrackDto> selectHotTracks(@Param("limit") int limit);
+
+    List<TrackDto> selectTracksByIds(@Param("ids") List<Long> ids);
+
+    TrackDetailDto selectTrackDetail(@Param("trackId") Long trackId);
+
+    List<MusicSourceDto> selectTrackSources(@Param("trackId") Long trackId);
+
+    List<TrackDto> searchTracks(@Param("keyword") String keyword);
+
+    List<TrackDto> selectHotTracksByArtist(@Param("artistId") Long artistId, @Param("limit") int limit);
+}
