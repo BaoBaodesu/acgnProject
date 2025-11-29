@@ -17,5 +17,5 @@ public class ArtistDetailDto {
 
     private List<TrackDto> hotTracks;
 
-    private List<PlaylistCardDto> albums;
+    private List<AlbumCardDto> albums;
 }

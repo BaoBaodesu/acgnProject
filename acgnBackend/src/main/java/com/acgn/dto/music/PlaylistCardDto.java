@@ -24,4 +24,8 @@ public class PlaylistCardDto {
     private Long viewCount;
 
     private String tagText;
+
+    private Boolean isPublic;
+
+    private String ownerName;
 }

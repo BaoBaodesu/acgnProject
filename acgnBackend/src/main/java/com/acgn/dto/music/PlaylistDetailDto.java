@@ -17,9 +17,9 @@ public class PlaylistDetailDto {
 
     private String title;
 
-    private String description;
-
     private String coverUrl;
+
+    private String description;
 
     private List<String> tags;
 
@@ -28,4 +28,10 @@ public class PlaylistDetailDto {
     private Integer totalDurationSeconds;
 
     private List<TrackDto> tracks;
+
+    private Boolean isPublic;
+
+    private String ownerName;
+
+    private String typeText;
 }

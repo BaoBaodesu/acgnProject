@@ -2,6 +2,8 @@ package com.acgn.controller;
 
 import com.acgn.common.CustomResponse;
 import com.acgn.common.LoginUserProvider;
+import com.acgn.dto.music.AlbumCardDto;
+import com.acgn.dto.music.AlbumDetailDto;
 import com.acgn.dto.music.ArtistDetailDto;
 import com.acgn.dto.music.MusicDiscoverDto;
 import com.acgn.dto.music.MusicHomeDto;
@@ -21,6 +23,7 @@ import org.springframework.web.bind.annotation.RequestParam;
 import org.springframework.web.bind.annotation.RestController;
 
 import java.util.Collections;
+import java.util.List;
 
 @RestController
 @RequestMapping("/music")
@@ -49,6 +52,26 @@ public class MusicController {
         Long userId = getCurrentUserIdOrNull();
         PlaylistDetailDto data = musicService.getPlaylistDetail(id, userId);
         return CustomResponse.success(data);
+    }
+
+    @GetMapping("/albums/{id}")
+    public CustomResponse<AlbumDetailDto> albumDetail(@PathVariable("id") Long id) {
+        Long userId = getCurrentUserIdOrNull();
+        AlbumDetailDto dto = musicService.getAlbumDetail(id, userId);
+        return CustomResponse.success(dto);
+    }
+
+    @GetMapping("/artists/{id}/albums")
+    public CustomResponse<List<AlbumCardDto>> artistAlbums(@PathVariable("id") Long id) {
+        List<AlbumCardDto> albums = musicService.listArtistAlbums(id);
+        return CustomResponse.success(albums);
+    }
+
+    @GetMapping("/library/albums")
+    public CustomResponse<List<AlbumCardDto>> libraryAlbums() {
+        Long userId = getCurrentUserIdOrNull();
+        List<AlbumCardDto> albums = musicService.listLibraryAlbums(userId);
+        return CustomResponse.success(albums);
     }
 
     @GetMapping("/artists/{id}")

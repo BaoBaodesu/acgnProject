@@ -18,4 +18,6 @@ public class MusicDiscoverDto {
     private List<PlaylistCardDto> topPlaylists;
 
     private List<ArtistDto> recommendArtists;
+
+    private List<AlbumCardDto> newAlbums;
 }
