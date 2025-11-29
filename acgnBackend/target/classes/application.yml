@@ -67,8 +67,8 @@ file:
     comic-path: FileData/comics/
     comic-access-path: /comics/**
     novel-raw-path: FileData/novel/raw/
-    ffmpeg-path: /usr/bin/ffmpeg
-    ffprobe-path: /usr/bin/ffprobe
+    ffmpeg-path: ffmpeg
+    ffprobe-path: ffprobe
     transcode-thread-pool-size: 2
     comic-thread-pool-size: 2
 
