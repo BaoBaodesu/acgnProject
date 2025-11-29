@@ -17,11 +17,11 @@
                 :muted="false"
                 :initialTime="0"
                 :qualities="qualityOptions"
-                :current-quality="quality"
+                :quality="quality"
                 :subtitles="subtitleOptions"
-                :current-subtitle="subtitle"
-                @select-quality="onQualitySelect"
-                @select-subtitle="onSubtitleSelect"
+                :subtitle="subtitle"
+                @quality-change="onQualitySelect"
+                @subtitle-change="onSubtitleSelect"
                 @timeupdate="onTime"
                 @ended="onEnded"
             />
@@ -114,7 +114,7 @@ const animeDetail = ref(null)
 
 const quality = ref('1080P')
 const subtitle = ref('')
-const qualityOptions = ref(['360P','720P','1080P'])
+const qualityOptions = ref(['480P','720P','1080P'])
 const subtitleOptions = ref([])
 
 const testVideo = ref('')

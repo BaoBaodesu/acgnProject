@@ -1,0 +1,54 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<!DOCTYPE mapper PUBLIC "-//mybatis.org//DTD Mapper 3.0//EN"
+        "http://mybatis.org/dtd/mybatis-3-mapper.dtd">
+<mapper namespace="com.acgn.mapper.AlbumMapper">
+
+    <select id="selectNewAlbums" resultType="com.acgn.dto.music.AlbumCardDto">
+        SELECT
+            a.id,
+            a.title,
+            a.cover_url              AS coverUrl,
+            a.artist_name            AS artistName,
+            a.total_tracks           AS trackCount,
+            a.total_duration         AS totalDurationSeconds,
+            a.region,
+            DATE_FORMAT(a.release_date, '%Y-%m-%d') AS releaseDate
+        FROM album a
+        WHERE a.is_deleted = 0
+        ORDER BY a.release_date DESC, a.create_time DESC
+        LIMIT #{limit}
+    </select>
+
+    <select id="selectAlbumsByArtist" resultType="com.acgn.dto.music.AlbumCardDto">
+        SELECT
+            a.id,
+            a.title,
+            a.cover_url              AS coverUrl,
+            a.artist_name            AS artistName,
+            a.total_tracks           AS trackCount,
+            a.total_duration         AS totalDurationSeconds,
+            a.region,
+            DATE_FORMAT(a.release_date, '%Y-%m-%d') AS releaseDate
+        FROM album a
+        WHERE a.is_deleted = 0
+          <if test="artistId != null">
+              AND a.primary_artist_id = #{artistId}
+          </if>
+        ORDER BY a.release_date DESC, a.create_time DESC
+    </select>
+
+    <select id="selectLibraryAlbums" resultType="com.acgn.dto.music.AlbumCardDto">
+        SELECT
+            a.id,
+            a.title,
+            a.cover_url              AS coverUrl,
+            a.artist_name            AS artistName,
+            a.total_tracks           AS trackCount,
+            a.total_duration         AS totalDurationSeconds,
+            a.region,
+            DATE_FORMAT(a.release_date, '%Y-%m-%d') AS releaseDate
+        FROM album a
+        WHERE a.is_deleted = 0
+        ORDER BY a.release_date DESC, a.create_time DESC
+    </select>
+</mapper>

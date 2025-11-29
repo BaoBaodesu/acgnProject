@@ -42,30 +42,29 @@
       <el-table-column label="漫画信息" min-width="640">
         <template #default="{ row }">
           <div
-              class="video-row comic-row"
+              class="admin-card-row"
               :class="{ 'is-hover': hoverRowId === row.id }"
               @mouseenter="hoverRowId = row.id"
               @mouseleave="hoverRowId = null"
           >
             <!-- A5 封面 -->
-            <div class="thumb-wrap comic-thumb-wrap">
+            <div class="admin-card-thumb admin-card-thumb-a5">
               <el-image
                   :src="row.cover"
                   fit="cover"
-                  class="comic-thumb"
                   :preview-src-list="row.cover ? [row.cover] : []"
                   :preview-teleported="true"
               >
                 <template #error>
-                  <div class="thumb-placeholder">无封面</div>
+                  <div class="admin-thumb-placeholder">无封面</div>
                 </template>
               </el-image>
             </div>
 
             <!-- 信息部分 -->
-            <div class="video-info">
-              <div class="video-title-row">
-                <div class="video-title" :title="row.title">
+            <div class="admin-card-info">
+              <div class="admin-card-title-row">
+                <div class="admin-card-title" :title="row.title">
                   {{ row.title || '未命名漫画' }}
                 </div>
                 <el-tag size="small" :type="statusTagType(row.status)">
@@ -73,35 +72,35 @@
                 </el-tag>
               </div>
 
-              <div class="video-sub">
-                <span class="video-meta-item">漫画 ID：{{ row.id }}</span>
+              <div class="admin-card-meta">
+                <span>漫画 ID：{{ row.id }}</span>
               </div>
 
-              <div class="video-meta">
-                <span class="video-meta-item">系列：{{ seriesTypeMap[row.seriesType] || '-' }}</span>
-                <span class="video-meta-item">章节数：{{ row.totalChapters ?? 0 }}</span>
+              <div class="admin-card-meta">
+                <span>系列：{{ seriesTypeMap[row.seriesType] || '-' }}</span>
+                <span>章节数：{{ row.totalChapters ?? 0 }}</span>
               </div>
 
-              <div class="video-meta">
-                <span class="video-meta-item">阅读模式：{{ readingModeMap[row.readingMode] || '-' }}</span>
-                <span v-if="row.pageTurnDirection" class="video-meta-item">
-            翻页方向：{{ pageTurnMap[row.pageTurnDirection] || '-' }}
-          </span>
+              <div class="admin-card-meta">
+                <span>阅读模式：{{ readingModeMap[row.readingMode] || '-' }}</span>
+                <span v-if="row.pageTurnDirection">
+              翻页方向：{{ pageTurnMap[row.pageTurnDirection] || '-' }}
+            </span>
               </div>
 
               <!-- 操作按钮 -->
               <div
-                  class="video-action-bar"
+                  class="admin-card-action-bar"
                   :class="{ 'is-visible': adminSettings.actionButtonMode === 'always' || hoverRowId === row.id }"
               >
-                <div class="video-action-buttons">
-                  <el-button class="video-action-btn" type="primary" size="small" @click="openChapterDrawer(row)">
+                <div class="admin-card-action-buttons">
+                  <el-button class="admin-card-action-btn" type="primary" size="small" @click="openChapterDrawer(row)">
                     章节管理
                   </el-button>
-                  <el-button class="video-action-btn" type="primary" size="small" @click="openEditDialog(row)">
+                  <el-button class="admin-card-action-btn" type="primary" size="small" @click="openEditDialog(row)">
                     编辑信息
                   </el-button>
-                  <el-button class="video-delete-btn" size="small" type="danger" @click="deleteComicRow(row)">
+                  <el-button class="admin-card-delete-btn" size="small" type="danger" @click="deleteComicRow(row)">
                     删除
                   </el-button>
                 </div>
@@ -130,7 +129,7 @@
         </el-form-item>
         <el-form-item label="封面" class="full">
           <el-upload
-              class="comic-cover-uploader"
+              class="admin-cover-upload"
               drag
               :auto-upload="false"
               accept="image/*"
@@ -138,13 +137,13 @@
               :on-change="onCoverFileChange"
           >
             <!-- 有封面时的预览 -->
-            <div v-if="coverPreview" class="cover-preview-box">
-              <img :src="coverPreview" class="cover-preview-img" />
-              <div class="cover-reupload-hint">拖拽或点击重新上传</div>
+            <div v-if="coverPreview" class="admin-cover-preview-box">
+              <img :src="coverPreview" class="admin-cover-preview-img" />
+              <div class="admin-cover-reupload-hint">拖拽或点击重新上传</div>
             </div>
 
             <!-- 无封面时 -->
-            <div v-else class="cover-drag-placeholder">
+            <div v-else class="admin-cover-placeholder">
               将图片拖到此处 或 点击上传
             </div>
           </el-upload>
@@ -156,7 +155,9 @@
               @change="onCropperFileChange"
           />
           <el-button size="small" @click="openCoverCropper">裁剪封面</el-button>
-          <el-button size="small" text v-if="coverPreview || comicForm.coverUrl" @click.prevent="clearCover">清除</el-button>
+          <el-button size="small" text v-if="coverPreview || comicForm.coverUrl" @click.prevent="clearCover">
+            清除
+          </el-button>
         </el-form-item>
 
         <el-form-item label="状态">
@@ -459,6 +460,7 @@ import Sortable from 'sortablejs'
 import { Menu as MenuIcon, UploadFilled } from '@element-plus/icons-vue'
 import { useAdminSettings } from '@/js/adminSettings.js'
 import { useAvatarCropper } from '@/js/useAvatarCropper.js'
+import '@/assets/styles/admin-card.css'
 import {
   getComicList,
   getComicDetail,
@@ -1606,6 +1608,13 @@ onBeforeUnmount(() => {
   justify-content: center;
   color: #999;
   background: #fafafa;
+}
+
+.comic-manage .admin-card-action-bar {
+  margin-top: 24px;
+}
+.comic-manage .admin-card-thumb-a5{
+
 }
 
 </style>

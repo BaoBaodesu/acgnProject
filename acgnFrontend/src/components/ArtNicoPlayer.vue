@@ -19,7 +19,7 @@ const props = defineProps({
   subtitle: { type: String, default: '' },
 })
 
-const emit = defineEmits(['select-quality', 'select-subtitle'])
+const emit = defineEmits(['quality-change', 'subtitle-change'])
 
 const wrap = ref(null)
 let art = null
