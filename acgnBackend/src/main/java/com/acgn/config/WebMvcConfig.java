@@ -31,6 +31,12 @@ public class WebMvcConfig implements WebMvcConfigurer {
     @Value("${file.upload.video-access-path}")
     private String videoAccessPath;      // e.g. /videos/**
 
+    @Value("${file.upload.comic-path}")
+    private String comicPath;            // e.g. FileData/comics/
+    @Value("${file.upload.comic-access-path}")
+    private String comicAccessPath;      // e.g. /comics/**
+
+
     private final ObjectMapper objectMapper;
 
     public WebMvcConfig(ObjectMapper objectMapper) {
@@ -49,6 +55,7 @@ public class WebMvcConfig implements WebMvcConfigurer {
         registerStaticResource(registry, videoAccessPath, videoPath);
         registerStaticResource(registry, coverAccessPath, coverPath);
         registerStaticResource(registry, accessPath,     avatarPath);
+        registerStaticResource(registry, comicAccessPath, comicPath);
 
     }
 

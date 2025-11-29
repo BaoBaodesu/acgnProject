@@ -1079,7 +1079,7 @@ public class StorageServiceImpl implements StorageService {
             Thread.currentThread().interrupt();
         }
     }
-    /* ==================== 封面删除（新增） ==================== */
+    /* ==================== 封面删除 ==================== */
     @Override
     public boolean deleteCoverByUrl(String coverUrl) {
         if (!StringUtils.hasText(coverUrl)) return false;
