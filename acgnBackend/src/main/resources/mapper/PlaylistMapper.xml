@@ -1,0 +1,63 @@
+<?xml version="1.0" encoding="UTF-8" ?>
+<!DOCTYPE mapper PUBLIC "-//mybatis.org//DTD Mapper 3.0//EN" "http://mybatis.org/dtd/mybatis-3-mapper.dtd">
+<mapper namespace="com.acgn.mapper.PlaylistMapper">
+
+    <resultMap id="PlaylistCardDtoMap" type="com.acgn.dto.music.PlaylistCardDto">
+        <id column="id" property="id" />
+        <result column="title" property="title" />
+        <result column="cover_url" property="coverUrl" />
+        <result column="description" property="description" />
+        <result column="track_count" property="trackCount" />
+        <result column="view_count" property="viewCount" />
+        <result column="tag_text" property="tagText" />
+    </resultMap>
+
+    <resultMap id="PlaylistDetailDtoMap" type="com.acgn.dto.music.PlaylistDetailDto">
+        <id column="id" property="id" />
+        <result column="title" property="title" />
+        <result column="description" property="description" />
+        <result column="cover_url" property="coverUrl" />
+        <result column="track_count" property="trackCount" />
+        <result column="total_duration_seconds" property="totalDurationSeconds" />
+    </resultMap>
+
+    <sql id="BasePlaylistSelect">
+        SELECT
+            c.id,
+            c.title,
+            c.cover_url,
+            c.title AS description,
+            0 AS track_count,
+            IFNULL(cs.view_count, 0) AS view_count,
+            NULL AS tag_text,
+            0 AS total_duration_seconds
+        FROM content c
+                 LEFT JOIN content_stats cs ON cs.content_id = c.id AND cs.content_type = 5
+        WHERE c.content_type = 5
+          AND c.is_deleted = 0
+    </sql>
+
+    <select id="selectRecommendPlaylists" parameterType="int" resultMap="PlaylistCardDtoMap">
+        <include refid="BasePlaylistSelect" />
+        ORDER BY cs.view_count DESC, c.create_time DESC
+        LIMIT #{limit}
+    </select>
+
+    <select id="selectTopPlaylists" parameterType="int" resultMap="PlaylistCardDtoMap">
+        <include refid="BasePlaylistSelect" />
+        ORDER BY c.create_time DESC
+        LIMIT #{limit}
+    </select>
+
+    <select id="selectPlaylistDetail" parameterType="long" resultMap="PlaylistDetailDtoMap">
+        <include refid="BasePlaylistSelect" />
+        AND c.id = #{playlistId}
+    </select>
+
+    <select id="searchPlaylists" parameterType="string" resultMap="PlaylistCardDtoMap">
+        <include refid="BasePlaylistSelect" />
+        AND c.title LIKE CONCAT('%', #{keyword}, '%')
+        ORDER BY c.create_time DESC
+        LIMIT 50
+    </select>
+</mapper>

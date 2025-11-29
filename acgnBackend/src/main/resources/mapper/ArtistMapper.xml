@@ -1,0 +1,57 @@
+<?xml version="1.0" encoding="UTF-8" ?>
+<!DOCTYPE mapper PUBLIC "-//mybatis.org//DTD Mapper 3.0//EN" "http://mybatis.org/dtd/mybatis-3-mapper.dtd">
+<mapper namespace="com.acgn.mapper.ArtistMapper">
+
+    <resultMap id="ArtistDtoMap" type="com.acgn.dto.music.ArtistDto">
+        <id column="id" property="id" />
+        <result column="name" property="name" />
+        <result column="avatar_url" property="avatarUrl" />
+        <result column="description" property="description" />
+    </resultMap>
+
+    <resultMap id="PlaylistCardDtoMap" type="com.acgn.dto.music.PlaylistCardDto">
+        <id column="id" property="id" />
+        <result column="title" property="title" />
+        <result column="cover_url" property="coverUrl" />
+        <result column="description" property="description" />
+        <result column="track_count" property="trackCount" />
+        <result column="view_count" property="viewCount" />
+        <result column="tag_text" property="tagText" />
+    </resultMap>
+
+    <select id="selectArtistById" parameterType="long" resultMap="ArtistDtoMap">
+        SELECT id, name, NULL AS avatar_url, NULL AS description
+        FROM person
+        WHERE id = #{artistId}
+    </select>
+
+    <select id="selectRecommendArtists" parameterType="int" resultMap="ArtistDtoMap">
+        SELECT id, name, NULL AS avatar_url, NULL AS description
+        FROM person
+        ORDER BY id DESC
+        LIMIT #{limit}
+    </select>
+
+    <select id="selectAlbumsByArtist" parameterType="long" resultMap="PlaylistCardDtoMap">
+        SELECT
+            c.id,
+            c.title,
+            c.cover_url,
+            c.title AS description,
+            0 AS track_count,
+            IFNULL(cs.view_count, 0) AS view_count,
+            NULL AS tag_text
+        FROM content c
+                 JOIN content_person cp ON cp.content_id = c.id AND cp.content_type = 5 AND cp.person_id = #{artistId}
+                 LEFT JOIN content_stats cs ON cs.content_id = c.id AND cs.content_type = 5
+        WHERE c.is_deleted = 0
+        ORDER BY cs.view_count DESC, c.create_time DESC
+    </select>
+
+    <select id="searchArtists" parameterType="string" resultMap="ArtistDtoMap">
+        SELECT id, name, NULL AS avatar_url, NULL AS description
+        FROM person
+        WHERE name LIKE CONCAT('%', #{keyword}, '%')
+        ORDER BY name ASC
+    </select>
+</mapper>
