@@ -19,6 +19,8 @@ public interface MusicMapper extends BaseMapper<Music> {
 
     List<TrackDto> selectTracksByIds(@Param("ids") List<Long> ids);
 
+    List<TrackDto> selectTracksByContentIds(@Param("ids") List<Long> ids);
+
     TrackDetailDto selectTrackDetail(@Param("trackId") Long trackId);
 
     List<MusicSourceDto> selectTrackSources(@Param("trackId") Long trackId);
@@ -26,4 +28,6 @@ public interface MusicMapper extends BaseMapper<Music> {
     List<TrackDto> searchTracks(@Param("keyword") String keyword);
 
     List<TrackDto> selectHotTracksByArtist(@Param("artistId") Long artistId, @Param("limit") int limit);
+
+    List<TrackDto> selectTracksByAlbumId(@Param("albumId") Long albumId);
 }
