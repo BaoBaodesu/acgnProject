@@ -23,11 +23,11 @@ public final class StorageFileUtils {
     public static String guessQualityByName(String name) {
         String n = name == null ? "" : name.toLowerCase(Locale.ROOT);
         if (n.contains("2160") || n.contains("4k")) return "4K";
-        if (n.contains("1440")) return "1440p";
-        if (n.contains("1080")) return "1080p";
-        if (n.contains("720"))  return "720p";
-        if (n.contains("480"))  return "480p";
-        return "默认";
+        if (n.contains("1440") || n.contains("2k")) return "1440P";
+        if (n.contains("1080")) return "1080P";
+        if (n.contains("720"))  return "720P";
+        if (n.contains("480"))  return "480P";
+        return "DEFAULT";
     }
 
     public static String sanitizeForFileName(String value, String defaultValue) {
