@@ -11,11 +11,12 @@ import lombok.NoArgsConstructor;
 @Builder
 public class MusicSourceDto {
 
-    private String format;
-
+    private Long id;
+    private Integer qualityLevel;
+    private String codec;
     private Integer bitrateKbps;
-
+    private Integer sampleRate;
+    private Integer bitDepth;
+    private Integer durationSeconds;
     private String url;
-
-    private Long sizeBytes;
 }

@@ -11,23 +11,11 @@ import lombok.NoArgsConstructor;
 @Builder
 public class TrackDto {
 
-    private Long id;
-
+    private Long contentId;
     private String title;
-
-    private String artist;
-
-    private String album;
-
     private String coverUrl;
-
+    private String primaryArtistName;
+    private String albumTitle;
     private Integer durationSeconds;
-
-    private Long viewCount;
-
-    private Long likeCount;
-
-    private Long collectCount;
-
-    private String audioUrl;
+    private Long playCount;
 }

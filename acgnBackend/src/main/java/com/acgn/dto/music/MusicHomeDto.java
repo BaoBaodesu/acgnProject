@@ -14,10 +14,7 @@ import java.util.List;
 public class MusicHomeDto {
 
     private List<PlaylistCardDto> recommendPlaylists;
-
-    private List<TrackDto> newReleases;
-
+    private List<TrackDto> newTracks;
     private List<TrackDto> hotTracks;
-
     private List<TrackDto> recentPlayed;
 }

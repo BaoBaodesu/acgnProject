@@ -1,0 +1,51 @@
+package com.acgn.service.music;
+
+import com.acgn.dto.music.AlbumAdminDto;
+import com.acgn.dto.music.AlbumAdminQuery;
+import com.acgn.dto.music.AlbumAdminSaveRequest;
+import com.acgn.dto.music.IdListRequest;
+import com.acgn.dto.music.MusicSourceDto;
+import com.acgn.dto.music.PlaylistAdminDto;
+import com.acgn.dto.music.PlaylistAdminQuery;
+import com.acgn.dto.music.PlaylistAdminSaveRequest;
+import com.acgn.dto.music.PlaylistTrackSaveItem;
+import com.acgn.dto.music.TrackAdminDto;
+import com.acgn.dto.music.TrackAdminQuery;
+import com.acgn.dto.music.TrackAdminSaveRequest;
+import com.acgn.entity.enums.AudioQualityLevel;
+import com.baomidou.mybatisplus.extension.plugins.pagination.Page;
+import org.springframework.web.multipart.MultipartFile;
+
+import java.util.List;
+
+public interface MusicAdminService {
+    Page<TrackAdminDto> pageTracks(TrackAdminQuery query);
+
+    Long createTrack(TrackAdminSaveRequest request);
+
+    void updateTrack(Long id, TrackAdminSaveRequest request);
+
+    void deleteTrack(Long id);
+
+    void deleteTracksBatch(List<Long> ids);
+
+    List<MusicSourceDto> uploadMasterAndTranscode(Long musicId, MultipartFile file, AudioQualityLevel masterLevel);
+
+    Page<PlaylistAdminDto> pagePlaylists(PlaylistAdminQuery query);
+
+    Long createPlaylist(PlaylistAdminSaveRequest request);
+
+    void updatePlaylist(Long id, PlaylistAdminSaveRequest request);
+
+    void deletePlaylist(Long id);
+
+    void savePlaylistTracks(Long playlistId, List<PlaylistTrackSaveItem> items);
+
+    Page<AlbumAdminDto> pageAlbums(AlbumAdminQuery query);
+
+    Long createAlbum(AlbumAdminSaveRequest request);
+
+    void updateAlbum(Long id, AlbumAdminSaveRequest request);
+
+    void deleteAlbum(Long id);
+}

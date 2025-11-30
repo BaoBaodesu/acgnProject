@@ -14,8 +14,7 @@ import java.util.List;
 public class MusicSearchResultDto {
 
     private List<TrackDto> tracks;
-
     private List<PlaylistCardDto> playlists;
-
+    private List<AlbumCardDto> albums;
     private List<ArtistDto> artists;
 }

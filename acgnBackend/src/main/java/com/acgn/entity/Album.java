@@ -43,6 +43,8 @@ public class Album {
 
     private String label;
 
+    private Integer status;
+
     @TableField("create_time")
     private LocalDateTime createTime;
 
