@@ -1,37 +1,28 @@
 package com.acgn.service.music;
 
-import com.acgn.dto.music.AlbumCardDto;
 import com.acgn.dto.music.AlbumDetailDto;
 import com.acgn.dto.music.ArtistDetailDto;
-import com.acgn.dto.music.MusicDiscoverDto;
 import com.acgn.dto.music.MusicHomeDto;
+import com.acgn.dto.music.MusicSearchQuery;
 import com.acgn.dto.music.MusicSearchResultDto;
 import com.acgn.dto.music.PlaylistDetailDto;
 import com.acgn.dto.music.TrackDetailDto;
 
-import java.util.List;
-
 public interface MusicService {
 
-    MusicHomeDto getHomeData(Long currentUserId);
-
-    MusicDiscoverDto getDiscoverData(Long currentUserId);
+    MusicHomeDto getHome(Long currentUserId);
 
     PlaylistDetailDto getPlaylistDetail(Long playlistId, Long currentUserId);
 
-    ArtistDetailDto getArtistDetail(Long artistId, Long currentUserId);
-
-    TrackDetailDto getTrackDetail(Long trackId, Long currentUserId);
-
-    MusicSearchResultDto search(String keyword, Long currentUserId);
-
-    void recordPlay(Long trackId, Long currentUserId);
-
-    void recordPlayProgress(Long trackId, Long currentUserId, long progressSeconds);
+    TrackDetailDto getTrackDetail(Long contentId, Long currentUserId);
 
     AlbumDetailDto getAlbumDetail(Long albumId, Long currentUserId);
 
-    List<AlbumCardDto> listArtistAlbums(Long artistId);
+    ArtistDetailDto getArtistDetail(Long artistId, Long currentUserId);
 
-    List<AlbumCardDto> listLibraryAlbums(Long currentUserId);
+    MusicSearchResultDto search(MusicSearchQuery query, Long currentUserId);
+
+    void recordPlay(Long contentId, Long currentUserId, Long positionSeconds);
+
+    void recordPlayProgress(Long contentId, Long currentUserId, Long positionSeconds);
 }

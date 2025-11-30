@@ -1,0 +1,128 @@
+package com.acgn.controller;
+
+import com.acgn.common.CustomResponse;
+import com.acgn.dto.music.AlbumAdminDto;
+import com.acgn.dto.music.AlbumAdminQuery;
+import com.acgn.dto.music.AlbumAdminSaveRequest;
+import com.acgn.dto.music.IdListRequest;
+import com.acgn.dto.music.MusicSourceDto;
+import com.acgn.dto.music.PlaylistAdminDto;
+import com.acgn.dto.music.PlaylistAdminQuery;
+import com.acgn.dto.music.PlaylistAdminSaveRequest;
+import com.acgn.dto.music.PlaylistTrackSaveItem;
+import com.acgn.dto.music.TrackAdminDto;
+import com.acgn.dto.music.TrackAdminQuery;
+import com.acgn.dto.music.TrackAdminSaveRequest;
+import com.acgn.entity.enums.AudioQualityLevel;
+import com.acgn.service.music.MusicAdminService;
+import com.baomidou.mybatisplus.extension.plugins.pagination.Page;
+import lombok.RequiredArgsConstructor;
+import org.springframework.security.access.prepost.PreAuthorize;
+import org.springframework.validation.annotation.Validated;
+import org.springframework.web.bind.annotation.DeleteMapping;
+import org.springframework.web.bind.annotation.GetMapping;
+import org.springframework.web.bind.annotation.PathVariable;
+import org.springframework.web.bind.annotation.PostMapping;
+import org.springframework.web.bind.annotation.PutMapping;
+import org.springframework.web.bind.annotation.RequestBody;
+import org.springframework.web.bind.annotation.RequestMapping;
+import org.springframework.web.bind.annotation.RequestParam;
+import org.springframework.web.bind.annotation.RequestPart;
+import org.springframework.web.bind.annotation.RestController;
+import org.springframework.web.multipart.MultipartFile;
+
+import java.util.List;
+
+@RestController
+@RequestMapping("/admin/music")
+@RequiredArgsConstructor
+@PreAuthorize("hasRole('ADMIN')")
+public class AdminMusicController {
+
+    private final MusicAdminService musicAdminService;
+
+    @GetMapping("/tracks")
+    public CustomResponse<Page<TrackAdminDto>> pageTracks(TrackAdminQuery query) {
+        return CustomResponse.success(musicAdminService.pageTracks(query));
+    }
+
+    @PostMapping("/tracks")
+    public CustomResponse<Long> createTrack(@RequestBody @Validated TrackAdminSaveRequest request) {
+        return CustomResponse.success(musicAdminService.createTrack(request));
+    }
+
+    @PutMapping("/tracks/{id}")
+    public CustomResponse<Void> updateTrack(@PathVariable Long id, @RequestBody @Validated TrackAdminSaveRequest request) {
+        musicAdminService.updateTrack(id, request);
+        return CustomResponse.success();
+    }
+
+    @DeleteMapping("/tracks/{id}")
+    public CustomResponse<Void> deleteTrack(@PathVariable Long id) {
+        musicAdminService.deleteTrack(id);
+        return CustomResponse.success();
+    }
+
+    @DeleteMapping("/tracks")
+    public CustomResponse<Void> deleteTracksBatch(@RequestBody IdListRequest body) {
+        musicAdminService.deleteTracksBatch(body.getIds());
+        return CustomResponse.success();
+    }
+
+    @PostMapping("/tracks/{id}/sources")
+    public CustomResponse<List<MusicSourceDto>> uploadMaster(@PathVariable Long id,
+                                                             @RequestPart("file") MultipartFile file,
+                                                             @RequestParam("masterLevel") int masterLevelCode) {
+        return CustomResponse.success(musicAdminService.uploadMasterAndTranscode(id, file, AudioQualityLevel.fromCode(masterLevelCode)));
+    }
+
+    @GetMapping("/playlists")
+    public CustomResponse<Page<PlaylistAdminDto>> pagePlaylists(PlaylistAdminQuery query) {
+        return CustomResponse.success(musicAdminService.pagePlaylists(query));
+    }
+
+    @PostMapping("/playlists")
+    public CustomResponse<Long> createPlaylist(@RequestBody @Validated PlaylistAdminSaveRequest request) {
+        return CustomResponse.success(musicAdminService.createPlaylist(request));
+    }
+
+    @PutMapping("/playlists/{id}")
+    public CustomResponse<Void> updatePlaylist(@PathVariable Long id, @RequestBody @Validated PlaylistAdminSaveRequest request) {
+        musicAdminService.updatePlaylist(id, request);
+        return CustomResponse.success();
+    }
+
+    @DeleteMapping("/playlists/{id}")
+    public CustomResponse<Void> deletePlaylist(@PathVariable Long id) {
+        musicAdminService.deletePlaylist(id);
+        return CustomResponse.success();
+    }
+
+    @PutMapping("/playlists/{id}/tracks")
+    public CustomResponse<Void> savePlaylistTracks(@PathVariable Long id, @RequestBody List<PlaylistTrackSaveItem> items) {
+        musicAdminService.savePlaylistTracks(id, items);
+        return CustomResponse.success();
+    }
+
+    @GetMapping("/albums")
+    public CustomResponse<Page<AlbumAdminDto>> pageAlbums(AlbumAdminQuery query) {
+        return CustomResponse.success(musicAdminService.pageAlbums(query));
+    }
+
+    @PostMapping("/albums")
+    public CustomResponse<Long> createAlbum(@RequestBody @Validated AlbumAdminSaveRequest request) {
+        return CustomResponse.success(musicAdminService.createAlbum(request));
+    }
+
+    @PutMapping("/albums/{id}")
+    public CustomResponse<Void> updateAlbum(@PathVariable Long id, @RequestBody @Validated AlbumAdminSaveRequest request) {
+        musicAdminService.updateAlbum(id, request);
+        return CustomResponse.success();
+    }
+
+    @DeleteMapping("/albums/{id}")
+    public CustomResponse<Void> deleteAlbum(@PathVariable Long id) {
+        musicAdminService.deleteAlbum(id);
+        return CustomResponse.success();
+    }
+}
