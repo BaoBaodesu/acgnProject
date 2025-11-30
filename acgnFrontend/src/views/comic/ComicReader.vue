@@ -11,21 +11,45 @@
     />
 
     <!-- Comic Reader Area -->
-    <ComicReaderMain
-        :currentPage="store.currentPage"
-        :zoom="store.zoom"
-        :readingMode="store.readingMode"
-        :flipMode="store.flipMode"
-        :nextPage="store.nextPage"
-        :prevPage="store.prevPage"
-        :cursor="store.cursor"
-        :next-chapter-title="nextChapterTitle"
-        @update:cursor="store.cursor = $event"
-        @reader-center-click="handleReaderCenterClick"
-        @shortcut-triggered="handleShortcutActivity"
-        @toggle-fullscreen="toggleFullscreen"
-        @request-next-chapter="handleRequestNextChapter"
-    />
+    <div v-if="loadError" class="absolute inset-0 flex items-center justify-center bg-black/80 text-white z-40">
+      <div class="bg-gray-900 border border-white/10 rounded-2xl px-6 py-5 space-y-4 text-center shadow-2xl">
+        <p class="text-lg font-semibold">加载漫画数据失败</p>
+        <p class="text-sm text-gray-300">{{ loadError }}</p>
+        <button
+            class="px-4 py-2 rounded-full bg-blue-500 hover:bg-blue-400 transition text-sm font-medium"
+            @click="retryLoadComic"
+        >
+          重试
+        </button>
+      </div>
+    </div>
+
+    <div v-else>
+      <transition name="fade">
+        <div
+            v-if="isLoading"
+            class="absolute inset-0 flex items-center justify-center bg-black/60 text-white z-30"
+        >
+          <div class="animate-pulse text-sm text-gray-200">正在加载漫画数据...</div>
+        </div>
+      </transition>
+
+      <ComicReaderMain
+          :currentPage="store.currentPage"
+          :zoom="store.zoom"
+          :readingMode="store.readingMode"
+          :flipMode="store.flipMode"
+          :nextPage="store.nextPage"
+          :prevPage="store.prevPage"
+          :cursor="store.cursor"
+          :next-chapter-title="nextChapterTitle"
+          @update:cursor="store.cursor = $event"
+          @reader-center-click="handleReaderCenterClick"
+          @shortcut-triggered="handleShortcutActivity"
+          @toggle-fullscreen="toggleFullscreen"
+          @request-next-chapter="handleRequestNextChapter"
+      />
+    </div>
 
     <!-- Bottom Toolbar -->
     <ComicReaderToolbar
@@ -165,7 +189,7 @@ const route = useRoute()
 const router = useRouter()
 
 // 业务数据
-const comicId = ref(route.params.id ? String(route.params.id) : '')
+const comicId = ref(route.params.id ? String(route.params.id) : (route.query.comicId ? String(route.query.comicId) : ''))
 const detail = ref(null)
 const chapters = ref([])
 const currentChapterId = ref(route.query.chapterId ? Number(route.query.chapterId) : null)
@@ -321,6 +345,11 @@ const loadComicData = async () => {
     isLoading.value = false
     store.setLoading(false)
   }
+}
+
+const retryLoadComic = async () => {
+  comicId.value = route.params.id ? String(route.params.id) : (route.query.comicId ? String(route.query.comicId) : '')
+  await loadComicData()
 }
 
 const handleSelectChapter = async (chapterId) => {
@@ -549,6 +578,13 @@ const handleKeydown = (event) => {
 }
 
 watch(() => route.params.id, (next) => {
+  if (next != null) {
+    comicId.value = String(next)
+    loadComicData()
+  }
+})
+
+watch(() => route.query.comicId, (next) => {
   if (next != null) {
     comicId.value = String(next)
     loadComicData()
