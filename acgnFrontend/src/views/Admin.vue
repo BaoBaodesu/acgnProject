@@ -1,22 +1,26 @@
 <template>
-  <el-header style="background: #fff; padding: 0 20px; display: flex; justify-content: space-between; align-items: center;">
+  <el-header
+      style="background: #fff; padding: 0 20px; display: flex; justify-content: space-between; align-items: center;"
+  >
     <!-- 左侧标题 -->
-    <h3>管理员页面</h3>
+    <h3>{{ pageTitle }}</h3>
 
     <!-- 右侧管理员信息 -->
     <el-dropdown trigger="click">
-    <span class="el-dropdown-link" style="cursor: pointer; display: flex; align-items: center;">
-      <el-avatar
-          :src="avatarUrl || defaultAvatar"
-          size="medium"
-      />
-    </span>
+      <span
+          class="el-dropdown-link"
+          style="cursor: pointer; display: flex; align-items: center;"
+      >
+        <el-avatar :src="avatarUrl || defaultAvatar" size="medium" />
+      </span>
       <template #dropdown>
         <el-dropdown-menu>
           <el-dropdown-item @click="goHome">Home</el-dropdown-item>
           <el-dropdown-item @click="goGithub">Github</el-dropdown-item>
           <el-dropdown-item @click="goDocs">Docs</el-dropdown-item>
-          <el-dropdown-item divided @click="logout" style="color: red;">Log Out</el-dropdown-item>
+          <el-dropdown-item divided @click="logout" style="color: red;"
+          >Log Out</el-dropdown-item
+          >
         </el-dropdown-menu>
       </template>
     </el-dropdown>
@@ -24,27 +28,21 @@
 
   <el-container style="height: 100vh;">
     <!-- 左侧菜单 -->
-    <el-aside width="200px" style="background-color: #f5f5f5;">
+    <el-aside width="220px" style="background-color: #f5f5f5;">
       <el-menu
-          :default-openeds="['1', '2', '3']"
+          :default-openeds="['0', '1', '2', '3', '4', '5', '6', '8', '9']"
           :default-active="activeMenu"
           @select="handleSelect"
       >
-        <!-- 首页管理 -->
+        <!-- 首页管理（暂留占位） -->
         <el-sub-menu index="0">
           <template #title>
             <i class="el-icon-s-home"></i>
             <span>首页管理</span>
           </template>
           <el-menu-item index="0-1">轮播图</el-menu-item>
-          <el-menu-item index="0-2">专辑推荐</el-menu-item>
-          <el-menu-item index="0-3">今日推荐</el-menu-item>
-          <el-menu-item index="0-4">最新更新</el-menu-item>
-          <el-menu-item index="0-5">热门动画</el-menu-item>
-          <el-menu-item index="0-6">热门漫画</el-menu-item>
-          <el-menu-item index="0-7">热门小说</el-menu-item>
-          <el-menu-item index="0-8">热门游戏</el-menu-item>
-          <el-menu-item index="0-9">游戏资讯</el-menu-item>
+          <el-menu-item index="0-8">热门游戏区</el-menu-item>
+          <el-menu-item index="0-9">游戏资讯区</el-menu-item>
         </el-sub-menu>
 
         <!-- 用户管理 -->
@@ -65,7 +63,6 @@
           </template>
           <el-menu-item index="2-1">视频列表</el-menu-item>
           <el-menu-item index="2-2">上传视频</el-menu-item>
-          <el-menu-item index="2-3">播放数据</el-menu-item>
         </el-sub-menu>
 
         <!-- 番剧管理 -->
@@ -75,8 +72,6 @@
             <span>番剧管理</span>
           </template>
           <el-menu-item index="3-1">番剧列表</el-menu-item>
-          <el-menu-item index="3-2">添加番剧</el-menu-item>
-          <el-menu-item index="3-3">评分管理</el-menu-item>
           <el-menu-item index="3-4">新番管理</el-menu-item>
         </el-sub-menu>
 
@@ -90,14 +85,17 @@
           <el-menu-item index="4-2">添加漫画</el-menu-item>
         </el-sub-menu>
 
-        <!-- 游戏管理 -->
+        <!-- 游戏管理：这里挂我们新建的几个组件 -->
         <el-sub-menu index="5">
           <template #title>
             <i class="el-icon-s-help"></i>
             <span>游戏管理</span>
           </template>
           <el-menu-item index="5-1">游戏列表</el-menu-item>
-          <el-menu-item index="5-2">添加游戏</el-menu-item>
+          <el-menu-item index="5-2">游戏平台</el-menu-item>
+          <el-menu-item index="5-3">游戏新闻</el-menu-item>
+          <el-menu-item index="5-4">补丁 & Mod</el-menu-item>
+          <el-menu-item index="5-5">首页游戏配置</el-menu-item>
         </el-sub-menu>
 
         <!-- 小说管理 -->
@@ -133,104 +131,108 @@
     <!-- 右侧内容 -->
     <el-container>
       <el-main style="background: #fff;">
-        <component :is="currentComponent"></component>
+        <component :is="currentComponent" />
       </el-main>
     </el-container>
   </el-container>
 </template>
 
 <script setup>
-import { ref, onMounted } from "vue"
-import { useRouter } from "vue-router"
-import { ElMessage } from "element-plus"
-import request, { BASE_URL } from "@/api/request.js"
-import { clearAuth } from "@/js/auth.js"
+import { ref, onMounted } from 'vue'
+import { useRouter } from 'vue-router'
+import { ElMessage } from 'element-plus'
+import request, { BASE_URL } from '@/api/request.js'
+import { clearAuth } from '@/js/auth.js'
 
-// 导入子组件
-import UserList from "@/components/adminList/UserList.vue"
-import AdminManage from "@/components/adminList/AdminManage.vue"
-import AnimeManage from "@/components/adminList/AnimeManage.vue"
-import VideoManage from "@/components/adminList/VideoManage.vue"
-import VideoUpload from "@/components/video/VideoUpload.vue"
-import AdminSetting from "@/components/adminList/AdminSetting.vue"
-import TagManage from "@/components/adminList/TagManage.vue"
-import ComicManage from "@/components/adminList/ComicManage.vue"
-import NewAnimeManage from "@/components/adminList/NewAnimeManage.vue"
+// 现有子组件
+import UserList from '@/components/adminList/UserList.vue'
+import AdminManage from '@/components/adminList/AdminManage.vue'
+import AnimeManage from '@/components/adminList/AnimeManage.vue'
+import VideoManage from '@/components/adminList/VideoManage.vue'
+import VideoUpload from '@/components/video/VideoUpload.vue'
+import AdminSetting from '@/components/adminList/AdminSetting.vue'
+import TagManage from '@/components/adminList/TagManage.vue'
+import ComicManage from '@/components/adminList/ComicManage.vue'
+import NewAnimeManage from '@/components/adminList/NewAnimeManage.vue'
 
-// import CarouselManager from "@/components/home/CarouselManager.vue"
-// import AlbumRecommend from "@/components/home/AlbumRecommend.vue"
-// import TodayRecommend from "@/components/home/TodayRecommend.vue"
-// import LatestUpdate from "@/components/home/LatestUpdate.vue"
-// import HotAnime from "@/components/home/HotAnime.vue"
-// import HotComic from "@/components/home/HotComic.vue"
-// import HotNovel from "@/components/home/HotNovel.vue"
-// import HotGame from "@/components/home/HotGame.vue"
-// import GameNews from "@/components/home/GameNews.vue"
+// 新增：游戏管理端组件
+import GameManage from '@/components/adminList/GameManage.vue'
+import GamePlatformManage from '@/components/adminList/GamePlatformManage.vue'
+import GameNewsManage from '@/components/adminList/GameNewsManage.vue'
+import GamePatchModManage from '@/components/adminList/GamePatchModManage.vue'
+import GameHomeConfig from '@/components/adminList/GameHomeConfig.vue'
 
 const router = useRouter()
 
-const activeMenu = ref("1-1")
-const pageTitle = ref("用户列表")
+const activeMenu = ref('1-1')
+const pageTitle = ref('用户列表')
 const currentComponent = ref(UserList)
 
+// 菜单 index => 标题 + 组件映射（新增 5-1 ~ 5-5）
 const componentConfig = {
   '1-1': { title: '用户列表', comp: UserList },
   '1-2': { title: '管理员管理', comp: AdminManage },
+
   '2-1': { title: '视频列表', comp: VideoManage },
   '2-2': { title: '视频上传', comp: VideoUpload },
+
   '3-1': { title: '番剧列表', comp: AnimeManage },
   '3-4': { title: '新番管理', comp: NewAnimeManage },
+
   '4-1': { title: '漫画列表', comp: ComicManage },
+
+  // 游戏管理
+  '5-1': { title: '游戏列表', comp: GameManage },
+  '5-2': { title: '游戏平台管理', comp: GamePlatformManage },
+  '5-3': { title: '游戏新闻管理', comp: GameNewsManage },
+  '5-4': { title: '补丁 & Mod 管理', comp: GamePatchModManage },
+  '5-5': { title: '首页游戏区配置', comp: GameHomeConfig },
+
   '8-1': { title: '标签维护', comp: TagManage },
   '9-1': { title: '后台偏好设置', comp: AdminSetting }
 }
 
-
-const avatarUrl = ref("") // 管理员头像
-const defaultAvatar = "/src/assets/avatar.png"
+const avatarUrl = ref('')
+const defaultAvatar = '/src/assets/avatar.png'
 
 // 获取管理员信息
 const fetchAdminInfo = async () => {
   try {
-    const uid = localStorage.getItem("uid")
+    const uid = localStorage.getItem('uid')
     if (!uid) return
 
-    const res = await request.get("/user/info", { params: { uid } })
+    const res = await request.get('/user/info', { params: { uid } })
     if (res.code === 200) {
-      avatarUrl.value = res.data.avatar
-          ? `${BASE_URL}${res.data.avatar}`
-          : defaultAvatar
+      avatarUrl.value = res.data.avatar ? `${BASE_URL}${res.data.avatar}` : defaultAvatar
     }
   } catch (e) {
-    console.error("获取管理员信息失败", e)
+    console.error('获取管理员信息失败', e)
     avatarUrl.value = defaultAvatar
   }
 }
 
-
-// 退出登录 —— 这里补上缺失的右花括号
+// 退出登录
 const logout = async () => {
   try {
-    await request.post("/user/logout")
+    await request.post('/user/logout')
   } catch (error) {
-    console.warn("注销失败", error)
+    console.warn('注销失败', error)
   } finally {
     clearAuth()
-    ElMessage.success("已退出登录")
-    router.replace({ name: "LoginRegister" })
+    ElMessage.success('已退出登录')
+    router.replace({ name: 'LoginRegister' })
   }
 }
 
-
 // 其他导航
 const goHome = () => {
-  window.location.href = "/"
+  window.location.href = '/'
 }
 const goGithub = () => {
-  window.open("https://github.com", "_blank")
+  window.open('https://github.com', '_blank')
 }
 const goDocs = () => {
-  window.open("https://element-plus.org", "_blank")
+  window.open('https://element-plus.org', '_blank')
 }
 
 // 菜单切换逻辑
@@ -241,16 +243,14 @@ const handleSelect = (index) => {
     pageTitle.value = config.title
     currentComponent.value = config.comp
   } else {
-    pageTitle.value = "管理后台"
+    pageTitle.value = '管理后台'
     currentComponent.value = null
   }
 }
 
-
 onMounted(() => {
   fetchAdminInfo()
 })
-
 </script>
 
 <style scoped>
@@ -264,5 +264,4 @@ onMounted(() => {
   font-size: 18px;
   font-weight: bold;
 }
-
 </style>
