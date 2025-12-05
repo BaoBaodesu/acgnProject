@@ -53,7 +53,12 @@ public class Game {
     private LocalDateTime updateTime;
 
     @TableField(exist = false)
+    private List<String> supportLangList;
+
     public List<String> getSupportLangList() {
+        if (supportLangList != null) {
+            return supportLangList;
+        }
         if (supportLang == null || supportLang.trim().isEmpty()) {
             return Collections.emptyList();
         }
