@@ -82,9 +82,83 @@ const routes = [
     },
     {
         path: "/game",
-        name: "Game",
-        component: () => import("@/views/Game.vue"),
-        meta: { breadcrumb: "游戏", breadcrumbParent: "Home", breadcrumbLevel: 1 },
+        component: () => import("@/views/game/Game.vue"), // 布局：带侧边栏
+        meta: { hideNavbar: false, hideFooter: false, hideBreadcrumb: true },
+        children: [
+            {
+                path: "",
+                name: "GameHome",
+                component: () => import("@/views/game/GameHome.vue"), // 游戏首页内容
+                meta: { breadcrumb: "游戏", breadcrumbParent: "Home", breadcrumbLevel: 1 },
+            },
+            {
+                path: "list",
+                name: "GameList",
+                component: () => import("@/views/game/GameList.vue"),
+                meta: { breadcrumb: "全部游戏", breadcrumbParent: "GameHome", breadcrumbLevel: 2 },
+            },
+            {
+                path: "news",
+                name: "GameNewsHome",
+                component: () => import("@/views/game/GameNewsHome.vue"),
+                meta: { breadcrumb: "游戏新闻", breadcrumbParent: "GameHome", breadcrumbLevel: 2 },
+            },
+            {
+                path: "news/:id",
+                name: "GameNewsDetail",
+                component: () => import("@/views/game/GameNewsDetail.vue"),
+                props: true,
+                meta: {
+                    breadcrumb: (route) =>
+                        route.params?.title || `新闻 ${route.params.id || ""}`,
+                    breadcrumbParent: "GameNewsHome",
+                    breadcrumbLevel: 3,
+                },
+            },
+            {
+                path: ":id",
+                name: "GameDetail",
+                component: () => import("@/views/game/GameDetail.vue"),
+                props: true,
+                meta: {
+                    breadcrumb: (route) =>
+                        route.params?.title || `游戏 ${route.params.id || ""}`,
+                    breadcrumbParent: "GameHome",
+                    breadcrumbLevel: 2,
+                },
+            },
+            {
+                path: "platform/:code",
+                name: "GamePlatformView",
+                component: () => import("@/views/game/GamePlatformView.vue"),
+                props: true,
+                meta: {
+                    breadcrumb: (route) => route.params?.code || "平台",
+                    breadcrumbParent: "GameHome",
+                    breadcrumbLevel: 2,
+                },
+            },
+            {
+                path: "patches",
+                name: "GamePatchModHub",
+                component: () => import("@/views/game/GamePatchModHub.vue"),
+                meta: {
+                    breadcrumb: "补丁与Mod",
+                    breadcrumbParent: "GameHome",
+                    breadcrumbLevel: 2,
+                },
+            },
+            {
+                path: "my-library",
+                name: "MyGameLibrary",
+                component: () => import("@/views/game/MyGameLibrary.vue"),
+                meta: {
+                    breadcrumb: "我的游戏库",
+                    breadcrumbParent: "GameHome",
+                    breadcrumbLevel: 2,
+                },
+            },
+        ],
     },
     {
         path: "/novel",
