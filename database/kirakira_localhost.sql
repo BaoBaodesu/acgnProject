@@ -492,13 +492,23 @@ DROP TABLE IF EXISTS `game`;
 /*!40101 SET @saved_cs_client     = @@character_set_client */;
 /*!50503 SET character_set_client = utf8mb4 */;
 CREATE TABLE `game` (
-  `id` bigint unsigned NOT NULL COMMENT '= content.id',
-  `developer` varchar(100) DEFAULT NULL,
-  `publisher` varchar(100) DEFAULT NULL,
-  `release_date` date DEFAULT NULL,
+  `id` bigint unsigned NOT NULL AUTO_INCREMENT COMMENT '= content.id',
+  `title` varchar(200) NOT NULL,
+  `original_title` varchar(200) DEFAULT NULL,
+  `alias` varchar(200) DEFAULT NULL,
+  `cover_image_url` varchar(512) DEFAULT NULL,
   `cover_banner_url` varchar(512) DEFAULT NULL,
   `descr_brief` varchar(2000) DEFAULT NULL,
-  `download_count` bigint unsigned NOT NULL DEFAULT '0',
+  `description` text,
+  `release_date` date DEFAULT NULL,
+  `region` varchar(100) DEFAULT NULL,
+  `developer` varchar(100) DEFAULT NULL,
+  `publisher` varchar(100) DEFAULT NULL,
+  `genres` varchar(200) DEFAULT NULL,
+  `language_support` varchar(200) DEFAULT NULL,
+  `player_min` int DEFAULT NULL,
+  `player_max` int DEFAULT NULL,
+  `co_op_support` tinyint(1) DEFAULT NULL,
   `status` tinyint unsigned NOT NULL DEFAULT '0',
   `upload_time` datetime NOT NULL DEFAULT CURRENT_TIMESTAMP,
   `update_time` datetime NOT NULL DEFAULT CURRENT_TIMESTAMP ON UPDATE CURRENT_TIMESTAMP,
@@ -526,9 +536,12 @@ DROP TABLE IF EXISTS `game_platform`;
 /*!40101 SET @saved_cs_client     = @@character_set_client */;
 /*!50503 SET character_set_client = utf8mb4 */;
 CREATE TABLE `game_platform` (
-  `id` bigint unsigned NOT NULL,
-  `name` varchar(50) NOT NULL,
+  `id` bigint unsigned NOT NULL AUTO_INCREMENT,
   `code` varchar(32) DEFAULT NULL,
+  `name` varchar(50) NOT NULL,
+  `vendor` varchar(100) DEFAULT NULL,
+  `sort_order` int DEFAULT NULL,
+  `enabled` tinyint(1) NOT NULL DEFAULT '1',
   PRIMARY KEY (`id`),
   UNIQUE KEY `uq_platform_name` (`name`),
   UNIQUE KEY `uq_platform_code` (`code`)
@@ -552,11 +565,14 @@ DROP TABLE IF EXISTS `game_platform_map`;
 /*!40101 SET @saved_cs_client     = @@character_set_client */;
 /*!50503 SET character_set_client = utf8mb4 */;
 CREATE TABLE `game_platform_map` (
+  `id` bigint unsigned NOT NULL AUTO_INCREMENT,
   `game_id` bigint unsigned NOT NULL,
-  `platform_id` bigint unsigned NOT NULL,
-  `note` varchar(100) DEFAULT NULL,
-  PRIMARY KEY (`game_id`,`platform_id`),
-  KEY `idx_platform` (`platform_id`)
+  `platform_code` varchar(32) NOT NULL,
+  `release_date` date DEFAULT NULL,
+  `edition` varchar(100) DEFAULT NULL,
+  `store_url` varchar(512) DEFAULT NULL,
+  PRIMARY KEY (`id`),
+  KEY `idx_game_platform` (`game_id`,`platform_code`)
 ) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_0900_ai_ci COMMENT='游戏-平台 关系';
 /*!40101 SET character_set_client = @saved_cs_client */;
 
