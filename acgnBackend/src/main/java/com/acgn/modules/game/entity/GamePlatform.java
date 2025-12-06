@@ -15,11 +15,10 @@ import lombok.NoArgsConstructor;
 @TableName("game_platform")
 public class GamePlatform {
 
-    @TableId(type = IdType.AUTO)
+    @TableId(value = "id", type = IdType.ASSIGN_ID)
     private Long id;
+
     private String code;
+
     private String name;
-    private String vendor;
-    private Integer sortOrder;
-    private Boolean enabled;
 }

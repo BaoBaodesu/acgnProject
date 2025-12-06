@@ -10,7 +10,6 @@ import javax.validation.Valid;
 import lombok.RequiredArgsConstructor;
 import org.springframework.web.bind.annotation.DeleteMapping;
 import org.springframework.web.bind.annotation.GetMapping;
-import org.springframework.web.bind.annotation.PatchMapping;
 import org.springframework.web.bind.annotation.PathVariable;
 import org.springframework.web.bind.annotation.PostMapping;
 import org.springframework.web.bind.annotation.PutMapping;
@@ -50,12 +49,6 @@ public class GamePlatformAdminController {
     public CustomResponse<Void> update(@PathVariable Long id, @RequestBody @Valid GamePlatform platform) {
         platform.setId(id);
         platformAdminService.updatePlatform(platform);
-        return CustomResponse.success();
-    }
-
-    @PatchMapping("/{id}/enabled")
-    public CustomResponse<Void> updateEnabled(@PathVariable Long id, @RequestParam Boolean enabled) {
-        platformAdminService.updateEnabled(id, enabled);
         return CustomResponse.success();
     }
 

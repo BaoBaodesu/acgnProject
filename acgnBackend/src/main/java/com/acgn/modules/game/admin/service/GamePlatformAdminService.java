@@ -15,7 +15,5 @@ public interface GamePlatformAdminService {
 
     void updatePlatform(GamePlatform platform);
 
-    void updateEnabled(Long id, Boolean enabled);
-
     void deleteLogic(Long id);
 }

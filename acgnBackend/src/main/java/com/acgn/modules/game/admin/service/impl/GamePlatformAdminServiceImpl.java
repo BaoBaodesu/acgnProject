@@ -25,8 +25,7 @@ public class GamePlatformAdminServiceImpl implements GamePlatformAdminService {
     @Override
     public List<GamePlatformOptionVO> listAllEnabled() {
         List<GamePlatform> platforms = gamePlatformMapper.selectList(new LambdaQueryWrapper<GamePlatform>()
-                .eq(GamePlatform::getEnabled, Boolean.TRUE)
-                .orderByAsc(GamePlatform::getSortOrder));
+                .orderByAsc(GamePlatform::getName));
         return platforms.stream().map(platform -> {
             GamePlatformOptionVO vo = new GamePlatformOptionVO();
             vo.setCode(platform.getCode());
@@ -43,7 +42,7 @@ public class GamePlatformAdminServiceImpl implements GamePlatformAdminService {
         if (StringUtils.hasText(keyword)) {
             wrapper.and(w -> w.like(GamePlatform::getName, keyword).or().like(GamePlatform::getCode, keyword));
         }
-        wrapper.orderByAsc(GamePlatform::getSortOrder);
+        wrapper.orderByAsc(GamePlatform::getName);
 
         Page<GamePlatform> page = gamePlatformMapper.selectPage(new Page<>(pageIndex, size), wrapper);
         if (page.getTotal() == 0 || CollectionUtils.isEmpty(page.getRecords())) {
@@ -70,32 +69,14 @@ public class GamePlatformAdminServiceImpl implements GamePlatformAdminService {
     }
 
     @Override
-    public void updateEnabled(Long id, Boolean enabled) {
-        Assert.notNull(id, "平台ID不能为空");
-        Assert.notNull(enabled, "enabled不能为空");
-        GamePlatform platform = new GamePlatform();
-        platform.setId(id);
-        platform.setEnabled(enabled);
-        gamePlatformMapper.updateById(platform);
-    }
-
-    @Override
     @Transactional(rollbackFor = Exception.class)
     public void deleteLogic(Long id) {
         Assert.notNull(id, "平台ID不能为空");
-        GamePlatform platform = gamePlatformMapper.selectById(id);
-        if (platform == null) {
-            return;
-        }
-        platform.setEnabled(Boolean.FALSE);
-        gamePlatformMapper.updateById(platform);
+        gamePlatformMapper.deleteById(id);
     }
 
     private void validatePlatform(GamePlatform platform) {
         Assert.hasText(platform.getCode(), "平台编码不能为空");
         Assert.hasText(platform.getName(), "平台名称不能为空");
-        if (platform.getEnabled() == null) {
-            platform.setEnabled(Boolean.TRUE);
-        }
     }
 }
