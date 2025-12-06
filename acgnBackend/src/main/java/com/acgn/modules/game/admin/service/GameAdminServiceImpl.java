@@ -74,8 +74,16 @@ public class GameAdminServiceImpl implements GameAdminService {
             wrapper.le(Game::getReleaseDate, queryDTO.getReleaseEnd());
         }
         if (StringUtils.hasText(queryDTO.getPlatformCode())) {
-            wrapper.apply("exists (select 1 from game_platform_map gpm where gpm.game_id = id and gpm.platform_code = {0})",
-                    queryDTO.getPlatformCode());
+            List<Long> platformGameIds = platformMapMapper.selectList(new LambdaQueryWrapper<GamePlatformMap>()
+                            .eq(GamePlatformMap::getPlatformCode, queryDTO.getPlatformCode()))
+                    .stream()
+                    .map(GamePlatformMap::getGameId)
+                    .filter(Objects::nonNull)
+                    .collect(Collectors.toList());
+            if (CollectionUtils.isEmpty(platformGameIds)) {
+                return PageResult.empty(pageNo, pageSize);
+            }
+            wrapper.in(Game::getId, platformGameIds);
         }
         if (queryDTO.getTagId() != null) {
             wrapper.apply("exists (select 1 from content_tag ct where ct.content_id = id and ct.content_type = {0} and ct.tag_id = {1})",
