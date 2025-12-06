@@ -115,7 +115,7 @@ public class GamePlatformAdminServiceImpl implements GamePlatformAdminService {
         if (platform.getId() != null) {
             duplicateWrapper.ne(GamePlatform::getId, platform.getId());
         }
-        Long count = platformMapper.selectCount(duplicateWrapper);
+        Integer count = platformMapper.selectCount(duplicateWrapper);
         if (count != null && count > 0) {
             throw new IllegalArgumentException("平台编码已存在");
         }
