@@ -152,7 +152,7 @@ public class GameAdminServiceImpl implements GameAdminService {
 
         List<GamePlatformMap> mappings = gamePlatformMapMapper.selectList(
                 new LambdaQueryWrapper<GamePlatformMap>().eq(GamePlatformMap::getGameId, id));
-        Map<String, String> platformNames = fetchPlatformNameMap(mappings);
+        final Map<String, String> platformNames = fetchPlatformNameMap(mappings);
         List<PlatformBindVO> platformVos = mappings.stream().map(map -> {
             PlatformBindVO vo = new PlatformBindVO();
             vo.setPlatformCode(map.getPlatformCode());
