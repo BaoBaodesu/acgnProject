@@ -1,6 +1,8 @@
 package com.acgn.modules.game.entity;
 
+import com.baomidou.mybatisplus.annotation.FieldFill;
 import com.baomidou.mybatisplus.annotation.IdType;
+import com.baomidou.mybatisplus.annotation.TableField;
 import com.baomidou.mybatisplus.annotation.TableId;
 import com.baomidou.mybatisplus.annotation.TableName;
 import java.util.Date;
@@ -16,46 +18,61 @@ import lombok.AllArgsConstructor;
 @TableName("game")
 public class Game {
 
-    @TableId(type = IdType.AUTO)
+    @TableId(type = IdType.INPUT)
     private Long id;
-
-    private String title;
-
-    private String originalTitle;
-
-    private String alias;
-
-    private String coverImageUrl;
-
-    private String coverBannerUrl;
-
-    private String descrBrief;
-
-    private String description;
-
-    private Date releaseDate;
-
-    private String region;
 
     private String developer;
 
     private String publisher;
 
-    private String genres;
+    private Date releaseDate;
 
-    private String languageSupport;
+    private String coverBannerUrl;
 
-    private Integer playerMin;
+    private String descrBrief;
 
-    private Integer playerMax;
-
-    private Boolean coOpSupport;
+    private Long downloadCount;
 
     private Integer status;
 
-    private Date createTime;
+    @TableField(fill = FieldFill.INSERT)
+    private Date uploadTime;
 
+    @TableField(fill = FieldFill.INSERT_UPDATE)
     private Date updateTime;
 
     private Boolean isDeleted;
+
+    @TableField(exist = false)
+    private String title;
+
+    @TableField(exist = false)
+    private String originalTitle;
+
+    @TableField(exist = false)
+    private String alias;
+
+    @TableField(exist = false)
+    private String coverImageUrl;
+
+    @TableField(exist = false)
+    private String description;
+
+    @TableField(exist = false)
+    private String region;
+
+    @TableField(exist = false)
+    private String genres;
+
+    @TableField(exist = false)
+    private String languageSupport;
+
+    @TableField(exist = false)
+    private Integer playerMin;
+
+    @TableField(exist = false)
+    private Integer playerMax;
+
+    @TableField(exist = false)
+    private Boolean coOpSupport;
 }

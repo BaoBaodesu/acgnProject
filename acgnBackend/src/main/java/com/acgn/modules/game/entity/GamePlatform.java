@@ -1,6 +1,7 @@
 package com.acgn.modules.game.entity;
 
 import com.baomidou.mybatisplus.annotation.IdType;
+import com.baomidou.mybatisplus.annotation.TableField;
 import com.baomidou.mybatisplus.annotation.TableId;
 import com.baomidou.mybatisplus.annotation.TableName;
 import lombok.AllArgsConstructor;
@@ -22,9 +23,12 @@ public class GamePlatform {
 
     private String name;
 
+    @TableField(exist = false)
     private String vendor;
 
+    @TableField(exist = false)
     private Integer sortOrder;
 
+    @TableField(exist = false)
     private Boolean enabled;
 }

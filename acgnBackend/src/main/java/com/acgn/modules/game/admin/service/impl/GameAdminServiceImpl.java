@@ -15,6 +15,8 @@ import com.acgn.modules.game.admin.service.GameAdminService;
 import com.acgn.modules.game.admin.vo.GameAdminDetailVO;
 import com.acgn.modules.game.admin.vo.GameAdminListVO;
 import com.acgn.modules.game.admin.vo.PlatformBindVO;
+import com.acgn.entity.Content;
+import com.acgn.mapper.ContentMapper;
 import com.acgn.modules.game.entity.Game;
 import com.acgn.modules.game.entity.GamePlatform;
 import com.acgn.modules.game.entity.GamePlatformMap;
@@ -48,6 +50,7 @@ public class GameAdminServiceImpl implements GameAdminService {
     private final GamePlatformMapMapper gamePlatformMapMapper;
     private final ContentTagMapper contentTagMapper;
     private final TagMapper tagMapper;
+    private final ContentMapper contentMapper;
 
     @Override
     public PageResult<GameAdminListVO> pageGames(GameAdminQueryDTO queryDTO) {
@@ -59,15 +62,35 @@ public class GameAdminServiceImpl implements GameAdminService {
 
         if (StringUtils.hasText(queryDTO.getKeyword())) {
             String keyword = queryDTO.getKeyword();
-            wrapper.and(w -> w.like(Game::getTitle, keyword)
-                    .or().like(Game::getOriginalTitle, keyword)
-                    .or().like(Game::getAlias, keyword));
+            List<Long> contentIds = contentMapper.selectList(new LambdaQueryWrapper<Content>()
+                            .eq(Content::getContentType, ContentType.GAME.getCode())
+                            .like(Content::getTitle, keyword))
+                    .stream()
+                    .map(Content::getId)
+                    .collect(Collectors.toList());
+            if (CollectionUtils.isEmpty(contentIds)) {
+                return PageResult.<GameAdminListVO>empty(pageNo, pageSize);
+            }
+            wrapper.in(Game::getId, contentIds);
         }
         if (queryDTO.getStatus() != null) {
             wrapper.eq(Game::getStatus, queryDTO.getStatus());
         }
         if (StringUtils.hasText(queryDTO.getPlatformCode())) {
-            wrapper.inSql(Game::getId, "select game_id from game_platform_map where platform_code = '" + queryDTO.getPlatformCode() + "'");
+            GamePlatform platform = gamePlatformMapper.selectOne(new LambdaQueryWrapper<GamePlatform>()
+                    .eq(GamePlatform::getCode, queryDTO.getPlatformCode()));
+            if (platform == null) {
+                return PageResult.<GameAdminListVO>empty(pageNo, pageSize);
+            }
+            List<Long> gameIds = gamePlatformMapMapper.selectList(new LambdaQueryWrapper<GamePlatformMap>()
+                            .eq(GamePlatformMap::getPlatformId, platform.getId()))
+                    .stream()
+                    .map(GamePlatformMap::getGameId)
+                    .collect(Collectors.toList());
+            if (CollectionUtils.isEmpty(gameIds)) {
+                return PageResult.<GameAdminListVO>empty(pageNo, pageSize);
+            }
+            wrapper.in(Game::getId, gameIds);
         }
         if (queryDTO.getReleaseStart() != null) {
             wrapper.ge(Game::getReleaseDate, queryDTO.getReleaseStart());
@@ -87,6 +110,10 @@ public class GameAdminServiceImpl implements GameAdminService {
         List<Game> records = gamePage.getRecords();
         List<Long> gameIds = records.stream().map(Game::getId).collect(Collectors.toList());
 
+        Map<Long, Content> contentById = gameIds.isEmpty() ? Collections.emptyMap() : contentMapper.selectBatchIds(gameIds)
+                .stream()
+                .collect(Collectors.toMap(Content::getId, Function.identity()));
+
         Map<Long, List<GamePlatformMap>> platformMapByGame = Collections.emptyMap();
         if (!CollectionUtils.isEmpty(gameIds)) {
             List<GamePlatformMap> platformMaps = gamePlatformMapMapper.selectList(new LambdaQueryWrapper<GamePlatformMap>()
@@ -94,14 +121,14 @@ public class GameAdminServiceImpl implements GameAdminService {
             platformMapByGame = platformMaps.stream().collect(Collectors.groupingBy(GamePlatformMap::getGameId));
         }
 
-        Set<String> platformCodes = platformMapByGame.values().stream()
+        Set<Long> platformIds = platformMapByGame.values().stream()
                 .flatMap(List::stream)
-                .map(GamePlatformMap::getPlatformCode)
+                .map(GamePlatformMap::getPlatformId)
                 .collect(Collectors.toSet());
-        Map<String, GamePlatform> platformByCode = platformCodes.isEmpty()
+        Map<Long, GamePlatform> platformById = platformIds.isEmpty()
                 ? Collections.emptyMap()
-                : gamePlatformMapper.selectList(new LambdaQueryWrapper<GamePlatform>().in(GamePlatform::getCode, platformCodes))
-                .stream().collect(Collectors.toMap(GamePlatform::getCode, Function.identity()));
+                : gamePlatformMapper.selectBatchIds(platformIds)
+                .stream().collect(Collectors.toMap(GamePlatform::getId, Function.identity()));
 
         Map<Long, List<ContentTag>> contentTagsByGame = contentTagMapper.selectList(new LambdaQueryWrapper<ContentTag>()
                 .eq(ContentTag::getContentType, ContentType.GAME.getCode())
@@ -115,11 +142,12 @@ public class GameAdminServiceImpl implements GameAdminService {
                 .collect(Collectors.toMap(Tag::getId, Function.identity()));
 
         List<GameAdminListVO> items = records.stream().map(game -> {
+            Content content = contentById.get(game.getId());
             GameAdminListVO vo = new GameAdminListVO();
             vo.setId(game.getId());
-            vo.setTitle(game.getTitle());
+            vo.setTitle(content == null ? null : content.getTitle());
             vo.setOriginalTitle(game.getOriginalTitle());
-            vo.setCoverImageUrl(game.getCoverImageUrl());
+            vo.setCoverImageUrl(content == null ? null : content.getCoverUrl());
             vo.setDeveloper(game.getDeveloper());
             vo.setPublisher(game.getPublisher());
             vo.setReleaseDate(game.getReleaseDate());
@@ -128,8 +156,8 @@ public class GameAdminServiceImpl implements GameAdminService {
 
             List<GamePlatformMap> maps = platformMapByGame.getOrDefault(game.getId(), Collections.emptyList());
             List<String> platformNames = maps.stream()
-                    .map(GamePlatformMap::getPlatformCode)
-                    .map(platformByCode::get)
+                    .map(GamePlatformMap::getPlatformId)
+                    .map(platformById::get)
                     .filter(Objects::nonNull)
                     .map(GamePlatform::getName)
                     .collect(Collectors.toList());
@@ -161,10 +189,11 @@ public class GameAdminServiceImpl implements GameAdminService {
         }
         GameAdminDetailVO vo = new GameAdminDetailVO();
         vo.setId(game.getId());
-        vo.setTitle(game.getTitle());
+        Content content = contentMapper.selectById(id);
+        vo.setTitle(content == null ? null : content.getTitle());
         vo.setOriginalTitle(game.getOriginalTitle());
         vo.setAlias(game.getAlias());
-        vo.setCoverImageUrl(game.getCoverImageUrl());
+        vo.setCoverImageUrl(content == null ? null : content.getCoverUrl());
         vo.setCoverBannerUrl(game.getCoverBannerUrl());
         vo.setDescrBrief(game.getDescrBrief());
         vo.setDescription(game.getDescription());
@@ -181,20 +210,20 @@ public class GameAdminServiceImpl implements GameAdminService {
 
         List<GamePlatformMap> platformMaps = gamePlatformMapMapper.selectList(new LambdaQueryWrapper<GamePlatformMap>()
                 .eq(GamePlatformMap::getGameId, id));
-        Set<String> platformCodes = platformMaps.stream().map(GamePlatformMap::getPlatformCode).collect(Collectors.toSet());
-        Map<String, GamePlatform> platformByCode = platformCodes.isEmpty()
+        Set<Long> platformIds = platformMaps.stream().map(GamePlatformMap::getPlatformId).collect(Collectors.toSet());
+        Map<Long, GamePlatform> platformById = platformIds.isEmpty()
                 ? Collections.emptyMap()
-                : gamePlatformMapper.selectList(new LambdaQueryWrapper<GamePlatform>().in(GamePlatform::getCode, platformCodes))
-                .stream().collect(Collectors.toMap(GamePlatform::getCode, Function.identity()));
+                : gamePlatformMapper.selectBatchIds(platformIds)
+                .stream().collect(Collectors.toMap(GamePlatform::getId, Function.identity()));
 
         List<PlatformBindVO> bindVOS = platformMaps.stream().map(map -> {
             PlatformBindVO bindVO = new PlatformBindVO();
-            bindVO.setPlatformCode(map.getPlatformCode());
-            GamePlatform platform = platformByCode.get(map.getPlatformCode());
+            GamePlatform platform = platformById.get(map.getPlatformId());
+            bindVO.setPlatformCode(platform == null ? null : platform.getCode());
             bindVO.setPlatformName(platform == null ? null : platform.getName());
-            bindVO.setReleaseDate(map.getReleaseDate());
-            bindVO.setEdition(map.getEdition());
-            bindVO.setStoreUrl(map.getStoreUrl());
+            bindVO.setReleaseDate(null);
+            bindVO.setEdition(map.getNote());
+            bindVO.setStoreUrl(null);
             return bindVO;
         }).collect(Collectors.toList());
         vo.setPlatforms(bindVOS);
@@ -214,25 +243,23 @@ public class GameAdminServiceImpl implements GameAdminService {
     public Long createGame(GameAdminSaveDTO dto) {
         validateSaveDto(dto);
         Date now = new Date();
+        Content content = new Content();
+        content.setContentType(ContentType.GAME.getCode());
+        content.setTitle(dto.getTitle());
+        content.setCoverUrl(dto.getCoverImageUrl());
+        content.setStatus(dto.getStatus());
+        contentMapper.insert(content);
         Game game = Game.builder()
-                .title(dto.getTitle())
+                .id(content.getId())
                 .originalTitle(dto.getOriginalTitle())
                 .alias(dto.getAlias())
-                .coverImageUrl(dto.getCoverImageUrl())
                 .coverBannerUrl(dto.getCoverBannerUrl())
                 .descrBrief(dto.getDescrBrief())
-                .description(dto.getDescription())
                 .developer(dto.getDeveloper())
                 .publisher(dto.getPublisher())
                 .releaseDate(dto.getReleaseDate())
-                .region(dto.getRegion())
-                .genres(dto.getGenres())
-                .languageSupport(dto.getLanguageSupport())
-                .playerMin(dto.getPlayerMin())
-                .playerMax(dto.getPlayerMax())
-                .coOpSupport(dto.getCoOpSupport())
                 .status(dto.getStatus())
-                .createTime(now)
+                .uploadTime(now)
                 .updateTime(now)
                 .isDeleted(Boolean.FALSE)
                 .build();
@@ -253,26 +280,31 @@ public class GameAdminServiceImpl implements GameAdminService {
         if (existing == null || Boolean.TRUE.equals(existing.getIsDeleted())) {
             throw new IllegalArgumentException("游戏不存在");
         }
+        Content content = contentMapper.selectById(dto.getId());
+        if (content == null) {
+            content = new Content();
+            content.setId(dto.getId());
+            content.setContentType(ContentType.GAME.getCode());
+        }
+        content.setTitle(dto.getTitle());
+        content.setCoverUrl(dto.getCoverImageUrl());
+        content.setStatus(dto.getStatus());
+        if (content.getId() == null) {
+            contentMapper.insert(content);
+        } else {
+            contentMapper.updateById(content);
+        }
         Game game = Game.builder()
                 .id(dto.getId())
-                .title(dto.getTitle())
                 .originalTitle(dto.getOriginalTitle())
                 .alias(dto.getAlias())
-                .coverImageUrl(dto.getCoverImageUrl())
                 .coverBannerUrl(dto.getCoverBannerUrl())
                 .descrBrief(dto.getDescrBrief())
-                .description(dto.getDescription())
                 .developer(dto.getDeveloper())
                 .publisher(dto.getPublisher())
                 .releaseDate(dto.getReleaseDate())
-                .region(dto.getRegion())
-                .genres(dto.getGenres())
-                .languageSupport(dto.getLanguageSupport())
-                .playerMin(dto.getPlayerMin())
-                .playerMax(dto.getPlayerMax())
-                .coOpSupport(dto.getCoOpSupport())
                 .status(dto.getStatus())
-                .createTime(existing.getCreateTime())
+                .uploadTime(existing.getUploadTime())
                 .updateTime(new Date())
                 .isDeleted(existing.getIsDeleted())
                 .build();
@@ -297,6 +329,11 @@ public class GameAdminServiceImpl implements GameAdminService {
         game.setStatus(status);
         game.setUpdateTime(new Date());
         gameMapper.updateById(game);
+
+        Content content = new Content();
+        content.setId(id);
+        content.setStatus(status);
+        contentMapper.updateById(content);
     }
 
     @Override
@@ -335,13 +372,28 @@ public class GameAdminServiceImpl implements GameAdminService {
         if (CollectionUtils.isEmpty(platforms)) {
             return;
         }
-        List<GamePlatformMap> entities = platforms.stream().map(p -> GamePlatformMap.builder()
-                        .gameId(gameId)
-                        .platformCode(p.getPlatformCode())
-                        .releaseDate(p.getReleaseDate())
-                        .edition(p.getEdition())
-                        .storeUrl(p.getStoreUrl())
-                        .build())
+        Set<String> codes = platforms.stream()
+                .map(PlatformBindVO::getPlatformCode)
+                .filter(StringUtils::hasText)
+                .collect(Collectors.toSet());
+        if (codes.isEmpty()) {
+            throw new IllegalArgumentException("平台编码不能为空");
+        }
+        Map<String, GamePlatform> platformByCode = gamePlatformMapper.selectList(new LambdaQueryWrapper<GamePlatform>()
+                        .in(GamePlatform::getCode, codes))
+                .stream()
+                .collect(Collectors.toMap(GamePlatform::getCode, Function.identity()));
+        List<GamePlatformMap> entities = platforms.stream().map(p -> {
+                    GamePlatform platform = platformByCode.get(p.getPlatformCode());
+                    if (platform == null) {
+                        throw new IllegalArgumentException("无效的平台编码: " + p.getPlatformCode());
+                    }
+                    return GamePlatformMap.builder()
+                            .gameId(gameId)
+                            .platformId(platform.getId())
+                            .note(p.getEdition())
+                            .build();
+                })
                 .collect(Collectors.toList());
         entities.forEach(gamePlatformMapMapper::insert);
     }

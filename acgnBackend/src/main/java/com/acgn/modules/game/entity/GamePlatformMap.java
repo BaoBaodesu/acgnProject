@@ -1,7 +1,5 @@
 package com.acgn.modules.game.entity;
 
-import com.baomidou.mybatisplus.annotation.IdType;
-import com.baomidou.mybatisplus.annotation.TableId;
 import com.baomidou.mybatisplus.annotation.TableName;
 import java.util.Date;
 import lombok.AllArgsConstructor;
@@ -16,16 +14,9 @@ import lombok.NoArgsConstructor;
 @TableName("game_platform_map")
 public class GamePlatformMap {
 
-    @TableId(type = IdType.AUTO)
-    private Long id;
-
     private Long gameId;
 
-    private String platformCode;
+    private Long platformId;
 
-    private Date releaseDate;
-
-    private String edition;
-
-    private String storeUrl;
+    private String note;
 }

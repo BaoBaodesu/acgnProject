@@ -24,8 +24,7 @@ public class GamePlatformAdminServiceImpl implements GamePlatformAdminService {
     @Override
     public List<GamePlatformOptionVO> listAllEnabled() {
         List<GamePlatform> platforms = gamePlatformMapper.selectList(new LambdaQueryWrapper<GamePlatform>()
-                .eq(GamePlatform::getEnabled, Boolean.TRUE)
-                .orderByAsc(GamePlatform::getSortOrder));
+                .orderByAsc(GamePlatform::getId));
         return platforms.stream().map(platform -> {
             GamePlatformOptionVO vo = new GamePlatformOptionVO();
             vo.setCode(platform.getCode());
@@ -43,7 +42,7 @@ public class GamePlatformAdminServiceImpl implements GamePlatformAdminService {
         if (StringUtils.hasText(keyword)) {
             wrapper.like(GamePlatform::getName, keyword).or().like(GamePlatform::getCode, keyword);
         }
-        wrapper.orderByAsc(GamePlatform::getSortOrder);
+        wrapper.orderByAsc(GamePlatform::getId);
         IPage<GamePlatform> result = gamePlatformMapper.selectPage(mpPage, wrapper);
         return new PageResult<GamePlatform>()
                 .setPage(page)
@@ -64,18 +63,12 @@ public class GamePlatformAdminServiceImpl implements GamePlatformAdminService {
 
     @Override
     public void updateEnabled(Long id, Boolean enabled) {
-        GamePlatform platform = new GamePlatform();
-        platform.setId(id);
-        platform.setEnabled(enabled);
-        gamePlatformMapper.updateById(platform);
+        // Enabled flag not persisted in current schema; no-op to maintain compatibility.
     }
 
     @Override
     @Transactional(rollbackFor = Exception.class)
     public void deleteLogic(Long id) {
-        GamePlatform platform = new GamePlatform();
-        platform.setId(id);
-        platform.setEnabled(Boolean.FALSE);
-        gamePlatformMapper.updateById(platform);
+        gamePlatformMapper.deleteById(id);
     }
 }
