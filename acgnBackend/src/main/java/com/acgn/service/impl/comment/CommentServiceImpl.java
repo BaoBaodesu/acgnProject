@@ -1,0 +1,462 @@
+package com.acgn.service.impl.comment;
+
+import com.acgn.dto.comment.CommentPageVO;
+import com.acgn.dto.comment.CommentPostRequest;
+import com.acgn.dto.comment.CommentVO;
+import com.acgn.entity.Comment;
+import com.acgn.entity.CommentReport;
+import com.acgn.entity.CommentStats;
+import com.acgn.entity.Content;
+import com.acgn.entity.ContentStats;
+import com.acgn.entity.User;
+import com.acgn.entity.UserAction;
+import com.acgn.entity.enums.CommentTargetType;
+import com.acgn.mapper.CommentMapper;
+import com.acgn.mapper.CommentReportMapper;
+import com.acgn.mapper.CommentStatsMapper;
+import com.acgn.mapper.ContentMapper;
+import com.acgn.mapper.ContentStatsMapper;
+import com.acgn.mapper.UserActionMapper;
+import com.acgn.mapper.UserMapper;
+import com.acgn.service.comment.CommentService;
+import com.baomidou.mybatisplus.core.conditions.query.LambdaQueryWrapper;
+import com.baomidou.mybatisplus.core.conditions.update.UpdateWrapper;
+import com.baomidou.mybatisplus.extension.plugins.pagination.Page;
+import lombok.RequiredArgsConstructor;
+import org.springframework.stereotype.Service;
+import org.springframework.util.CollectionUtils;
+import org.springframework.util.StringUtils;
+
+import java.time.LocalDateTime;
+import java.time.format.DateTimeFormatter;
+import java.util.ArrayList;
+import java.util.Collections;
+import java.util.HashMap;
+import java.util.HashSet;
+import java.util.List;
+import java.util.Map;
+import java.util.Objects;
+import java.util.Set;
+import java.util.function.Function;
+import java.util.stream.Collectors;
+
+@Service
+@RequiredArgsConstructor
+public class CommentServiceImpl implements CommentService {
+
+    private static final int COMMENT_CONTENT_TYPE = 99;
+    private static final int ACTION_LIKE = 2;
+    private static final int ACTION_DISLIKE = 5;
+    private static final DateTimeFormatter TIME_FORMATTER = DateTimeFormatter.ofPattern("yyyy-MM-dd HH:mm");
+
+    private final CommentMapper commentMapper;
+    private final CommentStatsMapper commentStatsMapper;
+    private final CommentReportMapper commentReportMapper;
+    private final UserActionMapper userActionMapper;
+    private final ContentMapper contentMapper;
+    private final ContentStatsMapper contentStatsMapper;
+    private final UserMapper userMapper;
+
+    @Override
+    public CommentVO postComment(Long userId, CommentPostRequest req) {
+        validatePostRequest(req);
+        Content targetContent = contentMapper.selectById(req.getTargetId());
+        if (targetContent == null) {
+            throw new IllegalArgumentException("目标内容不存在");
+        }
+
+        if (!CommentTargetType.isValid(req.getTargetType())) {
+            throw new IllegalArgumentException("评论目标类型不合法");
+        }
+
+        Comment comment = new Comment();
+        comment.setTargetId(req.getTargetId());
+        comment.setTargetType(req.getTargetType());
+        comment.setUserId(userId);
+        comment.setParentId(req.getParentId());
+        comment.setContent(req.getContent());
+        comment.setLikeCount(0L);
+        comment.setUnlikeCount(0L);
+        comment.setIsPinned(0);
+        comment.setStatus(0);
+        comment.setIsDeleted(0);
+        commentMapper.insert(comment);
+
+        incrementContentCommentCount(targetContent, 1);
+
+        return buildCommentVO(comment, Collections.singletonMap(userId, fetchUser(userId)),
+                Collections.emptySet(), Collections.emptySet(), 0);
+    }
+
+    @Override
+    public CommentPageVO listComments(Integer targetType, Long targetId, int page, int size, String order, Long currentUserId) {
+        Page<Comment> mpPage = new Page<>(page, size);
+        LambdaQueryWrapper<Comment> query = new LambdaQueryWrapper<Comment>()
+                .eq(Comment::getTargetType, targetType)
+                .eq(Comment::getTargetId, targetId)
+                .isNull(Comment::getParentId)
+                .eq(Comment::getStatus, 0)
+                .eq(Comment::getIsDeleted, 0);
+        applyOrder(query, order);
+        commentMapper.selectPage(mpPage, query);
+
+        return buildPageVO(mpPage, currentUserId);
+    }
+
+    @Override
+    public CommentPageVO listCommentTree(Integer targetType, Long targetId, int page, int size, String order, int replySize, Long currentUserId) {
+        Page<Comment> mpPage = new Page<>(page, size);
+        LambdaQueryWrapper<Comment> query = new LambdaQueryWrapper<Comment>()
+                .eq(Comment::getTargetType, targetType)
+                .eq(Comment::getTargetId, targetId)
+                .isNull(Comment::getParentId)
+                .eq(Comment::getStatus, 0)
+                .eq(Comment::getIsDeleted, 0);
+        applyOrder(query, order);
+        commentMapper.selectPage(mpPage, query);
+
+        CommentPageVO pageVO = buildPageVO(mpPage, currentUserId);
+        if (CollectionUtils.isEmpty(pageVO.getList())) {
+            return pageVO;
+        }
+
+        List<Long> parentIds = pageVO.getList().stream().map(CommentVO::getId).collect(Collectors.toList());
+        Map<Long, Integer> replyCountMap = new HashMap<>();
+        for (Long parentId : parentIds) {
+            int count = Math.toIntExact(commentMapper.selectCount(new LambdaQueryWrapper<Comment>()
+                    .eq(Comment::getParentId, parentId)
+                    .eq(Comment::getStatus, 0)
+                    .eq(Comment::getIsDeleted, 0)));
+            replyCountMap.put(parentId, count);
+        }
+
+        Map<Long, List<CommentVO>> repliesMap = new HashMap<>();
+        for (Long parentId : parentIds) {
+            Page<Comment> replyPage = new Page<>(1, replySize);
+            LambdaQueryWrapper<Comment> replyQuery = new LambdaQueryWrapper<Comment>()
+                    .eq(Comment::getParentId, parentId)
+                    .eq(Comment::getStatus, 0)
+                    .eq(Comment::getIsDeleted, 0);
+            applyReplyOrder(replyQuery, order);
+            commentMapper.selectPage(replyPage, replyQuery);
+            CommentPageVO replyVO = buildPageVO(replyPage, currentUserId);
+            repliesMap.put(parentId, replyVO.getList());
+        }
+
+        for (CommentVO vo : pageVO.getList()) {
+            vo.setReplyTotal(replyCountMap.getOrDefault(vo.getId(), 0));
+            vo.setReplies(repliesMap.getOrDefault(vo.getId(), Collections.emptyList()));
+        }
+
+        return pageVO;
+    }
+
+    @Override
+    public CommentPageVO listReplies(Long parentCommentId, int page, int size, String order, Long currentUserId) {
+        Page<Comment> mpPage = new Page<>(page, size);
+        LambdaQueryWrapper<Comment> query = new LambdaQueryWrapper<Comment>()
+                .eq(Comment::getParentId, parentCommentId)
+                .eq(Comment::getStatus, 0)
+                .eq(Comment::getIsDeleted, 0);
+        applyReplyOrder(query, order);
+        commentMapper.selectPage(mpPage, query);
+        return buildPageVO(mpPage, currentUserId);
+    }
+
+    @Override
+    public CommentPageVO listUserComments(Long userId, int page, int size) {
+        Page<Comment> mpPage = new Page<>(page, size);
+        LambdaQueryWrapper<Comment> query = new LambdaQueryWrapper<Comment>()
+                .eq(Comment::getUserId, userId)
+                .eq(Comment::getStatus, 0)
+                .eq(Comment::getIsDeleted, 0)
+                .orderByDesc(Comment::getCreateTime);
+        commentMapper.selectPage(mpPage, query);
+        return buildPageVO(mpPage, userId);
+    }
+
+    @Override
+    public void deleteComment(Long userId, Long commentId) {
+        Comment comment = commentMapper.selectById(commentId);
+        if (comment == null || Objects.equals(comment.getIsDeleted(), 1)) {
+            throw new IllegalArgumentException("评论不存在或已删除");
+        }
+
+        if (!Objects.equals(comment.getUserId(), userId)) {
+            User operator = fetchUser(userId);
+            if (operator == null || operator.getRole() == null || operator.getRole() == 0) {
+                throw new IllegalArgumentException("没有权限删除该评论");
+            }
+        }
+
+        Comment update = new Comment();
+        update.setId(commentId);
+        update.setIsDeleted(1);
+        update.setStatus(2);
+        update.setUpdateTime(LocalDateTime.now());
+        commentMapper.updateById(update);
+
+        Content targetContent = contentMapper.selectById(comment.getTargetId());
+        if (targetContent != null) {
+            incrementContentCommentCount(targetContent, -1);
+        }
+    }
+
+    @Override
+    public void likeComment(Long userId, Long commentId) {
+        Comment comment = requireActiveComment(commentId);
+
+        UserAction existingLike = findUserAction(userId, commentId, ACTION_LIKE);
+        if (existingLike != null) {
+            return;
+        }
+        UserAction existingDislike = findUserAction(userId, commentId, ACTION_DISLIKE);
+        if (existingDislike != null) {
+            userActionMapper.deleteById(existingDislike.getId());
+            adjustLikeCounts(commentId, 0, -1);
+        }
+
+        insertAction(userId, commentId, ACTION_LIKE);
+        adjustLikeCounts(commentId, 1, 0);
+    }
+
+    @Override
+    public void cancelLikeComment(Long userId, Long commentId) {
+        requireActiveComment(commentId);
+        UserAction existing = findUserAction(userId, commentId, ACTION_LIKE);
+        if (existing == null) {
+            return;
+        }
+        userActionMapper.deleteById(existing.getId());
+        adjustLikeCounts(commentId, -1, 0);
+    }
+
+    @Override
+    public void dislikeComment(Long userId, Long commentId) {
+        Comment comment = requireActiveComment(commentId);
+
+        UserAction existingDislike = findUserAction(userId, commentId, ACTION_DISLIKE);
+        if (existingDislike != null) {
+            return;
+        }
+        UserAction existingLike = findUserAction(userId, commentId, ACTION_LIKE);
+        if (existingLike != null) {
+            userActionMapper.deleteById(existingLike.getId());
+            adjustLikeCounts(commentId, -1, 0);
+        }
+
+        insertAction(userId, commentId, ACTION_DISLIKE);
+        adjustLikeCounts(commentId, 0, 1);
+    }
+
+    @Override
+    public void cancelDislikeComment(Long userId, Long commentId) {
+        requireActiveComment(commentId);
+        UserAction existing = findUserAction(userId, commentId, ACTION_DISLIKE);
+        if (existing == null) {
+            return;
+        }
+        userActionMapper.deleteById(existing.getId());
+        adjustLikeCounts(commentId, 0, -1);
+    }
+
+    @Override
+    public void reportComment(Long userId, Long commentId, String reason) {
+        requireActiveComment(commentId);
+        if (!StringUtils.hasText(reason)) {
+            throw new IllegalArgumentException("举报原因不能为空");
+        }
+        CommentReport report = new CommentReport();
+        report.setCommentId(commentId);
+        report.setUserId(userId);
+        report.setReason(reason);
+        report.setStatus(0);
+        report.setCreateTime(LocalDateTime.now());
+        commentReportMapper.insert(report);
+    }
+
+    private Comment requireActiveComment(Long commentId) {
+        Comment comment = commentMapper.selectById(commentId);
+        if (comment == null || Objects.equals(comment.getIsDeleted(), 1) || !Objects.equals(comment.getStatus(), 0)) {
+            throw new IllegalArgumentException("评论不存在或不可用");
+        }
+        return comment;
+    }
+
+    private void validatePostRequest(CommentPostRequest req) {
+        if (req == null || req.getTargetId() == null || req.getTargetType() == null) {
+            throw new IllegalArgumentException("评论目标不能为空");
+        }
+        if (!StringUtils.hasText(req.getContent())) {
+            throw new IllegalArgumentException("评论内容不能为空");
+        }
+    }
+
+    private void applyOrder(LambdaQueryWrapper<Comment> query, String order) {
+        if ("new".equalsIgnoreCase(order)) {
+            query.orderByDesc(Comment::getCreateTime);
+        } else {
+            query.orderByDesc(Comment::getLikeCount).orderByDesc(Comment::getCreateTime);
+        }
+    }
+
+    private void applyReplyOrder(LambdaQueryWrapper<Comment> query, String order) {
+        if ("hot".equalsIgnoreCase(order)) {
+            query.orderByDesc(Comment::getLikeCount).orderByDesc(Comment::getCreateTime);
+        } else {
+            query.orderByDesc(Comment::getCreateTime);
+        }
+    }
+
+    private CommentPageVO buildPageVO(Page<Comment> mpPage, Long currentUserId) {
+        List<Comment> records = mpPage.getRecords();
+        List<CommentVO> list = new ArrayList<>();
+        if (!CollectionUtils.isEmpty(records)) {
+            Map<Long, User> userMap = fetchUsers(records.stream()
+                    .map(Comment::getUserId)
+                    .filter(Objects::nonNull)
+                    .collect(Collectors.toSet()));
+
+            Set<Long> likedIds = new HashSet<>();
+            Set<Long> dislikedIds = new HashSet<>();
+            if (currentUserId != null) {
+                List<Long> commentIds = records.stream().map(Comment::getId).collect(Collectors.toList());
+                List<UserAction> actions = userActionMapper.selectList(new LambdaQueryWrapper<UserAction>()
+                        .eq(UserAction::getUid, currentUserId)
+                        .eq(UserAction::getContentType, COMMENT_CONTENT_TYPE)
+                        .in(UserAction::getContentId, commentIds));
+                for (UserAction action : actions) {
+                    if (Objects.equals(action.getAction(), ACTION_LIKE)) {
+                        likedIds.add(action.getContentId());
+                    } else if (Objects.equals(action.getAction(), ACTION_DISLIKE)) {
+                        dislikedIds.add(action.getContentId());
+                    }
+                }
+            }
+
+            for (Comment comment : records) {
+                int replyCount = Math.toIntExact(commentMapper.selectCount(new LambdaQueryWrapper<Comment>()
+                        .eq(Comment::getParentId, comment.getId())
+                        .eq(Comment::getStatus, 0)
+                        .eq(Comment::getIsDeleted, 0)));
+                list.add(buildCommentVO(comment, userMap, likedIds, dislikedIds, replyCount));
+            }
+        }
+
+        CommentPageVO vo = new CommentPageVO();
+        vo.setList(list);
+        vo.setPage((int) mpPage.getCurrent());
+        vo.setSize((int) mpPage.getSize());
+        vo.setTotal(mpPage.getTotal());
+        return vo;
+    }
+
+    private CommentVO buildCommentVO(Comment comment, Map<Long, User> userMap, Set<Long> likedIds,
+                                     Set<Long> dislikedIds, int replyCount) {
+        CommentVO vo = new CommentVO();
+        vo.setId(comment.getId());
+        vo.setUserId(comment.getUserId());
+        User user = userMap.get(comment.getUserId());
+        if (user != null) {
+            vo.setUsername(StringUtils.hasText(user.getNickname()) ? user.getNickname() : user.getUsername());
+            vo.setAvatar(user.getAvatar());
+        }
+        vo.setContent(comment.getContent());
+        vo.setLikeCount(comment.getLikeCount() == null ? 0L : comment.getLikeCount());
+        vo.setUnlikeCount(comment.getUnlikeCount() == null ? 0L : comment.getUnlikeCount());
+        vo.setPinned(Objects.equals(comment.getIsPinned(), 1));
+        vo.setStatus(comment.getStatus());
+        vo.setTimeText(comment.getCreateTime() == null ? "" : TIME_FORMATTER.format(comment.getCreateTime()));
+        vo.setReplyCount(replyCount);
+        vo.setLikedByCurrentUser(likedIds.contains(comment.getId()));
+        vo.setDislikedByCurrentUser(dislikedIds.contains(comment.getId()));
+        return vo;
+    }
+
+    private Map<Long, User> fetchUsers(Set<Long> userIds) {
+        if (CollectionUtils.isEmpty(userIds)) {
+            return Collections.emptyMap();
+        }
+        List<User> users = userMapper.selectBatchIds(userIds.stream().map(Long::intValue).collect(Collectors.toSet()));
+        return users.stream().collect(Collectors.toMap(user -> Long.valueOf(user.getUid()), Function.identity()));
+    }
+
+    private User fetchUser(Long userId) {
+        if (userId == null) {
+            return null;
+        }
+        return userMapper.selectById(userId.intValue());
+    }
+
+    private UserAction findUserAction(Long userId, Long commentId, int actionType) {
+        return userActionMapper.selectOne(new LambdaQueryWrapper<UserAction>()
+                .eq(UserAction::getUid, userId)
+                .eq(UserAction::getContentType, COMMENT_CONTENT_TYPE)
+                .eq(UserAction::getContentId, commentId)
+                .eq(UserAction::getAction, actionType)
+        );
+    }
+
+    private void insertAction(Long userId, Long commentId, int action) {
+        UserAction entity = new UserAction();
+        entity.setUid(userId);
+        entity.setContentId(commentId);
+        entity.setContentType(COMMENT_CONTENT_TYPE);
+        entity.setAction(action);
+        entity.setCreatedAt(LocalDateTime.now());
+        userActionMapper.insert(entity);
+    }
+
+    private void adjustLikeCounts(Long commentId, long likeDelta, long unlikeDelta) {
+        ensureCommentStatsExists(commentId);
+        UpdateWrapper<CommentStats> statsUpdate = new UpdateWrapper<>();
+        statsUpdate.eq("comment_id", commentId);
+        StringBuilder sql = new StringBuilder();
+        if (likeDelta != 0) {
+            sql.append("like_count = GREATEST(IFNULL(like_count,0)+").append(likeDelta).append(",0)");
+        }
+        if (unlikeDelta != 0) {
+            if (sql.length() > 0) {
+                sql.append(", ");
+            }
+            sql.append("unlike_count = GREATEST(IFNULL(unlike_count,0)+").append(unlikeDelta).append(",0)");
+        }
+        if (sql.length() > 0) {
+            statsUpdate.setSql(sql.toString());
+            commentStatsMapper.update(null, statsUpdate);
+
+            UpdateWrapper<Comment> commentUpdate = new UpdateWrapper<>();
+            commentUpdate.eq("id", commentId);
+            commentUpdate.setSql(sql.toString());
+            commentMapper.update(null, commentUpdate);
+        }
+    }
+
+    private void ensureCommentStatsExists(Long commentId) {
+        CommentStats stats = commentStatsMapper.selectById(commentId);
+        if (stats == null) {
+            CommentStats entity = new CommentStats();
+            entity.setCommentId(commentId);
+            entity.setLikeCount(0L);
+            entity.setUnlikeCount(0L);
+            commentStatsMapper.insert(entity);
+        }
+    }
+
+    private void incrementContentCommentCount(Content content, int delta) {
+        if (content == null || content.getId() == null || delta == 0) {
+            return;
+        }
+        UpdateWrapper<ContentStats> update = new UpdateWrapper<>();
+        update.eq("content_id", content.getId());
+        update.setSql("comment_count = GREATEST(IFNULL(comment_count,0)+" + delta + ",0)");
+        int rows = contentStatsMapper.update(null, update);
+        if (rows == 0 && delta > 0) {
+            ContentStats stats = new ContentStats();
+            stats.setContentId(content.getId());
+            stats.setContentType(content.getContentType());
+            stats.setCommentCount((long) delta);
+            contentStatsMapper.insert(stats);
+        }
+    }
+}
