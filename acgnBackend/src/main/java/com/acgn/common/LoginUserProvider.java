@@ -32,6 +32,14 @@ public class LoginUserProvider {
         }
     }
 
+    public Long getCurrentUserIdOrNull() {
+        try {
+            return getCurrentUserId();
+        } catch (Exception ex) {
+            return null;
+        }
+    }
+
     private String extractToken(String header) {
         if (!StringUtils.hasText(header)) {
             return null;
