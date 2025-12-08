@@ -1,6 +1,8 @@
 package com.acgn.dto;
 
 import java.util.List;
+
+import com.acgn.dto.game.GameBriefVO;
 import lombok.Data;
 import lombok.experimental.Accessors;
 

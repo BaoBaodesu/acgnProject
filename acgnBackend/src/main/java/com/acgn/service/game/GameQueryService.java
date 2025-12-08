@@ -1,9 +1,9 @@
-package com.acgn.service;
+package com.acgn.service.game;
 
-import com.acgn.dto.GameBriefVO;
-import com.acgn.dto.GameDetailVO;
-import com.acgn.dto.GamePlatformGameQuery;
-import com.acgn.dto.GameSearchQuery;
+import com.acgn.dto.game.GameBriefVO;
+import com.acgn.dto.game.GameDetailVO;
+import com.acgn.dto.game.GamePlatformGameQuery;
+import com.acgn.dto.game.GameSearchQuery;
 import com.acgn.dto.PageResult;
 import java.util.List;
 

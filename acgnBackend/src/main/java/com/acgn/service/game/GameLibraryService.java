@@ -1,4 +1,4 @@
-package com.acgn.service;
+package com.acgn.service.game;
 
 import com.acgn.dto.MyGameItemVO;
 import com.acgn.dto.MyGameQuery;

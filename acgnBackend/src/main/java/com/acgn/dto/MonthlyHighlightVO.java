@@ -1,5 +1,6 @@
 package com.acgn.dto;
 
+import com.acgn.dto.game.GameBriefVO;
 import lombok.Data;
 import lombok.experimental.Accessors;
 

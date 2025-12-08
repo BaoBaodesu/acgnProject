@@ -1,4 +1,4 @@
-package com.acgn.mapper.game;
+package com.acgn.mapper;
 
 import com.acgn.entity.Game;
 import com.baomidou.mybatisplus.core.mapper.BaseMapper;

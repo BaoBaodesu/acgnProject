@@ -1,4 +1,4 @@
-package com.acgn.dto;
+package com.acgn.dto.game;
 
 import lombok.Data;
 

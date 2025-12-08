@@ -1,6 +1,6 @@
-package com.acgn.service;
+package com.acgn.service.game;
 
-import com.acgn.dto.GameTagVO;
+import com.acgn.dto.game.GameTagVO;
 import com.acgn.dto.PlatformDetailVO;
 import com.acgn.dto.SimplePlatformVO;
 import java.util.List;

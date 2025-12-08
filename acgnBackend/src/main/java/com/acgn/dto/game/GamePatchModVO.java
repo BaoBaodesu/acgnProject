@@ -1,6 +1,8 @@
-package com.acgn.dto;
+package com.acgn.dto.game;
 
 import java.time.LocalDateTime;
+
+import com.acgn.dto.IdNameVO;
 import lombok.Data;
 import lombok.experimental.Accessors;
 

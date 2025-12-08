@@ -1,4 +1,4 @@
-package com.acgn.service.impl;
+package com.acgn.service.impl.game;
 
 import com.acgn.dto.MyGameItemVO;
 import com.acgn.dto.MyGameQuery;
@@ -10,12 +10,14 @@ import java.time.LocalDateTime;
 import java.util.Arrays;
 import java.util.Collections;
 import java.util.List;
+
+import com.acgn.service.game.GameLibraryService;
 import lombok.RequiredArgsConstructor;
 import org.springframework.stereotype.Service;
 
 @Service
 @RequiredArgsConstructor
-public class GameLibraryServiceImpl implements com.acgn.service.GameLibraryService {
+public class GameLibraryServiceImpl implements GameLibraryService {
 
     private final GameLibraryMapper gameLibraryMapper;
 

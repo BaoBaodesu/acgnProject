@@ -1,9 +1,9 @@
-package com.acgn.service;
+package com.acgn.service.game;
 
-import com.acgn.dto.GameNewsDetailVO;
-import com.acgn.dto.GameNewsItemVO;
-import com.acgn.dto.GameNewsQuery;
-import com.acgn.dto.GameNewsSearchQuery;
+import com.acgn.dto.game.GameNewsDetailVO;
+import com.acgn.dto.game.GameNewsItemVO;
+import com.acgn.dto.game.GameNewsQuery;
+import com.acgn.dto.game.GameNewsSearchQuery;
 import com.acgn.dto.PageResult;
 import java.util.List;
 

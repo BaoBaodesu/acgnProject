@@ -1,13 +1,13 @@
 package com.acgn.controller;
 
 import com.acgn.common.CustomResponse;
-import com.acgn.dto.GameBriefVO;
-import com.acgn.dto.GamePlatformGameQuery;
-import com.acgn.dto.GameTagVO;
+import com.acgn.dto.game.GameBriefVO;
+import com.acgn.dto.game.GamePlatformGameQuery;
+import com.acgn.dto.game.GameTagVO;
 import com.acgn.dto.PlatformDetailVO;
 import com.acgn.dto.SimplePlatformVO;
-import com.acgn.service.GameMetaService;
-import com.acgn.service.GameQueryService;
+import com.acgn.service.game.GameMetaService;
+import com.acgn.service.game.GameQueryService;
 import java.util.List;
 import lombok.RequiredArgsConstructor;
 import org.springframework.web.bind.annotation.GetMapping;

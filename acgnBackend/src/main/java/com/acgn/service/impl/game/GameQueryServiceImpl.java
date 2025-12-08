@@ -1,14 +1,14 @@
-package com.acgn.service.impl;
+package com.acgn.service.impl.game;
 
 import com.acgn.dto.ExternalLinkVO;
-import com.acgn.dto.GameBriefVO;
-import com.acgn.dto.GameDetailVO;
-import com.acgn.dto.GamePlatformGameQuery;
-import com.acgn.dto.GameSearchQuery;
-import com.acgn.dto.GameStatsVO;
+import com.acgn.dto.game.GameBriefVO;
+import com.acgn.dto.game.GameDetailVO;
+import com.acgn.dto.game.GamePlatformGameQuery;
+import com.acgn.dto.game.GameSearchQuery;
+import com.acgn.dto.game.GameStatsVO;
 import com.acgn.dto.PageResult;
 import com.acgn.dto.SimplePlatformVO;
-import com.acgn.mapper.game.GameMapper;
+import com.acgn.mapper.GameMapper;
 import com.acgn.mapper.GamePlatformMapper;
 import com.acgn.mapper.GamePlatformRelMapper;
 import com.acgn.mapper.GameTagMapper;
@@ -19,13 +19,15 @@ import java.util.Arrays;
 import java.util.Collections;
 import java.util.List;
 import java.util.stream.Collectors;
+
+import com.acgn.service.game.GameQueryService;
 import lombok.RequiredArgsConstructor;
 import org.springframework.stereotype.Service;
 import org.springframework.util.CollectionUtils;
 
 @Service
 @RequiredArgsConstructor
-public class GameQueryServiceImpl implements com.acgn.service.GameQueryService {
+public class GameQueryServiceImpl implements GameQueryService {
 
     private final GameMapper gameMapper;
     private final GamePlatformRelMapper gamePlatformRelMapper;

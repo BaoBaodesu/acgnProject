@@ -1,11 +1,11 @@
 package com.acgn.controller.admin;
 
-import com.acgn.dto.GameAdminDetailVO;
-import com.acgn.dto.GameAdminFormDTO;
-import com.acgn.dto.GameAdminQuery;
-import com.acgn.dto.GameAdminVO;
+import com.acgn.dto.game.GameAdminDetailVO;
+import com.acgn.dto.game.GameAdminFormDTO;
+import com.acgn.dto.game.GameAdminQuery;
+import com.acgn.dto.game.GameAdminVO;
 import com.acgn.entity.GamePlatform;
-import com.acgn.service.GameAdminService;
+import com.acgn.service.game.GameAdminService;
 import com.baomidou.mybatisplus.core.metadata.IPage;
 import java.util.List;
 import lombok.Getter;

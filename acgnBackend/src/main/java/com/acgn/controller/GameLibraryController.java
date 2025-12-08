@@ -5,7 +5,7 @@ import com.acgn.common.LoginUserProvider;
 import com.acgn.dto.MyGameItemVO;
 import com.acgn.dto.MyGameQuery;
 import com.acgn.dto.PageResult;
-import com.acgn.service.GameLibraryService;
+import com.acgn.service.game.GameLibraryService;
 import lombok.RequiredArgsConstructor;
 import org.springframework.web.bind.annotation.DeleteMapping;
 import org.springframework.web.bind.annotation.GetMapping;

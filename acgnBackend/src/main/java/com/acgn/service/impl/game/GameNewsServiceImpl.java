@@ -1,9 +1,9 @@
-package com.acgn.service.impl;
+package com.acgn.service.impl.game;
 
-import com.acgn.dto.GameNewsDetailVO;
-import com.acgn.dto.GameNewsItemVO;
-import com.acgn.dto.GameNewsQuery;
-import com.acgn.dto.GameNewsSearchQuery;
+import com.acgn.dto.game.GameNewsDetailVO;
+import com.acgn.dto.game.GameNewsItemVO;
+import com.acgn.dto.game.GameNewsQuery;
+import com.acgn.dto.game.GameNewsSearchQuery;
 import com.acgn.dto.IdNameVO;
 import com.acgn.dto.PageResult;
 import com.acgn.mapper.GameNewsContentMapper;
@@ -13,12 +13,14 @@ import java.util.Arrays;
 import java.util.Collections;
 import java.util.List;
 import java.util.stream.Collectors;
+
+import com.acgn.service.game.GameNewsService;
 import lombok.RequiredArgsConstructor;
 import org.springframework.stereotype.Service;
 
 @Service
 @RequiredArgsConstructor
-public class GameNewsServiceImpl implements com.acgn.service.GameNewsService {
+public class GameNewsServiceImpl implements GameNewsService {
 
     private final GameNewsMapper gameNewsMapper;
     private final GameNewsContentMapper gameNewsContentMapper;

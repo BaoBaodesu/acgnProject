@@ -1,7 +1,7 @@
-package com.acgn.service.impl;
+package com.acgn.service.impl.game;
 
-import com.acgn.dto.GamePatchModQuery;
-import com.acgn.dto.GamePatchModVO;
+import com.acgn.dto.game.GamePatchModQuery;
+import com.acgn.dto.game.GamePatchModVO;
 import com.acgn.dto.IdNameVO;
 import com.acgn.dto.PageResult;
 import com.acgn.mapper.GamePatchModMapper;
@@ -10,12 +10,14 @@ import java.util.Arrays;
 import java.util.Collections;
 import java.util.List;
 import java.util.stream.Collectors;
+
+import com.acgn.service.game.GamePatchModService;
 import lombok.RequiredArgsConstructor;
 import org.springframework.stereotype.Service;
 
 @Service
 @RequiredArgsConstructor
-public class GamePatchModServiceImpl implements com.acgn.service.GamePatchModService {
+public class GamePatchModServiceImpl implements GamePatchModService {
 
     private final GamePatchModMapper gamePatchModMapper;
 

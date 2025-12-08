@@ -1,10 +1,10 @@
-package com.acgn.service.impl;
+package com.acgn.service.impl.game;
 
-import com.acgn.dto.GameBriefVO;
-import com.acgn.dto.GameTagVO;
+import com.acgn.dto.game.GameBriefVO;
+import com.acgn.dto.game.GameTagVO;
 import com.acgn.dto.PlatformDetailVO;
 import com.acgn.dto.SimplePlatformVO;
-import com.acgn.service.GameMetaService;
+import com.acgn.service.game.GameMetaService;
 import java.time.LocalDate;
 import java.util.Arrays;
 import java.util.Collections;

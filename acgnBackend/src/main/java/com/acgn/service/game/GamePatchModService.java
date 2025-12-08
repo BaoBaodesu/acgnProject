@@ -1,7 +1,7 @@
-package com.acgn.service;
+package com.acgn.service.game;
 
-import com.acgn.dto.GamePatchModQuery;
-import com.acgn.dto.GamePatchModVO;
+import com.acgn.dto.game.GamePatchModQuery;
+import com.acgn.dto.game.GamePatchModVO;
 import com.acgn.dto.PageResult;
 import java.util.List;
 
