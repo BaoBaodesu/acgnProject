@@ -5,7 +5,7 @@ import org.springframework.boot.SpringApplication;
 import org.springframework.boot.autoconfigure.SpringBootApplication;
 import org.springframework.boot.context.properties.EnableConfigurationProperties;
 
-@MapperScan({"com.acgn.mapper", "com.acgn.modules.game.admin.mapper"})
+@MapperScan({"com.acgn.mapper"})
 @SpringBootApplication
 @EnableConfigurationProperties
 public class Application {
