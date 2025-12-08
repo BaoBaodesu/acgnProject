@@ -15,7 +15,7 @@ import com.acgn.entity.GamePlatform;
 import com.acgn.mapper.ContentMapper;
 import com.acgn.mapper.ContentStatsMapper;
 import com.acgn.mapper.ContentTagMapper;
-import com.acgn.mapper.GameMapper;
+import com.acgn.mapper.game.GameMapper;
 import com.acgn.mapper.GamePlatformMapMapper;
 import com.acgn.mapper.GamePlatformMapper;
 import com.acgn.mapper.TagMapper;

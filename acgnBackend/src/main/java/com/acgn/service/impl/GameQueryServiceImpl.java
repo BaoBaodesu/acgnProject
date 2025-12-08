@@ -8,7 +8,7 @@ import com.acgn.dto.GameSearchQuery;
 import com.acgn.dto.GameStatsVO;
 import com.acgn.dto.PageResult;
 import com.acgn.dto.SimplePlatformVO;
-import com.acgn.mapper.GameMapper;
+import com.acgn.mapper.game.GameMapper;
 import com.acgn.mapper.GamePlatformMapper;
 import com.acgn.mapper.GamePlatformRelMapper;
 import com.acgn.mapper.GameTagMapper;
