@@ -37,6 +37,12 @@ const routes = [
         meta: { requiresAuth: true, breadcrumb: "首页", breadcrumbRoot: true, breadcrumbLevel: 1 }, // 受保护
     },
     {
+        path: "/home2",
+        name: "Home2",
+        component: () => import("@/views/Home2.vue"),
+        meta: { requiresAuth: true, breadcrumb: "首页2", breadcrumbRoot: true, breadcrumbLevel: 1 },
+    },
+    {
         path: "/history",
         name: "History",
         component: () => import("@/views/History.vue"),
@@ -63,7 +69,7 @@ const routes = [
     {
         path: "/comic",
         name: "Comic",
-        component: () => import("@/views/comic/Comic.vue"), // 你可以先建个占位页面
+        component: () => import("@/views/comic/Comic.vue"),
         meta: { breadcrumb: "漫画", breadcrumbParent: "Home", breadcrumbLevel: 1 },
     },
     {

@@ -1,0 +1,595 @@
+<template>
+  <div class="min-h-screen bg-gray-50 font-sans text-gray-800">
+    <main class="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8 py-8 space-y-8">
+      <!-- 顶部：轮播 + 今日专辑 + 小组件 -->
+      <section class="grid grid-cols-1 lg:grid-cols-12 gap-6">
+        <!-- 轮播图 -->
+        <div
+            class="lg:col-span-7 bg-white rounded-2xl shadow-sm overflow-hidden border border-gray-100 group"
+        >
+          <el-carousel trigger="click" height="400px" class="h-full">
+            <el-carousel-item
+                v-for="item in carouselItems"
+                :key="item.id"
+            >
+              <div
+                  class="relative w-full h-full cursor-pointer"
+                  @click="goToDetail(item.link)"
+              >
+                <img
+                    :src="item.image"
+                    class="w-full h-full object-cover"
+                />
+                <div
+                    class="absolute bottom-0 left-0 w-full p-6 bg-gradient-to-t from-black/80 to-transparent"
+                >
+                  <p
+                      class="text-white text-xl font-bold tracking-wide"
+                  >
+                    {{ item.summary }}
+                  </p>
+                </div>
+              </div>
+            </el-carousel-item>
+          </el-carousel>
+        </div>
+
+        <!-- 今日推荐专辑 -->
+        <div
+            class="lg:col-span-3 bg-white rounded-2xl shadow-sm border border-gray-100 p-5 flex flex-col items-center justify-center hover:shadow-md transition-shadow duration-300 cursor-pointer"
+            @click="goToAlbum(todayAlbum)"
+        >
+          <h2
+              class="text-lg font-bold text-gray-900 mb-4 flex items-center"
+          >
+            <MusicalNoteIcon class="w-5 h-5 mr-2 text-pink-500" />
+            今日推荐专辑
+          </h2>
+          <div
+              class="relative w-full aspect-square rounded-xl overflow-hidden group mb-4"
+          >
+            <img
+                :src="todayAlbum.cover"
+                class="w-full h-full object-cover transition-transform duration-500 group-hover:scale-110"
+            />
+            <div
+                class="absolute inset-0 bg-black/30 flex items-center justify-center opacity-0 group-hover:opacity-100 transition-opacity duration-300"
+            >
+              <PlayCircleIcon class="w-16 h-16 text-white" />
+            </div>
+          </div>
+          <div class="text-center">
+            <h3
+                class="font-bold text-gray-800 truncate px-2"
+            >
+              {{ todayAlbum.title }}
+            </h3>
+            <p class="text-sm text-gray-500 mt-1">
+              {{ todayAlbum.type }}
+            </p>
+          </div>
+        </div>
+
+        <!-- 每日一卦 + 日期 -->
+        <div class="lg:col-span-2 flex flex-col gap-6">
+          <!-- 每日一卦 -->
+          <div
+              class="bg-white rounded-2xl shadow-sm border border-gray-100 p-5 flex-1 flex flex-col justify-between hover:shadow-md transition-shadow"
+          >
+            <div>
+              <h3
+                  class="font-bold text-gray-900 flex items-center gap-2 mb-2"
+              >
+                <SparklesIcon class="w-5 h-5 text-purple-500" />
+                每日一卦
+              </h3>
+              <p
+                  class="text-sm text-gray-600 leading-relaxed"
+              >
+                {{ fortune }}
+              </p>
+            </div>
+            <button
+                @click="drawFortune"
+                class="self-end mt-4 px-4 py-1.5 text-xs font-medium text-purple-600 bg-purple-50 rounded-full hover:bg-purple-100 transition-colors"
+            >
+              抽签
+            </button>
+          </div>
+
+          <!-- 日期与天气 -->
+          <div
+              class="bg-white rounded-2xl shadow-sm border border-gray-100 p-5 flex-1 flex flex-col justify-center hover:shadow-md transition-shadow"
+          >
+            <h3
+                class="font-bold text-gray-900 flex items-center gap-2 mb-2"
+            >
+              <CalendarDaysIcon class="w-5 h-5 text-blue-500" />
+              日期
+            </h3>
+            <p class="text-gray-500 text-sm">
+              {{ date }}
+            </p>
+            <div
+                class="mt-2 flex items-center gap-2 text-orange-500 font-medium"
+            >
+              <SunIcon class="w-5 h-5" />
+              25°C 晴天
+            </div>
+          </div>
+        </div>
+      </section>
+
+      <!-- 今日推荐 -->
+      <section
+          class="bg-white rounded-2xl shadow-sm border border-gray-100 p-6"
+      >
+        <div
+            class="flex justify-between items-center mb-6"
+        >
+          <h2
+              class="text-2xl font-bold text-gray-900 flex items-center gap-2"
+          >
+            <FireIcon class="w-7 h-7 text-red-500" />
+            今日推荐
+          </h2>
+          <button
+              @click="shuffleRecommend"
+              class="text-gray-400 hover:text-gray-600 transition-colors"
+          >
+            <ArrowPathIcon class="w-5 h-5" />
+          </button>
+        </div>
+
+        <div
+            class="grid grid-cols-2 md:grid-cols-4 gap-6"
+        >
+          <div
+              v-for="item in recommendList.slice(0, 8)"
+              :key="item.id"
+              class="group cursor-pointer transform transition-transform duration-200 hover:scale-105"
+          >
+            <div class="relative aspect-video rounded-lg overflow-hidden mb-3">
+              <img
+                  :src="item.cover"
+                  class="w-full h-full object-cover"
+              />
+              <div
+                  class="absolute top-2 left-2 bg-black/60 backdrop-blur-sm text-white text-[10px] px-2 py-0.5 rounded"
+              >
+                {{ item.type }}
+              </div>
+            </div>
+            <h3
+                class="text-sm font-bold text-gray-800 truncate"
+            >
+              {{ item.title }}
+            </h3>
+          </div>
+        </div>
+      </section>
+
+      <!-- 最新更新 / 热门动画 -->
+      <section
+          v-for="section in sectionConfigs"
+          :key="section.title"
+          class="bg-white rounded-2xl shadow-sm border border-gray-100 p-6"
+      >
+        <div
+            class="flex justify-between items-center mb-6"
+        >
+          <h2
+              class="text-2xl font-bold text-gray-900 flex items-center gap-2"
+          >
+            <component
+                :is="section.icon"
+                :class="['w-7 h-7', section.color]"
+            />
+            {{ section.title }}
+          </h2>
+          <button
+              @click="goMore(section.link)"
+              class="more-btn"
+          >
+            <span class="more-btn-icon">▷</span>
+            <span>更多</span>
+          </button>
+        </div>
+
+        <div
+            class="grid grid-cols-2 sm:grid-cols-3 lg:grid-cols-6 gap-4"
+        >
+          <div
+              v-for="item in section.list.slice(0, 6)"
+              :key="item.id"
+              class="group cursor-pointer transform transition-transform duration-200 hover:scale-105"
+          >
+            <div class="aspect-video rounded-lg overflow-hidden mb-2 shadow-inner">
+              <img
+                  :src="item.cover"
+                  class="w-full h-full object-cover"
+              />
+            </div>
+            <p class="text-xs text-gray-500 mb-1">
+              {{ item.type }}
+            </p>
+            <h3
+                class="text-sm font-bold text-gray-800 truncate"
+            >
+              {{ item.title }}
+            </h3>
+          </div>
+
+        </div>
+      </section>
+
+      <!-- 漫画 + 小说 -->
+      <section
+          class="grid grid-cols-1 md:grid-cols-2 gap-6"
+      >
+        <!-- 漫画 -->
+        <div
+            class="bg-white rounded-2xl shadow-sm border border-gray-100 p-6"
+        >
+          <div
+              class="flex justify-between items-center mb-6"
+          >
+            <h2
+                class="text-xl font-bold text-gray-900 flex items-center gap-2"
+            >
+              <BookOpenIcon class="w-6 h-6 text-indigo-500" />
+              热门漫画
+            </h2>
+            <button @click="goToComics" class="more-btn">
+              <span class="more-btn-icon">▷</span>
+              <span>更多</span>
+            </button>
+          </div>
+          <div class="grid grid-cols-4 gap-4">
+            <div
+                v-for="item in comicsList.slice(0, 4)"
+                :key="item.id"
+                class="group cursor-pointer transform transition-transform duration-200 hover:scale-105"
+            >
+              <div class="aspect-[3/4] rounded-lg overflow-hidden mb-2">
+                <img
+                    :src="item.cover"
+                    class="w-full h-full object-cover"
+                />
+              </div>
+              <h3
+                  class="text-xs font-bold text-center text-gray-800 truncate"
+              >
+                {{ item.title }}
+              </h3>
+            </div>
+          </div>
+        </div>
+
+        <!-- 小说 -->
+        <div
+            class="bg-white rounded-2xl shadow-sm border border-gray-100 p-6"
+        >
+          <div
+              class="flex justify-between items-center mb-6"
+          >
+            <h2
+                class="text-xl font-bold text-gray-900 flex items-center gap-2"
+            >
+              <BookOpenIcon class="w-6 h-6 text-green-500" />
+              热门小说
+            </h2>
+            <button @click="goToNovels" class="more-btn">
+              <span class="more-btn-icon">▷</span>
+              <span>更多</span>
+            </button>
+          </div>
+          <div class="grid grid-cols-4 gap-4">
+            <div
+                v-for="item in novelsList.slice(0, 4)"
+                :key="item.id"
+                class="group cursor-pointer transform transition-transform duration-200 hover:scale-105"
+            >
+              <div class="aspect-[3/4] rounded-lg overflow-hidden mb-2">
+                <img
+                    :src="item.cover"
+                    class="w-full h-full object-cover"
+                />
+              </div>
+              <h3
+                  class="text-xs font-bold text-center text-gray-800 truncate"
+              >
+                {{ item.title }}
+              </h3>
+            </div>
+          </div>
+        </div>
+      </section>
+
+      <!-- 游戏中心 + 资讯 + 排行 -->
+      <section class="grid grid-cols-1 lg:grid-cols-3 gap-6">
+        <!-- 游戏中心 -->
+        <div
+            class="lg:col-span-2 bg-white rounded-2xl shadow-sm border border-gray-100 p-6"
+        >
+          <div
+              class="flex flex-wrap items-center gap-4 mb-6"
+          >
+            <h2
+                class="text-xl font-bold text-gray-900 flex items-center gap-2 mr-4"
+            >
+              <RocketLaunchIcon class="w-6 h-6 text-blue-600" />
+              游戏中心
+            </h2>
+            <div class="flex bg-gray-100 rounded-lg p-1">
+              <button
+                  @click="setActiveTab('hot')"
+                  :class="[
+                  'px-4 py-1.5 rounded-md text-sm font-medium transition-all',
+                  activeTab === 'hot'
+                    ? 'bg-white text-gray-900 shadow-sm'
+                    : 'text-gray-500 hover:text-gray-700',
+                ]"
+              >
+                热门发售
+              </button>
+              <button
+                  @click="setActiveTab('upcoming')"
+                  :class="[
+                  'px-4 py-1.5 rounded-md text-sm font-medium transition-all',
+                  activeTab === 'upcoming'
+                    ? 'bg-white text-gray-900 shadow-sm'
+                    : 'text-gray-500 hover:text-gray-700',
+                ]"
+              >
+                即将发售
+              </button>
+            </div>
+            <button
+                @click="goToGames"
+                class="more-btn ml-auto"
+            >
+              <span class="more-btn-icon">▷</span>
+              <span>更多</span>
+            </button>
+          </div>
+
+          <div class="grid grid-cols-1 sm:grid-cols-2 gap-4">
+            <div
+                v-for="game in showGames.slice(0, 6)"
+                :key="game.id"
+                class="flex gap-4 p-3 rounded-xl hover:bg-gray-50 transition-colors cursor-pointer border border-transparent hover:border-gray-200"
+            >
+              <img
+                  :src="game.cover"
+                  class="w-16 h-20 object-cover rounded-lg shadow-sm flex-shrink-0"
+              />
+              <div
+                  class="flex flex-col justify-center min-w-0"
+              >
+                <h3
+                    class="font-bold text-gray-900 truncate"
+                >
+                  {{ game.title }}
+                </h3>
+                <span
+                    class="text-xs text-blue-500 bg-blue-50 px-2 py-0.5 rounded w-fit mt-1"
+                >
+                  {{ game.type }}
+                </span>
+                <p class="text-xs text-gray-400 mt-1">
+                  {{ game.releaseDate }}
+                </p>
+              </div>
+            </div>
+          </div>
+        </div>
+
+        <!-- 右侧资讯 + 排行 -->
+        <div class="lg:col-span-1 space-y-6">
+          <!-- 最新资讯 -->
+          <div
+              class="bg-white rounded-2xl shadow-sm border border-gray-100 p-6"
+          >
+            <div
+                class="flex justify-between items-center mb-4"
+            >
+              <h3 class="font-bold text-gray-900">
+                最新资讯
+              </h3>
+              <button @click="goToNews" class="more-btn">
+                <span class="more-btn-icon">▷</span>
+                <span>更多</span>
+              </button>
+            </div>
+            <ul class="space-y-3">
+              <li
+                  v-for="news in gameNews.slice(0, 5)"
+                  :key="news.id"
+                  class="flex justify-between items-center text-sm group cursor-pointer"
+              >
+                <span
+                    class="text-gray-600 truncate group-hover:text-blue-600 flex-1 mr-4"
+                >
+                  · {{ news.title }}
+                </span>
+                <span
+                    class="text-xs text-gray-400 whitespace-nowrap"
+                >
+                  {{ news.date }}
+                </span>
+              </li>
+            </ul>
+          </div>
+
+          <!-- 热门排行 -->
+          <div
+              class="bg-gradient-to-br from-yellow-50 to-orange-50 rounded-2xl shadow-sm border border-orange-100 p-6"
+          >
+            <h2
+                class="text-xl font-bold text-gray-900 mb-4 flex items-center gap-2"
+            >
+              <TrophyIcon class="w-6 h-6 text-yellow-500" />
+              热门排行
+            </h2>
+            <ul class="space-y-3">
+              <li
+                  v-for="(item, index) in rankingList"
+                  :key="item.id"
+                  class="flex items-center gap-3"
+              >
+                <span
+                    :class="[
+                    'w-6 h-6 flex items-center justify-center rounded-full text-xs font-bold',
+                    index < 3
+                      ? 'bg-yellow-400 text-white'
+                      : 'bg-gray-200 text-gray-600',
+                  ]"
+                >
+                  {{ index + 1 }}
+                </span>
+                <span
+                    class="font-medium text-gray-700 truncate"
+                >
+                  {{ item.title }}
+                </span>
+              </li>
+            </ul>
+          </div>
+        </div>
+      </section>
+    </main>
+
+    <!-- 返回顶部 -->
+    <el-button
+        class="!fixed bottom-10 right-10 !w-12 !h-12 !rounded-full shadow-lg !border-0 !bg-blue-600 hover:!bg-blue-700 text-white z-50 flex items-center justify-center transition-transform hover:-translate-y-1"
+        circle
+        @click="scrollToTop"
+    >
+      <ArrowUpIcon class="w-6 h-6 text-white" />
+    </el-button>
+  </div>
+</template>
+
+<script setup>
+import { computed } from 'vue'
+import { useRouter } from 'vue-router'
+import { storeToRefs } from 'pinia'
+import { useHomeStore } from '@/stores/home'
+
+// Heroicons
+import {
+  PlayCircleIcon,
+  SparklesIcon,
+  FireIcon,
+  BookOpenIcon,
+  MusicalNoteIcon,
+  TrophyIcon,
+  CalendarDaysIcon,
+  SunIcon,
+  ChevronRightIcon,
+  RocketLaunchIcon,
+  ArrowPathIcon,
+  ArrowUpIcon,
+} from '@heroicons/vue/24/solid'
+
+const router = useRouter()
+const homeStore = useHomeStore()
+
+// 响应式状态
+const {
+  activeTab,
+  carouselItems,
+  todayAlbum,
+  recommendList,
+  latestList,
+  animeList,
+  comicsList,
+  novelsList,
+  gameNews,
+  rankingList,
+  fortune,
+  date,
+  showGames,
+} = storeToRefs(homeStore)
+
+// actions
+const { setActiveTab, drawFortune, shuffleRecommend } = homeStore
+
+// 「最新更新 / 热门动画」配置抽离
+const sectionConfigs = computed(() => [
+  {
+    title: '最新更新',
+    icon: SparklesIcon,
+    color: 'text-yellow-500',
+    list: latestList.value,
+    link: '/latest',
+  },
+  {
+    title: '热门动画',
+    icon: PlayCircleIcon,
+    color: 'text-pink-500',
+    list: animeList.value,
+    link: '/anime',
+  },
+])
+
+// 路由跳转封装
+const goToDetail = (link) => router.push(link)
+const goToAlbum = (album) => router.push(`/album/${album.title}`)
+const goToComics = () => router.push('/comic')
+const goToNovels = () => router.push('/novel')
+const goToGames = () => router.push('/game')
+const goToNews = () => router.push('news')
+const goMore = (path) => router.push(path)
+
+// 返回顶部
+const scrollToTop = () => {
+  window.scrollTo({ top: 0, behavior: 'smooth' })
+}
+</script>
+
+<style>
+/* Element Plus 轮播指示点微调 */
+.el-carousel__indicators--horizontal {
+  bottom: 20px;
+}
+.el-carousel__indicator--horizontal .el-carousel__button {
+  width: 30px;
+  height: 4px;
+  background-color: rgba(255, 255, 255, 0.6);
+  border-radius: 2px;
+}
+.el-carousel__indicator--horizontal.is-active .el-carousel__button {
+  background-color: #fff;
+}
+
+/* 通用“更多”按钮样式：和 Home.vue 一致的胶囊 + 悬停变灰&放大 */
+.more-btn {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  gap: 4px;
+  padding: 6px 18px;
+  border-radius: 9999px;
+  border: 1px solid #d4d4d4; /* 接近 Tailwind 的 gray-300 */
+  background-color: #ffffff;
+  color: #333333;
+  font-size: 14px;
+  line-height: 1;
+  cursor: pointer;
+  transition:
+      background-color 0.15s ease,
+      border-color 0.15s ease,
+      transform 0.15s ease,
+      box-shadow 0.15s ease;
+}
+.more-btn:hover {
+  background-color: #f3f4f6; /* 略微变灰 */
+  border-color: #a1a1aa;    /* 深一点的灰色边框 */
+  transform: scale(1.05);   /* 轻微放大 */
+}
+.more-btn-icon {
+  font-size: 14px;
+}
+</style>

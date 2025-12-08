@@ -10,3 +10,4 @@ public interface GameMapper extends BaseMapper<Game> {
 
     IPage<Game> selectByCondition(Page<?> page, @Param("dto") Object dto);
 }
+    
