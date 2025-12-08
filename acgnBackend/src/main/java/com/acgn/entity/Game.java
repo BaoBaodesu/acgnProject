@@ -1,47 +1,70 @@
 package com.acgn.entity;
 
 import com.baomidou.mybatisplus.annotation.FieldFill;
-import com.baomidou.mybatisplus.annotation.FieldStrategy;
 import com.baomidou.mybatisplus.annotation.IdType;
 import com.baomidou.mybatisplus.annotation.TableField;
 import com.baomidou.mybatisplus.annotation.TableId;
-import com.baomidou.mybatisplus.annotation.TableLogic;
 import com.baomidou.mybatisplus.annotation.TableName;
 import java.time.LocalDate;
 import java.time.LocalDateTime;
+import java.util.Arrays;
+import java.util.Collections;
+import java.util.List;
+import java.util.stream.Collectors;
 import lombok.Data;
+import lombok.experimental.Accessors;
 
 @Data
-@TableName("game")
+@Accessors(chain = true)
+@TableName("game_base")
 public class Game {
 
-    @TableId(type = IdType.INPUT)
+    @TableId(type = IdType.AUTO)
     private Long id;
 
-    private String developer;
-    private String publisher;
+    private String title;
 
-    @TableField("release_date")
-    private LocalDate releaseDate;
+    private String subTitle;
 
-    @TableField("cover_banner_url")
-    private String coverBannerUrl;
-
-    @TableField("descr_brief")
     private String descrBrief;
 
-    @TableField("download_count")
-    private Long downloadCount;
+    private String description;
 
-    private Integer status;
+    private String coverUrl;
 
-    @TableField(value = "upload_time", insertStrategy = FieldStrategy.NEVER, updateStrategy = FieldStrategy.NEVER, fill = FieldFill.INSERT)
-    private LocalDateTime uploadTime;
+    private String heroImage;
 
-    @TableField(value = "update_time", insertStrategy = FieldStrategy.NEVER, updateStrategy = FieldStrategy.NEVER, fill = FieldFill.INSERT_UPDATE)
+    private LocalDate releaseDate;
+
+    private String developer;
+
+    private String publisher;
+
+    private String region;
+
+    private String supportLang;
+
+    private String status;
+
+    @TableField(value = "create_time", fill = FieldFill.INSERT)
+    private LocalDateTime createTime;
+
+    @TableField(value = "update_time", fill = FieldFill.INSERT_UPDATE)
     private LocalDateTime updateTime;
 
-    @TableLogic(value = "0", delval = "1")
-    @TableField("is_deleted")
-    private Integer isDeleted;
+    @TableField(exist = false)
+    private List<String> supportLangList;
+
+    public List<String> getSupportLangList() {
+        if (supportLangList != null) {
+            return supportLangList;
+        }
+        if (supportLang == null || supportLang.trim().isEmpty()) {
+            return Collections.emptyList();
+        }
+        return Arrays.stream(supportLang.split(","))
+                .map(String::trim)
+                .filter(s -> !s.isEmpty())
+                .collect(Collectors.toList());
+    }
 }
