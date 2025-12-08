@@ -9,31 +9,55 @@ import com.baomidou.mybatisplus.annotation.TableLogic;
 import com.baomidou.mybatisplus.annotation.TableName;
 import java.time.LocalDate;
 import java.time.LocalDateTime;
+import java.util.Arrays;
+import java.util.Collections;
+import java.util.List;
+import java.util.stream.Collectors;
 import lombok.Data;
+import lombok.experimental.Accessors;
 
 @Data
+@Accessors(chain = true)
 @TableName("game")
 public class Game {
 
     @TableId(type = IdType.INPUT)
     private Long id;
 
-    private String developer;
-    private String publisher;
+    @TableField(exist = false)
+    private String title;
 
-    @TableField("release_date")
-    private LocalDate releaseDate;
+    @TableField(exist = false)
+    private String subTitle;
 
-    @TableField("cover_banner_url")
-    private String coverBannerUrl;
-
-    @TableField("descr_brief")
     private String descrBrief;
 
-    @TableField("download_count")
-    private Long downloadCount;
+    @TableField(exist = false)
+    private String description;
+
+    @TableField(exist = false)
+    private String coverUrl;
+
+    private String coverBannerUrl;
+
+    @TableField(exist = false)
+    private String heroImage;
+
+    private LocalDate releaseDate;
+
+    private String developer;
+
+    private String publisher;
+
+    @TableField(exist = false)
+    private String region;
+
+    @TableField(exist = false)
+    private String supportLang;
 
     private Integer status;
+
+    private Long downloadCount;
 
     @TableField(value = "upload_time", insertStrategy = FieldStrategy.NEVER, updateStrategy = FieldStrategy.NEVER, fill = FieldFill.INSERT)
     private LocalDateTime uploadTime;
@@ -44,4 +68,20 @@ public class Game {
     @TableLogic(value = "0", delval = "1")
     @TableField("is_deleted")
     private Integer isDeleted;
+
+    @TableField(exist = false)
+    private List<String> supportLangList;
+
+    public List<String> getSupportLangList() {
+        if (supportLangList != null) {
+            return supportLangList;
+        }
+        if (supportLang == null || supportLang.trim().isEmpty()) {
+            return Collections.emptyList();
+        }
+        return Arrays.stream(supportLang.split(","))
+                .map(String::trim)
+                .filter(s -> !s.isEmpty())
+                .collect(Collectors.toList());
+    }
 }
