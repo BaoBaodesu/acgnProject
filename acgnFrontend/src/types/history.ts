@@ -5,15 +5,16 @@ export interface HistoryRecord {
     title: string
     coverUrl?: string
     lastViewedAt: string
-    durationSeconds?: number
-    progressSeconds?: number
-    extra?: {
-        episodeNo?: number
-        chapterTitle?: string
-        pageNo?: number
-        artist?: string
-        gamePlatform?: string[]
-    }
+    progressValue?: number
+    media?: string
+    episodeId?: number
+    episodeNo?: number
+    episodeTitle?: string
+    chapterId?: number
+    chapterIndex?: number
+    chapterTitle?: string
+    pageNo?: number
+    totalPages?: number
 }
 
 export interface HistoryGroup {
