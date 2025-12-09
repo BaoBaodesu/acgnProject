@@ -88,11 +88,18 @@
 import { computed, onMounted, ref } from 'vue'
 import { useRoute, useRouter } from 'vue-router'
 import { ElMessage, ElMessageBox } from 'element-plus'
-import request from '@/api/request'
+import {
+  clearHistory as clearHistoryApi,
+  deleteHistoryItem,
+  fetchHistory as fetchHistoryApi,
+  getHistoryStatus,
+  pauseHistory,
+  resumeHistory,
+} from '@/api/historyApi'
 import HistoryFilterTabs from '@/components/history/HistoryFilterTabs.vue'
 import HistoryToolbar from '@/components/history/HistoryToolbar.vue'
 import HistoryDateGroup from '@/components/history/HistoryDateGroup.vue'
-import type { HistoryGroup, HistoryRecord, HistoryResponse } from '@/types/history'
+import type { HistoryGroup, HistoryRecord } from '@/types/history'
 
 type HistoryType = 'all' | 'anime' | 'comic' | 'novel' | 'music' | 'game'
 
@@ -157,7 +164,7 @@ const syncQuery = () => {
 
 const fetchStatus = async () => {
   try {
-    const resp = await request.get<{ paused: boolean }>('/history/status')
+    const resp = await getHistoryStatus()
     paused.value = !!resp?.paused
   } catch (error) {
     paused.value = false
@@ -176,13 +183,11 @@ const fetchHistory = async (reset = false) => {
   }
 
   try {
-    const resp = await request.get<HistoryResponse>('/history', {
-      params: {
-        type: activeType.value,
-        keyword: keyword.value || undefined,
-        page: page.value,
-        size: size.value,
-      },
+    const resp = await fetchHistoryApi({
+      type: activeType.value,
+      keyword: keyword.value || undefined,
+      page: page.value,
+      size: size.value,
     })
 
     const incoming = resp?.groups ?? []
@@ -239,7 +244,7 @@ const handleClearAll = async () => {
       cancelButtonText: '取消',
       type: 'warning',
     })
-    await request.delete('/history/clear')
+    await clearHistoryApi()
     groups.value = []
     hasMore.value = false
     ElMessage.success('历史记录已清空')
@@ -253,9 +258,9 @@ const handleClearAll = async () => {
 const handleTogglePause = async () => {
   try {
     if (paused.value) {
-      await request.post('/history/resume')
+      await resumeHistory()
     } else {
-      await request.post('/history/pause')
+      await pauseHistory()
     }
     paused.value = !paused.value
     ElMessage.success(paused.value ? '已暂停记录历史' : '已恢复记录历史')
@@ -271,22 +276,20 @@ const handleLoadMore = async () => {
 }
 
 const handleItemClick = (record: HistoryRecord) => {
-  const preferVideoRoute = record.contentType === 6 || record.extra?.episodeNo !== undefined
+  const preferVideoRoute = record.contentType === 6 || record.episodeNo !== undefined
   const basePath = preferVideoRoute ? '/video' : CONTENT_TYPE_ROUTE[record.contentType] || '/video'
   if (!basePath) return
   const query: Record<string, string | number> = {}
-  if (record.extra?.episodeNo !== undefined) query.episode = record.extra.episodeNo
-  if (record.extra?.chapterTitle) query.chapter = record.extra.chapterTitle
-  if (record.extra?.pageNo !== undefined) query.page = record.extra.pageNo
-  if (record.extra?.artist) query.artist = record.extra.artist
-  if (record.extra?.gamePlatform?.length) query.platform = record.extra.gamePlatform.join(',')
+  if (record.episodeNo !== undefined) query.episode = record.episodeNo
+  if (record.chapterTitle) query.chapter = record.chapterTitle
+  if (record.pageNo !== undefined) query.page = record.pageNo
 
   router.push({ path: `${basePath}/${record.contentId}`, query })
 }
 
 const handleRemoveItem = async (historyId: number) => {
   try {
-    await request.delete(`/history/${historyId}`)
+    await deleteHistoryItem(historyId)
     const updated: HistoryGroup[] = []
     groups.value.forEach((group) => {
       const filteredItems = group.items.filter((item) => item.historyId !== historyId)

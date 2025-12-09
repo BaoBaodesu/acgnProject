@@ -26,8 +26,8 @@
           <div class="flex-1 min-w-0" @click="() => emitItemClick(item)">
             <p class="text-base font-medium text-gray-900 dark:text-gray-100 truncate">{{ item.title }}</p>
             <p class="text-sm text-gray-500 mt-1">上次观看：{{ formatTime(item.lastViewedAt) }}</p>
-            <div v-if="item.durationSeconds" class="text-xs text-gray-500 mt-1">
-              进度：{{ formatDuration(item.progressSeconds) }} / {{ formatDuration(item.durationSeconds) }}
+            <div v-if="progressText(item)" class="text-xs text-gray-500 mt-1">
+              {{ progressText(item) }}
             </div>
           </div>
           <button
@@ -55,11 +55,23 @@ const { date, displayLabel, items } = toRefs(props)
 const emitItemClick = (record: HistoryRecord) => emit('itemClick', record)
 const emitRemove = (historyId: number) => emit('removeItem', historyId)
 
-const formatDuration = (seconds?: number) => {
-  if (!seconds && seconds !== 0) return '0:00'
-  const minutes = Math.floor(seconds / 60)
-  const secs = seconds % 60
-  return `${minutes}:${secs.toString().padStart(2, '0')}`
+const progressText = (record: HistoryRecord) => {
+  if (record.totalPages && record.pageNo != null) {
+    return `进度：第 ${record.pageNo} 页 / 共 ${record.totalPages} 页`
+  }
+  if (record.episodeNo != null) {
+    return `进度：第 ${record.episodeNo} 集${record.episodeTitle ? ` · ${record.episodeTitle}` : ''}`
+  }
+  if (record.chapterTitle) {
+    return `阅读到：${record.chapterTitle}`
+  }
+  if (record.chapterIndex != null) {
+    return `阅读到第 ${record.chapterIndex} 章`
+  }
+  if (record.progressValue != null) {
+    return `进度值：${record.progressValue}`
+  }
+  return ''
 }
 
 const formatTime = (time: string) => new Date(time).toLocaleString()
