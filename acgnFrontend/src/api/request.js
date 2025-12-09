@@ -5,8 +5,21 @@ import { ElMessage } from 'element-plus';
 import { useUserStore } from '@/js/user';
 import { getActivePinia } from 'pinia';
 
+const API_BASE = import.meta.env?.VITE_API_BASE_URL || "/api"
+
+const normalizeBaseUrl = (url) => {
+    if (!url) return ""
+    // 允许 http/https 全路径，也允许以 / 开头的相对路径
+    const trimmed = url.replace(/\/$/, "")
+    if (/^https?:\/\//i.test(trimmed)) {
+        return trimmed
+    }
+    return trimmed.startsWith("/") ? trimmed : `/${trimmed}`
+}
+
+const BASE = normalizeBaseUrl(API_BASE)
 const request = axios.create({
-    baseURL: "/api",
+    baseURL: BASE || "/api",
     timeout: 15000,
     withCredentials: true
 });
