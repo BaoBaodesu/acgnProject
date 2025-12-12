@@ -699,6 +699,11 @@ export async function getVideoMediaList(contentId, episodeId) {
     return Array.isArray(data) ? data : []
 }
 
+export async function getTranscodeProgress(contentId, episodeId) {
+    const res = await request.get(`/video/${contentId}/transcode/progress`, { params: { episodeId } })
+    return unwrap(res) || []
+}
+
 export { fetchContentMeta as getContentMeta, toAbsoluteUrl }
 
 // === 替换：uploadCover，返回 data 字段（字符串URL或相对路径） ===

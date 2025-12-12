@@ -164,14 +164,11 @@
             <el-input v-model="form.resolution" placeholder="1080P" />
           </el-form-item>
 
-          <!-- 上传视频 -->
           <el-form-item label="上传视频" class="full">
-            <VideoUploadPanel
-                :anime-id="form.animeId"
-                v-model:defaultEpisodeNo="form.episodeNo"
-                default-quality="1080P"
-                @file-pending="handleVideoPending"
-                @file-cleared="handleVideoCleared"
+            <el-alert
+                type="info"
+                :closable="false"
+                title="添加视频信息时无需上传视频文件，媒资请在分集管理中统一上传"
             />
           </el-form-item>
         </div>
@@ -341,6 +338,32 @@
                 开始上传
               </el-button>
             </div>
+            <div
+                class="media-drop-zone"
+                :class="{ 'is-active': mediaDropActive }"
+                @dragover.prevent="mediaDropActive = true"
+                @dragleave.prevent="mediaDropActive = false"
+                @drop="handleMediaDrop"
+            >
+              或将视频文件拖拽到此处/弹窗任意位置即可选择
+            </div>
+            <div v-if="videoUploadLoading || uploadPercentMedia > 0" class="media-progress">
+              <div class="progress-row">
+                <span class="progress-label">上传进度</span>
+                <el-progress :percentage="uploadPercentMedia" :status="uploadPercentMedia === 100 ? 'success' : undefined" />
+              </div>
+            </div>
+            <div v-if="transcodeProgress.length" class="media-progress">
+              <div class="progress-row" v-for="item in transcodeProgress" :key="item.quality">
+                <div class="progress-label">{{ item.quality }}<span class="progress-status">{{ progressStatusText(item) }}</span></div>
+                <el-progress
+                    :percentage="normalizeProgress(item.progress)"
+                    :status="progressStatusType(item)"
+                    striped
+                    :stroke-width="12"
+                />
+              </div>
+            </div>
           </el-form-item>
           <el-form-item label="播放地址">
             <el-input v-model="mediaForm.url" placeholder="上传成功后自动填充，亦可手动粘贴播放地址" />
@@ -386,11 +409,11 @@ import {
   getContentMeta,
   uploadCover,
   uploadVideoFile,
+  getTranscodeProgress,
   toAbsoluteUrl,
   getAnimeList,
 } from '@/api/animeApi.js'
 import { useAvatarCropper } from '@/js/useAvatarCropper.js'
-import VideoUploadPanel from "@/components/video/VideoUploadPanel.vue";
 import AnimeSelectDialog from "@/components/video/AnimeSelect.vue"
 import { useAdminSettings } from '@/js/adminSettings.js'
 import Sortable from 'sortablejs'
@@ -543,7 +566,7 @@ const form = reactive({
   coverUrl: '',
   status: 1,
   seriesType: 0,
-  durationSeconds: 0, // 由上传视频自动回填
+  durationSeconds: 0,
   resolution: '',
   videoUrl: '',
 })
@@ -790,98 +813,13 @@ function extractVideoMeta(file) {
   })
 }
 
-/* ───────────── 添加/编辑弹窗内：上传视频（按钮 + 隐藏 input） ───────────── */
-const createVideoQuality = ref('1080P')
-const videoFileInputInCreateRef = ref(null)
-const videoUploadLoadingCreate = ref(false)
-const uploadPercentCreate = ref(0)
-
-function triggerVideoUploadInCreate() {
-  if (!form.animeId) return ElMessage.warning('请先选择关联番剧')
-  if (!createVideoQuality.value) return ElMessage.warning('请先选择清晰度')
-  videoFileInputInCreateRef.value?.click()
-}
-
-async function onVideoFileChangeInCreate(e) {
-  const file = e.target.files && e.target.files[0]
-  e.target.value = ''
-  if (!file) return
-  if (!file.type?.startsWith('video/')) {
-    ElMessage.error('仅支持视频文件')
-    return
-  }
-
-  videoUploadLoadingCreate.value = true
-  uploadPercentCreate.value = 0
-  try {
-    const sec = await extractVideoDuration(file)
-    const res = await uploadVideoFile({
-      file,
-      animeId: form.animeId,   // 即 contentId
-      episodeNo: 1,            // 单集默认第1集（系列视频建议走分集-媒资）
-      quality: createVideoQuality.value,
-      durationSeconds: sec,
-      onProgress: (p) => (uploadPercentCreate.value = p),
-    })
-    if (res?.code && res.code !== 200) throw new Error(res.message || '上传失败')
-    const url = res?.data ?? ''
-    if (url) {
-      form.videoUrl = url          // 回填相对路径
-      form.durationSeconds = Number.isFinite(sec) ? sec : 0
-      ElMessage.success('上传成功，已自动获取视频时长')
-    }
-  } catch (err) {
-    console.error('上传视频失败', err)
-    ElMessage.error(err?.message || '上传失败')
-  } finally {
-    videoUploadLoadingCreate.value = false
-    setTimeout(() => (uploadPercentCreate.value = 0), 600)
-  }
-}
-
 /* ───────────────── 保存视频 ───────────────── */
-
-// 挂起文件存储
-const pendingVideoFile = ref(null)
-
-// 当子组件拖拽视频后
-function handleVideoPending(file) {
-  pendingVideoFile.value = file
-}
-
-// 当子组件清除视频
-function handleVideoCleared() {
-  pendingVideoFile.value = null
-}
 
 async function saveVideo() {
   if (!form.title) return ElMessage.warning('请填写标题')
   if (!form.animeId) return ElMessage.warning('请选择关联番剧')
 
   try {
-    // 如果有挂起文件，延迟上传
-    if (pendingVideoFile.value) {
-      ElMessage.info('正在上传视频...')
-      const sec = await extractVideoDuration(pendingVideoFile.value)
-      const res = await uploadVideoFile({
-        file: pendingVideoFile.value,
-        animeId: form.animeId,
-        episodeNo: 1,
-        quality: '1080P',
-        durationSeconds: sec,
-        onProgress: (p) => console.log('上传进度', p + '%'),
-      })
-      if (res?.code && res.code !== 200) throw new Error(res.message || '上传失败')
-      const url = res?.data ?? ''
-      if (url) {
-        form.videoUrl = url
-        form.durationSeconds = sec
-        ElMessage.success('视频上传成功')
-      }
-      pendingVideoFile.value = null // 上传完成清空
-    }
-
-    // 然后再保存视频信息
     const payload = {
       title: form.title,
       coverUrl: form.coverUrl,
@@ -1167,6 +1105,7 @@ async function openMediaDialog(episodeRow) {
   mediaContext.value = episodeRow
   mediaDialogVisible.value = true
   await fetchMediaList()
+  startTranscodePolling()
 }
 async function fetchMediaList() {
   if (!episodeContext.value || !mediaContext.value) return
@@ -1189,17 +1128,21 @@ async function fetchMediaList() {
   }
 }
 const videoUploadLoading = ref(false)
+const uploadPercentMedia = ref(0)
 const pendingMediaFile = ref(null)
 const pendingMediaFileName = ref('')
 const pendingMediaMeta = ref(null)
+const transcodeProgress = ref([])
+const transcodePollingTimer = ref(null)
+const transcodeEmptyCount = ref(0)
+const mediaDropActive = ref(false)
 
 function beforeMediaFileSelect() {
   pendingMediaMeta.value = null
   return true
 }
 
-async function onMediaUploadSelected(uploadFile) {
-  const file = uploadFile?.raw || uploadFile
+async function acceptMediaFile(file) {
   if (!file) return false
   if (!file.type?.startsWith('video/')) {
     ElMessage.error('仅支持视频文件')
@@ -1218,11 +1161,25 @@ async function onMediaUploadSelected(uploadFile) {
   return false
 }
 
+async function onMediaUploadSelected(uploadFile) {
+  const file = uploadFile?.raw || uploadFile
+  return acceptMediaFile(file)
+}
+
+async function handleMediaDrop(event) {
+  event.preventDefault()
+  mediaDropActive.value = false
+  const file = event?.dataTransfer?.files?.[0]
+  if (!file) return
+  await acceptMediaFile(file)
+}
+
 async function uploadSelectedMedia() {
   if (!episodeContext.value || !mediaContext.value) return ElMessage.warning('请先选择分集')
   if (!pendingMediaFile.value) return ElMessage.warning('请先选择要上传的视频文件')
 
   videoUploadLoading.value = true
+  uploadPercentMedia.value = 0
   try {
     const meta = pendingMediaMeta.value || await extractVideoMeta(pendingMediaFile.value)
     const normalizedDuration = Number.isFinite(meta?.duration)
@@ -1235,6 +1192,9 @@ async function uploadSelectedMedia() {
       episodeNo: mediaContext.value.epNo,
       quality,
       durationSeconds: normalizedDuration,
+      onProgress: (p) => {
+        uploadPercentMedia.value = p
+      },
     })
     if (res?.code && res.code !== 200) throw new Error(res.message || '上传失败')
     const url = res?.data ?? ''
@@ -1265,6 +1225,8 @@ async function uploadSelectedMedia() {
       }
       ElMessage.success(successMsg)
     }
+    uploadPercentMedia.value = 100
+    startTranscodePolling(true)
   } catch (e) {
     console.error('上传视频失败', e)
     ElMessage.error(e?.message || '上传失败')
@@ -1273,6 +1235,66 @@ async function uploadSelectedMedia() {
     pendingMediaFile.value = null
     pendingMediaFileName.value = ''
     pendingMediaMeta.value = null
+    setTimeout(() => { uploadPercentMedia.value = 0 }, 800)
+  }
+}
+
+function normalizeProgress(val) {
+  const n = Number(val)
+  if (!Number.isFinite(n)) return 0
+  if (n < 0) return 0
+  if (n > 100) return 100
+  return n
+}
+
+function progressStatusText(item) {
+  if (!item) return ''
+  if (item.status === 'success') return item.message || '转码完成'
+  if (item.status === 'failed') return item.message || '转码失败'
+  if (item.status === 'pending') return '等待转码'
+  return item.message || '转码中'
+}
+
+function progressStatusType(item) {
+  if (!item) return undefined
+  if (item.status === 'failed') return 'exception'
+  if (item.status === 'success') return 'success'
+  return undefined
+}
+
+async function fetchTranscodeProgress() {
+  if (!episodeContext.value) return
+  try {
+    const list = await getTranscodeProgress(episodeContext.value.id, mediaContext.value?.id)
+    const normalized = Array.isArray(list) ? list : []
+    transcodeProgress.value = normalized
+    if (!normalized.length) {
+      transcodeEmptyCount.value += 1
+    } else {
+      transcodeEmptyCount.value = 0
+    }
+    const allDone = normalized.length > 0 && normalized.every(item => item.status === 'success' || item.status === 'failed')
+    if (allDone || transcodeEmptyCount.value > 5) {
+      stopTranscodePolling()
+    }
+  } catch (err) {
+    console.error('获取转码进度失败', err)
+  }
+}
+
+function startTranscodePolling(force = false) {
+  if (!mediaDialogVisible.value) return
+  if (transcodePollingTimer.value && !force) return
+  stopTranscodePolling()
+  transcodeEmptyCount.value = 0
+  fetchTranscodeProgress()
+  transcodePollingTimer.value = setInterval(fetchTranscodeProgress, 2000)
+}
+
+function stopTranscodePolling() {
+  if (transcodePollingTimer.value) {
+    clearInterval(transcodePollingTimer.value)
+    transcodePollingTimer.value = null
   }
 }
 function openMediaForm(mode, row) {
@@ -1356,6 +1378,16 @@ watch(episodeDrawerVisible, (visible) => {
     destroyEpisodeSortable()
   }
 })
+watch(mediaDialogVisible, (visible) => {
+  if (visible) {
+    startTranscodePolling(true)
+  } else {
+    stopTranscodePolling()
+    transcodeProgress.value = []
+    transcodeEmptyCount.value = 0
+    uploadPercentMedia.value = 0
+  }
+})
 watch(episodeTable, () => {
   if (episodeDrawerVisible.value) {
     initEpisodeSortable()
@@ -1377,6 +1409,7 @@ onBeforeUnmount(() => {
     videoCoverObjectUrl = ''
   }
   destroyEpisodeSortable()
+  stopTranscodePolling()
 })
 
 /* ───────────────── 首次加载 ───────────────── */
@@ -1473,6 +1506,21 @@ fetchVideos()
   flex-wrap: wrap;
 }
 
+.media-drop-zone {
+  margin-top: 8px;
+  padding: 10px 14px;
+  border: 1px dashed var(--el-color-primary);
+  border-radius: 8px;
+  color: #606266;
+  background-color: var(--el-color-primary-light-9);
+  transition: all .2s ease;
+}
+
+.media-drop-zone.is-active {
+  background-color: var(--el-color-primary-light-8);
+  color: var(--el-color-primary);
+}
+
 .media-upload {
   width: 260px;
 }
@@ -1490,6 +1538,32 @@ fetchVideos()
 
 .upload-action-btn {
   height: 40px;
+}
+
+.media-progress {
+  margin-top: 10px;
+  display: flex;
+  flex-direction: column;
+  gap: 10px;
+}
+
+.progress-row {
+  display: flex;
+  flex-direction: column;
+  gap: 6px;
+}
+
+.progress-label {
+  font-size: 13px;
+  color: #606266;
+  display: flex;
+  align-items: center;
+  gap: 8px;
+}
+
+.progress-status {
+  font-size: 12px;
+  color: #909399;
 }
 
 .cover-upload {

@@ -22,12 +22,18 @@ import java.io.InputStreamReader;
 import java.nio.charset.StandardCharsets;
 import java.nio.file.Files;
 import java.nio.file.Path;
+import java.time.Instant;
 import java.util.Arrays;
 import java.util.List;
 import java.util.Locale;
+import java.util.Objects;
+import java.util.concurrent.ConcurrentHashMap;
 import java.util.concurrent.ExecutorService;
 import java.util.concurrent.Executors;
 import java.util.concurrent.TimeUnit;
+import java.util.stream.Collectors;
+import java.util.regex.Matcher;
+import java.util.regex.Pattern;
 
 @Slf4j
 @Service
@@ -41,6 +47,9 @@ public class VideoTranscodeServiceImpl implements VideoTranscodeService {
     private final VideoEpisodeService episodeService;
 
     private ExecutorService transcodeExecutor;
+    private final ConcurrentHashMap<String, ProgressEntry> progressMap = new ConcurrentHashMap<>();
+    private static final long PROGRESS_TTL_MILLIS = TimeUnit.MINUTES.toMillis(30);
+    private static final Pattern TIME_PATTERN = Pattern.compile("time=([0-9]{2}):([0-9]{2}):([0-9]{2}\\.[0-9]{2})");
 
     @PostConstruct
     public void initTranscodePool() {
@@ -76,13 +85,18 @@ public class VideoTranscodeServiceImpl implements VideoTranscodeService {
         for (TranscodeTarget target : targets) {
             if (normalizedQuality != null && normalizedQuality.equals(target.getQuality().toUpperCase(Locale.ROOT))) {
                 log.debug("原视频已是目标清晰度({})，跳过转码", target.getQuality());
+                markProgress(contentId, episodeId, target.getQuality(), 100,
+                        "success", "已存在该清晰度");
                 continue;
             }
             if (qualityHeight != null && qualityHeight <= target.getHeight()) {
                 log.info("原视频清晰度 {} (高度 {} )，跳过不会降级的目标 {}", normalizedQuality, qualityHeight, target.getQuality());
+                markProgress(contentId, episodeId, target.getQuality(), 100,
+                        "success", "源清晰度低于/等于目标，已跳过");
                 continue;
             }
             Path output = dir.resolve(baseName + "_" + target.getQuality() + ".mp4");
+            markProgress(contentId, episodeId, target.getQuality(), 0, "pending", "等待转码");
             Runnable task = () -> transcodeVariant(source, output, target, contentId, episodeId,
                     episodeNo, durationSeconds, codec, bitrateKbps);
             try {
@@ -169,10 +183,12 @@ public class VideoTranscodeServiceImpl implements VideoTranscodeService {
         try {
             if (!Files.exists(source)) {
                 log.error("源文件不存在，无法转码: {}", source);
+                markProgress(contentId, episodeId, target.getQuality(), 0, "failed", "源文件不存在");
                 return;
             }
             if (Files.exists(output)) {
                 log.info("转码目标已存在，跳过: {}", output);
+                markProgress(contentId, episodeId, target.getQuality(), 100, "success", "已存在输出文件");
                 return;
             }
             Files.createDirectories(output.getParent());
@@ -191,25 +207,20 @@ public class VideoTranscodeServiceImpl implements VideoTranscodeService {
                     output.toAbsolutePath().toString()
             );
             pb.redirectErrorStream(true);
+            markProgress(contentId, episodeId, target.getQuality(), 1, "transcoding", "开始转码");
             Process process = pb.start();
-            String ffmpegOutput;
-            try {
-                ffmpegOutput = readProcessOutput(process);
-            } finally {
-                try {
-                    process.getOutputStream().close();
-                } catch (IOException ignored) {
-                }
-            }
+            String lastOutputLine = readAndTrackProgress(process, durationSeconds, contentId, episodeId, target.getQuality());
             int exit = process.waitFor();
             if (exit != 0) {
-                log.error("FFmpeg 转码失败 (exit={}): {}\n{}", exit, output, ffmpegOutput);
+                log.error("FFmpeg 转码失败 (exit={}): {}\n{}", exit, output, lastOutputLine);
+                markProgress(contentId, episodeId, target.getQuality(), 0, "failed", "转码失败");
                 Files.deleteIfExists(output);
                 return;
             }
 
             if (!Files.exists(output)) {
                 log.error("FFmpeg 转码成功但输出不存在: {}", output);
+                markProgress(contentId, episodeId, target.getQuality(), 0, "failed", "输出文件缺失");
                 return;
             }
 
@@ -255,10 +266,12 @@ public class VideoTranscodeServiceImpl implements VideoTranscodeService {
                         .update();
             }
 
+            markProgress(contentId, episodeId, target.getQuality(), 100, "success", "转码完成");
             log.info("FFmpeg 转码成功: {} -> {}", source.getFileName(), output.getFileName());
         } catch (InterruptedException e) {
             Thread.currentThread().interrupt();
             log.error("FFmpeg 转码被中断: {}", output, e);
+            markProgress(contentId, episodeId, target.getQuality(), 0, "failed", "转码中断");
         } catch (Exception e) {
             log.error("FFmpeg 转码异常: {}", output, e);
             try {
@@ -266,7 +279,19 @@ public class VideoTranscodeServiceImpl implements VideoTranscodeService {
             } catch (IOException ex) {
                 log.warn("删除失败的转码文件异常: {}", output, ex);
             }
+            markProgress(contentId, episodeId, target.getQuality(), 0, "failed", "转码异常");
         }
+    }
+
+    @Override
+    public List<TranscodeProgress> getProgress(Long contentId, Long episodeId) {
+        clearExpired();
+        return progressMap.values().stream()
+                .filter(it -> Objects.equals(it.getContentId(), contentId)
+                        && (episodeId == null || Objects.equals(it.getEpisodeId(), episodeId)))
+                .sorted((a, b) -> a.getQuality().compareToIgnoreCase(b.getQuality()))
+                .map(ProgressEntry::toView)
+                .collect(Collectors.toList());
     }
 
     private String readProcessOutput(Process process) throws IOException {
@@ -278,6 +303,23 @@ public class VideoTranscodeServiceImpl implements VideoTranscodeService {
             }
         }
         return sb.toString();
+    }
+
+    private String readAndTrackProgress(Process process, Integer durationSeconds, Long contentId, Long episodeId, String quality) throws IOException {
+        double total = durationSeconds != null && durationSeconds > 0 ? durationSeconds : -1;
+        String lastLine = "";
+        try (BufferedReader reader = new BufferedReader(new InputStreamReader(process.getInputStream(), StandardCharsets.UTF_8))) {
+            String line;
+            while ((line = reader.readLine()) != null) {
+                lastLine = line;
+                double current = parseTimeSeconds(line);
+                if (total > 0 && current >= 0) {
+                    int percent = (int) Math.min(99, Math.round((current / total) * 100));
+                    markProgress(contentId, episodeId, quality, percent, "transcoding", "转码中");
+                }
+            }
+        }
+        return lastLine;
     }
 
     private Integer parseBitrate(String text) {
@@ -323,6 +365,86 @@ public class VideoTranscodeServiceImpl implements VideoTranscodeService {
                 return 480;
             default:
                 return null;
+        }
+    }
+
+    private void markProgress(Long contentId, Long episodeId, String quality, Integer progress, String status, String message) {
+        if (contentId == null || quality == null) {
+            return;
+        }
+        ProgressEntry entry = progressMap.computeIfAbsent(buildKey(contentId, episodeId, quality), k -> new ProgressEntry());
+        entry.setContentId(contentId);
+        entry.setEpisodeId(episodeId);
+        entry.setQuality(quality);
+        entry.setProgress(progress);
+        entry.setStatus(status);
+        entry.setMessage(message);
+        entry.setUpdatedAt(Instant.now().toEpochMilli());
+    }
+
+    private double parseTimeSeconds(String line) {
+        if (line == null) {
+            return -1;
+        }
+        Matcher matcher = TIME_PATTERN.matcher(line);
+        if (!matcher.find()) {
+            return -1;
+        }
+        try {
+            int hours = Integer.parseInt(matcher.group(1));
+            int minutes = Integer.parseInt(matcher.group(2));
+            double seconds = Double.parseDouble(matcher.group(3));
+            return hours * 3600.0 + minutes * 60.0 + seconds;
+        } catch (NumberFormatException e) {
+            return -1;
+        }
+    }
+
+    private void clearExpired() {
+        long now = Instant.now().toEpochMilli();
+        progressMap.entrySet().removeIf(e -> now - e.getValue().getUpdatedAt() > PROGRESS_TTL_MILLIS);
+    }
+
+    private String buildKey(Long contentId, Long episodeId, String quality) {
+        return contentId + ":" + (episodeId == null ? "_" : episodeId) + ":" + quality;
+    }
+
+    private static final class ProgressEntry extends TranscodeProgress {
+        private Long contentId;
+        private Long episodeId;
+        private long updatedAt;
+
+        public Long getContentId() {
+            return contentId;
+        }
+
+        public void setContentId(Long contentId) {
+            this.contentId = contentId;
+        }
+
+        public Long getEpisodeId() {
+            return episodeId;
+        }
+
+        public void setEpisodeId(Long episodeId) {
+            this.episodeId = episodeId;
+        }
+
+        public long getUpdatedAt() {
+            return updatedAt;
+        }
+
+        public void setUpdatedAt(long updatedAt) {
+            this.updatedAt = updatedAt;
+        }
+
+        public TranscodeProgress toView() {
+            TranscodeProgress v = new TranscodeProgress();
+            v.setQuality(getQuality());
+            v.setProgress(getProgress());
+            v.setStatus(getStatus());
+            v.setMessage(getMessage());
+            return v;
         }
     }
 

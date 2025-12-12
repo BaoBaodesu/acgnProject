@@ -13,6 +13,7 @@ import com.acgn.service.video.VideoMediaService;
 import com.acgn.service.video.VideoService;
 import com.acgn.service.content.ContentService;
 import com.acgn.service.storage.StorageService;
+import com.acgn.service.storage.video.VideoTranscodeService;
 import lombok.RequiredArgsConstructor;
 import org.springframework.http.HttpStatus;
 import org.springframework.util.StringUtils;
@@ -33,6 +34,7 @@ public class VideoController {
     private final VideoMediaService mediaService;
     private final ContentService contentService;
     private final StorageService storageService;
+    private final VideoTranscodeService transcodeService;
 
     @PostMapping
     public Long create(@RequestBody CreateVideoReq req) {
@@ -156,6 +158,13 @@ public class VideoController {
         // 规范 URL（就地处理，免得前端拿到绝对磁盘路径）
         list.forEach(m -> m.setUrl(toWebVideoPath(m.getUrl())));
         return list;
+    }
+
+    @GetMapping("/{contentId}/transcode/progress")
+    public CustomResponse<List<VideoTranscodeService.TranscodeProgress>> transcodeProgress(@PathVariable Long contentId,
+                                                                                           @RequestParam(required = false) Long episodeId) {
+        List<VideoTranscodeService.TranscodeProgress> progressList = transcodeService.getProgress(contentId, episodeId);
+        return CustomResponse.success("OK", progressList);
     }
 
     private String toWebVideoPath(String p) {
