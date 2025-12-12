@@ -1,6 +1,7 @@
 package com.acgn.service.storage.video;
 
 import java.nio.file.Path;
+import java.util.List;
 
 public interface VideoTranscodeService {
 
@@ -10,6 +11,8 @@ public interface VideoTranscodeService {
                                    String originalQuality, Integer sourceHeight);
 
     MediaInfo probeMedia(Path file);
+
+    List<TranscodeProgress> getProgress(Long contentId, Long episodeId);
 
     class MediaInfo {
         private String codec;
@@ -47,6 +50,45 @@ public interface VideoTranscodeService {
 
         public void setHeight(Integer height) {
             this.height = height;
+        }
+    }
+
+    class TranscodeProgress {
+        private String quality;
+        private Integer progress;
+        private String status;
+        private String message;
+
+        public String getQuality() {
+            return quality;
+        }
+
+        public void setQuality(String quality) {
+            this.quality = quality;
+        }
+
+        public Integer getProgress() {
+            return progress;
+        }
+
+        public void setProgress(Integer progress) {
+            this.progress = progress;
+        }
+
+        public String getStatus() {
+            return status;
+        }
+
+        public void setStatus(String status) {
+            this.status = status;
+        }
+
+        public String getMessage() {
+            return message;
+        }
+
+        public void setMessage(String message) {
+            this.message = message;
         }
     }
 }
