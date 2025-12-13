@@ -48,4 +48,30 @@
                  GROUP BY content_id, content_type
              ) t
     </select>
+
+    <select id="selectOneByUidAndContent" resultType="com.acgn.entity.UserAction">
+        SELECT *
+        FROM user_action
+        WHERE uid = #{uid}
+          AND content_id = #{contentId}
+          AND content_type = #{contentType}
+          AND action = #{action}
+        ORDER BY id DESC
+        LIMIT 1
+    </select>
+
+    <select id="listByUidAndContentActions" resultType="com.acgn.entity.UserAction">
+        SELECT *
+        FROM user_action
+        WHERE uid = #{uid}
+          AND content_id = #{contentId}
+          AND content_type = #{contentType}
+          <if test="actions != null and actions.size() > 0">
+              AND action IN
+              <foreach collection="actions" item="item" open="(" separator="," close=")">
+                  #{item}
+              </foreach>
+          </if>
+        ORDER BY id DESC
+    </select>
 </mapper>

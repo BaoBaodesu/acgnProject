@@ -16,9 +16,16 @@
             :key="item.id"
             @click="$emit('enter', item.id)"
         >
-          <img :src="item.cover" class="follow-cover" />
+          <div class="cover-wrap">
+            <img :src="item.cover" class="follow-cover" />
+            <span v-if="item.hasUpdate" class="update-badge">新</span>
+          </div>
           <div class="card-info">
             <span class="card-title">{{ item.title }}</span>
+            <div class="card-meta">
+              <span>更新到第 {{ item.latestEpNo ?? item.latestEpisode ?? 0 }} 话</span>
+              <span>已看到第 {{ item.watchedEpNo ?? 0 }} 话</span>
+            </div>
           </div>
         </div>
       </div>
@@ -103,10 +110,22 @@ onMounted(() => {
 .follow-card:hover {
   transform: translateY(-5px);
 }
+.cover-wrap { position: relative; }
 .follow-cover {
   width: 100%;
-  height: 90px;
+  height: 110px;
   object-fit: cover;
+}
+.update-badge {
+  position: absolute;
+  top: 6px;
+  right: 6px;
+  background: #ef4444;
+  color: #fff;
+  padding: 2px 6px;
+  border-radius: 999px;
+  font-size: 12px;
+  font-weight: bold;
 }
 .card-info {
   padding: 8px;
@@ -114,6 +133,14 @@ onMounted(() => {
 .card-title {
   font-size: 14px;
   font-weight: bold;
+}
+.card-meta {
+  margin-top: 4px;
+  display: flex;
+  flex-direction: column;
+  gap: 2px;
+  font-size: 12px;
+  color: #64748b;
 }
 
 .arrow {

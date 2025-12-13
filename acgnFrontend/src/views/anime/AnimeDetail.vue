@@ -27,6 +27,19 @@
               <button class="btn primary" @click="goPlay">播放</button>
             </div>
 
+            <div class="mt-4">
+              <InteractionBar
+                  v-model:liked="interaction.liked"
+                  v-model:disliked="interaction.disliked"
+                  v-model:collected="interaction.collected"
+                  v-model:subscribed="interaction.subscribed"
+                  @like="toggleLike"
+                  @dislike="toggleDislike"
+                  @collect="toggleCollect"
+                  @subscribe="toggleSubscribe"
+              />
+            </div>
+
             <div class="sum">
               <p :class="{ clip: clipSummary }">{{ detail.summary }}</p>
               <button class="link" @click="clipSummary = !clipSummary">
@@ -82,18 +95,29 @@ import { getAnimeDetail, getAnimeEpisodes, getRelatedAnimes } from '@/api/animeA
 import EpisodeList from '@/components/anime/EpisodeList.vue'
 import AnimeCard from '@/components/anime/AnimeCard.vue'
 import ContentState from '@/components/ContentState.vue'
+import InteractionBar from '@/components/anime/InteractionBar.vue'
+import {
+  fetchAnimeInteraction,
+  toggleAnimeDislike,
+  toggleAnimeFavorite,
+  toggleAnimeFollow,
+  toggleAnimeLike
+} from '@/api/animeInteraction'
 
 const route = useRoute()
 const router = useRouter()
 
 // 1) 从路由获取 id，并做健壮性处理
 const id = ref(route.params.id ? String(route.params.id) : "")
+const contentNumericId = computed(() => Number(id.value || 0))
+const unwrap = (res) => (res && typeof res === 'object' && 'data' in res ? res.data : res)
 
 
 // 2) 页面状态
 const detail = ref(null)     // { cover,title,originalTitle,seasonYear,seasonQuarter,region,tags,status,score,summary,staff:[] }
 const episodes = ref([])     // [{ id, epNo, ... }]
 const related = ref([])      // [{ id, title, cover, ... }]
+const interaction = ref({ liked:false, disliked:false, collected:false, subscribed:false })
 const clipSummary = ref(true)
 const isLoading = ref(true)
 const loadError = ref(null)
@@ -138,6 +162,68 @@ function goDetail(animeId) {
   if (animeId != null) router.push(`/anime/${animeId}`)
 }
 
+async function loadInteractionState() {
+  if (!contentNumericId.value) return
+  try {
+    const res = await fetchAnimeInteraction(contentNumericId.value)
+    const data = unwrap(res) || {}
+    interaction.value.liked = !!data.liked
+    interaction.value.disliked = !!data.disliked
+    interaction.value.collected = !!data.favorited
+    interaction.value.subscribed = !!data.followed
+  } catch (error) {
+    console.warn('加载互动状态失败', error)
+  }
+}
+
+async function toggleLike(next) {
+  const prev = interaction.value.liked
+  interaction.value.liked = next
+  try {
+    const res = await toggleAnimeLike(contentNumericId.value)
+    const liked = !!unwrap(res)
+    interaction.value.liked = liked
+    if (liked) interaction.value.disliked = false
+  } catch (error) {
+    interaction.value.liked = prev
+  }
+}
+
+async function toggleDislike(next) {
+  const prev = interaction.value.disliked
+  interaction.value.disliked = next
+  try {
+    const res = await toggleAnimeDislike(contentNumericId.value)
+    const disliked = !!unwrap(res)
+    interaction.value.disliked = disliked
+    if (disliked) interaction.value.liked = false
+  } catch (error) {
+    interaction.value.disliked = prev
+  }
+}
+
+async function toggleCollect(next) {
+  const prev = interaction.value.collected
+  interaction.value.collected = next
+  try {
+    const res = await toggleAnimeFavorite(contentNumericId.value)
+    interaction.value.collected = !!unwrap(res)
+  } catch (error) {
+    interaction.value.collected = prev
+  }
+}
+
+async function toggleSubscribe(next) {
+  const prev = interaction.value.subscribed
+  interaction.value.subscribed = next
+  try {
+    const res = await toggleAnimeFollow(contentNumericId.value)
+    interaction.value.subscribed = !!unwrap(res)
+  } catch (error) {
+    interaction.value.subscribed = prev
+  }
+}
+
 // 5) 加载逻辑（并行请求 + 兜底）
 async function loadDetail() {
   isLoading.value = true
@@ -163,6 +249,7 @@ async function loadDetail() {
     }
     episodes.value = Array.isArray(episodesData) ? episodesData : []
     related.value = Array.isArray(relatedData) ? relatedData : []
+    await loadInteractionState()
   } catch (error) {
     console.error('加载番剧详情失败', error)
     loadError.value = error?.message || '加载失败，请稍后重试'

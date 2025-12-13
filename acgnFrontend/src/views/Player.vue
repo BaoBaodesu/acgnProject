@@ -33,8 +33,10 @@
                 :dislike="stats.dislike"
                 v-model:liked="state.liked"
                 v-model:disliked="state.disliked"
-                :collected="state.collected"
-                :subscribed="state.subscribed"
+                v-model:collected="state.collected"
+                v-model:subscribed="state.subscribed"
+                @like="toggleLike"
+                @dislike="toggleDislike"
                 @collect="toggleCollect"
                 @subscribe="toggleSubscribe"
                 @share="share"
@@ -98,13 +100,22 @@ import CommentSection from '@/components/CommentSection.vue'
 import PlaylistSection from '@/components/anime/Playlist.vue'
 import RecommendList from '@/components/anime/RecommendList.vue'
 
-import { getAnimeEpisodes, reportPlayProgress, getAnimeDetail, getRelatedAnimes } from '@/api/animeApi.js'
+import { getAnimeEpisodes, getAnimeDetail, getRelatedAnimes } from '@/api/animeApi.js'
+import {
+  fetchAnimeInteraction,
+  saveEpisodeProgress,
+  toggleAnimeDislike,
+  toggleAnimeFavorite,
+  toggleAnimeFollow,
+  toggleAnimeLike
+} from '@/api/animeInteraction'
 
 const route = useRoute()
 const router = useRouter()
 
 const contentId = ref(route.params.id ? String(route.params.id) : "")
 const pendingEpisodeId = ref(route.query.episodeId != null ? String(route.query.episodeId) : null)
+const unwrap = (res) => (res && typeof res === 'object' && 'data' in res ? res.data : res)
 
 const isLoading = ref(true)
 const loadError = ref(null)
@@ -153,6 +164,21 @@ const userAvatar = '/avatar/default.png'
 const commentTotal = ref(432)
 
 const recommends = ref([])
+const contentNumericId = computed(() => Number(contentId.value || 0))
+
+async function loadInteractionState() {
+  if (!contentNumericId.value) return
+  try {
+    const res = await fetchAnimeInteraction(contentNumericId.value)
+    const data = unwrap(res) || {}
+    state.value.liked = !!data.liked
+    state.value.disliked = !!data.disliked
+    state.value.collected = !!data.favorited
+    state.value.subscribed = !!data.followed
+  } catch (error) {
+    console.warn('获取互动状态失败', error)
+  }
+}
 
 async function loadEpisode() {
   if (!contentId.value) {
@@ -187,6 +213,7 @@ async function loadEpisode() {
           cover: item.cover,
         }))
         : []
+    await loadInteractionState()
     updateCurrentEpisode(pendingEpisodeId.value)
   } catch (error) {
     console.error('加载剧集信息失败', error)
@@ -290,18 +317,82 @@ let tick = 0
 async function onTime(e){
   tick++
   if (tick % 30 === 0 && ep.value) {
-    try{ await reportPlayProgress(ep.value.id, (e?.target?.currentTime | 0)) }catch{}
+    await reportProgress(Math.max(0, e?.target?.currentTime | 0))
   }
 }
 async function onEnded(){
   if (ep.value) {
-    try{ await reportPlayProgress(ep.value.id, 0) }catch{}
+    await reportProgress(0)
   }
 }
 
-function toggleCollect(){ state.value.collected = !state.value.collected }
-function toggleSubscribe(){ state.value.subscribed = !state.value.subscribed }
+async function toggleLike(next){
+  const prev = state.value.liked
+  state.value.liked = next
+  try {
+    const res = await toggleAnimeLike(contentNumericId.value)
+    const liked = !!unwrap(res)
+    state.value.liked = liked
+    if (liked) state.value.disliked = false
+  } catch (error) {
+    console.warn('切换点赞失败', error)
+    state.value.liked = prev
+  }
+}
+
+async function toggleDislike(next){
+  const prev = state.value.disliked
+  state.value.disliked = next
+  try {
+    const res = await toggleAnimeDislike(contentNumericId.value)
+    const disliked = !!unwrap(res)
+    state.value.disliked = disliked
+    if (disliked) state.value.liked = false
+  } catch (error) {
+    console.warn('切换点踩失败', error)
+    state.value.disliked = prev
+  }
+}
+
+async function toggleCollect(next){
+  const prev = state.value.collected
+  state.value.collected = next
+  try {
+    const res = await toggleAnimeFavorite(contentNumericId.value)
+    state.value.collected = !!unwrap(res)
+  } catch (error) {
+    console.warn('切换收藏失败', error)
+    state.value.collected = prev
+  }
+}
+
+async function toggleSubscribe(next){
+  const prev = state.value.subscribed
+  state.value.subscribed = next
+  try {
+    const res = await toggleAnimeFollow(contentNumericId.value)
+    state.value.subscribed = !!unwrap(res)
+  } catch (error) {
+    console.warn('切换追番失败', error)
+    state.value.subscribed = prev
+  }
+}
+
 function share(){ }
+
+async function reportProgress(position){
+  if (!ep.value || !contentNumericId.value) return
+  try {
+    await saveEpisodeProgress(
+        contentNumericId.value,
+        Number(ep.value.id),
+        Number(ep.value.epNo || 0),
+        position
+    )
+  } catch (error) {
+    console.warn('上报播放进度失败', error)
+  }
+}
 
 function handlePostComment(text){
   commentTotal.value += 1
