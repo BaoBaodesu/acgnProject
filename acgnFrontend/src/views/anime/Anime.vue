@@ -88,6 +88,7 @@ import AnimeRankList from "@/components/anime/AnimeRankList.vue"
 import NewSeasonAnime from "@/components/anime/NewSeasonAnime.vue"
 import AnimeList from "@/views/anime/AnimeList.vue"
 import { getAnimeList, getAnimeEpisodes, getSeasonAnimeConfig } from "@/api/animeApi.js"
+import { fetchMyFollowAnime } from "@/api/animeInteraction"
 
 // ========== 路由 ==========
 const router = useRouter()
@@ -106,6 +107,7 @@ const goEpisode = (animeId, episode) => {
 // ========== 基础常量 ==========
 const WEEK_MAP = ["周日", "周一", "周二", "周三", "周四", "周五", "周六"]
 const FALLBACK_DAY = "最新更新"
+const unwrap = (res) => (res && typeof res === 'object' && 'data' in res ? res.data : res)
 
 // ========== 响应式数据（统一从后端填充，初始兜底为空） ==========
 const animeList = ref([])       // 十月新番卡片区
@@ -211,10 +213,14 @@ async function loadData() {
   isLoading.value = true
   loadError.value = ""
   try {
-    const [animeRes, seasonConfig] = await Promise.all([
+    const [animeRes, seasonConfig, followPage] = await Promise.all([
       getAnimeList({ page: 1, pageSize: 40 }),
       getSeasonAnimeConfig().catch((error) => {
         console.warn("加载新番配置失败", error)
+        return null
+      }),
+      fetchMyFollowAnime(1, 8).catch((error) => {
+        console.warn("加载追番列表失败", error)
         return null
       })
     ])
@@ -240,7 +246,19 @@ async function loadData() {
     }
 
     scheduleList.value = await buildSchedule(items.slice(0, 14))
-    myFollowList.value = buildFollowList(items)
+    const followItems = unwrap(followPage)?.items
+    if (Array.isArray(followItems) && followItems.length) {
+      myFollowList.value = followItems.map(item => ({
+        id: item.contentId,
+        title: item.title,
+        cover: item.coverUrl,
+        latestEpNo: item.latestEpNo,
+        watchedEpNo: item.watchedEpNo,
+        hasUpdate: item.hasUpdate
+      }))
+    } else {
+      myFollowList.value = buildFollowList(items)
+    }
     newRank.value = buildRankList(items.slice(0, 10))
     hotRank.value = buildRankList([...items].reverse().slice(0, 10))
   } catch (error) {
