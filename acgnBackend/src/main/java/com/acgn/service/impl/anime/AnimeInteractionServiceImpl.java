@@ -91,9 +91,28 @@ public class AnimeInteractionServiceImpl implements AnimeInteractionService {
 
     @Override
     public boolean toggleFavoriteSeries(long uid, long contentId) {
-        boolean favorited = toggleAction(uid, contentId, animeType(), UserActionType.FAVORITE);
-        contentStatsMapper.increaseCollectCount(contentId, favorited ? 1 : -1);
-        return favorited;
+        List<UserAction> favorites = userActionMapper.listByUidAndContentActions(uid, contentId, animeType(),
+                java.util.Collections.singletonList(UserActionType.FAVORITE.getCode()));
+        UserAction seriesFavorite = favorites.stream()
+                .filter(item -> item.getExtra() == null || item.getExtra().isBlank())
+                .findFirst()
+                .orElse(null);
+
+        if (seriesFavorite == null) {
+            UserAction record = new UserAction();
+            record.setUid(uid);
+            record.setContentId(contentId);
+            record.setContentType(animeType());
+            record.setAction(UserActionType.FAVORITE.getCode());
+            record.setCreatedAt(LocalDateTime.now());
+            userActionMapper.insert(record);
+            contentStatsMapper.increaseCollectCount(contentId, 1);
+            return true;
+        } else {
+            userActionMapper.deleteById(seriesFavorite.getId());
+            contentStatsMapper.increaseCollectCount(contentId, -1);
+            return false;
+        }
     }
 
     @Override
