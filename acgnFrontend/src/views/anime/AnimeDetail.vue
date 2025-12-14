@@ -23,6 +23,64 @@
               <span v-if="detail.score" class="chip score">评分 {{ detail.score }}</span>
             </div>
 
+            <div class="mt-4 flex flex-wrap items-center gap-3 text-sm">
+              <!-- 点赞 -->
+              <button
+                class="inline-flex items-center gap-1 rounded-full border px-3 py-1 transition hover:bg-slate-100 disabled:opacity-60"
+                :class="interaction.liked ? 'border-blue-500 text-blue-600 bg-blue-50' : 'border-slate-300 text-slate-700'"
+                @click="onToggleLike"
+                :disabled="interactionLoading"
+              >
+                <component
+                  :is="interaction.liked ? HandThumbUpIcon : HandThumbUpOutline"
+                  class="h-5 w-5"
+                />
+                <span>点赞</span>
+              </button>
+
+              <!-- 不喜欢 -->
+              <button
+                class="inline-flex items-center gap-1 rounded-full border px-3 py-1 transition hover:bg-slate-100 disabled:opacity-60"
+                :class="interaction.disliked ? 'border-slate-500 text-slate-700 bg-slate-100' : 'border-slate-300 text-slate-700'"
+                @click="onToggleDislike"
+                :disabled="interactionLoading"
+              >
+                <component
+                  :is="interaction.disliked ? HandThumbDownIcon : HandThumbDownOutline"
+                  class="h-5 w-5"
+                />
+                <span>不喜欢</span>
+              </button>
+
+              <!-- 收藏整部番剧 -->
+              <button
+                class="inline-flex items-center gap-1 rounded-full border px-3 py-1 transition hover:bg-slate-100 disabled:opacity-60"
+                :class="interaction.favorited ? 'border-pink-500 text-pink-600 bg-pink-50' : 'border-slate-300 text-slate-700'"
+                @click="onToggleFavorite"
+                :disabled="interactionLoading"
+              >
+                <component
+                  :is="interaction.favorited ? HeartIcon : HeartOutline"
+                  class="h-5 w-5"
+                />
+                <span>收藏</span>
+              </button>
+
+              <!-- 追番 -->
+              <button
+                class="inline-flex items-center gap-1 rounded-full border px-3 py-1 transition hover:bg-slate-100 disabled:opacity-60"
+                :class="interaction.followed ? 'border-emerald-500 text-emerald-600 bg-emerald-50' : 'border-slate-300 text-slate-700'"
+                @click="onToggleFollow"
+                :disabled="interactionLoading"
+              >
+                <component
+                  :is="interaction.followed ? BellIcon : BellOutline"
+                  class="h-5 w-5"
+                />
+                <span>{{ interaction.followed ? "已追番" : "追番" }}</span>
+              </button>
+            </div>
+
             <div class="ops">
               <button class="btn primary" @click="goPlay">播放</button>
             </div>
@@ -78,7 +136,21 @@
 <script setup>
 import { ref, computed, onMounted, watch } from 'vue'
 import { useRoute, useRouter } from 'vue-router'
+import { HandThumbUpIcon, HandThumbDownIcon, HeartIcon, BellIcon } from '@heroicons/vue/24/solid'
+import {
+  HandThumbUpIcon as HandThumbUpOutline,
+  HandThumbDownIcon as HandThumbDownOutline,
+  HeartIcon as HeartOutline,
+  BellIcon as BellOutline,
+} from '@heroicons/vue/24/outline'
 import { getAnimeDetail, getAnimeEpisodes, getRelatedAnimes } from '@/api/animeApi.js'
+import {
+  fetchAnimeInteraction,
+  toggleAnimeLike,
+  toggleAnimeDislike,
+  toggleAnimeFavorite,
+  toggleAnimeFollow,
+} from '@/api/animeInteraction'
 import EpisodeList from '@/components/anime/EpisodeList.vue'
 import AnimeCard from '@/components/anime/AnimeCard.vue'
 import ContentState from '@/components/ContentState.vue'
@@ -88,6 +160,7 @@ const router = useRouter()
 
 // 1) 从路由获取 id，并做健壮性处理
 const id = ref(route.params.id ? String(route.params.id) : "")
+const contentId = computed(() => Number(route.params.id || 0))
 
 
 // 2) 页面状态
@@ -97,6 +170,14 @@ const related = ref([])      // [{ id, title, cover, ... }]
 const clipSummary = ref(true)
 const isLoading = ref(true)
 const loadError = ref(null)
+const interactionLoading = ref(false)
+const interaction = ref({
+  liked: false,
+  disliked: false,
+  favorited: false,
+  followed: false,
+  watchedEpNo: 0,
+})
 
 // 3) 计算首集 id（用于“播放”按钮）
 const firstEpId = computed(() =>
@@ -138,6 +219,68 @@ function goDetail(animeId) {
   if (animeId != null) router.push(`/anime/${animeId}`)
 }
 
+async function loadInteraction() {
+  if (!contentId.value) return
+  const res = await fetchAnimeInteraction(contentId.value)
+  if (res.code === 200 && res.data) {
+    interaction.value = res.data
+  }
+}
+
+async function onToggleLike() {
+  if (!contentId.value || interactionLoading.value) return
+  interactionLoading.value = true
+  try {
+    const res = await toggleAnimeLike(contentId.value)
+    if (res.code === 200) {
+      interaction.value.liked = res.data
+      if (res.data) interaction.value.disliked = false
+    }
+  } finally {
+    interactionLoading.value = false
+  }
+}
+
+async function onToggleDislike() {
+  if (!contentId.value || interactionLoading.value) return
+  interactionLoading.value = true
+  try {
+    const res = await toggleAnimeDislike(contentId.value)
+    if (res.code === 200) {
+      interaction.value.disliked = res.data
+      if (res.data) interaction.value.liked = false
+    }
+  } finally {
+    interactionLoading.value = false
+  }
+}
+
+async function onToggleFavorite() {
+  if (!contentId.value || interactionLoading.value) return
+  interactionLoading.value = true
+  try {
+    const res = await toggleAnimeFavorite(contentId.value)
+    if (res.code === 200) {
+      interaction.value.favorited = res.data
+    }
+  } finally {
+    interactionLoading.value = false
+  }
+}
+
+async function onToggleFollow() {
+  if (!contentId.value || interactionLoading.value) return
+  interactionLoading.value = true
+  try {
+    const res = await toggleAnimeFollow(contentId.value)
+    if (res.code === 200) {
+      interaction.value.followed = res.data
+    }
+  } finally {
+    interactionLoading.value = false
+  }
+}
+
 // 5) 加载逻辑（并行请求 + 兜底）
 async function loadDetail() {
   isLoading.value = true
@@ -174,14 +317,18 @@ async function loadDetail() {
   }
 }
 
-onMounted(loadDetail)
+onMounted(() => {
+  loadDetail()
+  loadInteraction()
+})
 
 // 6) 若该组件会在同一路由复用（仅 params 变化），监听 id 变化重新拉取
 watch(() => route.params.id, (next) => {
   if (next != null) {
       id.value = String(next)
-          loadDetail()
-        }
+      loadDetail()
+      loadInteraction()
+    }
 })
 </script>
 
