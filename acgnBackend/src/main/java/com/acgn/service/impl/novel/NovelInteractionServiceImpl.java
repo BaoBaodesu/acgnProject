@@ -76,7 +76,7 @@ public class NovelInteractionServiceImpl implements NovelInteractionService {
 
     @Override
     public boolean toggleFavoriteBook(long uid, long contentId) {
-        boolean favorited = toggleAction(uid, contentId, NOVEL_TYPE, UserActionType.FAVORITE);
+        boolean favorited = toggleBookFavorite(uid, contentId);
         if (favorited) {
             contentStatsMapper.increaseCollectCount(contentId, 1);
         } else {
@@ -235,6 +235,31 @@ public class NovelInteractionServiceImpl implements NovelInteractionService {
             record.setContentId(contentId);
             record.setContentType(contentType);
             record.setAction(actionType.getCode());
+            record.setCreatedAt(LocalDateTime.now());
+            userActionMapper.insert(record);
+            return true;
+        }
+        userActionMapper.deleteById(existing.getId());
+        return false;
+    }
+
+    private boolean toggleBookFavorite(long uid, long contentId) {
+        List<UserAction> favorites = userActionMapper.listByUidAndContentActions(
+                uid,
+                contentId,
+                NOVEL_TYPE,
+                Collections.singletonList(UserActionType.FAVORITE.getCode())
+        );
+        UserAction existing = favorites.stream()
+                .filter(action -> !hasChapterInfo(action))
+                .findFirst()
+                .orElse(null);
+        if (existing == null) {
+            UserAction record = new UserAction();
+            record.setUid(uid);
+            record.setContentId(contentId);
+            record.setContentType(NOVEL_TYPE);
+            record.setAction(UserActionType.FAVORITE.getCode());
             record.setCreatedAt(LocalDateTime.now());
             userActionMapper.insert(record);
             return true;

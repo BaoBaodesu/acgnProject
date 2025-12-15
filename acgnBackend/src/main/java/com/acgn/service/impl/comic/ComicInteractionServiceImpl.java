@@ -80,7 +80,7 @@ public class ComicInteractionServiceImpl implements ComicInteractionService {
 
     @Override
     public boolean toggleFavoriteSeries(long uid, long contentId) {
-        boolean favorited = toggleAction(uid, contentId, COMIC_TYPE, UserActionType.FAVORITE);
+        boolean favorited = toggleSeriesFavorite(uid, contentId);
         long favoriteId = buildFavoriteId(uid, FavoriteFolderType.COMIC);
         if (favorited) {
             contentStatsMapper.increaseCollectCount(contentId, 1);
@@ -237,6 +237,31 @@ public class ComicInteractionServiceImpl implements ComicInteractionService {
             record.setContentId(contentId);
             record.setContentType(contentType);
             record.setAction(actionType.getCode());
+            record.setCreatedAt(LocalDateTime.now());
+            userActionMapper.insert(record);
+            return true;
+        }
+        userActionMapper.deleteById(existing.getId());
+        return false;
+    }
+
+    private boolean toggleSeriesFavorite(long uid, long contentId) {
+        List<UserAction> favorites = userActionMapper.listByUidAndContentActions(
+                uid,
+                contentId,
+                COMIC_TYPE,
+                Collections.singletonList(UserActionType.FAVORITE.getCode())
+        );
+        UserAction existing = favorites.stream()
+                .filter(action -> !hasChapterInfo(action))
+                .findFirst()
+                .orElse(null);
+        if (existing == null) {
+            UserAction record = new UserAction();
+            record.setUid(uid);
+            record.setContentId(contentId);
+            record.setContentType(COMIC_TYPE);
+            record.setAction(UserActionType.FAVORITE.getCode());
             record.setCreatedAt(LocalDateTime.now());
             userActionMapper.insert(record);
             return true;
