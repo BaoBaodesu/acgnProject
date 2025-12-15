@@ -1,0 +1,14 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<!DOCTYPE mapper PUBLIC "-//mybatis.org//DTD Mapper 3.0//EN"
+        "http://mybatis.org/dtd/mybatis-3-mapper.dtd">
+<mapper namespace="com.acgn.mapper.FavoriteItemMapper">
+
+    <select id="selectPageByFavoriteId" resultType="com.acgn.entity.FavoriteItem">
+        SELECT *
+        FROM favorite_item
+        WHERE favorite_id = #{favoriteId}
+          AND target_type = #{targetType}
+          AND (is_removed IS NULL OR is_removed = 0)
+        ORDER BY created_at DESC
+    </select>
+</mapper>

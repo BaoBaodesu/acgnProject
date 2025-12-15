@@ -111,6 +111,7 @@ import { ref, computed, onMounted } from "vue";
 import { useRoute, useRouter } from "vue-router";
 import { ElMessage } from "element-plus";
 import request, { BASE_URL } from "@/api/request.js";
+import { fetchMyGameLibrary, fetchMyGameWishlist } from "@/api/gameInteraction";
 import { testData } from "@/js/testData.js"
 import ContentState from "@/components/ContentState.vue";
 
@@ -151,7 +152,9 @@ const subTabs = {
       { key: "all", label: "全部收藏" },
       { key: "anime", label: "番剧收藏" },
       { key: "comic", label: "漫画收藏" },
-      { key: "novel", label: "小说收藏" }
+      { key: "novel", label: "小说收藏" },
+      { key: "game-library", label: "游戏库" },
+      { key: "game-wishlist", label: "游戏愿望单" }
   ],
   history: [
       { key: "all", label: "全部记录" }
@@ -161,6 +164,8 @@ const subTabs = {
 
 // 模拟内容列表
 const contentList = ref([]);
+const myGameLibrary = ref([])
+const myWishlist = ref([])
 
 // 加载用户信息
 const loadUser = async () => {
@@ -186,25 +191,63 @@ const loadUser = async () => {
 
 const isLoading = ref(false)
 const loadError = ref(null)
+const toDateText = (value) => {
+  if (!value) return ""
+  const date = new Date(value)
+  if (Number.isNaN(date.getTime())) return ""
+  return date.toISOString().split("T")[0]
+}
 
-function loadContent() {
+const mapGameItemToCard = (item, typeLabel) => ({
+  id: item.contentId || item.gameId,
+  type: typeLabel,
+  title: item.title,
+  cover: item.coverUrl,
+  descr: item.platformText || "",
+  updateTime: toDateText(item.releaseDate),
+})
+
+async function loadMyGameLibrary(page = 1) {
+  const res = await fetchMyGameLibrary(page, 20)
+  if (res.code === 200) {
+    myGameLibrary.value = res.data?.items || []
+    return
+  }
+  throw new Error(res.message || "加载游戏库失败")
+}
+
+async function loadMyWishlist(page = 1) {
+  const res = await fetchMyGameWishlist(page, 20)
+  if (res.code === 200) {
+    myWishlist.value = res.data?.items || []
+    return
+  }
+  throw new Error(res.message || "加载愿望单失败")
+}
+
+async function loadContent() {
   isLoading.value = true
   loadError.value = null
 
-  setTimeout(() => {
-    try {
+  try {
+    if (activeTab.value === "favorite" && activeSubTab.value === "game-library") {
+      await loadMyGameLibrary()
+      contentList.value = myGameLibrary.value.map(item => mapGameItemToCard(item, "游戏库"))
+    } else if (activeTab.value === "favorite" && activeSubTab.value === "game-wishlist") {
+      await loadMyWishlist()
+      contentList.value = myWishlist.value.map(item => mapGameItemToCard(item, "愿望单"))
+    } else {
       const allData = testData[activeTab.value] || []
       contentList.value = activeSubTab.value === "all"
           ? allData
           : allData.filter(item => item.category === activeSubTab.value)
-
-      isLoading.value = false
-    } catch (e) {
-      console.error("加载失败", e)
-      loadError.value = e?.message || "未知错误"
-      isLoading.value = false
     }
-  }, 500)
+  } catch (e) {
+    console.error("加载失败", e)
+    loadError.value = e?.message || "未知错误"
+  } finally {
+    isLoading.value = false
+  }
 }
 
 // 事件
