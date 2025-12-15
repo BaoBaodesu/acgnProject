@@ -84,6 +84,15 @@
     <div class="fixed right-6 bottom-32 z-50 flex flex-col gap-3">
       <button
           class="flex items-center gap-2 px-4 py-2 rounded-full border border-white/20 bg-white/10 backdrop-blur hover:bg-white/20 transition"
+          :disabled="chapterFavoriteLoading || !currentChapter"
+          :class="chapterFavoriteLoading ? 'opacity-60 cursor-not-allowed' : ''"
+          @click="onToggleChapterFavorite"
+      >
+        <component :is="currentChapter?.favorited ? BookmarkIcon : BookmarkOutline" class="w-4 h-4" />
+        <span class="text-xs font-medium">{{ currentChapter?.favorited ? '已收藏本话' : '收藏本话' }}</span>
+      </button>
+      <button
+          class="flex items-center gap-2 px-4 py-2 rounded-full border border-white/20 bg-white/10 backdrop-blur hover:bg-white/20 transition"
           @click="showShortcutGuide = true"
       >
         <HelpCircle class="w-4 h-4" />
@@ -174,10 +183,12 @@
 import { ref, onMounted, onUnmounted, computed, watch } from 'vue'
 import { useRoute, useRouter } from 'vue-router'
 import { HelpCircle, X, Eye, EyeOff } from 'lucide-vue-next'
+import { BookmarkIcon, BookmarkIcon as BookmarkOutline } from '@heroicons/vue/24/solid'
 import { useReaderStore } from '@/stores/useReaderStore.js'
 import { useUserStore } from '@/js/user.js'
 import { BASE_URL } from '@/api/request.js'
 import { getComicDetail, getComicChapters, getChapterPages, toAbsoluteUrl } from '@/api/comicApi.js'
+import { saveComicChapterProgress, toggleComicChapterFavorite } from '@/api/comicInteraction'
 import ComicReaderHeader from '@/components/comic/ComicReaderHeader.vue'
 import ComicReaderMain from '@/components/comic/ComicReaderMain.vue'
 import ComicReaderToolbar from '@/components/comic/ComicReaderToolbar.vue'
@@ -195,6 +206,7 @@ const chapters = ref([])
 const currentChapterId = ref(route.query.chapterId ? Number(route.query.chapterId) : null)
 const isLoading = ref(false)
 const loadError = ref(null)
+const chapterFavoriteLoading = ref(false)
 
 // 本组件自身的 UI 状态
 const showToolbar = ref(true)
@@ -242,6 +254,10 @@ const formatChapterName = (item) => {
   const no = item.chapterNo != null ? `第 ${item.chapterNo} 话` : ''
   return [no, item.title].filter(Boolean).join(' · ') || item.title || ''
 }
+
+const currentChapter = computed(() => {
+  return chapters.value.find((c) => (c.id ?? c.chapterId) === currentChapterId.value) || null
+})
 
 const currentChapterTitle = computed(() => {
   const chapter = chapters.value.find((c) => (c.id ?? c.chapterId) === currentChapterId.value)
@@ -309,6 +325,36 @@ const loadChapterPages = async (chapterId) => {
   }
 }
 
+const resolveChapterIndex = (chapter) => {
+  if (!chapter) return 0
+  return chapter.chapterNo ?? chapter.index ?? chapter.chapterIndex ?? 0
+}
+
+const reportProgress = async (chapter) => {
+  if (!chapter || !comicId.value) return
+  const idx = resolveChapterIndex(chapter)
+  if (!idx) return
+  await saveComicChapterProgress(Number(comicId.value), chapter.id ?? chapter.chapterId, idx)
+}
+
+const onToggleChapterFavorite = async () => {
+  const chapter = currentChapter.value
+  if (!chapter || !comicId.value || chapterFavoriteLoading.value) return
+  chapterFavoriteLoading.value = true
+  try {
+    const res = await toggleComicChapterFavorite(
+        Number(comicId.value),
+        chapter.id ?? chapter.chapterId,
+        resolveChapterIndex(chapter)
+    )
+    if (res.code === 200) {
+      chapter.favorited = res.data
+    }
+  } finally {
+    chapterFavoriteLoading.value = false
+  }
+}
+
 const loadComicData = async () => {
   if (!comicId.value) return
   isLoading.value = true
@@ -354,6 +400,7 @@ const retryLoadComic = async () => {
 
 const handleSelectChapter = async (chapterId) => {
   if (!chapterId || !comicId.value) return
+  await reportProgress(currentChapter.value)
   await router.replace({ name: 'ReaderModule', params: { id: comicId.value }, query: { chapterId } })
   await loadChapterPages(chapterId)
   showChapters.value = false

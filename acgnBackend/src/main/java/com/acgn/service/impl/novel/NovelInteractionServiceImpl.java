@@ -1,0 +1,396 @@
+package com.acgn.service.impl.novel;
+
+import com.acgn.common.ContentType;
+import com.acgn.dto.PageResult;
+import com.acgn.dto.novel.MyFollowNovelDTO;
+import com.acgn.dto.novel.NovelInteractionStateDTO;
+import com.acgn.entity.Content;
+import com.acgn.entity.Novel;
+import com.acgn.entity.NovelChapter;
+import com.acgn.entity.UserAction;
+import com.acgn.entity.enums.UserActionType;
+import com.acgn.mapper.ContentMapper;
+import com.acgn.mapper.ContentStatsMapper;
+import com.acgn.mapper.NovelChapterMapper;
+import com.acgn.mapper.NovelMapper;
+import com.acgn.mapper.UserActionMapper;
+import com.acgn.service.novel.NovelInteractionService;
+import com.baomidou.mybatisplus.core.conditions.query.LambdaQueryWrapper;
+import com.baomidou.mybatisplus.extension.plugins.pagination.Page;
+import com.fasterxml.jackson.core.JsonProcessingException;
+import com.fasterxml.jackson.databind.JsonNode;
+import com.fasterxml.jackson.databind.ObjectMapper;
+import lombok.RequiredArgsConstructor;
+import org.springframework.stereotype.Service;
+import org.springframework.util.CollectionUtils;
+import org.springframework.util.StringUtils;
+
+import java.time.LocalDateTime;
+import java.time.ZoneId;
+import java.util.Arrays;
+import java.util.Collections;
+import java.util.Date;
+import java.util.List;
+import java.util.Objects;
+import java.util.Optional;
+import java.util.stream.Collectors;
+
+@Service
+@RequiredArgsConstructor
+public class NovelInteractionServiceImpl implements NovelInteractionService {
+
+    private static final int NOVEL_TYPE = ContentType.NOVEL.getCode();
+    private static final ZoneId DEFAULT_ZONE_ID = ZoneId.systemDefault();
+
+    private final UserActionMapper userActionMapper;
+    private final ContentStatsMapper contentStatsMapper;
+    private final NovelMapper novelMapper;
+    private final NovelChapterMapper novelChapterMapper;
+    private final ContentMapper contentMapper;
+    private final ObjectMapper objectMapper;
+
+    @Override
+    public boolean toggleLike(long uid, long contentId) {
+        boolean liked = toggleAction(uid, contentId, NOVEL_TYPE, UserActionType.LIKE);
+        if (liked) {
+            removeAction(uid, contentId, UserActionType.DISLIKE);
+            contentStatsMapper.increaseLikeCount(contentId, 1);
+        } else {
+            contentStatsMapper.increaseLikeCount(contentId, -1);
+        }
+        return liked;
+    }
+
+    @Override
+    public boolean toggleDislike(long uid, long contentId) {
+        boolean disliked = toggleAction(uid, contentId, NOVEL_TYPE, UserActionType.DISLIKE);
+        if (disliked) {
+            UserAction likeRecord = userActionMapper.selectOneByUidAndContent(uid, contentId, NOVEL_TYPE, UserActionType.LIKE.getCode());
+            if (likeRecord != null) {
+                userActionMapper.deleteById(likeRecord.getId());
+                contentStatsMapper.increaseLikeCount(contentId, -1);
+            }
+        }
+        return disliked;
+    }
+
+    @Override
+    public boolean toggleFavoriteBook(long uid, long contentId) {
+        boolean favorited = toggleAction(uid, contentId, NOVEL_TYPE, UserActionType.FAVORITE);
+        if (favorited) {
+            contentStatsMapper.increaseCollectCount(contentId, 1);
+        } else {
+            contentStatsMapper.increaseCollectCount(contentId, -1);
+        }
+        return favorited;
+    }
+
+    @Override
+    public boolean toggleSubscribe(long uid, long contentId) {
+        UserAction existing = userActionMapper.selectOneByUidAndContent(uid, contentId, NOVEL_TYPE, UserActionType.SUBSCRIBE.getCode());
+        if (existing == null) {
+            UserAction record = new UserAction();
+            record.setUid(uid);
+            record.setContentId(contentId);
+            record.setContentType(NOVEL_TYPE);
+            record.setAction(UserActionType.SUBSCRIBE.getCode());
+            record.setValue(0L);
+            record.setCreatedAt(LocalDateTime.now());
+            userActionMapper.insert(record);
+            return true;
+        }
+        userActionMapper.deleteById(existing.getId());
+        return false;
+    }
+
+    @Override
+    public boolean toggleFavoriteChapter(long uid, long contentId, long chapterId, int chapterIndex) {
+        validateNovelContent(contentId);
+        validateChapterBelongsToContent(chapterId, contentId, chapterIndex);
+
+        List<UserAction> favorites = userActionMapper.listByUidAndContentActions(uid, contentId, NOVEL_TYPE, Collections.singletonList(UserActionType.FAVORITE.getCode()));
+        UserAction existing = favorites.stream().filter(action -> hasChapter(action, chapterId)).findFirst().orElse(null);
+        if (existing != null) {
+            userActionMapper.deleteById(existing.getId());
+            return false;
+        }
+
+        UserAction record = new UserAction();
+        record.setUid(uid);
+        record.setContentId(contentId);
+        record.setContentType(NOVEL_TYPE);
+        record.setAction(UserActionType.FAVORITE.getCode());
+        record.setExtra(buildChapterExtra(chapterId, chapterIndex, null));
+        record.setCreatedAt(LocalDateTime.now());
+        userActionMapper.insert(record);
+        return true;
+    }
+
+    @Override
+    public void saveChapterProgress(long uid, long contentId, long chapterId, int chapterIndex, int percent) {
+        validateNovelContent(contentId);
+        validateChapterBelongsToContent(chapterId, contentId, chapterIndex);
+
+        UserAction progress = userActionMapper.selectOneByUidAndContent(uid, contentId, NOVEL_TYPE, UserActionType.PROGRESS.getCode());
+        if (progress == null) {
+            progress = new UserAction();
+            progress.setUid(uid);
+            progress.setContentId(contentId);
+            progress.setContentType(NOVEL_TYPE);
+            progress.setAction(UserActionType.PROGRESS.getCode());
+            progress.setCreatedAt(LocalDateTime.now());
+        }
+        progress.setValue((long) chapterIndex);
+        progress.setExtra(buildChapterExtra(chapterId, chapterIndex, percent));
+        if (progress.getId() == null) {
+            userActionMapper.insert(progress);
+        } else {
+            userActionMapper.updateById(progress);
+        }
+        updateFollowProgress(uid, contentId, chapterIndex);
+    }
+
+    @Override
+    public NovelInteractionStateDTO getInteractionState(long uid, long contentId) {
+        List<UserAction> actions = userActionMapper.listByUidAndContentActions(
+                uid,
+                contentId,
+                NOVEL_TYPE,
+                Arrays.asList(
+                        UserActionType.LIKE.getCode(),
+                        UserActionType.DISLIKE.getCode(),
+                        UserActionType.FAVORITE.getCode(),
+                        UserActionType.SUBSCRIBE.getCode(),
+                        UserActionType.PROGRESS.getCode()
+                )
+        );
+
+        NovelInteractionStateDTO dto = new NovelInteractionStateDTO();
+        int lastReadIndex = 0;
+        Integer lastPercent = null;
+
+        for (UserAction action : actions) {
+            if (action == null || action.getAction() == null) {
+                continue;
+            }
+            int actionCode = action.getAction();
+            if (actionCode == UserActionType.LIKE.getCode()) {
+                dto.setLiked(true);
+            } else if (actionCode == UserActionType.DISLIKE.getCode()) {
+                dto.setDisliked(true);
+            } else if (actionCode == UserActionType.FAVORITE.getCode()) {
+                if (!hasChapterInfo(action)) {
+                    dto.setFavorited(true);
+                }
+            } else if (actionCode == UserActionType.SUBSCRIBE.getCode()) {
+                dto.setSubscribed(true);
+                if (action.getValue() != null) {
+                    lastReadIndex = Math.max(lastReadIndex, action.getValue().intValue());
+                }
+            } else if (actionCode == UserActionType.PROGRESS.getCode()) {
+                ChapterInfo info = parseChapterInfo(action);
+                if (info.getChapterIndex() != null) {
+                    lastReadIndex = Math.max(lastReadIndex, info.getChapterIndex());
+                }
+                if (info.getPercent() != null) {
+                    lastPercent = info.getPercent();
+                }
+            }
+        }
+
+        dto.setLastReadChapterIndex(lastReadIndex == 0 ? null : lastReadIndex);
+        dto.setLastReadPercent(lastPercent);
+        return dto;
+    }
+
+    @Override
+    public PageResult<MyFollowNovelDTO> pageMyFollowNovel(long uid, int pageNo, int pageSize) {
+        Page<UserAction> page = userActionMapper.selectPage(
+                new Page<>(pageNo, pageSize),
+                new LambdaQueryWrapper<UserAction>()
+                        .eq(UserAction::getUid, uid)
+                        .eq(UserAction::getContentType, NOVEL_TYPE)
+                        .eq(UserAction::getAction, UserActionType.SUBSCRIBE.getCode())
+                        .orderByDesc(UserAction::getId)
+        );
+
+        if (CollectionUtils.isEmpty(page.getRecords())) {
+            return PageResult.empty(pageNo, pageSize);
+        }
+
+        List<MyFollowNovelDTO> items = page.getRecords().stream().map(record -> buildFollowDto(uid, record)).collect(Collectors.toList());
+
+        return new PageResult<MyFollowNovelDTO>()
+                .setTotal(page.getTotal())
+                .setPage((int) page.getCurrent())
+                .setPageSize((int) page.getSize())
+                .setItems(items);
+    }
+
+    private boolean toggleAction(long uid, long contentId, int contentType, UserActionType actionType) {
+        UserAction existing = userActionMapper.selectOneByUidAndContent(uid, contentId, contentType, actionType.getCode());
+        if (existing == null) {
+            UserAction record = new UserAction();
+            record.setUid(uid);
+            record.setContentId(contentId);
+            record.setContentType(contentType);
+            record.setAction(actionType.getCode());
+            record.setCreatedAt(LocalDateTime.now());
+            userActionMapper.insert(record);
+            return true;
+        }
+        userActionMapper.deleteById(existing.getId());
+        return false;
+    }
+
+    private void removeAction(long uid, long contentId, UserActionType actionType) {
+        UserAction existing = userActionMapper.selectOneByUidAndContent(uid, contentId, NOVEL_TYPE, actionType.getCode());
+        if (existing != null) {
+            userActionMapper.deleteById(existing.getId());
+        }
+    }
+
+    private void validateNovelContent(long contentId) {
+        Content content = contentMapper.selectById(contentId);
+        if (content == null || !Objects.equals(content.getContentType(), NOVEL_TYPE)) {
+            throw new IllegalArgumentException("内容不存在或类型错误");
+        }
+    }
+
+    private void validateChapterBelongsToContent(long chapterId, long contentId, int chapterIndex) {
+        NovelChapter chapter = novelChapterMapper.selectById(chapterId);
+        if (chapter == null || !Objects.equals(chapter.getNovelId(), contentId)) {
+            throw new IllegalArgumentException("章节不存在或不属于该小说");
+        }
+        if (chapter.getChapterIndex() != null && chapter.getChapterIndex() != chapterIndex) {
+            throw new IllegalArgumentException("章节编号不匹配");
+        }
+    }
+
+    private String buildChapterExtra(long chapterId, int chapterIndex, Integer percent) {
+        try {
+            return objectMapper.writeValueAsString(new ChapterInfo(chapterId, chapterIndex, percent));
+        } catch (JsonProcessingException e) {
+            throw new IllegalStateException("序列化章节信息失败", e);
+        }
+    }
+
+    private boolean hasChapter(UserAction action, long chapterId) {
+        ChapterInfo info = parseChapterInfo(action);
+        return info.getChapterId() != null && Objects.equals(info.getChapterId(), chapterId);
+    }
+
+    private boolean hasChapterInfo(UserAction action) {
+        ChapterInfo info = parseChapterInfo(action);
+        return info.getChapterId() != null;
+    }
+
+    private ChapterInfo parseChapterInfo(UserAction action) {
+        if (action == null || !StringUtils.hasText(action.getExtra())) {
+            return new ChapterInfo();
+        }
+        try {
+            JsonNode node = objectMapper.readTree(action.getExtra());
+            ChapterInfo info = new ChapterInfo();
+            if (node.has("chapterId")) {
+                info.setChapterId(node.get("chapterId").asLong());
+            }
+            if (node.has("chapterIndex")) {
+                info.setChapterIndex(node.get("chapterIndex").asInt());
+            }
+            if (node.has("percent")) {
+                info.setPercent(node.get("percent").asInt());
+            }
+            return info;
+        } catch (Exception e) {
+            return new ChapterInfo();
+        }
+    }
+
+    private void updateFollowProgress(long uid, long contentId, int chapterIndex) {
+        UserAction follow = userActionMapper.selectOneByUidAndContent(uid, contentId, NOVEL_TYPE, UserActionType.SUBSCRIBE.getCode());
+        if (follow != null) {
+            int current = Optional.ofNullable(follow.getValue()).map(Long::intValue).orElse(0);
+            if (chapterIndex > current) {
+                follow.setValue((long) chapterIndex);
+                userActionMapper.updateById(follow);
+            }
+        }
+    }
+
+    private MyFollowNovelDTO buildFollowDto(long uid, UserAction record) {
+        long contentId = record.getContentId();
+        Content content = contentMapper.selectById(contentId);
+        Novel novel = novelMapper.selectById(contentId);
+        NovelChapter latest = novelChapterMapper.selectOne(new LambdaQueryWrapper<NovelChapter>()
+                .eq(NovelChapter::getNovelId, contentId)
+                .orderByDesc(NovelChapter::getChapterIndex)
+                .last("LIMIT 1"));
+
+        int lastRead = Optional.ofNullable(record.getValue()).map(Long::intValue).orElse(0);
+        UserAction progress = userActionMapper.selectOneByUidAndContent(uid, contentId, NOVEL_TYPE, UserActionType.PROGRESS.getCode());
+        if (progress != null) {
+            ChapterInfo info = parseChapterInfo(progress);
+            if (info.getChapterIndex() != null) {
+                lastRead = Math.max(lastRead, info.getChapterIndex());
+            }
+        }
+
+        int latestIndex = Optional.ofNullable(latest).map(ch -> Optional.ofNullable(ch.getChapterIndex()).orElse(0)).orElse(0);
+        boolean hasUpdate = latestIndex > lastRead;
+
+        MyFollowNovelDTO dto = new MyFollowNovelDTO();
+        dto.setContentId(contentId);
+        dto.setNovelId(Optional.ofNullable(novel).map(Novel::getId).orElse(contentId));
+        if (content != null) {
+            dto.setTitle(content.getTitle());
+            dto.setCoverUrl(content.getCoverUrl());
+        }
+        dto.setLatestChapterIndex(latestIndex);
+        dto.setLastReadChapterIndex(lastRead);
+        dto.setHasUpdate(hasUpdate);
+        if (latest != null && latest.getPublishTime() != null) {
+            dto.setLastUpdateTime(Date.from(latest.getPublishTime().atZone(DEFAULT_ZONE_ID).toInstant()));
+        }
+        return dto;
+    }
+
+    private static class ChapterInfo {
+        private Long chapterId;
+        private Integer chapterIndex;
+        private Integer percent;
+
+        ChapterInfo() {
+        }
+
+        ChapterInfo(long chapterId, int chapterIndex, Integer percent) {
+            this.chapterId = chapterId;
+            this.chapterIndex = chapterIndex;
+            this.percent = percent;
+        }
+
+        public Long getChapterId() {
+            return chapterId;
+        }
+
+        public void setChapterId(Long chapterId) {
+            this.chapterId = chapterId;
+        }
+
+        public Integer getChapterIndex() {
+            return chapterIndex;
+        }
+
+        public void setChapterIndex(Integer chapterIndex) {
+            this.chapterIndex = chapterIndex;
+        }
+
+        public Integer getPercent() {
+            return percent;
+        }
+
+        public void setPercent(Integer percent) {
+            this.percent = percent;
+        }
+    }
+}

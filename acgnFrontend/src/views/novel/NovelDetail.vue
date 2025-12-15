@@ -76,6 +76,48 @@
 
           <!-- 操作按钮 -->
           <div class="mt-2 flex flex-wrap items-center gap-3">
+            <div class="flex flex-wrap items-center gap-2 text-sm">
+              <button
+                  class="inline-flex items-center gap-1 rounded-full border px-3 py-1 transition hover:bg-gray-100 disabled:opacity-60"
+                  :class="interaction.liked ? 'border-blue-500 text-blue-600 bg-blue-50' : 'border-gray-300 text-gray-700'"
+                  @click="onToggleLike"
+                  :disabled="interactionLoading"
+              >
+                <component :is="interaction.liked ? HandThumbUpIcon : HandThumbUpOutline" class="h-5 w-5" />
+                <span>点赞</span>
+              </button>
+
+              <button
+                  class="inline-flex items-center gap-1 rounded-full border px-3 py-1 transition hover:bg-gray-100 disabled:opacity-60"
+                  :class="interaction.disliked ? 'border-gray-500 text-gray-700 bg-gray-100' : 'border-gray-300 text-gray-700'"
+                  @click="onToggleDislike"
+                  :disabled="interactionLoading"
+              >
+                <component :is="interaction.disliked ? HandThumbDownIcon : HandThumbDownOutline" class="h-5 w-5" />
+                <span>不喜欢</span>
+              </button>
+
+              <button
+                  class="inline-flex items-center gap-1 rounded-full border px-3 py-1 transition hover:bg-gray-100 disabled:opacity-60"
+                  :class="interaction.favorited ? 'border-pink-500 text-pink-600 bg-pink-50' : 'border-gray-300 text-gray-700'"
+                  @click="onToggleFavorite"
+                  :disabled="interactionLoading"
+              >
+                <component :is="interaction.favorited ? HeartIcon : HeartOutline" class="h-5 w-5" />
+                <span>收藏</span>
+              </button>
+
+              <button
+                  class="inline-flex items-center gap-1 rounded-full border px-3 py-1 transition hover:bg-gray-100 disabled:opacity-60"
+                  :class="interaction.subscribed ? 'border-emerald-500 text-emerald-600 bg-emerald-50' : 'border-gray-300 text-gray-700'"
+                  @click="onToggleSubscribe"
+                  :disabled="interactionLoading"
+              >
+                <component :is="interaction.subscribed ? BookmarkIcon : BookmarkOutline" class="h-5 w-5" />
+                <span>{{ interaction.subscribed ? '已在书架' : '加入书架' }}</span>
+              </button>
+            </div>
+
             <button
                 type="button"
                 class="inline-flex items-center justify-center rounded-full bg-blue-500
@@ -234,14 +276,43 @@
 </template>
 
 <script setup>
-import { computed, ref } from 'vue'
+import { computed, onMounted, ref } from 'vue'
 import { useRoute, useRouter } from 'vue-router'
+import {
+  HandThumbUpIcon,
+  HandThumbDownIcon,
+  HeartIcon,
+  BookmarkIcon,
+} from '@heroicons/vue/24/solid'
+import {
+  HandThumbUpIcon as HandThumbUpOutline,
+  HandThumbDownIcon as HandThumbDownOutline,
+  HeartIcon as HeartOutline,
+  BookmarkIcon as BookmarkOutline,
+} from '@heroicons/vue/24/outline'
 import testCover from '@/assets/images/AveMujica123.png'
+import {
+  fetchNovelInteraction,
+  toggleNovelDislike,
+  toggleNovelFavorite,
+  toggleNovelLike,
+  toggleNovelSubscribe,
+} from '@/api/novelInteraction'
 
 const route = useRoute()
 const router = useRouter()
 
 const novelId = route.params.id
+const contentId = computed(() => Number(route.params.id || 0))
+const interactionLoading = ref(false)
+const interaction = ref({
+  liked: false,
+  disliked: false,
+  favorited: false,
+  subscribed: false,
+  lastReadChapterIndex: 0,
+  lastReadPercent: 0,
+})
 
 const novel = ref({
   id: Number(novelId) || 1,
@@ -265,6 +336,68 @@ const novel = ref({
   intro:
       '在与魔王决战后的漫长岁月里，精灵魔法使芙莉莲开始回望与勇者一行的旅途——那些在她漫长生命中仿佛稍纵即逝的人类记忆，渐渐凝结成无法忽视的重量。为了理解「告别」与「牵挂」的意义，她踏上了一段新的旅程。'
 })
+
+async function loadInteraction() {
+  if (!contentId.value) return
+  const res = await fetchNovelInteraction(contentId.value)
+  if (res.code === 200 && res.data) {
+    interaction.value = res.data
+  }
+}
+
+async function onToggleLike() {
+  if (!contentId.value || interactionLoading.value) return
+  interactionLoading.value = true
+  try {
+    const res = await toggleNovelLike(contentId.value)
+    if (res.code === 200) {
+      interaction.value.liked = res.data
+      if (res.data) interaction.value.disliked = false
+    }
+  } finally {
+    interactionLoading.value = false
+  }
+}
+
+async function onToggleDislike() {
+  if (!contentId.value || interactionLoading.value) return
+  interactionLoading.value = true
+  try {
+    const res = await toggleNovelDislike(contentId.value)
+    if (res.code === 200) {
+      interaction.value.disliked = res.data
+      if (res.data) interaction.value.liked = false
+    }
+  } finally {
+    interactionLoading.value = false
+  }
+}
+
+async function onToggleFavorite() {
+  if (!contentId.value || interactionLoading.value) return
+  interactionLoading.value = true
+  try {
+    const res = await toggleNovelFavorite(contentId.value)
+    if (res.code === 200) {
+      interaction.value.favorited = res.data
+    }
+  } finally {
+    interactionLoading.value = false
+  }
+}
+
+async function onToggleSubscribe() {
+  if (!contentId.value || interactionLoading.value) return
+  interactionLoading.value = true
+  try {
+    const res = await toggleNovelSubscribe(contentId.value)
+    if (res.code === 200) {
+      interaction.value.subscribed = res.data
+    }
+  } finally {
+    interactionLoading.value = false
+  }
+}
 
 const chapters = ref([
   {
@@ -430,4 +563,8 @@ const toggleShelf = () => {
 const toggleOrder = () => {
   ascOrder.value = !ascOrder.value
 }
+
+onMounted(() => {
+  loadInteraction()
+})
 </script>

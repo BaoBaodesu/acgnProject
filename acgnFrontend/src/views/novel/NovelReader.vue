@@ -36,6 +36,25 @@
         @open-directory="toggleDirectory"
     />
 
+    <div class="fixed right-6 bottom-32 z-40 flex flex-col gap-3">
+      <button
+          class="flex items-center gap-2 rounded-full border border-white/15 bg-white/10 backdrop-blur px-4 py-2 text-xs font-medium transition hover:bg-white/20"
+          :disabled="chapterFavoriteLoading || !currentChapter"
+          :class="chapterFavoriteLoading ? 'opacity-60 cursor-not-allowed' : ''"
+          @click="toggleChapterFavorite"
+      >
+        <span class="w-4 h-4">
+          <svg v-if="currentChapter?.favorited" xmlns="http://www.w3.org/2000/svg" fill="currentColor" viewBox="0 0 20 20">
+            <path d="M5 2a2 2 0 0 0-2 2v13l7-3 7 3V4a2 2 0 0 0-2-2H5Z" />
+          </svg>
+          <svg v-else xmlns="http://www.w3.org/2000/svg" fill="none" viewBox="0 0 24 24" stroke="currentColor">
+            <path stroke-linecap="round" stroke-linejoin="round" stroke-width="1.5" d="M6 4.5A1.5 1.5 0 0 1 7.5 3h9A1.5 1.5 0 0 1 18 4.5V20l-6-3-6 3V4.5Z" />
+          </svg>
+        </span>
+        <span>{{ currentChapter?.favorited ? '已收藏本章' : '收藏本章' }}</span>
+      </button>
+    </div>
+
     <!-- 右侧：章节目录抽屉，复用 ChapterList 组件 -->
     <transition name="fade-slide">
       <aside
@@ -74,12 +93,15 @@ import NovelReaderMain from '@/components/novel/NovelReaderMain.vue'
 import NovelReaderToolbar from '@/components/novel/NovelReaderToolbar.vue'
 import ChapterList from '@/components/novel/ChapterList.vue'
 import testCover from '@/assets/images/AveMujica123.png'
+import { saveNovelChapterProgress, toggleNovelChapterFavorite } from '@/api/novelInteraction'
 
 const route = useRoute()
 const router = useRouter()
 
 // 路由里的小说 id（实际项目中可用于请求后端）
 const novelId = Number(route.params.id || 1)
+const contentId = ref(novelId)
+const chapterFavoriteLoading = ref(false)
 
 // 静态测试用小说信息，接接口后替换为接口数据即可
 const novel = ref({
@@ -143,6 +165,32 @@ const currentIndex = ref(0)
 
 const currentChapter = computed(() => chapters.value[currentIndex.value] || chapters.value[0])
 
+const resolveChapterIndex = (chapter) => {
+  if (!chapter) return 0
+  return chapter.index ?? chapter.chapterIndex ?? 0
+}
+
+const toggleChapterFavorite = async () => {
+  const chapter = currentChapter.value
+  if (!chapter || chapterFavoriteLoading.value) return
+  chapterFavoriteLoading.value = true
+  try {
+    const res = await toggleNovelChapterFavorite(contentId.value, chapter.id, resolveChapterIndex(chapter))
+    if (res.code === 200) {
+      chapter.favorited = res.data
+    }
+  } finally {
+    chapterFavoriteLoading.value = false
+  }
+}
+
+const saveProgress = async (chapter, percent = 0) => {
+  if (!chapter) return
+  const idx = resolveChapterIndex(chapter)
+  if (!idx) return
+  await saveNovelChapterProgress(contentId.value, chapter.id, idx, percent)
+}
+
 // 阅读设置（字体大小、行距、主题、版面宽度）
 const settings = ref({
   fontSize: 18, // px
@@ -170,21 +218,24 @@ const updateSettings = (partial) => {
 }
 
 // 切换章节相关
-const goPrevChapter = () => {
+const goPrevChapter = async () => {
   if (currentIndex.value <= 0) return
+  await saveProgress(currentChapter.value, 0)
   currentIndex.value -= 1
   scrollToTop()
 }
 
-const goNextChapter = () => {
+const goNextChapter = async () => {
   if (currentIndex.value >= chapters.value.length - 1) return
+  await saveProgress(currentChapter.value, 0)
   currentIndex.value += 1
   scrollToTop()
 }
 
-const handleChapterSelect = (id) => {
+const handleChapterSelect = async (id) => {
   const idx = chapters.value.findIndex((c) => c.id === id)
   if (idx !== -1) {
+    await saveProgress(currentChapter.value, 0)
     currentIndex.value = idx
     scrollToTop()
   }
