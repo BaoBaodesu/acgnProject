@@ -217,6 +217,12 @@ const routes = [
         component: () => import("@/views/anime/AnimeList.vue"),
         meta: { breadcrumb: "番剧列表", breadcrumbParent: "Anime", breadcrumbLevel: 2 },
     },
+    {
+        path: "/anime/my-follow",
+        name: "MyFollowAnime",
+        component: () => import("@/views/anime/MyFollowAnime.vue"),
+        meta: { requiresAuth: true, breadcrumb: "我的追番", breadcrumbParent: "Anime", breadcrumbLevel: 2 },
+    },
 
 // 番剧详情（受保护可按需加 meta）
     {

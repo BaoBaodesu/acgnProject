@@ -1,0 +1,396 @@
+package com.acgn.service.impl.anime;
+
+import com.acgn.common.ContentType;
+import com.acgn.dto.PageResult;
+import com.acgn.dto.anime.AnimeInteractionStateDTO;
+import com.acgn.dto.anime.MyFollowAnimeDTO;
+import com.acgn.entity.Content;
+import com.acgn.entity.UserAction;
+import com.acgn.entity.VideoEpisode;
+import com.acgn.entity.enums.UserActionType;
+import com.acgn.mapper.ContentMapper;
+import com.acgn.mapper.ContentStatsMapper;
+import com.acgn.mapper.UserActionMapper;
+import com.acgn.mapper.VideoEpisodeMapper;
+import com.acgn.service.anime.AnimeInteractionService;
+import com.baomidou.mybatisplus.core.conditions.query.LambdaQueryWrapper;
+import com.baomidou.mybatisplus.extension.plugins.pagination.Page;
+import com.fasterxml.jackson.core.JsonProcessingException;
+import com.fasterxml.jackson.databind.JsonNode;
+import com.fasterxml.jackson.databind.ObjectMapper;
+import lombok.RequiredArgsConstructor;
+import org.springframework.stereotype.Service;
+import org.springframework.util.CollectionUtils;
+import org.springframework.util.StringUtils;
+
+import java.time.LocalDateTime;
+import java.time.ZoneId;
+import java.util.Arrays;
+import java.util.Collections;
+import java.util.Date;
+import java.util.HashMap;
+import java.util.List;
+import java.util.Map;
+import java.util.Objects;
+import java.util.Optional;
+import java.util.stream.Collectors;
+
+@Service
+@RequiredArgsConstructor
+public class AnimeInteractionServiceImpl implements AnimeInteractionService {
+
+    private static final ZoneId DEFAULT_ZONE_ID = ZoneId.systemDefault();
+    private static final int ANIME_TYPE = ContentType.ANIME.getCode();
+
+    private final UserActionMapper userActionMapper;
+    private final ContentStatsMapper contentStatsMapper;
+    private final VideoEpisodeMapper videoEpisodeMapper;
+    private final ContentMapper contentMapper;
+    private final ObjectMapper objectMapper;
+
+    @Override
+    public boolean toggleLike(long uid, long contentId) {
+        boolean liked = toggleAction(uid, contentId, ANIME_TYPE, UserActionType.LIKE);
+        if (liked) {
+            removeAction(uid, contentId, UserActionType.DISLIKE);
+            contentStatsMapper.increaseLikeCount(contentId, 1);
+        } else {
+            contentStatsMapper.increaseLikeCount(contentId, -1);
+        }
+        return liked;
+    }
+
+    @Override
+    public boolean toggleDislike(long uid, long contentId) {
+        boolean disliked = toggleAction(uid, contentId, ANIME_TYPE, UserActionType.DISLIKE);
+        if (disliked) {
+            UserAction likeRecord = userActionMapper.selectOneByUidAndContent(
+                    uid, contentId, ANIME_TYPE, UserActionType.LIKE.getCode());
+            if (likeRecord != null) {
+                userActionMapper.deleteById(likeRecord.getId());
+                contentStatsMapper.increaseLikeCount(contentId, -1);
+            }
+        }
+        return disliked;
+    }
+
+    @Override
+    public boolean toggleFavoriteSeries(long uid, long contentId) {
+        boolean favorited = toggleAction(uid, contentId, ANIME_TYPE, UserActionType.FAVORITE);
+        if (favorited) {
+            contentStatsMapper.increaseCollectCount(contentId, 1);
+        } else {
+            contentStatsMapper.increaseCollectCount(contentId, -1);
+        }
+        return favorited;
+    }
+
+    @Override
+    public boolean toggleFollow(long uid, long contentId) {
+        UserAction existing = userActionMapper.selectOneByUidAndContent(
+                uid, contentId, ANIME_TYPE, UserActionType.SUBSCRIBE.getCode());
+        if (existing == null) {
+            UserAction record = new UserAction();
+            record.setUid(uid);
+            record.setContentId(contentId);
+            record.setContentType(ANIME_TYPE);
+            record.setAction(UserActionType.SUBSCRIBE.getCode());
+            record.setValue(0L);
+            record.setCreatedAt(LocalDateTime.now());
+            userActionMapper.insert(record);
+            return true;
+        }
+        userActionMapper.deleteById(existing.getId());
+        return false;
+    }
+
+    @Override
+    public boolean toggleFavoriteEpisode(long uid, long contentId, long episodeId, int epNo) {
+        validateAnimeContent(contentId);
+
+        UserAction existing = userActionMapper.selectOneByUidAndContentWithEpisode(
+                uid, contentId, ANIME_TYPE, UserActionType.FAVORITE.getCode(), episodeId);
+        if (existing != null) {
+            userActionMapper.deleteById(existing.getId());
+            return false;
+        }
+
+        UserAction record = new UserAction();
+        record.setUid(uid);
+        record.setContentId(contentId);
+        record.setContentType(ANIME_TYPE);
+        record.setAction(UserActionType.FAVORITE.getCode());
+        record.setExtra(buildEpisodeExtra(episodeId, epNo));
+        record.setCreatedAt(LocalDateTime.now());
+        userActionMapper.insert(record);
+        return true;
+    }
+
+    @Override
+    public void saveEpisodeProgress(long uid, long contentId, long episodeId, int epNo, long positionSeconds) {
+        validateAnimeContent(contentId);
+        validateEpisodeBelongsToContent(episodeId, contentId, epNo);
+
+        UserAction progress = userActionMapper.selectOneByUidAndContent(
+                uid, contentId, ANIME_TYPE, UserActionType.PROGRESS.getCode());
+
+        if (progress == null) {
+            progress = new UserAction();
+            progress.setUid(uid);
+            progress.setContentId(contentId);
+            progress.setContentType(ANIME_TYPE);
+            progress.setAction(UserActionType.PROGRESS.getCode());
+            progress.setCreatedAt(LocalDateTime.now());
+            progress.setValue(positionSeconds);
+            progress.setExtra(buildEpisodeExtra(episodeId, epNo));
+            userActionMapper.insert(progress);
+        } else {
+            progress.setValue(positionSeconds);
+            progress.setExtra(buildEpisodeExtra(episodeId, epNo));
+            userActionMapper.updateById(progress);
+        }
+
+        updateFollowProgress(uid, contentId, epNo);
+    }
+
+    @Override
+    public AnimeInteractionStateDTO getInteractionState(long uid, long contentId) {
+        List<UserAction> actions = userActionMapper.listByUidAndContentActions(
+                uid,
+                contentId,
+                ANIME_TYPE,
+                Arrays.asList(
+                        UserActionType.LIKE.getCode(),
+                        UserActionType.DISLIKE.getCode(),
+                        UserActionType.FAVORITE.getCode(),
+                        UserActionType.SUBSCRIBE.getCode(),
+                        UserActionType.PROGRESS.getCode()
+                )
+        );
+
+        AnimeInteractionStateDTO dto = new AnimeInteractionStateDTO();
+        int watchedEpNo = 0;
+        UserAction latestProgress = null;
+
+        for (UserAction action : actions) {
+            if (action == null || action.getAction() == null) {
+                continue;
+            }
+
+            int actionCode = action.getAction();
+            if (actionCode == UserActionType.LIKE.getCode()) {
+                dto.setLiked(true);
+            } else if (actionCode == UserActionType.DISLIKE.getCode()) {
+                dto.setDisliked(true);
+            } else if (actionCode == UserActionType.FAVORITE.getCode()) {
+                if (!hasEpisodeInfo(action)) {
+                    dto.setFavorited(true);
+                }
+            } else if (actionCode == UserActionType.SUBSCRIBE.getCode()) {
+                dto.setFollowed(true);
+                if (action.getValue() != null) {
+                    watchedEpNo = Math.max(watchedEpNo, action.getValue().intValue());
+                }
+            } else if (actionCode == UserActionType.PROGRESS.getCode()) {
+                if (latestProgress == null || latestProgress.getId() < action.getId()) {
+                    latestProgress = action;
+                }
+            }
+        }
+
+        if (latestProgress != null) {
+            EpisodeInfo info = parseEpisodeInfo(latestProgress);
+            if (info.getEpNo() != null) {
+                watchedEpNo = Math.max(watchedEpNo, info.getEpNo());
+            }
+            dto.setWatchedEpisodeId(info.getEpisodeId());
+            dto.setProgressSeconds(latestProgress.getValue());
+        }
+
+        dto.setWatchedEpNo(watchedEpNo);
+        return dto;
+    }
+
+    @Override
+    public PageResult<MyFollowAnimeDTO> pageMyFollowAnime(long uid, int pageNo, int pageSize) {
+        Page<UserAction> page = userActionMapper.selectPage(
+                new Page<>(pageNo, pageSize),
+                new LambdaQueryWrapper<UserAction>()
+                        .eq(UserAction::getUid, uid)
+                        .eq(UserAction::getContentType, ANIME_TYPE)
+                        .eq(UserAction::getAction, UserActionType.SUBSCRIBE.getCode())
+                        .orderByDesc(UserAction::getId)
+        );
+
+        if (CollectionUtils.isEmpty(page.getRecords())) {
+            return PageResult.empty(pageNo, pageSize);
+        }
+
+        List<MyFollowAnimeDTO> items = buildFollowDtos(uid, page.getRecords());
+
+        return new PageResult<MyFollowAnimeDTO>()
+                .setTotal(page.getTotal())
+                .setPage((int) page.getCurrent())
+                .setPageSize((int) page.getSize())
+                .setItems(items);
+    }
+
+    private boolean toggleAction(long uid, long contentId, int contentType, UserActionType actionType) {
+        UserAction existing = userActionMapper.selectOneByUidAndContent(uid, contentId, contentType, actionType.getCode());
+        if (existing == null) {
+            UserAction record = new UserAction();
+            record.setUid(uid);
+            record.setContentId(contentId);
+            record.setContentType(contentType);
+            record.setAction(actionType.getCode());
+            record.setCreatedAt(LocalDateTime.now());
+            userActionMapper.insert(record);
+            return true;
+        } else {
+            userActionMapper.deleteById(existing.getId());
+            return false;
+        }
+    }
+
+    private void removeAction(long uid, long contentId, UserActionType actionType) {
+        UserAction existing = userActionMapper.selectOneByUidAndContent(
+                uid, contentId, ANIME_TYPE, actionType.getCode());
+        if (existing != null) {
+            userActionMapper.deleteById(existing.getId());
+        }
+    }
+
+    private void validateAnimeContent(long contentId) {
+        Content content = contentMapper.selectById(contentId);
+        if (content == null || !Objects.equals(content.getContentType(), ANIME_TYPE)) {
+            throw new IllegalArgumentException("内容不存在或类型错误");
+        }
+    }
+
+    private void validateEpisodeBelongsToContent(long episodeId, long contentId, int epNo) {
+        VideoEpisode episode = videoEpisodeMapper.selectById(episodeId);
+        if (episode == null || !Objects.equals(episode.getContentId(), contentId)) {
+            throw new IllegalArgumentException("剧集不存在或不属于该番剧");
+        }
+        if (episode.getEpNo() != null && episode.getEpNo() != epNo) {
+            throw new IllegalArgumentException("剧集编号不匹配");
+        }
+    }
+
+    private void updateFollowProgress(long uid, long contentId, int epNo) {
+        UserAction follow = userActionMapper.selectOneByUidAndContent(
+                uid, contentId, ANIME_TYPE, UserActionType.SUBSCRIBE.getCode());
+        if (follow != null) {
+            Integer current = Optional.ofNullable(follow.getValue()).map(Long::intValue).orElse(0);
+            if (epNo > current) {
+                follow.setValue((long) epNo);
+                userActionMapper.updateById(follow);
+            }
+        }
+    }
+
+    private String buildEpisodeExtra(long episodeId, int epNo) {
+        Map<String, Object> map = new HashMap<>(2);
+        map.put("episodeId", episodeId);
+        map.put("epNo", epNo);
+        try {
+            return objectMapper.writeValueAsString(map);
+        } catch (JsonProcessingException e) {
+            throw new IllegalStateException("序列化剧集信息失败", e);
+        }
+    }
+
+    private EpisodeInfo parseEpisodeInfo(UserAction action) {
+        EpisodeInfo info = new EpisodeInfo();
+        if (action == null || !StringUtils.hasText(action.getExtra())) {
+            return info;
+        }
+        try {
+            JsonNode node = objectMapper.readTree(action.getExtra());
+            if (node.has("epNo")) {
+                info.setEpNo(node.get("epNo").asInt());
+            }
+            if (node.has("episodeId")) {
+                info.setEpisodeId(node.get("episodeId").asLong());
+            }
+        } catch (Exception ignored) {
+        }
+        return info;
+    }
+
+    private boolean hasEpisodeInfo(UserAction action) {
+        if (action == null || !StringUtils.hasText(action.getExtra())) {
+            return false;
+        }
+        try {
+            JsonNode node = objectMapper.readTree(action.getExtra());
+            return node.has("episodeId");
+        } catch (Exception e) {
+            return false;
+        }
+    }
+
+    private List<MyFollowAnimeDTO> buildFollowDtos(long uid, List<UserAction> followRecords) {
+        if (CollectionUtils.isEmpty(followRecords)) {
+            return Collections.emptyList();
+        }
+
+        return followRecords.stream().map(record -> {
+            long contentId = record.getContentId();
+            Content content = contentMapper.selectById(contentId);
+            VideoEpisode latestEpisode = videoEpisodeMapper.selectOne(new LambdaQueryWrapper<VideoEpisode>()
+                    .eq(VideoEpisode::getContentId, contentId)
+                    .orderByDesc(VideoEpisode::getEpNo)
+                    .last("LIMIT 1"));
+
+            int watchedEpNo = Optional.ofNullable(record.getValue()).map(Long::intValue).orElse(0);
+            UserAction progress = userActionMapper.selectOneByUidAndContent(
+                    uid, contentId, ANIME_TYPE, UserActionType.PROGRESS.getCode());
+            if (progress != null) {
+                EpisodeInfo info = parseEpisodeInfo(progress);
+                if (info.getEpNo() != null) {
+                    watchedEpNo = Math.max(watchedEpNo, info.getEpNo());
+                }
+            }
+
+            int latestEpNo = Optional.ofNullable(latestEpisode).map(VideoEpisode::getEpNo).orElse(0);
+            boolean hasUpdate = latestEpNo > watchedEpNo;
+
+            MyFollowAnimeDTO dto = new MyFollowAnimeDTO();
+            dto.setContentId(contentId);
+            dto.setAnimeId(contentId);
+            if (content != null) {
+                dto.setTitle(content.getTitle());
+                dto.setCoverUrl(content.getCoverUrl());
+            }
+            dto.setLatestEpNo(latestEpNo);
+            dto.setWatchedEpNo(watchedEpNo);
+            dto.setHasUpdate(hasUpdate);
+            if (latestEpisode != null && latestEpisode.getPublishTime() != null) {
+                dto.setLastUpdateTime(Date.from(latestEpisode.getPublishTime().atZone(DEFAULT_ZONE_ID).toInstant()));
+            }
+            return dto;
+        }).collect(Collectors.toList());
+    }
+
+    private static class EpisodeInfo {
+        private Integer epNo;
+        private Long episodeId;
+
+        public Integer getEpNo() {
+            return epNo;
+        }
+
+        public void setEpNo(Integer epNo) {
+            this.epNo = epNo;
+        }
+
+        public Long getEpisodeId() {
+            return episodeId;
+        }
+
+        public void setEpisodeId(Long episodeId) {
+            this.episodeId = episodeId;
+        }
+    }
+}

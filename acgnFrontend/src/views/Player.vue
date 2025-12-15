@@ -98,7 +98,8 @@ import CommentSection from '@/components/CommentSection.vue'
 import PlaylistSection from '@/components/anime/Playlist.vue'
 import RecommendList from '@/components/anime/RecommendList.vue'
 
-import { getAnimeEpisodes, reportPlayProgress, getAnimeDetail, getRelatedAnimes } from '@/api/animeApi.js'
+import { getAnimeEpisodes, getAnimeDetail, getRelatedAnimes } from '@/api/animeApi.js'
+import { saveEpisodeProgress } from '@/api/animeInteraction'
 
 const route = useRoute()
 const router = useRouter()
@@ -290,12 +291,21 @@ let tick = 0
 async function onTime(e){
   tick++
   if (tick % 30 === 0 && ep.value) {
-    try{ await reportPlayProgress(ep.value.id, (e?.target?.currentTime | 0)) }catch{}
+    try {
+      await saveEpisodeProgress(
+        Number(contentId.value),
+        ep.value.id,
+        ep.value.epNo,
+        e?.target?.currentTime | 0
+      )
+    } catch {}
   }
 }
 async function onEnded(){
   if (ep.value) {
-    try{ await reportPlayProgress(ep.value.id, 0) }catch{}
+    try {
+      await saveEpisodeProgress(Number(contentId.value), ep.value.id, ep.value.epNo, 0)
+    } catch {}
   }
 }
 
