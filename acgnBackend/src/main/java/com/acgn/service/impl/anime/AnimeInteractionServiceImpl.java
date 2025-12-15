@@ -176,31 +176,25 @@ public class AnimeInteractionServiceImpl implements AnimeInteractionService {
             if (action == null || action.getAction() == null) {
                 continue;
             }
-            switch (action.getAction()) {
-                case UserActionType.LIKE.getCode():
-                    dto.setLiked(true);
-                    break;
-                case UserActionType.DISLIKE.getCode():
-                    dto.setDisliked(true);
-                    break;
-                case UserActionType.FAVORITE.getCode():
-                    if (!hasEpisodeInfo(action)) {
-                        dto.setFavorited(true);
-                    }
-                    break;
-                case UserActionType.SUBSCRIBE.getCode():
-                    dto.setFollowed(true);
-                    if (action.getValue() != null) {
-                        watchedEpNo = Math.max(watchedEpNo, action.getValue().intValue());
-                    }
-                    break;
-                case UserActionType.PROGRESS.getCode():
-                    if (latestProgress == null || latestProgress.getId() < action.getId()) {
-                        latestProgress = action;
-                    }
-                    break;
-                default:
-                    break;
+
+            int actionCode = action.getAction();
+            if (actionCode == UserActionType.LIKE.getCode()) {
+                dto.setLiked(true);
+            } else if (actionCode == UserActionType.DISLIKE.getCode()) {
+                dto.setDisliked(true);
+            } else if (actionCode == UserActionType.FAVORITE.getCode()) {
+                if (!hasEpisodeInfo(action)) {
+                    dto.setFavorited(true);
+                }
+            } else if (actionCode == UserActionType.SUBSCRIBE.getCode()) {
+                dto.setFollowed(true);
+                if (action.getValue() != null) {
+                    watchedEpNo = Math.max(watchedEpNo, action.getValue().intValue());
+                }
+            } else if (actionCode == UserActionType.PROGRESS.getCode()) {
+                if (latestProgress == null || latestProgress.getId() < action.getId()) {
+                    latestProgress = action;
+                }
             }
         }
 
