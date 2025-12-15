@@ -41,6 +41,13 @@ public interface UserActionMapper extends BaseMapper<UserAction> {
             @Param("actions") List<Integer> actions
     );
 
+    List<UserAction> listByUidAndActions(
+            @Param("uid") long uid,
+            @Param("contentId") long contentId,
+            @Param("contentType") int contentType,
+            @Param("actions") List<Integer> actions
+    );
+
     UserAction selectOneByUidAndContentWithEpisode(
             @Param("uid") long uid,
             @Param("contentId") long contentId,

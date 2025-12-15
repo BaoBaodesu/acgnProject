@@ -43,14 +43,39 @@
 
           <div class="flex flex-wrap items-center gap-3 text-sm">
             <button
-                class="inline-flex items-center gap-2 rounded-full bg-white px-4 py-2 font-semibold text-slate-900"
-                @click="toggleFavorite"
+                class="btn-like inline-flex items-center rounded-full border px-3 py-1 text-sm transition hover:bg-slate-100"
+                :class="interaction.liked ? 'border-blue-500 text-blue-600 bg-blue-50' : 'border-slate-300 text-slate-700'"
+                :disabled="interactionLoading"
+                @click="onToggleGameLike"
             >
-              <HeartIcon
-                  class="h-4 w-4"
-                  :class="favorite ? 'fill-rose-500 text-rose-500' : 'text-slate-700'"
-              />
-              <span>{{ favorite ? '已收藏' : '收藏' }}</span>
+              点赞
+            </button>
+
+            <button
+                class="btn-dislike inline-flex items-center rounded-full border px-3 py-1 text-sm transition hover:bg-slate-100"
+                :class="interaction.disliked ? 'border-slate-500 text-slate-700 bg-slate-100' : 'border-slate-300 text-slate-700'"
+                :disabled="interactionLoading"
+                @click="onToggleGameDislike"
+            >
+              不喜欢
+            </button>
+
+            <button
+                class="btn-library inline-flex items-center rounded-full border px-3 py-1 text-sm transition hover:bg-slate-100"
+                :class="interaction.inLibrary ? 'border-emerald-500 text-emerald-600 bg-emerald-50' : 'border-slate-300 text-slate-700'"
+                :disabled="interactionLoading"
+                @click="onToggleGameLibrary"
+            >
+              {{ interaction.inLibrary ? "已在库中" : "加入库" }}
+            </button>
+
+            <button
+                class="btn-wishlist inline-flex items-center rounded-full border px-3 py-1 text-sm transition hover:bg-slate-100"
+                :class="interaction.inWishlist ? 'border-amber-500 text-amber-600 bg-amber-50' : 'border-slate-300 text-slate-700'"
+                :disabled="interactionLoading"
+                @click="onToggleGameWishlist"
+            >
+              {{ interaction.inWishlist ? "已在愿望单" : "加入愿望单" }}
             </button>
 
             <select
@@ -267,6 +292,13 @@
 import { computed, onMounted, ref, watch } from 'vue'
 import { useRoute, useRouter } from 'vue-router'
 import gameApi from '@/api/gameApi'
+import {
+  fetchGameInteraction,
+  toggleGameDislike,
+  toggleGameLike,
+  toggleGameLibrary,
+  toggleGameWishlist,
+} from '@/api/gameInteraction'
 import type { GameNewsItem, PatchModItem, GameStatus } from '@/types/game'
 import {
   ArrowTopRightOnSquareIcon,
@@ -283,8 +315,17 @@ const router = useRouter()
 const detail = ref<any>(null)
 const news = ref<GameNewsItem[]>([])
 const patchMods = ref<PatchModItem[]>([])
-const favorite = ref(false)
 const status = ref<GameStatus>('not-started')
+
+const interaction = ref({
+  liked: false,
+  disliked: false,
+  inLibrary: false,
+  inWishlist: false,
+})
+const interactionLoading = ref(false)
+
+const contentId = computed(() => Number(route.params.id))
 
 const infoList = computed(() => ({
   开发商: detail.value?.game?.developer || '未知',
@@ -301,7 +342,6 @@ const fetchDetail = async () => {
     const { id } = route.params
     const res = await gameApi.fetchGameDetail(id as string)
     detail.value = res?.data || res || {}
-    favorite.value = Boolean(detail.value?.game?.favorite)
     status.value = (detail.value?.game?.status as GameStatus) || 'not-started'
   } catch (e) {
     console.error('Failed to fetch game detail:', e)
@@ -328,16 +368,69 @@ const fetchPatchMods = async () => {
   }
 }
 
-const toggleFavorite = async () => {
-  const { id } = route.params
-  const next = !favorite.value
-  favorite.value = next
+const loadInteraction = async () => {
+  if (!contentId.value) return
   try {
-    await gameApi.toggleFavoriteGame(id as string, next)
+    const res = await fetchGameInteraction(contentId.value)
+    if (res.code === 200 && res.data) {
+      interaction.value = res.data
+    }
   } catch (e) {
-    console.error('Failed to toggle favorite:', e)
-    // 回滚
-    favorite.value = !next
+    console.error('Failed to load interaction state:', e)
+  }
+}
+
+const onToggleGameLike = async () => {
+  if (!contentId.value || interactionLoading.value) return
+  interactionLoading.value = true
+  try {
+    const res = await toggleGameLike(contentId.value)
+    if (res.code === 200) {
+      interaction.value.liked = res.data
+      if (res.data) interaction.value.disliked = false
+    }
+  } finally {
+    interactionLoading.value = false
+  }
+}
+
+const onToggleGameDislike = async () => {
+  if (!contentId.value || interactionLoading.value) return
+  interactionLoading.value = true
+  try {
+    const res = await toggleGameDislike(contentId.value)
+    if (res.code === 200) {
+      interaction.value.disliked = res.data
+      if (res.data) interaction.value.liked = false
+    }
+  } finally {
+    interactionLoading.value = false
+  }
+}
+
+const onToggleGameLibrary = async () => {
+  if (!contentId.value || interactionLoading.value) return
+  interactionLoading.value = true
+  try {
+    const res = await toggleGameLibrary(contentId.value)
+    if (res.code === 200) {
+      interaction.value.inLibrary = res.data
+    }
+  } finally {
+    interactionLoading.value = false
+  }
+}
+
+const onToggleGameWishlist = async () => {
+  if (!contentId.value || interactionLoading.value) return
+  interactionLoading.value = true
+  try {
+    const res = await toggleGameWishlist(contentId.value)
+    if (res.code === 200) {
+      interaction.value.inWishlist = res.data
+    }
+  } finally {
+    interactionLoading.value = false
   }
 }
 
@@ -350,14 +443,14 @@ const openMedia = (item: any) => {
 // 初始化 & 路由复用
 onMounted(async () => {
   await fetchDetail()
-  await Promise.all([fetchNews(), fetchPatchMods()])
+  await Promise.all([fetchNews(), fetchPatchMods(), loadInteraction()])
 })
 
 watch(
     () => route.params.id,
     async () => {
       await fetchDetail()
-      await Promise.all([fetchNews(), fetchPatchMods()])
+      await Promise.all([fetchNews(), fetchPatchMods(), loadInteraction()])
     },
 )
 

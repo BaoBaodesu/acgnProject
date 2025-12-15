@@ -74,6 +74,20 @@
         </if>
     </select>
 
+    <select id="listByUidAndActions" resultType="com.acgn.entity.UserAction">
+        SELECT *
+        FROM user_action
+        WHERE uid = #{uid}
+          AND content_id = #{contentId}
+          AND content_type = #{contentType}
+        <if test="actions != null and actions.size() > 0">
+            AND action IN
+            <foreach collection="actions" item="act" open="(" separator="," close=")">
+                #{act}
+            </foreach>
+        </if>
+    </select>
+
     <select id="selectOneByUidAndContentWithEpisode" resultType="com.acgn.entity.UserAction">
         SELECT *
         FROM user_action

@@ -40,6 +40,10 @@ public class LoginUserProvider {
         }
     }
 
+    public Long getLoginUserId() {
+        return getCurrentUserId();
+    }
+
     private String extractToken(String header) {
         if (!StringUtils.hasText(header)) {
             return null;
