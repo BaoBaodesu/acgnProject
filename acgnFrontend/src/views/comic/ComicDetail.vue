@@ -24,6 +24,48 @@
               <span v-if="detail.score" class="chip score">评分 {{ detail.score }}</span>
             </div>
 
+            <div class="mt-4 flex flex-wrap items-center gap-3 text-sm">
+              <button
+                  class="inline-flex items-center gap-1 rounded-full border px-3 py-1 transition hover:bg-slate-100 disabled:opacity-60"
+                  :class="interaction.liked ? 'border-blue-500 text-blue-600 bg-blue-50' : 'border-slate-300 text-slate-700'"
+                  @click="onToggleLike"
+                  :disabled="interactionLoading"
+              >
+                <component :is="interaction.liked ? HandThumbUpIcon : HandThumbUpOutline" class="h-5 w-5" />
+                <span>点赞</span>
+              </button>
+
+              <button
+                  class="inline-flex items-center gap-1 rounded-full border px-3 py-1 transition hover:bg-slate-100 disabled:opacity-60"
+                  :class="interaction.disliked ? 'border-slate-500 text-slate-700 bg-slate-100' : 'border-slate-300 text-slate-700'"
+                  @click="onToggleDislike"
+                  :disabled="interactionLoading"
+              >
+                <component :is="interaction.disliked ? HandThumbDownIcon : HandThumbDownOutline" class="h-5 w-5" />
+                <span>不喜欢</span>
+              </button>
+
+              <button
+                  class="inline-flex items-center gap-1 rounded-full border px-3 py-1 transition hover:bg-slate-100 disabled:opacity-60"
+                  :class="interaction.favorited ? 'border-pink-500 text-pink-600 bg-pink-50' : 'border-slate-300 text-slate-700'"
+                  @click="onToggleFavorite"
+                  :disabled="interactionLoading"
+              >
+                <component :is="interaction.favorited ? HeartIcon : HeartOutline" class="h-5 w-5" />
+                <span>收藏</span>
+              </button>
+
+              <button
+                  class="inline-flex items-center gap-1 rounded-full border px-3 py-1 transition hover:bg-slate-100 disabled:opacity-60"
+                  :class="interaction.followed ? 'border-emerald-500 text-emerald-600 bg-emerald-50' : 'border-slate-300 text-slate-700'"
+                  @click="onToggleFollow"
+                  :disabled="interactionLoading"
+              >
+                <component :is="interaction.followed ? BookmarkIcon : BookmarkOutline" class="h-5 w-5" />
+                <span>{{ interaction.followed ? '已追漫' : '追漫' }}</span>
+              </button>
+            </div>
+
             <div class="ops">
               <button class="btn primary" @click="goRead">阅读漫画</button>
             </div>
@@ -77,7 +119,26 @@
 <script setup>
 import { ref, computed, onMounted, watch } from 'vue'
 import { useRoute, useRouter } from 'vue-router'
+import {
+  HandThumbUpIcon,
+  HandThumbDownIcon,
+  HeartIcon,
+  BookmarkIcon,
+} from '@heroicons/vue/24/solid'
+import {
+  HandThumbUpIcon as HandThumbUpOutline,
+  HandThumbDownIcon as HandThumbDownOutline,
+  HeartIcon as HeartOutline,
+  BookmarkIcon as BookmarkOutline,
+} from '@heroicons/vue/24/outline'
 import { getComicDetail, getComicChapters, getRelatedComics } from '@/api/comicApi.js'
+import {
+  fetchComicInteraction,
+  toggleComicDislike,
+  toggleComicFavorite,
+  toggleComicFollow,
+  toggleComicLike,
+} from '@/api/comicInteraction'
 import ChapterList from '@/components/comic/ChapterList.vue'
 import ComicCard from '@/components/comic/ComicCard.vue'
 import ContentState from '@/components/ContentState.vue'
@@ -86,12 +147,21 @@ const route = useRoute()
 const router = useRouter()
 
 const id = ref(route.params.id ? String(route.params.id) : "")
+const contentId = computed(() => Number(route.params.id || 0))
 const detail = ref(null)
 const chapters = ref([])
 const related = ref([])
 const clipSummary = ref(true)
 const isLoading = ref(true)
 const loadError = ref(null)
+const interactionLoading = ref(false)
+const interaction = ref({
+  liked: false,
+  disliked: false,
+  favorited: false,
+  followed: false,
+  lastReadChapterIndex: 0,
+})
 
 // 计算第一章节ID（用于阅读按钮）
 const firstChapterId = computed(() =>
@@ -108,6 +178,68 @@ function goRead() {
 // 跳转到详情（相关漫画点击）
 function goDetail(comicId) {
   if (comicId != null) router.push(`/comic/${comicId}`)
+}
+
+async function loadInteraction() {
+  if (!contentId.value) return
+  const res = await fetchComicInteraction(contentId.value)
+  if (res.code === 200 && res.data) {
+    interaction.value = res.data
+  }
+}
+
+async function onToggleLike() {
+  if (!contentId.value || interactionLoading.value) return
+  interactionLoading.value = true
+  try {
+    const res = await toggleComicLike(contentId.value)
+    if (res.code === 200) {
+      interaction.value.liked = res.data
+      if (res.data) interaction.value.disliked = false
+    }
+  } finally {
+    interactionLoading.value = false
+  }
+}
+
+async function onToggleDislike() {
+  if (!contentId.value || interactionLoading.value) return
+  interactionLoading.value = true
+  try {
+    const res = await toggleComicDislike(contentId.value)
+    if (res.code === 200) {
+      interaction.value.disliked = res.data
+      if (res.data) interaction.value.liked = false
+    }
+  } finally {
+    interactionLoading.value = false
+  }
+}
+
+async function onToggleFavorite() {
+  if (!contentId.value || interactionLoading.value) return
+  interactionLoading.value = true
+  try {
+    const res = await toggleComicFavorite(contentId.value)
+    if (res.code === 200) {
+      interaction.value.favorited = res.data
+    }
+  } finally {
+    interactionLoading.value = false
+  }
+}
+
+async function onToggleFollow() {
+  if (!contentId.value || interactionLoading.value) return
+  interactionLoading.value = true
+  try {
+    const res = await toggleComicFollow(contentId.value)
+    if (res.code === 200) {
+      interaction.value.followed = res.data
+    }
+  } finally {
+    interactionLoading.value = false
+  }
 }
 
 // 加载漫画详情
@@ -134,11 +266,16 @@ async function loadDetail() {
   }
 }
 
-onMounted(loadDetail)
+onMounted(() => {
+  loadDetail()
+  loadInteraction()
+})
+
 watch(() => route.params.id, (next) => {
   if (next != null) {
     id.value = String(next)
     loadDetail()
+    loadInteraction()
   }
 })
 </script>
