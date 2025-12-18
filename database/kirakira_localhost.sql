@@ -633,6 +633,40 @@ LOCK TABLES `music_source` WRITE;
 UNLOCK TABLES;
 
 --
+-- Table structure for table `notify_event`
+--
+
+DROP TABLE IF EXISTS `notify_event`;
+/*!40101 SET @saved_cs_client     = @@character_set_client */;
+/*!50503 SET character_set_client = utf8mb4 */;
+CREATE TABLE `notify_event` (
+  `id` bigint unsigned NOT NULL AUTO_INCREMENT COMMENT '通知事件ID',
+  `biz_type` varchar(32) COLLATE utf8mb4_unicode_ci NOT NULL COMMENT '业务类型：CONTENT_UPDATE/COMMENT_REPLY/COMMENT_LIKE/AT_ME/SYSTEM_ANNOUNCE/VIP_OPENED/VIP_EXPIRED 等',
+  `actor_uid` bigint unsigned DEFAULT NULL COMMENT '触发者用户ID，系统通知为NULL',
+  `target_type` tinyint unsigned NOT NULL COMMENT '目标类型：1内容 2评论 3用户 4系统',
+  `target_id` bigint unsigned NOT NULL COMMENT '目标ID：content_id/comment_id/user_id等',
+  `title` varchar(128) COLLATE utf8mb4_unicode_ci NOT NULL COMMENT '通知标题',
+  `content` varchar(512) COLLATE utf8mb4_unicode_ci NOT NULL COMMENT '通知内容摘要',
+  `payload` json DEFAULT NULL COMMENT '扩展信息：跳转参数、剧集号等',
+  `level` tinyint unsigned DEFAULT '0' COMMENT '通知级别：0普通 1重要',
+  `create_time` datetime DEFAULT CURRENT_TIMESTAMP COMMENT '创建时间',
+  `update_time` datetime DEFAULT NULL ON UPDATE CURRENT_TIMESTAMP COMMENT '更新时间',
+  PRIMARY KEY (`id`),
+  KEY `idx_biz_type_ctime` (`biz_type`,`create_time`),
+  KEY `idx_target` (`target_type`,`target_id`)
+) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_unicode_ci COMMENT='通知事件表';
+/*!40101 SET character_set_client = @saved_cs_client */;
+
+--
+-- Dumping data for table `notify_event`
+--
+
+LOCK TABLES `notify_event` WRITE;
+/*!40000 ALTER TABLE `notify_event` DISABLE KEYS */;
+/*!40000 ALTER TABLE `notify_event` ENABLE KEYS */;
+UNLOCK TABLES;
+
+--
 -- Table structure for table `novel`
 --
 
@@ -960,7 +994,7 @@ CREATE TABLE `user` (
 
 LOCK TABLES `user` WRITE;
 /*!40000 ALTER TABLE `user` DISABLE KEYS */;
-INSERT INTO `user` VALUES (1,NULL,'baobao','$2a$10$NmRjCF8EeDpq3ooFMmn9qeBhKqQgZeUOl3l3YwdvNKxmF2yvqSCSu','bao','123321','1034452732@qq.com',2,'/avatars/0ade8d51-734a-46d5-85bc-cbd707baed54.png',NULL,1,1,0,NULL,'2025-09-25 00:03:22','2025-09-25 00:31:26',NULL,'2025-11-19 16:06:51'),(2,1,'root','$2a$10$KU/FD.E0KQLERGLIObHAqeWyBKQG5VpMVqtsJ58NWvPTr87dU0QCm','超级管理员',NULL,'1034452732@qq.com',2,'/avatars/6b8988ef-93cc-4b9a-9f03-a95b9f100a20.png',NULL,0,1,2,NULL,'2025-09-25 00:05:41','2025-09-25 00:08:43',NULL,'2025-10-23 23:56:15'),(3,NULL,'kirakira','$2a$10$vcTcUA3TVsq8em/KKHrUIeq5/mrUMsOOfurT62Anedp9P0MyYNaJG','kira','123123123','123@qq.com',1,'/avatars/c19245a2-5d25-4a9c-bb3d-16a7ddc4fa54.png',NULL,1,1,0,NULL,'2025-09-25 00:13:38','2025-09-25 00:24:40',NULL,'2025-10-23 23:41:14'),(27,NULL,'test_user2','$2a$10$BrbF7v2nbAL/BTV21bo6yePmOHxeAUxk3QhuCK/p4RmxocFhiTz9S','test_user12',NULL,'test_user@example.com',2,'/avatars/dca9bd96-2cf7-401e-8cd8-62c73fb0e845.png',NULL,0,1,0,NULL,'2025-09-28 10:25:46','2025-09-28 10:25:46',NULL,'2025-10-10 15:21:43');
+INSERT INTO `user` VALUES (1,NULL,'baobao','$2a$10$NmRjCF8EeDpq3ooFMmn9qeBhKqQgZeUOl3l3YwdvNKxmF2yvqSCSu','bao','123321','1034452732@qq.com',2,'/avatars/0ade8d51-734a-46d5-85bc-cbd707baed54.png',NULL,1,1,0,NULL,'2025-09-25 00:03:22','2025-09-25 00:31:26',NULL,'2025-12-15 14:21:59'),(2,1,'root','$2a$10$KU/FD.E0KQLERGLIObHAqeWyBKQG5VpMVqtsJ58NWvPTr87dU0QCm','超级管理员',NULL,'1034452732@qq.com',2,'/avatars/6b8988ef-93cc-4b9a-9f03-a95b9f100a20.png',NULL,0,1,2,NULL,'2025-09-25 00:05:41','2025-09-25 00:08:43',NULL,'2025-10-23 23:56:15'),(3,NULL,'kirakira','$2a$10$vcTcUA3TVsq8em/KKHrUIeq5/mrUMsOOfurT62Anedp9P0MyYNaJG','kira','123123123','123@qq.com',1,'/avatars/c19245a2-5d25-4a9c-bb3d-16a7ddc4fa54.png',NULL,1,1,0,NULL,'2025-09-25 00:13:38','2025-09-25 00:24:40',NULL,'2025-10-23 23:41:14'),(27,NULL,'test_user2','$2a$10$BrbF7v2nbAL/BTV21bo6yePmOHxeAUxk3QhuCK/p4RmxocFhiTz9S','test_user12',NULL,'test_user@example.com',2,'/avatars/dca9bd96-2cf7-401e-8cd8-62c73fb0e845.png',NULL,0,1,0,NULL,'2025-09-28 10:25:46','2025-09-28 10:25:46',NULL,'2025-10-10 15:21:43');
 /*!40000 ALTER TABLE `user` ENABLE KEYS */;
 UNLOCK TABLES;
 
@@ -994,6 +1028,41 @@ CREATE TABLE `user_action` (
 LOCK TABLES `user_action` WRITE;
 /*!40000 ALTER TABLE `user_action` DISABLE KEYS */;
 /*!40000 ALTER TABLE `user_action` ENABLE KEYS */;
+UNLOCK TABLES;
+
+--
+-- Table structure for table `user_notify_inbox`
+--
+
+DROP TABLE IF EXISTS `user_notify_inbox`;
+/*!40101 SET @saved_cs_client     = @@character_set_client */;
+/*!50503 SET character_set_client = utf8mb4 */;
+CREATE TABLE `user_notify_inbox` (
+  `id` bigint unsigned NOT NULL AUTO_INCREMENT COMMENT '收件箱记录ID',
+  `notify_id` bigint unsigned NOT NULL COMMENT '通知事件ID',
+  `uid` bigint unsigned NOT NULL COMMENT '接收通知的用户ID',
+  `category` tinyint unsigned NOT NULL COMMENT '通知大类：1内容更新 2互动 3系统',
+  `is_read` tinyint(1) DEFAULT '0' COMMENT '是否已读：0未读 1已读',
+  `is_archived` tinyint(1) DEFAULT '0' COMMENT '是否归档：0否 1是',
+  `is_deleted` tinyint(1) DEFAULT '0' COMMENT '是否逻辑删除',
+  `create_time` datetime DEFAULT CURRENT_TIMESTAMP COMMENT '入箱时间',
+  `read_time` datetime DEFAULT NULL COMMENT '阅读时间',
+  `update_time` datetime DEFAULT NULL ON UPDATE CURRENT_TIMESTAMP COMMENT '更新时间',
+  PRIMARY KEY (`id`),
+  KEY `idx_uid_unread` (`uid`,`is_read`,`is_deleted`,`create_time`),
+  KEY `idx_uid_category` (`uid`,`category`,`create_time`),
+  KEY `idx_notify_id` (`notify_id`),
+  CONSTRAINT `fk_user_notify_inbox_notify` FOREIGN KEY (`notify_id`) REFERENCES `notify_event` (`id`) ON DELETE CASCADE
+) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_unicode_ci COMMENT='用户通知收件箱';
+/*!40101 SET character_set_client = @saved_cs_client */;
+
+--
+-- Dumping data for table `user_notify_inbox`
+--
+
+LOCK TABLES `user_notify_inbox` WRITE;
+/*!40000 ALTER TABLE `user_notify_inbox` DISABLE KEYS */;
+/*!40000 ALTER TABLE `user_notify_inbox` ENABLE KEYS */;
 UNLOCK TABLES;
 
 --
@@ -1102,4 +1171,4 @@ UNLOCK TABLES;
 /*!40101 SET COLLATION_CONNECTION=@OLD_COLLATION_CONNECTION */;
 /*!40111 SET SQL_NOTES=@OLD_SQL_NOTES */;
 
--- Dump completed on 2025-11-30 16:28:46
+-- Dump completed on 2025-12-17 11:50:02
