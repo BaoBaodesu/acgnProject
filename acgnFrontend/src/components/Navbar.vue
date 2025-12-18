@@ -43,7 +43,7 @@
 
       <!-- 功能按钮 -->
       <div class="user-actions">
-        <span class="action" @click="goHistory">历史</span>
+        <span v-if="isLoggedIn" class="action" @click="goHistory">历史</span>
         <span class="action">收藏</span>
         <span class="action">消息</span>
 
@@ -217,7 +217,14 @@ const goLogin = () => {
   router.push({ name: "LoginRegister", query: { redirect: router.currentRoute.value.fullPath } })
 }
 const goProfile = () => console.log("进入个人中心")
-const goHistory = () => router.push({ name: "History" })
+const goHistory = () => {
+  if (!isLoggedIn.value) {
+    ElMessage.warning("请先登录后再查看历史记录")
+    goLogin()
+    return
+  }
+  router.push({ name: "History" })
+}
 const goFavorites = () => console.log("进入收藏夹")
 const goSettings = () => console.log("进入设置")
 const goVipPage = () => console.log("查看会员福利")

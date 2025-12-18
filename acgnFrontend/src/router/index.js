@@ -47,6 +47,11 @@ const routes = [
         name: "History",
         component: () => import("@/views/History.vue"),
         meta: { requiresAuth: true, breadcrumb: "历史记录", breadcrumbParent: "Home", breadcrumbLevel: 1 },
+        beforeEnter: (to, from, next) => {
+            if (isTokenValid()) return next();
+            ElMessage.warning("请先登录后再查看观看历史");
+            next({ name: "LoginRegister", query: { redirect: to.fullPath } });
+        },
     },
     {
         path: "/admin",
