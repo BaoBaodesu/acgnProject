@@ -45,7 +45,7 @@
       <div class="user-actions">
         <span v-if="isLoggedIn" class="action" @click="goHistory">历史</span>
         <span class="action">收藏</span>
-        <span class="action">消息</span>
+        <NotifyBell v-if="isLoggedIn" />
 
         <!-- 用户未登录 -->
         <button v-if="!isLoggedIn" class="login-btn" @click="goLogin">登录</button>
@@ -107,6 +107,7 @@ import request, { BASE_URL } from "@/api/request.js"
 import { ElMessageBox, ElMessage } from "element-plus"
 import { useUserStore } from "@/js/user.js"
 import { getToken, clearAuth } from "@/js/auth.js"
+import NotifyBell from "./notify/NotifyBell.vue"
 
 const router = useRouter()
 const menuItems = ["首页", "动画", "漫画", "游戏"]

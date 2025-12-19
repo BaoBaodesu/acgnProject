@@ -1,0 +1,42 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<!DOCTYPE mapper PUBLIC "-//mybatis.org//DTD Mapper 3.0//EN"
+        "http://mybatis.org/dtd/mybatis-3-mapper.dtd">
+<mapper namespace="com.acgn.mapper.notify.NotifyEventMapper">
+
+    <resultMap id="NotifyEventResult" type="com.acgn.entity.notify.NotifyEvent">
+        <id column="id" property="id" />
+        <result column="biz_type" property="bizType" />
+        <result column="actor_uid" property="actorUid" />
+        <result column="target_type" property="targetType" />
+        <result column="target_id" property="targetId" />
+        <result column="title" property="title" />
+        <result column="content" property="content" />
+        <result column="payload" property="payload" />
+        <result column="level" property="level" />
+        <result column="create_time" property="createTime" />
+        <result column="update_time" property="updateTime" />
+    </resultMap>
+
+    <insert id="insert" parameterType="com.acgn.entity.notify.NotifyEvent" useGeneratedKeys="true" keyProperty="id">
+        INSERT INTO notify_event(
+            biz_type, actor_uid, target_type, target_id, title, content, payload, level, create_time, update_time
+        ) VALUES (
+            #{bizType}, #{actorUid}, #{targetType}, #{targetId}, #{title}, #{content}, #{payload}, #{level}, NOW(), NOW()
+        )
+    </insert>
+
+    <select id="selectById" resultMap="NotifyEventResult">
+        SELECT *
+        FROM notify_event
+        WHERE id = #{id}
+    </select>
+
+    <select id="selectByIds" resultMap="NotifyEventResult">
+        SELECT *
+        FROM notify_event
+        WHERE id IN
+        <foreach collection="ids" item="id" open="(" separator="," close=")">
+            #{id}
+        </foreach>
+    </select>
+</mapper>
