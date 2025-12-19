@@ -54,6 +54,12 @@ const routes = [
         },
     },
     {
+        path: "/notify",
+        name: "NotifyCenter",
+        component: () => import("@/views/notify/NotifyCenter.vue"),
+        meta: { requiresAuth: true, breadcrumb: "消息中心", breadcrumbParent: "Home", breadcrumbLevel: 1 },
+    },
+    {
         path: "/admin",
         name: "Admin",
         component: () => import("@/views/Admin.vue"),

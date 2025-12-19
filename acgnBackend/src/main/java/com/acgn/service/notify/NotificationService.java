@@ -1,0 +1,33 @@
+package com.acgn.service.notify;
+
+import com.acgn.common.enums.NotifyBizType;
+import com.acgn.common.enums.NotifyCategory;
+import com.acgn.common.enums.NotifyTargetType;
+import com.acgn.service.notify.dto.NotifyDTO;
+
+import java.util.Collection;
+import java.util.List;
+import java.util.Map;
+
+public interface NotificationService {
+
+    Long createAndDispatch(NotifyBizType bizType,
+                           Long actorUid,
+                           NotifyTargetType targetType,
+                           Long targetId,
+                           NotifyCategory category,
+                           String title,
+                           String content,
+                           Map<String, Object> payload,
+                           Collection<Long> receiverUids);
+
+    List<NotifyDTO> queryUserNotifications(Long uid, Integer category, int page, int size);
+
+    int countUserNotifications(Long uid, Integer category);
+
+    int countUnread(Long uid);
+
+    void markRead(Long uid, List<Long> inboxIds);
+
+    void markAllRead(Long uid, Integer category);
+}

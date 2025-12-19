@@ -1,0 +1,91 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<!DOCTYPE mapper PUBLIC "-//mybatis.org//DTD Mapper 3.0//EN"
+        "http://mybatis.org/dtd/mybatis-3-mapper.dtd">
+<mapper namespace="com.acgn.mapper.notify.UserNotifyInboxMapper">
+
+    <resultMap id="UserNotifyInboxResult" type="com.acgn.entity.notify.UserNotifyInbox">
+        <id column="id" property="id" />
+        <result column="notify_id" property="notifyId" />
+        <result column="uid" property="uid" />
+        <result column="category" property="category" />
+        <result column="is_read" property="isRead" />
+        <result column="is_archived" property="isArchived" />
+        <result column="is_deleted" property="isDeleted" />
+        <result column="create_time" property="createTime" />
+        <result column="read_time" property="readTime" />
+        <result column="update_time" property="updateTime" />
+    </resultMap>
+
+    <insert id="batchInsert" parameterType="java.util.List" useGeneratedKeys="true" keyProperty="id">
+        INSERT INTO user_notify_inbox(
+            notify_id, uid, category, is_read, is_archived, is_deleted, create_time, update_time
+        ) VALUES
+        <foreach collection="list" item="item" separator=",">
+            (
+                #{item.notifyId},
+                #{item.uid},
+                #{item.category},
+                #{item.isRead},
+                #{item.isArchived},
+                #{item.isDeleted},
+                NOW(),
+                NOW()
+            )
+        </foreach>
+    </insert>
+
+    <select id="selectByUidAndCategory" resultMap="UserNotifyInboxResult">
+        SELECT *
+        FROM user_notify_inbox
+        WHERE uid = #{uid}
+          AND is_deleted = FALSE
+        <if test="category != null">
+            AND category = #{category}
+        </if>
+        ORDER BY create_time DESC
+        LIMIT #{offset}, #{limit}
+    </select>
+
+    <select id="countUnreadByUid" resultType="int">
+        SELECT COUNT(1)
+        FROM user_notify_inbox
+        WHERE uid = #{uid}
+          AND is_deleted = FALSE
+          AND is_read = FALSE
+    </select>
+
+    <select id="countByUidAndCategory" resultType="int">
+        SELECT COUNT(1)
+        FROM user_notify_inbox
+        WHERE uid = #{uid}
+          AND is_deleted = FALSE
+        <if test="category != null">
+            AND category = #{category}
+        </if>
+    </select>
+
+    <update id="markRead">
+        UPDATE user_notify_inbox
+        SET is_read = TRUE,
+            read_time = NOW(),
+            update_time = NOW()
+        WHERE uid = #{uid}
+          AND is_deleted = FALSE
+          AND id IN
+        <foreach collection="ids" item="id" open="(" separator="," close=")">
+            #{id}
+        </foreach>
+    </update>
+
+    <update id="markAllRead">
+        UPDATE user_notify_inbox
+        SET is_read = TRUE,
+            read_time = NOW(),
+            update_time = NOW()
+        WHERE uid = #{uid}
+          AND is_deleted = FALSE
+        <if test="category != null">
+            AND category = #{category}
+        </if>
+    </update>
+</mapper>
