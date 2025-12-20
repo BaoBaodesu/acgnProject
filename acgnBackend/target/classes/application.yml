@@ -1,0 +1,79 @@
+server:
+  port: 8080
+  tomcat:
+    relaxed-path-chars: '<>[\\]^`{|}'
+    relaxed-query-chars: '<>[\\]^`{|}'
+    uri-encoding: UTF-8
+    connection-timeout: 20000
+    keep-alive-timeout: 60000
+    threads:
+      max: 200
+      min-spare: 10
+
+spring:
+  devtools:
+    restart:
+      # 开启热更新
+      enabled: true
+  datasource:
+    driver-class-name: com.mysql.cj.jdbc.Driver
+    url: jdbc:mysql://localhost:3306/kirakira?serverTimezone=Asia/Shanghai&useUnicode=true&characterEncoding=utf-8&zeroDateTimeBehavior=convertToNull&useSSL=false&allowPublicKeyRetrieval=true
+    username: root
+    password: 123456
+
+  redis:
+    host: localhost
+    port: 6379
+    password:
+    timeout: 6000ms
+    jedis:
+      pool:
+        max-active: 10
+        max-idle: 5
+        min-idle: 1
+        max-wait: 2000ms
+
+  mail:
+    host: smtp.qq.com
+    port: 465
+    username: 1034452732@qq.com
+    password: cxdrfvjjkqeabbfd
+    protocol: smtps
+    default-encoding: UTF-8
+    properties:
+      mail:
+        smtp:
+          ssl:
+            enable: true
+          auth: true
+
+  servlet:
+    multipart:
+      enabled: true
+      max-file-size: 2048MB
+      max-request-size: 4096MB
+      resolve-lazily: true
+
+jwt:
+  secret: acgn-secret-key-123456
+  expiration: 86400000
+
+file:
+  upload:
+    avatar-path: FileData/images/assets/
+    access-path: /avatars/**
+    cover-path: FileData/images/covers/
+    cover-access-path: /covers/**
+    video-path: FileData/videos/
+    video-access-path: /videos/**
+    comic-path: FileData/comics/
+    comic-access-path: /comics/**
+    novel-raw-path: FileData/novel/raw/
+    ffmpeg-path: ffmpeg
+    ffprobe-path: ffprobe
+    transcode-thread-pool-size: 2
+    comic-thread-pool-size: 2
+
+mybatis-plus:
+  mapper-locations: classpath:mapper/*.xml
+  type-aliases-package: com.acgn.entity

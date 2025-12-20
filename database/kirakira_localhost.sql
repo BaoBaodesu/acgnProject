@@ -350,6 +350,8 @@ CREATE TABLE `content` (
   `title` varchar(255) NOT NULL COMMENT '标题',
   `cover_url` varchar(512) DEFAULT NULL COMMENT '封面图',
   `status` tinyint unsigned NOT NULL DEFAULT '0' COMMENT '0草稿 1发布 2下架',
+  `vip_only` tinyint(1) NOT NULL DEFAULT '0' COMMENT '会员专享',
+  `price_points` int unsigned NOT NULL DEFAULT '0' COMMENT '点数价格',
   `create_time` datetime NOT NULL DEFAULT CURRENT_TIMESTAMP COMMENT '创建时间',
   `update_time` datetime NOT NULL DEFAULT CURRENT_TIMESTAMP ON UPDATE CURRENT_TIMESTAMP COMMENT '更新时间',
   `is_deleted` tinyint(1) NOT NULL DEFAULT '0' COMMENT '逻辑删除',
@@ -365,7 +367,7 @@ CREATE TABLE `content` (
 
 LOCK TABLES `content` WRITE;
 /*!40000 ALTER TABLE `content` DISABLE KEYS */;
-INSERT INTO `content` VALUES (1994057055615664130,3,'葬送的芙莉莲','/covers/comic/20251127225344_葬送的芙莉莲.png',1,'2025-11-27 22:53:44','2025-11-27 22:53:44',0),(1994798692373442562,1,'123123','/covers/anime/20251130000044_123123.png',1,'2025-11-30 00:00:44','2025-11-30 00:00:44',0);
+INSERT INTO `content` VALUES (1994057055615664130,3,'葬送的芙莉莲','/covers/comic/20251127225344_葬送的芙莉莲.png',1,0,0,'2025-11-27 22:53:44','2025-11-27 22:53:44',0),(1994798692373442562,1,'123123','/covers/anime/20251130000044_123123.png',1,0,0,'2025-11-30 00:00:44','2025-11-30 00:00:44',0);
 /*!40000 ALTER TABLE `content` ENABLE KEYS */;
 UNLOCK TABLES;
 
@@ -641,12 +643,12 @@ DROP TABLE IF EXISTS `notify_event`;
 /*!50503 SET character_set_client = utf8mb4 */;
 CREATE TABLE `notify_event` (
   `id` bigint unsigned NOT NULL AUTO_INCREMENT COMMENT '通知事件ID',
-  `biz_type` varchar(32) COLLATE utf8mb4_unicode_ci NOT NULL COMMENT '业务类型：CONTENT_UPDATE/COMMENT_REPLY/COMMENT_LIKE/AT_ME/SYSTEM_ANNOUNCE/VIP_OPENED/VIP_EXPIRED 等',
+  `biz_type` varchar(32) CHARACTER SET utf8mb4 COLLATE utf8mb4_unicode_ci NOT NULL COMMENT '业务类型：CONTENT_UPDATE/COMMENT_REPLY/COMMENT_LIKE/AT_ME/SYSTEM_ANNOUNCE/VIP_OPENED/VIP_EXPIRED 等',
   `actor_uid` bigint unsigned DEFAULT NULL COMMENT '触发者用户ID，系统通知为NULL',
   `target_type` tinyint unsigned NOT NULL COMMENT '目标类型：1内容 2评论 3用户 4系统',
   `target_id` bigint unsigned NOT NULL COMMENT '目标ID：content_id/comment_id/user_id等',
-  `title` varchar(128) COLLATE utf8mb4_unicode_ci NOT NULL COMMENT '通知标题',
-  `content` varchar(512) COLLATE utf8mb4_unicode_ci NOT NULL COMMENT '通知内容摘要',
+  `title` varchar(128) CHARACTER SET utf8mb4 COLLATE utf8mb4_unicode_ci NOT NULL COMMENT '通知标题',
+  `content` varchar(512) CHARACTER SET utf8mb4 COLLATE utf8mb4_unicode_ci NOT NULL COMMENT '通知内容摘要',
   `payload` json DEFAULT NULL COMMENT '扩展信息：跳转参数、剧集号等',
   `level` tinyint unsigned DEFAULT '0' COMMENT '通知级别：0普通 1重要',
   `create_time` datetime DEFAULT CURRENT_TIMESTAMP COMMENT '创建时间',
@@ -791,6 +793,43 @@ LOCK TABLES `outbox_event` WRITE;
 UNLOCK TABLES;
 
 --
+-- Table structure for table `pay_order`
+--
+
+DROP TABLE IF EXISTS `pay_order`;
+/*!40101 SET @saved_cs_client     = @@character_set_client */;
+/*!50503 SET character_set_client = utf8mb4 */;
+CREATE TABLE `pay_order` (
+  `id` bigint unsigned NOT NULL AUTO_INCREMENT COMMENT '内部订单ID',
+  `order_no` varchar(64) NOT NULL COMMENT '业务订单号',
+  `uid` bigint unsigned NOT NULL COMMENT '用户ID',
+  `biz_type` varchar(32) NOT NULL COMMENT '业务类型：VIP/POINTS/CONTENT_UNLOCK',
+  `biz_id` bigint unsigned DEFAULT NULL COMMENT '业务ID：vip_plan.id或content.id等',
+  `amount_cent` int unsigned NOT NULL COMMENT '订单金额（分）',
+  `currency` varchar(8) NOT NULL DEFAULT 'CNY' COMMENT '币种',
+  `pay_channel` varchar(16) NOT NULL COMMENT '支付渠道：ALIPAY/WECHAT',
+  `pay_status` tinyint unsigned NOT NULL DEFAULT '0' COMMENT '0待支付 1已支付 2已关闭 3失败',
+  `alipay_trade_no` varchar(64) DEFAULT NULL COMMENT '支付宝交易号',
+  `notify_time` datetime DEFAULT NULL COMMENT '支付通知时间',
+  `create_time` datetime DEFAULT CURRENT_TIMESTAMP COMMENT '创建时间',
+  `update_time` datetime DEFAULT NULL ON UPDATE CURRENT_TIMESTAMP COMMENT '更新时间',
+  PRIMARY KEY (`id`),
+  UNIQUE KEY `uk_pay_order_no` (`order_no`),
+  KEY `idx_pay_order_uid` (`uid`),
+  KEY `idx_pay_order_biz` (`biz_type`,`biz_id`)
+) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_0900_ai_ci COMMENT='支付订单表';
+/*!40101 SET character_set_client = @saved_cs_client */;
+
+--
+-- Dumping data for table `pay_order`
+--
+
+LOCK TABLES `pay_order` WRITE;
+/*!40000 ALTER TABLE `pay_order` DISABLE KEYS */;
+/*!40000 ALTER TABLE `pay_order` ENABLE KEYS */;
+UNLOCK TABLES;
+
+--
 -- Table structure for table `person`
 --
 
@@ -908,6 +947,37 @@ LOCK TABLES `playlist_track` WRITE;
 UNLOCK TABLES;
 
 --
+-- Table structure for table `points_log`
+--
+
+DROP TABLE IF EXISTS `points_log`;
+/*!40101 SET @saved_cs_client     = @@character_set_client */;
+/*!50503 SET character_set_client = utf8mb4 */;
+CREATE TABLE `points_log` (
+  `id` bigint unsigned NOT NULL AUTO_INCREMENT COMMENT '主键ID',
+  `uid` bigint unsigned NOT NULL COMMENT '用户ID',
+  `change_type` varchar(32) NOT NULL COMMENT '变化类型：RECHARGE/SPEND/BONUS等',
+  `change_points` int NOT NULL COMMENT '变更点数，可正可负',
+  `balance_after` int unsigned NOT NULL COMMENT '变更后的余额',
+  `ref_order_no` varchar(64) DEFAULT NULL COMMENT '关联订单号',
+  `ref_content_id` bigint unsigned DEFAULT NULL COMMENT '关联内容ID',
+  `remark` varchar(128) DEFAULT NULL COMMENT '备注',
+  `create_time` datetime DEFAULT CURRENT_TIMESTAMP COMMENT '创建时间',
+  PRIMARY KEY (`id`),
+  KEY `idx_points_log_uid` (`uid`,`create_time`)
+) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_0900_ai_ci COMMENT='点数变更流水';
+/*!40101 SET character_set_client = @saved_cs_client */;
+
+--
+-- Dumping data for table `points_log`
+--
+
+LOCK TABLES `points_log` WRITE;
+/*!40000 ALTER TABLE `points_log` DISABLE KEYS */;
+/*!40000 ALTER TABLE `points_log` ENABLE KEYS */;
+UNLOCK TABLES;
+
+--
 -- Table structure for table `portal_config`
 --
 
@@ -977,6 +1047,8 @@ CREATE TABLE `user` (
   `avatar` varchar(500) DEFAULT NULL COMMENT '用户头像url',
   `background` varchar(500) DEFAULT NULL COMMENT '主页背景图url',
   `vip` tinyint DEFAULT '0' COMMENT '会员类型 0普通用户 1会员用户',
+  `vip_expire_time` datetime DEFAULT NULL COMMENT '会员到期时间',
+  `points_balance` int unsigned NOT NULL DEFAULT '0' COMMENT '点数余额',
   `status` tinyint DEFAULT '1' COMMENT '状态 (0:禁用,1:正常)',
   `role` tinyint DEFAULT '0' COMMENT '角色类型 0普通用户 1管理员 2超级管理员',
   `ip_address` varchar(50) DEFAULT NULL COMMENT '记录注册IP',
@@ -994,7 +1066,7 @@ CREATE TABLE `user` (
 
 LOCK TABLES `user` WRITE;
 /*!40000 ALTER TABLE `user` DISABLE KEYS */;
-INSERT INTO `user` VALUES (1,NULL,'baobao','$2a$10$NmRjCF8EeDpq3ooFMmn9qeBhKqQgZeUOl3l3YwdvNKxmF2yvqSCSu','bao','123321','1034452732@qq.com',2,'/avatars/0ade8d51-734a-46d5-85bc-cbd707baed54.png',NULL,1,1,0,NULL,'2025-09-25 00:03:22','2025-09-25 00:31:26',NULL,'2025-12-15 14:21:59'),(2,1,'root','$2a$10$KU/FD.E0KQLERGLIObHAqeWyBKQG5VpMVqtsJ58NWvPTr87dU0QCm','超级管理员',NULL,'1034452732@qq.com',2,'/avatars/6b8988ef-93cc-4b9a-9f03-a95b9f100a20.png',NULL,0,1,2,NULL,'2025-09-25 00:05:41','2025-09-25 00:08:43',NULL,'2025-10-23 23:56:15'),(3,NULL,'kirakira','$2a$10$vcTcUA3TVsq8em/KKHrUIeq5/mrUMsOOfurT62Anedp9P0MyYNaJG','kira','123123123','123@qq.com',1,'/avatars/c19245a2-5d25-4a9c-bb3d-16a7ddc4fa54.png',NULL,1,1,0,NULL,'2025-09-25 00:13:38','2025-09-25 00:24:40',NULL,'2025-10-23 23:41:14'),(27,NULL,'test_user2','$2a$10$BrbF7v2nbAL/BTV21bo6yePmOHxeAUxk3QhuCK/p4RmxocFhiTz9S','test_user12',NULL,'test_user@example.com',2,'/avatars/dca9bd96-2cf7-401e-8cd8-62c73fb0e845.png',NULL,0,1,0,NULL,'2025-09-28 10:25:46','2025-09-28 10:25:46',NULL,'2025-10-10 15:21:43');
+INSERT INTO `user` VALUES (1,NULL,'baobao','$2a$10$NmRjCF8EeDpq3ooFMmn9qeBhKqQgZeUOl3l3YwdvNKxmF2yvqSCSu','bao','123321','1034452732@qq.com',2,'/avatars/0ade8d51-734a-46d5-85bc-cbd707baed54.png',NULL,1,NULL,0,1,0,NULL,'2025-09-25 00:03:22','2025-09-25 00:31:26',NULL,'2025-12-15 14:21:59'),(2,1,'root','$2a$10$KU/FD.E0KQLERGLIObHAqeWyBKQG5VpMVqtsJ58NWvPTr87dU0QCm','超级管理员',NULL,'1034452732@qq.com',2,'/avatars/6b8988ef-93cc-4b9a-9f03-a95b9f100a20.png',NULL,0,NULL,0,1,2,NULL,'2025-09-25 00:05:41','2025-09-25 00:08:43',NULL,'2025-10-23 23:56:15'),(3,NULL,'kirakira','$2a$10$vcTcUA3TVsq8em/KKHrUIeq5/mrUMsOOfurT62Anedp9P0MyYNaJG','kira','123123123','123@qq.com',1,'/avatars/c19245a2-5d25-4a9c-bb3d-16a7ddc4fa54.png',NULL,1,NULL,0,1,0,NULL,'2025-09-25 00:13:38','2025-09-25 00:24:40',NULL,'2025-10-23 23:41:14'),(27,NULL,'test_user2','$2a$10$BrbF7v2nbAL/BTV21bo6yePmOHxeAUxk3QhuCK/p4RmxocFhiTz9S','test_user12',NULL,'test_user@example.com',2,'/avatars/dca9bd96-2cf7-401e-8cd8-62c73fb0e845.png',NULL,0,NULL,0,1,0,NULL,'2025-09-28 10:25:46','2025-09-28 10:25:46',NULL,'2025-10-10 15:21:43');
 /*!40000 ALTER TABLE `user` ENABLE KEYS */;
 UNLOCK TABLES;
 
@@ -1161,6 +1233,37 @@ LOCK TABLES `video_media` WRITE;
 /*!40000 ALTER TABLE `video_media` DISABLE KEYS */;
 /*!40000 ALTER TABLE `video_media` ENABLE KEYS */;
 UNLOCK TABLES;
+
+--
+-- Table structure for table `vip_plan`
+--
+
+DROP TABLE IF EXISTS `vip_plan`;
+/*!40101 SET @saved_cs_client     = @@character_set_client */;
+/*!50503 SET character_set_client = utf8mb4 */;
+CREATE TABLE `vip_plan` (
+  `id` bigint unsigned NOT NULL AUTO_INCREMENT COMMENT '套餐ID',
+  `code` varchar(32) NOT NULL COMMENT '业务编码',
+  `name` varchar(64) NOT NULL COMMENT '套餐名称',
+  `duration_days` int unsigned NOT NULL COMMENT '有效时长（天）',
+  `price_cent` int unsigned NOT NULL COMMENT '价格（分）',
+  `bonus_points` int unsigned NOT NULL DEFAULT '0' COMMENT '赠送点数',
+  `status` tinyint unsigned NOT NULL DEFAULT '1' COMMENT '1启用 0停用',
+  `create_time` datetime DEFAULT CURRENT_TIMESTAMP COMMENT '创建时间',
+  `update_time` datetime DEFAULT NULL ON UPDATE CURRENT_TIMESTAMP COMMENT '更新时间',
+  PRIMARY KEY (`id`),
+  UNIQUE KEY `uk_vip_plan_code` (`code`)
+) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_0900_ai_ci COMMENT='会员套餐配置';
+/*!40101 SET character_set_client = @saved_cs_client */;
+
+--
+-- Dumping data for table `vip_plan`
+--
+
+LOCK TABLES `vip_plan` WRITE;
+/*!40000 ALTER TABLE `vip_plan` DISABLE KEYS */;
+/*!40000 ALTER TABLE `vip_plan` ENABLE KEYS */;
+UNLOCK TABLES;
 /*!40103 SET TIME_ZONE=@OLD_TIME_ZONE */;
 
 /*!40101 SET SQL_MODE=@OLD_SQL_MODE */;
@@ -1171,4 +1274,4 @@ UNLOCK TABLES;
 /*!40101 SET COLLATION_CONNECTION=@OLD_COLLATION_CONNECTION */;
 /*!40111 SET SQL_NOTES=@OLD_SQL_NOTES */;
 
--- Dump completed on 2025-12-17 11:50:02
+-- Dump completed on 2025-12-20 21:31:21
