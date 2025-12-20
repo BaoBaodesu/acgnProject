@@ -41,6 +41,8 @@ public class NovelServiceImpl extends ServiceImpl<NovelMapper, Novel> implements
         content.setCoverUrl(coverUrl);
         content.setContentType(ContentType.NOVEL.getCode());
         content.setStatus(status);
+        content.setVipOnly(0);
+        content.setPricePoints(0);
         contentService.save(content);
 
         ContentStats stats = new ContentStats();

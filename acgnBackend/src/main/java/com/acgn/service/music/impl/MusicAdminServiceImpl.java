@@ -71,6 +71,8 @@ public class MusicAdminServiceImpl implements MusicAdminService {
         content.setTitle(request.getTitle());
         content.setCoverUrl(request.getCoverUrl());
         content.setStatus(request.getStatus());
+        content.setVipOnly(0);
+        content.setPricePoints(0);
         contentMapper.insert(content);
 
         Music music = new Music();

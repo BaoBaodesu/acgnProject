@@ -60,6 +60,12 @@ const routes = [
         meta: { requiresAuth: true, breadcrumb: "消息中心", breadcrumbParent: "Home", breadcrumbLevel: 1 },
     },
     {
+        path: "/vip",
+        name: "VipCenter",
+        component: () => import("@/views/user/VipCenter.vue"),
+        meta: { requiresAuth: true, breadcrumb: "会员中心", breadcrumbParent: "Home", breadcrumbLevel: 1 },
+    },
+    {
         path: "/admin",
         name: "Admin",
         component: () => import("@/views/Admin.vue"),

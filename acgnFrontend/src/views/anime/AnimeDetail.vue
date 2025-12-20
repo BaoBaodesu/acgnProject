@@ -23,6 +23,37 @@
               <span v-if="detail.score" class="chip score">评分 {{ detail.score }}</span>
             </div>
 
+            <div class="mt-3 flex flex-wrap items-center gap-2 text-xs">
+              <span
+                  v-if="accessInfo.vipOnly"
+                  class="inline-flex items-center rounded-full bg-amber-100 px-2 py-1 font-semibold text-amber-700"
+              >会员专享</span>
+              <span
+                  v-if="pricePoints > 0"
+                  class="inline-flex items-center rounded-full bg-indigo-100 px-2 py-1 font-semibold text-indigo-700"
+              >点数 {{ pricePoints }}</span>
+              <span
+                  v-if="accessInfo.unlocked"
+                  class="inline-flex items-center rounded-full bg-emerald-100 px-2 py-1 font-semibold text-emerald-700"
+              >已解锁</span>
+            </div>
+
+            <div
+                v-if="needUnlock"
+                class="mt-3 flex flex-wrap items-center gap-3 text-sm"
+            >
+              <button
+                  class="inline-flex items-center gap-2 rounded-lg bg-indigo-600 px-3 py-2 font-medium text-white shadow-sm transition hover:bg-indigo-700 disabled:opacity-60"
+                  :disabled="unlockLoading"
+                  @click="unlockWithPoints"
+              >
+                使用 {{ pricePoints }} 点数解锁
+              </button>
+              <span class="text-xs text-slate-500">
+                点数余额：{{ accessInfo.pointsBalance != null ? accessInfo.pointsBalance : 0 }} 点
+              </span>
+            </div>
+
             <div class="mt-4 flex flex-wrap items-center gap-3 text-sm">
               <!-- 点赞 -->
               <button
@@ -151,6 +182,8 @@ import {
   toggleAnimeFavorite,
   toggleAnimeFollow,
 } from '@/api/animeInteraction'
+import { fetchContentAccess, unlockContent } from '@/api/contentAccess'
+import { ElMessage } from 'element-plus'
 import EpisodeList from '@/components/anime/EpisodeList.vue'
 import AnimeCard from '@/components/anime/AnimeCard.vue'
 import ContentState from '@/components/ContentState.vue'
@@ -178,6 +211,19 @@ const interaction = ref({
   followed: false,
   watchedEpNo: 0,
 })
+
+const accessInfo = ref({
+  vipOnly: false,
+  pricePoints: 0,
+  unlocked: false,
+  vip: false,
+  pointsBalance: 0,
+  accessible: true,
+})
+const accessLoading = ref(false)
+const unlockLoading = ref(false)
+const needUnlock = computed(() => (accessInfo.value?.pricePoints || 0) > 0 && !accessInfo.value?.unlocked)
+const pricePoints = computed(() => accessInfo.value?.pricePoints || 0)
 
 // 3) 计算首集 id（用于“播放”按钮）
 const firstEpId = computed(() =>
@@ -224,6 +270,37 @@ async function loadInteraction() {
   const res = await fetchAnimeInteraction(contentId.value)
   if (res.code === 200 && res.data) {
     interaction.value = res.data
+  }
+}
+
+async function loadAccess() {
+  if (!contentId.value) return
+  accessLoading.value = true
+  try {
+    const res = await fetchContentAccess(contentId.value)
+    if (res.code === 200) {
+      accessInfo.value = res.data || {}
+    }
+  } finally {
+    accessLoading.value = false
+  }
+}
+
+async function unlockWithPoints() {
+  if (!contentId.value || unlockLoading.value) return
+  unlockLoading.value = true
+  try {
+    const res = await unlockContent(contentId.value)
+    if (res.code === 200) {
+      accessInfo.value = res.data || accessInfo.value
+      ElMessage.success('解锁成功')
+    } else {
+      ElMessage.error(res.message || '解锁失败')
+    }
+  } catch (error) {
+    ElMessage.error(error?.message || '解锁失败')
+  } finally {
+    unlockLoading.value = false
   }
 }
 
@@ -320,6 +397,7 @@ async function loadDetail() {
 onMounted(() => {
   loadDetail()
   loadInteraction()
+  loadAccess()
 })
 
 // 6) 若该组件会在同一路由复用（仅 params 变化），监听 id 变化重新拉取
@@ -328,6 +406,7 @@ watch(() => route.params.id, (next) => {
       id.value = String(next)
       loadDetail()
       loadInteraction()
+      loadAccess()
     }
 })
 </script>
@@ -487,4 +566,3 @@ h1 {
   .grid { grid-template-columns: repeat(2, 1fr); }
 }
 </style>
-

@@ -30,7 +30,7 @@
     <!-- 左侧菜单 -->
     <el-aside width="220px" style="background-color: #f5f5f5;">
       <el-menu
-          :default-openeds="['0', '1', '2', '3', '4', '5', '6', '8', '9']"
+          :default-openeds="['0', '1', '2', '3', '4', '5', '6', '7', '8', '9']"
           :default-active="activeMenu"
           @select="handleSelect"
       >
@@ -43,6 +43,16 @@
           <el-menu-item index="0-1">轮播图</el-menu-item>
           <el-menu-item index="0-8">热门游戏区</el-menu-item>
           <el-menu-item index="0-9">游戏资讯区</el-menu-item>
+        </el-sub-menu>
+
+        <!-- 会员与支付 -->
+        <el-sub-menu index="7">
+          <template #title>
+            <i class="el-icon-s-opportunity"></i>
+            <span>会员与支付</span>
+          </template>
+          <el-menu-item index="7-1">会员套餐</el-menu-item>
+          <el-menu-item index="7-2">支付订单</el-menu-item>
         </el-sub-menu>
 
         <!-- 用户管理 -->
@@ -161,6 +171,8 @@ import GamePlatformManage from '@/components/adminList/GamePlatformManage.vue'
 import GameNewsManage from '@/components/adminList/GameNewsManage.vue'
 import GamePatchModManage from '@/components/adminList/GamePatchModManage.vue'
 import GameHomeConfig from '@/components/adminList/GameHomeConfig.vue'
+import VipPlanManage from '@/components/adminList/VipPlanManage.vue'
+import PayOrderList from '@/components/adminList/PayOrderList.vue'
 
 const router = useRouter()
 
@@ -187,6 +199,9 @@ const componentConfig = {
   '5-3': { title: '游戏新闻管理', comp: GameNewsManage },
   '5-4': { title: '补丁 & Mod 管理', comp: GamePatchModManage },
   '5-5': { title: '首页游戏区配置', comp: GameHomeConfig },
+
+  '7-1': { title: '会员套餐', comp: VipPlanManage },
+  '7-2': { title: '支付订单', comp: PayOrderList },
 
   '8-1': { title: '标签维护', comp: TagManage },
   '9-1': { title: '后台偏好设置', comp: AdminSetting }

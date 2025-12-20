@@ -74,6 +74,16 @@ file:
     transcode-thread-pool-size: 2
     comic-thread-pool-size: 2
 
+pay:
+  alipay:
+    sandbox:
+      app-id: ${ALIPAY_SANDBOX_APP_ID:}
+      private-key: ${ALIPAY_SANDBOX_PRIVATE_KEY:}
+      alipay-public-key: ${ALIPAY_SANDBOX_PUBLIC_KEY:}
+      gateway-url: https://openapi-sandbox.dl.alipaydev.com/gateway.do
+      notify-url: http://localhost:8080/pay/alipay/notify
+      return-url: http://localhost:8080/pay/return
+
 mybatis-plus:
   mapper-locations: classpath:mapper/*.xml
   type-aliases-package: com.acgn.entity

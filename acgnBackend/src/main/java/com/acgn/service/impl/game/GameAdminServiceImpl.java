@@ -208,6 +208,8 @@ public class GameAdminServiceImpl implements GameAdminService {
         content.setTitle(form.getTitle());
         content.setCoverUrl(form.getCoverUrl());
         content.setStatus(form.getStatus());
+        content.setVipOnly(0);
+        content.setPricePoints(0);
         contentMapper.insert(content);
 
         Game game = new Game();

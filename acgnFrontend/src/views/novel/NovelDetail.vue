@@ -69,6 +69,34 @@
             <span v-if="novel.favoriteCount">收藏：{{ novel.favoriteCount }}</span>
           </div>
 
+          <div class="flex flex-wrap items-center gap-2 text-xs">
+            <span
+                v-if="accessInfo.vipOnly"
+                class="inline-flex items-center rounded-full bg-amber-100 px-2 py-1 font-semibold text-amber-700"
+            >会员专享</span>
+            <span
+                v-if="pricePoints > 0"
+                class="inline-flex items-center rounded-full bg-indigo-100 px-2 py-1 font-semibold text-indigo-700"
+            >点数 {{ pricePoints }}</span>
+            <span
+                v-if="accessInfo.unlocked"
+                class="inline-flex items-center rounded-full bg-emerald-100 px-2 py-1 font-semibold text-emerald-700"
+            >已解锁</span>
+          </div>
+
+          <div v-if="needUnlock" class="flex flex-wrap items-center gap-3 text-sm">
+            <button
+                class="inline-flex items-center gap-2 rounded-lg bg-indigo-600 px-3 py-2 font-medium text-white shadow-sm transition hover:bg-indigo-700 disabled:opacity-60"
+                :disabled="unlockLoading"
+                @click="unlockWithPoints"
+            >
+              使用 {{ pricePoints }} 点数解锁
+            </button>
+            <span class="text-xs text-gray-500">
+              点数余额：{{ accessInfo.pointsBalance != null ? accessInfo.pointsBalance : 0 }} 点
+            </span>
+          </div>
+
           <!-- 简介 -->
           <p class="mt-1 text-sm leading-relaxed text-gray-700">
             {{ novel.intro }}
@@ -298,6 +326,8 @@ import {
   toggleNovelLike,
   toggleNovelSubscribe,
 } from '@/api/novelInteraction'
+import { fetchContentAccess, unlockContent } from '@/api/contentAccess'
+import { ElMessage } from 'element-plus'
 
 const route = useRoute()
 const router = useRouter()
@@ -313,6 +343,19 @@ const interaction = ref({
   lastReadChapterIndex: 0,
   lastReadPercent: 0,
 })
+
+const accessInfo = ref({
+  vipOnly: false,
+  pricePoints: 0,
+  unlocked: false,
+  vip: false,
+  pointsBalance: 0,
+  accessible: true,
+})
+const accessLoading = ref(false)
+const unlockLoading = ref(false)
+const needUnlock = computed(() => (accessInfo.value?.pricePoints || 0) > 0 && !accessInfo.value?.unlocked)
+const pricePoints = computed(() => accessInfo.value?.pricePoints || 0)
 
 const novel = ref({
   id: Number(novelId) || 1,
@@ -342,6 +385,37 @@ async function loadInteraction() {
   const res = await fetchNovelInteraction(contentId.value)
   if (res.code === 200 && res.data) {
     interaction.value = res.data
+  }
+}
+
+async function loadAccess() {
+  if (!contentId.value) return
+  accessLoading.value = true
+  try {
+    const res = await fetchContentAccess(contentId.value)
+    if (res.code === 200) {
+      accessInfo.value = res.data || {}
+    }
+  } finally {
+    accessLoading.value = false
+  }
+}
+
+async function unlockWithPoints() {
+  if (!contentId.value || unlockLoading.value) return
+  unlockLoading.value = true
+  try {
+    const res = await unlockContent(contentId.value)
+    if (res.code === 200) {
+      accessInfo.value = res.data || accessInfo.value
+      ElMessage.success('解锁成功')
+    } else {
+      ElMessage.error(res.message || '解锁失败')
+    }
+  } catch (error) {
+    ElMessage.error(error?.message || '解锁失败')
+  } finally {
+    unlockLoading.value = false
   }
 }
 
@@ -566,5 +640,6 @@ const toggleOrder = () => {
 
 onMounted(() => {
   loadInteraction()
+  loadAccess()
 })
 </script>

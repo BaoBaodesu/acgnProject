@@ -82,6 +82,8 @@ public class VideoServiceImpl extends ServiceImpl<VideoMapper, Video> implements
         c.setCoverUrl(coverUrl);
         c.setContentType(ContentType.VIDEO.getCode());
         c.setStatus(status);
+        c.setVipOnly(0);
+        c.setPricePoints(0);
         contentService.save(c);
 
         ContentStats s = new ContentStats();

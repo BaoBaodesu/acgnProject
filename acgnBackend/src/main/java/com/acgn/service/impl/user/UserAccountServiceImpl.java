@@ -64,6 +64,8 @@ public class UserAccountServiceImpl extends ServiceImpl<UserAccountMapper, User>
         newUser.setEmail(email);
         newUser.setRole(role);
         newUser.setStatus(1);
+        newUser.setVip(0);
+        newUser.setPointsBalance(0);
         newUser.setCreateTime(new Date());
         newUser.setUpdateTime(new Date());
 

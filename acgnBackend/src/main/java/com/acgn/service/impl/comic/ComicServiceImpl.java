@@ -73,6 +73,8 @@ public class ComicServiceImpl extends ServiceImpl<ComicMapper, Comic> implements
         content.setCoverUrl(coverUrl);
         content.setContentType(ContentType.COMIC.getCode());
         content.setStatus(status);
+        content.setVipOnly(0);
+        content.setPricePoints(0);
         contentService.save(content);
 
         ContentStats stats = new ContentStats();

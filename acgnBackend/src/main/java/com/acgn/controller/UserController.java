@@ -94,6 +94,7 @@ public class UserController {
         if (user.getGender() == null) user.setGender(2);
         if (user.getStatus() == null) user.setStatus(1);
         if (user.getVip() == null) user.setVip(0);
+        if (user.getPointsBalance() == null) user.setPointsBalance(0);
         if (user.getRole() == null) user.setRole(0);
 
         boolean saved = userService.save(user);

@@ -204,6 +204,10 @@ const handleCommand = async (command) => {
     case "history":
       goHistory()
       break
+    case "vip":
+    case "points":
+      router.push({ name: "VipCenter", query: { tab: command } })
+      break
     case "profile":
       const uid = localStorage.getItem("uid")
       router.push(`/user/${uid}`)

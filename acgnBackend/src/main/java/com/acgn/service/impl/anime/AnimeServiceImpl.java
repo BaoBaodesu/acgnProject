@@ -54,6 +54,8 @@ public class AnimeServiceImpl extends ServiceImpl<AnimeMapper, Anime> implements
         c.setCoverUrl(coverUrl);
         c.setContentType(ContentType.ANIME.getCode());
         c.setStatus(status);
+        c.setVipOnly(0);
+        c.setPricePoints(0);
         contentService.save(c);
 
         // 2) 初始化统计
