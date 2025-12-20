@@ -9,6 +9,7 @@ import org.springframework.context.annotation.Configuration;
 @ConfigurationProperties(prefix = "pay.alipay.sandbox")
 public class AlipaySandboxProperties {
     private String appId;
+    private String sellerId;
     private String privateKey;
     private String alipayPublicKey;
     private String gatewayUrl;

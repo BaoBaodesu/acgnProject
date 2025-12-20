@@ -146,6 +146,9 @@ public class PayServiceImpl implements PayService {
         String orderNo = params.get("out_trade_no");
         String tradeStatus = params.get("trade_status");
         String tradeNo = params.get("trade_no");
+        String totalAmountStr = params.get("total_amount");
+        String appId = params.get("app_id");
+        String sellerId = params.get("seller_id");
 
         if (!isTradeSuccess(tradeStatus)) {
             log.warn("支付未成功，状态：{}，订单：{}", tradeStatus, orderNo);
@@ -158,6 +161,28 @@ public class PayServiceImpl implements PayService {
             return;
         }
         if (Objects.equals(order.getPayStatus(), PAY_STATUS_SUCCESS)) {
+            return;
+        }
+
+        if (StringUtils.hasText(alipayProps.getAppId()) && !Objects.equals(alipayProps.getAppId(), appId)) {
+            log.warn("支付宝回调 appId 不匹配，订单：{}，回调appId: {}", orderNo, appId);
+            return;
+        }
+        if (StringUtils.hasText(alipayProps.getSellerId()) && !Objects.equals(alipayProps.getSellerId(), sellerId)) {
+            log.warn("支付宝回调 sellerId 不匹配，订单：{}，回调sellerId: {}", orderNo, sellerId);
+            return;
+        }
+        BigDecimal expectedAmount = BigDecimal.valueOf(order.getAmountCent() == null ? 0 : order.getAmountCent())
+                .divide(BigDecimal.valueOf(100), 2, RoundingMode.HALF_UP);
+        BigDecimal notifiedAmount;
+        try {
+            notifiedAmount = new BigDecimal(totalAmountStr).setScale(2, RoundingMode.HALF_UP);
+        } catch (Exception e) {
+            log.warn("支付宝回调金额解析失败，订单：{}，回调金额：{}", orderNo, totalAmountStr);
+            return;
+        }
+        if (expectedAmount.compareTo(notifiedAmount) != 0) {
+            log.warn("支付宝回调金额不匹配，订单：{}，应付：{}，实付：{}", orderNo, expectedAmount, notifiedAmount);
             return;
         }
 
