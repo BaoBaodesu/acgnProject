@@ -60,6 +60,15 @@ public class User {
     @TableField("vip")
     private Integer vip;
 
+    /** 会员到期时间 */
+    @TableField("vip_expire_time")
+    @JsonFormat(pattern = "yyyy-MM-dd HH:mm:ss", timezone = "GMT+8")
+    private Date vipExpireTime;
+
+    /** 点数余额 */
+    @TableField("points_balance")
+    private Integer pointsBalance;
+
     /** 用户状态：0禁用 1正常 */
     @TableField("status")
     private Integer status;
@@ -179,6 +188,22 @@ public class User {
 
     public void setVip(Integer vip) {
         this.vip = vip;
+    }
+
+    public Date getVipExpireTime() {
+        return vipExpireTime;
+    }
+
+    public void setVipExpireTime(Date vipExpireTime) {
+        this.vipExpireTime = vipExpireTime;
+    }
+
+    public Integer getPointsBalance() {
+        return pointsBalance;
+    }
+
+    public void setPointsBalance(Integer pointsBalance) {
+        this.pointsBalance = pointsBalance;
     }
 
     public Integer getStatus() {

@@ -221,6 +221,18 @@ const routes = [
         component: () => import("@/views/EditUser.vue"),
         meta: { requiresAuth: true, breadcrumb: "编辑资料", breadcrumbParent: "UserProfile", breadcrumbLevel: 3 }, // 受保护
     },
+    {
+        path: "/vip-center",
+        name: "VipCenter",
+        component: () => import("@/views/user/VipCenter.vue"),
+        meta: { requiresAuth: true, breadcrumb: "会员中心", breadcrumbParent: "Home", breadcrumbLevel: 1 },
+    },
+    {
+        path: "/pay/result",
+        name: "PayResult",
+        component: () => import("@/views/pay/PayResult.vue"),
+        meta: { requiresAuth: false, breadcrumb: "支付结果", breadcrumbParent: "Home", breadcrumbLevel: 2 },
+    },
     // 番剧列表
     {
         path: "/anime-list",

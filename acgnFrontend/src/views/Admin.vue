@@ -30,7 +30,7 @@
     <!-- 左侧菜单 -->
     <el-aside width="220px" style="background-color: #f5f5f5;">
       <el-menu
-          :default-openeds="['0', '1', '2', '3', '4', '5', '6', '8', '9']"
+          :default-openeds="['0', '1', '2', '3', '4', '5', '6', '8', '9', '10']"
           :default-active="activeMenu"
           @select="handleSelect"
       >
@@ -125,6 +125,16 @@
           </template>
           <el-menu-item index="9-1">后台偏好设置</el-menu-item>
         </el-sub-menu>
+
+        <!-- 会员与支付 -->
+        <el-sub-menu index="10">
+          <template #title>
+            <i class="el-icon-s-cooperation"></i>
+            <span>会员与支付</span>
+          </template>
+          <el-menu-item index="10-1">会员套餐</el-menu-item>
+          <el-menu-item index="10-2">支付订单</el-menu-item>
+        </el-sub-menu>
       </el-menu>
     </el-aside>
 
@@ -154,6 +164,8 @@ import AdminSetting from '@/components/adminList/AdminSetting.vue'
 import TagManage from '@/components/adminList/TagManage.vue'
 import ComicManage from '@/components/adminList/ComicManage.vue'
 import NewAnimeManage from '@/components/adminList/NewAnimeManage.vue'
+import VipPlanManage from '@/components/adminList/VipPlanManage.vue'
+import PayOrderList from '@/components/adminList/PayOrderList.vue'
 
 // 新增：游戏管理端组件
 import GameManage from '@/components/adminList/GameManage.vue'
@@ -189,7 +201,10 @@ const componentConfig = {
   '5-5': { title: '首页游戏区配置', comp: GameHomeConfig },
 
   '8-1': { title: '标签维护', comp: TagManage },
-  '9-1': { title: '后台偏好设置', comp: AdminSetting }
+  '9-1': { title: '后台偏好设置', comp: AdminSetting },
+
+  '10-1': { title: '会员套餐', comp: VipPlanManage },
+  '10-2': { title: '支付订单', comp: PayOrderList }
 }
 
 const avatarUrl = ref('')

@@ -77,3 +77,13 @@ file:
 mybatis-plus:
   mapper-locations: classpath:mapper/*.xml
   type-aliases-package: com.acgn.entity
+
+pay:
+  alipay:
+    sandbox:
+      app-id: your_app_id
+      private-key: your_merchant_private_key
+      alipay-public-key: your_alipay_public_key
+      gateway-url: https://openapi-sandbox.dl.alipaydev.com/gateway.do
+      notify-url: https://your-domain.com/pay/alipay/notify
+      return-url: http://localhost:5173/pay/result
