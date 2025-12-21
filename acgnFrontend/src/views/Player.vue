@@ -5,7 +5,7 @@
         :error="loadError"
         :empty="!ep"
         empty-description="未找到对应剧集"
-        @retry="loadEpisode"
+        @retry="reloadPage"
     >
       <div class="grid" v-if="ep">
         <div class="left">
@@ -31,10 +31,12 @@
             <InteractionBar
                 :like="stats.like"
                 :dislike="stats.dislike"
-                v-model:liked="state.liked"
-                v-model:disliked="state.disliked"
+                :liked="state.liked"
+                :disliked="state.disliked"
                 :collected="state.collected"
                 :subscribed="state.subscribed"
+                @like="onToggleLikeAction"
+                @dislike="onToggleDislikeAction"
                 @collect="toggleCollect"
                 @subscribe="toggleSubscribe"
                 @share="share"
@@ -60,8 +62,16 @@
           <div class="module-box">
             <CommentSection
                 :total="commentTotal"
+                :comments="commentList"
+                v-model:order="commentOrder"
+                :loading="commentLoading"
+                :showLoadMore="commentHasMore"
                 :userAvatar="userAvatar"
-                @post="handlePostComment"
+                @submit="handlePostComment"
+                @like="handleCommentLike"
+                @dislike="handleCommentDislike"
+                @reply="handleCommentReply"
+                @load-more="loadMoreComments"
             />
           </div>
         </div>
@@ -89,6 +99,8 @@
 <script setup>
 import { ref, computed, onMounted, watch } from 'vue'
 import { useRoute, useRouter } from 'vue-router'
+import { ElMessage } from 'element-plus'
+import { useUserStore } from '@/js/user.js'
 import ContentState from '@/components/ContentState.vue'
 import ArtNicoPlayer from '@/components/ArtNicoPlayer.vue'
 
@@ -99,10 +111,28 @@ import PlaylistSection from '@/components/anime/Playlist.vue'
 import RecommendList from '@/components/anime/RecommendList.vue'
 
 import { getAnimeEpisodes, getAnimeDetail, getRelatedAnimes } from '@/api/animeApi.js'
-import { saveEpisodeProgress } from '@/api/animeInteraction'
+import {
+  fetchAnimeInteraction,
+  saveEpisodeProgress,
+  toggleAnimeDislike,
+  toggleAnimeFavorite,
+  toggleAnimeFollow,
+  toggleAnimeLike
+} from '@/api/animeInteraction'
+import {
+  CommentTargetType,
+  cancelDislikeComment,
+  cancelLikeComment,
+  dislikeComment as dislikeCommentApi,
+  fetchComments,
+  likeComment as likeCommentApi,
+  postComment
+} from '@/api/comment'
+import { BASE_URL } from '@/api/request'
 
 const route = useRoute()
 const router = useRouter()
+const userStore = useUserStore()
 
 const contentId = ref(route.params.id ? String(route.params.id) : "")
 const pendingEpisodeId = ref(route.query.episodeId != null ? String(route.query.episodeId) : null)
@@ -119,6 +149,13 @@ const qualityOptions = ref(['480P','720P','1080P'])
 const subtitleOptions = ref([])
 
 const testVideo = ref('')
+const COMMENT_PAGE_SIZE = 10
+const commentList = ref([])
+const commentLoading = ref(false)
+const commentOrder = ref('hot')
+const commentPage = ref(1)
+const commentPageSize = ref(COMMENT_PAGE_SIZE)
+let commentFetchId = 0
 
 function normQ(q) {
   return (q || '').toString().trim().toLowerCase(); // '1080p' == '1080P'
@@ -147,13 +184,109 @@ const currentPlayUrl = computed(() => {
 });
 
 const animeTitle = computed(() => animeDetail.value?.title || '')
+const toAbsoluteUrl = (url) => {
+  if (!url) return ''
+  if (/^https?:/i.test(url)) return url
+  return url.startsWith('/') ? `${BASE_URL}${url}` : `${BASE_URL}/${url}`
+}
+const mapComment = (item = {}) => {
+  const like = Number(item.likeCount ?? item.like ?? 0)
+  const dislike = Number(item.unlikeCount ?? item.dislikeCount ?? 0)
+  return {
+    id: item.id,
+    username: item.username || '匿名用户',
+    avatar: item.avatar ? toAbsoluteUrl(item.avatar) : defaultAvatar,
+    content: item.content || '',
+    timeText: item.timeText || '',
+    likeCount: Number.isFinite(like) ? like : 0,
+    dislikeCount: Number.isFinite(dislike) ? dislike : 0,
+    likedByCurrentUser: !!item.likedByCurrentUser,
+    dislikedByCurrentUser: !!item.dislikedByCurrentUser,
+    replyCount: item.replyCount ?? item.replyTotal ?? 0,
+    pinned: !!item.pinned,
+  }
+}
 
 const state = ref({ liked:false, disliked:false, collected:false, subscribed:false })
-const stats = ref({ like: 5515, dislike: 0 })
-const userAvatar = '/avatar/default.png'
-const commentTotal = ref(432)
+const stats = ref({ like: 0, dislike: 0 })
+const interactionLoading = ref(false)
+const defaultAvatar = '/avatar/default.png'
+const userAvatar = computed(() => userStore.avatarUrl || defaultAvatar)
+const commentTotal = ref(0)
+const commentHasMore = computed(() => commentList.value.length < commentTotal.value)
 
 const recommends = ref([])
+
+async function loadInteraction() {
+  if (!contentId.value) return
+  try {
+    const res = await fetchAnimeInteraction(Number(contentId.value))
+    if (res?.code === 200 && res.data) {
+      const data = res.data
+      state.value.liked = !!data.liked
+      state.value.disliked = !!data.disliked
+      state.value.collected = !!data.favorited
+      state.value.subscribed = !!data.followed
+      stats.value.like = Number(data.likeCount ?? 0) || 0
+      stats.value.dislike = Number(data.dislikeCount ?? 0) || 0
+      commentTotal.value = Number(data.commentCount ?? commentTotal.value ?? 0) || 0
+    }
+  } catch (error) {
+    console.error('加载互动状态失败', error)
+  }
+}
+
+async function loadComments(reset = false) {
+  if (!contentId.value) return
+  if (commentLoading.value && !reset) return
+  if (reset) {
+    commentPage.value = 1
+    commentList.value = []
+  }
+  commentLoading.value = true
+  const fetchId = ++commentFetchId
+  try {
+    const res = await fetchComments({
+      targetType: CommentTargetType.ANIME,
+      targetId: Number(contentId.value),
+      page: commentPage.value,
+      size: commentPageSize.value,
+      order: commentOrder.value
+    })
+    const data = res?.data ?? res
+    if (fetchId !== commentFetchId) return
+    const list = Array.isArray(data?.list) ? data.list.map(mapComment) : []
+    commentTotal.value = Number(data?.total ?? commentTotal.value ?? 0) || 0
+    const nextPage = Number(data?.page ?? commentPage.value) || commentPage.value
+    const nextSize = Number(data?.size ?? commentPageSize.value) || commentPageSize.value
+    commentPageSize.value = nextSize
+    commentPage.value = nextPage + 1
+    if (reset) {
+      commentList.value = list
+    } else {
+      const merged = [...commentList.value, ...list]
+      const seen = new Set()
+      commentList.value = merged.filter(item => {
+        if (!item?.id) return false
+        if (seen.has(item.id)) return false
+        seen.add(item.id)
+        return true
+      })
+    }
+  } catch (error) {
+    console.error('加载评论失败', error)
+    ElMessage.error(error?.message || '评论加载失败')
+  } finally {
+    if (fetchId === commentFetchId) {
+      commentLoading.value = false
+    }
+  }
+}
+
+async function loadMoreComments() {
+  if (!commentHasMore.value || commentLoading.value) return
+  await loadComments(false)
+}
 
 async function loadEpisode() {
   if (!contentId.value) {
@@ -239,7 +372,6 @@ function updateCurrentEpisode(rawId) {
     }
     const firstSubtitle = subtitleOptions.value.find(item => item.url)
     subtitle.value = firstSubtitle?.url || ''
-    commentTotal.value = target.commentCount ?? commentTotal.value
   }
 }
 
@@ -249,6 +381,8 @@ watch(() => route.params.id, (val) => {
     contentId.value = next
     pendingEpisodeId.value = route.query.episodeId != null ? String(route.query.episodeId) : null
     loadEpisode()
+    loadInteraction()
+    loadComments(true)
   }
 })
 
@@ -258,6 +392,10 @@ watch(() => route.query.episodeId, (val) => {
     pendingEpisodeId.value = next
     if (!isLoading.value) updateCurrentEpisode(next)
   }
+})
+
+watch(commentOrder, () => {
+  loadComments(true)
 })
 
 
@@ -309,12 +447,219 @@ async function onEnded(){
   }
 }
 
-function toggleCollect(){ state.value.collected = !state.value.collected }
-function toggleSubscribe(){ state.value.subscribed = !state.value.subscribed }
-function share(){ }
+async function onToggleLikeAction(nextLiked){
+  if (!contentId.value || interactionLoading.value) return
+  const prevLiked = state.value.liked
+  const prevDisliked = state.value.disliked
+  const prevLikeCount = stats.value.like
+  const prevDislikeCount = stats.value.dislike
 
-function handlePostComment(text){
-  commentTotal.value += 1
+  state.value.liked = !!nextLiked
+  if (nextLiked !== prevLiked) {
+    stats.value.like = Math.max(0, stats.value.like + (nextLiked ? 1 : -1))
+  }
+  if (nextLiked && prevDisliked) {
+    state.value.disliked = false
+    stats.value.dislike = Math.max(0, stats.value.dislike - 1)
+  }
+
+  interactionLoading.value = true
+  try {
+    const res = await toggleAnimeLike(Number(contentId.value))
+    if (res.code === 200) {
+      const liked = !!res.data
+      if (liked !== state.value.liked) {
+        stats.value.like = Math.max(0, stats.value.like + (liked ? 1 : -1))
+      }
+      state.value.liked = liked
+      if (liked && state.value.disliked) {
+        state.value.disliked = false
+        stats.value.dislike = Math.max(0, stats.value.dislike - 1)
+      }
+    } else {
+      state.value.liked = prevLiked
+      state.value.disliked = prevDisliked
+      stats.value.like = prevLikeCount
+      stats.value.dislike = prevDislikeCount
+    }
+  } catch (error) {
+    state.value.liked = prevLiked
+    state.value.disliked = prevDisliked
+    stats.value.like = prevLikeCount
+    stats.value.dislike = prevDislikeCount
+    console.error('切换点赞失败', error)
+    ElMessage.error(error?.message || '操作失败')
+  } finally {
+    interactionLoading.value = false
+  }
+}
+
+async function onToggleDislikeAction(nextDisliked){
+  if (!contentId.value || interactionLoading.value) return
+  const prevDisliked = state.value.disliked
+  const prevLiked = state.value.liked
+  const prevDislikeCount = stats.value.dislike
+  const prevLikeCount = stats.value.like
+
+  state.value.disliked = !!nextDisliked
+  if (nextDisliked !== prevDisliked) {
+    stats.value.dislike = Math.max(0, stats.value.dislike + (nextDisliked ? 1 : -1))
+  }
+  if (nextDisliked && prevLiked) {
+    state.value.liked = false
+    stats.value.like = Math.max(0, stats.value.like - 1)
+  }
+
+  interactionLoading.value = true
+  try {
+    const res = await toggleAnimeDislike(Number(contentId.value))
+    if (res.code === 200) {
+      const disliked = !!res.data
+      if (disliked !== state.value.disliked) {
+        stats.value.dislike = Math.max(0, stats.value.dislike + (disliked ? 1 : -1))
+      }
+      state.value.disliked = disliked
+      if (disliked && state.value.liked) {
+        state.value.liked = false
+        stats.value.like = Math.max(0, stats.value.like - 1)
+      }
+    } else {
+      state.value.disliked = prevDisliked
+      state.value.liked = prevLiked
+      stats.value.dislike = prevDislikeCount
+      stats.value.like = prevLikeCount
+    }
+  } catch (error) {
+    state.value.disliked = prevDisliked
+    state.value.liked = prevLiked
+    stats.value.dislike = prevDislikeCount
+    stats.value.like = prevLikeCount
+    console.error('切换点踩失败', error)
+    ElMessage.error(error?.message || '操作失败')
+  } finally {
+    interactionLoading.value = false
+  }
+}
+
+async function toggleCollect(){
+  if (!contentId.value || interactionLoading.value) return
+  interactionLoading.value = true
+  try {
+    const res = await toggleAnimeFavorite(Number(contentId.value))
+    if (res.code === 200) {
+      state.value.collected = !!res.data
+    }
+  } catch (error) {
+    console.error('收藏失败', error)
+    ElMessage.error(error?.message || '收藏失败')
+  } finally {
+    interactionLoading.value = false
+  }
+}
+async function toggleSubscribe(){
+  if (!contentId.value || interactionLoading.value) return
+  interactionLoading.value = true
+  try {
+    const res = await toggleAnimeFollow(Number(contentId.value))
+    if (res.code === 200) {
+      state.value.subscribed = !!res.data
+    }
+  } catch (error) {
+    console.error('订阅失败', error)
+    ElMessage.error(error?.message || '订阅失败')
+  } finally {
+    interactionLoading.value = false
+  }
+}
+function share(){
+  try {
+    const shareData = {
+      title: animeTitle.value || document.title,
+      url: window.location.href
+    }
+    if (navigator.share) {
+      navigator.share(shareData)
+    } else if (navigator.clipboard?.writeText) {
+      navigator.clipboard.writeText(shareData.url)
+      ElMessage.success('已复制播放链接')
+    }
+  } catch {
+    ElMessage.info('分享功能不可用')
+  }
+}
+
+async function handlePostComment(text){
+  const content = typeof text === 'string' ? text.trim() : ''
+  if (!content || !contentId.value) return
+  try {
+    const res = await postComment({
+      targetType: CommentTargetType.ANIME,
+      targetId: Number(contentId.value),
+      content
+    })
+    if (res?.code === 200 && res.data) {
+      commentList.value = [mapComment(res.data), ...commentList.value]
+      commentTotal.value += 1
+      ElMessage.success('评论已发布')
+    }
+  } catch (error) {
+    console.error('发布评论失败', error)
+    ElMessage.error(error?.message || '发布失败')
+  }
+}
+
+async function handleCommentLike(id) {
+  const target = commentList.value.find(item => item.id === id)
+  if (!target) return
+  try {
+    if (target.likedByCurrentUser) {
+      await cancelLikeComment(id)
+      target.likeCount = Math.max(0, target.likeCount - 1)
+      target.likedByCurrentUser = false
+    } else {
+      await likeCommentApi(id)
+      target.likeCount += 1
+      if (target.dislikedByCurrentUser) {
+        target.dislikedByCurrentUser = false
+        target.dislikeCount = Math.max(0, target.dislikeCount - 1)
+      }
+      target.likedByCurrentUser = true
+    }
+  } catch (error) {
+    console.error('更新评论点赞失败', error)
+    ElMessage.error(error?.message || '操作失败')
+  }
+}
+
+async function handleCommentDislike(id) {
+  const target = commentList.value.find(item => item.id === id)
+  if (!target) return
+  try {
+    if (target.dislikedByCurrentUser) {
+      await cancelDislikeComment(id)
+      target.dislikeCount = Math.max(0, target.dislikeCount - 1)
+      target.dislikedByCurrentUser = false
+    } else {
+      await dislikeCommentApi(id)
+      target.dislikeCount += 1
+      if (target.likedByCurrentUser) {
+        target.likedByCurrentUser = false
+        target.likeCount = Math.max(0, target.likeCount - 1)
+      }
+      target.dislikedByCurrentUser = true
+    }
+  } catch (error) {
+    console.error('更新评论点踩失败', error)
+    ElMessage.error(error?.message || '操作失败')
+  }
+}
+
+function handleCommentReply() {
+  ElMessage.info('回复功能即将上线，敬请期待')
+}
+
+async function reloadPage() {
+  await Promise.all([loadEpisode(), loadInteraction(), loadComments(true)])
 }
 
 function goEpisode(item){
@@ -328,7 +673,11 @@ function openRecommend(v){
   router.push({ name: 'AnimeDetail', params: { id: v.id } })
 }
 
-onMounted(loadEpisode)
+onMounted(() => {
+  loadEpisode()
+  loadInteraction()
+  loadComments(true)
+})
 </script>
 
 <style scoped>
@@ -412,4 +761,3 @@ onMounted(loadEpisode)
   .module-box { border-radius: 6px; }
 }
 </style>
-
