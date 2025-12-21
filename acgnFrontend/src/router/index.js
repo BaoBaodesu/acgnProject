@@ -343,6 +343,12 @@ const routes = [
             },
         ],
     },
+    {
+        path: "/search",
+        name: "SearchResult",
+        component: () => import("@/views/search/SearchResult.vue"),
+        meta: { hideNavbar: false, hideFooter: false, hideBreadcrumb: true },
+    },
 ];
 
 const router = createRouter({
