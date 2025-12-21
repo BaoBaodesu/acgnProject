@@ -269,19 +269,13 @@ function loadMore() {
 }
 
 watch(
-  () => route.query.q,
+  () => route.query,
   (val) => {
-    q.value = (val as string) || "";
+    q.value = (val.q as string) || "";
+    activeTab.value = (val.type as string) || "all";
     if (!q.value) return;
     if (activeTab.value === "all") loadAll();
     else loadList(true);
-  }
-);
-
-watch(
-  () => route.query.type,
-  (val) => {
-    activeTab.value = (val as string) || "all";
   }
 );
 
