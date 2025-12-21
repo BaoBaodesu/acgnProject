@@ -22,7 +22,10 @@ import org.springframework.web.server.ResponseStatusException;
 import org.springframework.web.multipart.MultipartFile;
 
 import java.util.ArrayList;
+import java.util.LinkedHashMap;
 import java.util.List;
+import java.util.Locale;
+import java.util.Map;
 
 @RestController
 @RequestMapping("/video")
@@ -156,8 +159,13 @@ public class VideoController {
                         .orderByDesc(VideoMedia::getId)         // 新在前（或 create_time desc）
         );
         // 规范 URL（就地处理，免得前端拿到绝对磁盘路径）
-        list.forEach(m -> m.setUrl(toWebVideoPath(m.getUrl())));
-        return list;
+        Map<String, VideoMedia> uniqueMap = new LinkedHashMap<>();
+        list.forEach(m -> {
+            m.setUrl(toWebVideoPath(m.getUrl()));
+            String key = buildQualityKey(m);
+            uniqueMap.putIfAbsent(key, m);
+        });
+        return new ArrayList<>(uniqueMap.values());
     }
 
     @GetMapping("/{contentId}/transcode/progress")
@@ -176,16 +184,62 @@ public class VideoController {
         return s;
     }
 
+    private String buildQualityKey(VideoMedia media) {
+        if (media == null) {
+            return "UNKNOWN";
+        }
+        String quality = media.getQuality();
+        if (!StringUtils.hasText(quality)) {
+            return "UNKNOWN-" + (media.getId() == null ? "" : media.getId());
+        }
+        return quality.trim().toUpperCase(Locale.ROOT);
+    }
+
+    private void normalizeMediaStatus(VideoMedia media) {
+        if (media == null || media.getContentId() == null || !StringUtils.hasText(media.getQuality())) {
+            return;
+        }
+        Integer status = media.getStatus();
+        if (status == null || status != 1) {
+            return;
+        }
+        mediaService.lambdaUpdate()
+                .set(VideoMedia::getStatus, 0)
+                .eq(VideoMedia::getContentId, media.getContentId())
+                .eq(media.getEpisodeId() != null, VideoMedia::getEpisodeId, media.getEpisodeId())
+                .eq(VideoMedia::getQuality, media.getQuality())
+                .eq(VideoMedia::getStatus, 1)
+                .ne(media.getId() != null, VideoMedia::getId, media.getId())
+                .update();
+    }
+
     @PostMapping("/{contentId}/media")
     public boolean addMedia(@PathVariable Long contentId, @RequestBody VideoMedia m) {
         m.setContentId(contentId);
-        return mediaService.save(m);
+        boolean saved = mediaService.save(m);
+        if (saved) {
+            normalizeMediaStatus(m);
+        }
+        return saved;
     }
 
     @PutMapping("/media/{mediaId}")
     public boolean updateMedia(@PathVariable Long mediaId, @RequestBody VideoMedia m) {
         m.setId(mediaId);
-        return mediaService.updateById(m);
+        if (m.getContentId() == null || m.getEpisodeId() == null || !StringUtils.hasText(m.getQuality()) || m.getStatus() == null) {
+            VideoMedia db = mediaService.getById(mediaId);
+            if (db != null) {
+                if (m.getContentId() == null) m.setContentId(db.getContentId());
+                if (m.getEpisodeId() == null) m.setEpisodeId(db.getEpisodeId());
+                if (!StringUtils.hasText(m.getQuality())) m.setQuality(db.getQuality());
+                if (m.getStatus() == null) m.setStatus(db.getStatus());
+            }
+        }
+        boolean updated = mediaService.updateById(m);
+        if (updated) {
+            normalizeMediaStatus(m);
+        }
+        return updated;
     }
 
     @DeleteMapping("/media/{mediaId}")
