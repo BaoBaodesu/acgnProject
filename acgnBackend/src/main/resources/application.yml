@@ -77,3 +77,8 @@ file:
 mybatis-plus:
   mapper-locations: classpath:mapper/*.xml
   type-aliases-package: com.acgn.entity
+
+acgn:
+  archive:
+    sevenZipCmd: 7z
+    sevenZipTimeoutSeconds: 120
