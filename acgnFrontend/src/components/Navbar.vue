@@ -33,13 +33,16 @@
 
 
       <!-- 搜索框 -->
-      <div class="search-bar">
+      <form class="search-bar" @submit.prevent="handleSearch">
         <input
-            type="text"
-            v-model="searchQuery"
-            placeholder="搜索作品/作者/标签..."
+          type="text"
+          v-model="searchQuery"
+          placeholder="搜索番剧 / 漫画 / 小说 / 游戏 / 音乐 / 用户"
         />
-      </div>
+        <button type="submit" class="search-button">
+          <MagnifyingGlassIcon class="icon" />
+        </button>
+      </form>
 
       <!-- 功能按钮 -->
       <div class="user-actions">
@@ -102,16 +105,18 @@
 
 <script setup>
 import { ref, computed, onMounted } from "vue"
-import { useRouter } from "vue-router";
+import { useRoute, useRouter } from "vue-router";
 import request, { BASE_URL } from "@/api/request.js"
 import { ElMessageBox, ElMessage } from "element-plus"
 import { useUserStore } from "@/js/user.js"
 import { getToken, clearAuth } from "@/js/auth.js"
 import NotifyBell from "./notify/NotifyBell.vue"
+import { MagnifyingGlassIcon } from "@heroicons/vue/24/outline"
 
 const router = useRouter()
+const route = useRoute()
 const menuItems = ["首页", "动画", "漫画", "游戏"]
-const searchQuery = ref("")
+const searchQuery = ref(route.query.q ? String(route.query.q) : "")
 const userStore = useUserStore()
 
 // 静态资源建议用 URL 解析，避免在生产环境下相对路径失效
@@ -233,6 +238,12 @@ const buyVip = () => console.log("购买会员")
 const buyPoints = () => console.log("购买点数")
 const goHome = () => router.push("/home")
 
+const handleSearch = () => {
+  const q = searchQuery.value.trim()
+  if (!q) return
+  router.push({ name: "SearchResult", query: { q, type: "all" } })
+}
+
 // el-dropdown 的命令分发
 // const handleCommand = (cmd) => {
 //   switch (cmd) {
@@ -311,13 +322,41 @@ const goHome = () => router.push("/home")
   flex: 1;
   display: flex;
   justify-content: center;
+  position: relative;
 }
 .search-bar input {
-  padding: 6px 12px;
-  width: 320px;
+  padding: 8px 14px;
+  width: 360px;
   max-width: 80%;
-  border-radius: 4px;
+  border-radius: 9999px;
+  border: 1px solid #334155;
+  background: #0f172a;
+  color: #e2e8f0;
+  transition: border-color 0.2s ease;
+}
+.search-bar input:focus {
+  outline: none;
+  border-color: #3b82f6;
+}
+.search-bar .search-button {
+  position: absolute;
+  right: 6px;
+  top: 50%;
+  transform: translateY(-50%);
   border: none;
+  background: transparent;
+  color: #94a3b8;
+  cursor: pointer;
+  padding: 6px;
+  border-radius: 9999px;
+}
+.search-bar .search-button:hover {
+  color: #e2e8f0;
+  background: rgba(148, 163, 184, 0.12);
+}
+.search-bar .icon {
+  width: 18px;
+  height: 18px;
 }
 
 /* 用户操作区 */
