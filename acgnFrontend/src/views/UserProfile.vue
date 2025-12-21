@@ -145,11 +145,14 @@
                       </el-dropdown>
                     </div>
 
-                    <p class="text-xs text-gray-400 mt-1 flex items-center gap-2">
+                    <p class="text-xs text-gray-400 mt-1 flex items-center gap-2 flex-wrap">
                       <span v-if="card.updateTime" class="flex items-center gap-1">
                         <CalendarIcon class="w-3 h-3" /> {{ card.updateTime }}
                       </span>
-                      <span v-if="card.episodes" class="bg-gray-100 px-1.5 rounded text-gray-500">
+                      <span v-if="card.meta" class="bg-gray-100 px-1.5 rounded text-gray-500">
+                        {{ card.meta }}
+                      </span>
+                      <span v-else-if="card.episodes" class="bg-gray-100 px-1.5 rounded text-gray-500">
                         {{ card.episodes }} 集
                       </span>
                     </p>
@@ -208,10 +211,10 @@ const editUser = () => {
   }
 };
 
-onMounted(() => {
+onMounted(async () => {
   const uid = route.params.uid;
-  store.fetchUser(uid);
-  store.fetchContent();
+  await store.fetchUser(uid);
+  await store.fetchContent();
 });
 </script>
 
