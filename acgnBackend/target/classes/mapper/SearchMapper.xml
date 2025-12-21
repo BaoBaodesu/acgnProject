@@ -1,0 +1,97 @@
+<?xml version="1.0" encoding="UTF-8" ?>
+<!DOCTYPE mapper
+        PUBLIC "-//mybatis.org//DTD Mapper 3.0//EN"
+        "http://mybatis.org/dtd/mybatis-3-mapper.dtd">
+<mapper namespace="com.acgn.mapper.SearchMapper">
+
+    <sql id="contentWhere">
+        c.status = 1
+        AND c.is_deleted = 0
+        <if test="q != null and q != ''">
+            AND (
+            MATCH(c.title) AGAINST(#{q} IN BOOLEAN MODE)
+            OR c.title LIKE CONCAT('%', #{q}, '%')
+            )
+        </if>
+        <if test="contentType != null">
+            AND c.content_type = #{contentType}
+        </if>
+        <if test="timeRange != null and timeRange == 'day'">
+            AND c.create_time &gt;= DATE_SUB(NOW(), INTERVAL 1 DAY)
+        </if>
+        <if test="timeRange != null and timeRange == 'week'">
+            AND c.create_time &gt;= DATE_SUB(NOW(), INTERVAL 7 DAY)
+        </if>
+        <if test="timeRange != null and timeRange == 'month'">
+            AND c.create_time &gt;= DATE_SUB(NOW(), INTERVAL 30 DAY)
+        </if>
+    </sql>
+
+    <select id="searchContent" resultType="com.acgn.dto.search.ContentCardVO">
+        SELECT
+            c.id,
+            c.title,
+            c.content_type AS contentType,
+            c.cover_url AS coverUrl,
+            c.create_time AS createTime,
+            COALESCE(cs.view_count, 0) AS viewCount,
+            MATCH(c.title) AGAINST(#{q} IN BOOLEAN MODE) AS score
+        FROM content c
+        LEFT JOIN content_stats cs ON cs.content_id = c.id
+        WHERE
+            <include refid="contentWhere" />
+        <choose>
+            <when test="sort != null and sort == 'newest'">
+                ORDER BY c.create_time DESC
+            </when>
+            <when test="sort != null and sort == 'popular'">
+                ORDER BY cs.view_count DESC, c.create_time DESC
+            </when>
+            <otherwise>
+                ORDER BY score DESC, cs.view_count DESC, c.create_time DESC
+            </otherwise>
+        </choose>
+        LIMIT #{offset}, #{size}
+    </select>
+
+    <select id="countContent" resultType="long">
+        SELECT COUNT(*)
+        FROM content c
+        WHERE
+            <include refid="contentWhere" />
+    </select>
+
+    <select id="searchUsers" resultType="com.acgn.dto.search.UserCardVO">
+        SELECT
+            u.uid,
+            u.nickname,
+            u.avatar,
+            u.username,
+            NULL AS intro
+        FROM user u
+        WHERE u.status = 1
+        <if test="q != null and q != ''">
+            AND (u.nickname LIKE CONCAT('%', #{q}, '%') OR u.username LIKE CONCAT('%', #{q}, '%'))
+        </if>
+        ORDER BY u.create_time DESC
+        LIMIT #{offset}, #{size}
+    </select>
+
+    <select id="countUsers" resultType="long">
+        SELECT COUNT(*)
+        FROM user u
+        WHERE u.status = 1
+        <if test="q != null and q != ''">
+            AND (u.nickname LIKE CONCAT('%', #{q}, '%') OR u.username LIKE CONCAT('%', #{q}, '%'))
+        </if>
+    </select>
+
+    <select id="suggestKeywords" resultType="string">
+        SELECT c.title
+        FROM content c
+        WHERE c.status = 1 AND c.is_deleted = 0
+          AND c.title LIKE CONCAT(#{q}, '%')
+        ORDER BY c.create_time DESC
+        LIMIT #{limit}
+    </select>
+</mapper>
