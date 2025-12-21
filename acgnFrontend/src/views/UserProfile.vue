@@ -16,7 +16,7 @@
               alt="User Avatar"
               class="w-24 h-24 md:w-28 md:h-28 rounded-full object-cover border-4 border-white shadow-md group-hover:scale-105 transition-transform duration-300"
           />
-          <div v-if="store.isVip" class="absolute bottom-1 right-1 bg-yellow-400 text-white p-1 rounded-full border-2 border-white" title="尊贵会员">
+          <div v-if="vipStore.isVip" class="absolute bottom-1 right-1 bg-yellow-400 text-white p-1 rounded-full border-2 border-white" title="尊贵会员">
             <StarIcon class="w-4 h-4" />
           </div>
         </div>
@@ -27,10 +27,10 @@
             <span
                 :class="[
                 'px-2 py-0.5 text-xs font-semibold rounded-full border',
-                store.isVip ? 'bg-amber-50 text-amber-600 border-amber-200' : 'bg-gray-100 text-gray-500 border-gray-200'
+                vipStore.isVip ? 'bg-amber-50 text-amber-600 border-amber-200' : 'bg-gray-100 text-gray-500 border-gray-200'
               ]"
             >
-              {{ store.isVip ? 'PRO 会员' : '普通用户' }}
+              {{ vipStore.isVip ? '会员用户' : '普通用户' }}
             </span>
           </div>
 
@@ -53,6 +53,23 @@
             <PencilSquareIcon class="w-4 h-4 mr-1.5" />
             编辑资料
           </el-button>
+        </div>
+      </div>
+
+      <div class="grid grid-cols-1 md:grid-cols-3 gap-4 mb-6">
+        <div class="bg-white rounded-xl shadow-sm p-4 border border-gray-100">
+          <p class="text-sm text-gray-500 mb-1">会员状态</p>
+          <p class="text-lg font-semibold" :class="vipStore.isVip ? 'text-amber-600' : 'text-gray-700'">
+            {{ vipStore.isVip ? '会员用户' : '普通用户' }}
+          </p>
+        </div>
+        <div class="bg-white rounded-xl shadow-sm p-4 border border-gray-100">
+          <p class="text-sm text-gray-500 mb-1">到期时间</p>
+          <p class="text-lg font-semibold text-gray-800">{{ vipStore.formattedExpireDate }}</p>
+        </div>
+        <div class="bg-white rounded-xl shadow-sm p-4 border border-gray-100">
+          <p class="text-sm text-gray-500 mb-1">当前点数</p>
+          <p class="text-lg font-semibold text-gray-800">{{ vipStore.pointsBalance }} 点</p>
         </div>
       </div>
 
@@ -172,6 +189,7 @@
 import { onMounted } from 'vue';
 import { useRoute, useRouter } from 'vue-router';
 import { useUserProfileStore } from '@/stores/UserProfileStore';
+import { useVipStore } from '@/stores/vipStore';
 import ContentState from '@/components/ContentState.vue'; // 假设你已有此组件
 import defaultAvatar from '@/assets/avatar.png'; // 确保路径正确
 
@@ -195,6 +213,7 @@ import {
 const route = useRoute();
 const router = useRouter();
 const store = useUserProfileStore();
+const vipStore = useVipStore();
 
 // 图标映射辅助函数
 const iconMap = {
@@ -212,6 +231,7 @@ onMounted(() => {
   const uid = route.params.uid;
   store.fetchUser(uid);
   store.fetchContent();
+  vipStore.loadStatus();
 });
 </script>
 

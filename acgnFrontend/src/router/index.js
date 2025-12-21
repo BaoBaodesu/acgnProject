@@ -209,6 +209,12 @@ const routes = [
         meta: { requiresAuth: true, breadcrumb: "阅读", breadcrumbParent: "NovelDetail", breadcrumbLevel: 3, hideNavbar: true, hideFooter: true, },
     },
     {
+        path: "/vip",
+        name: "VipCenter",
+        component: () => import("@/views/VipCenter.vue"),
+        meta: { requiresAuth: true, breadcrumb: "会员中心", breadcrumbParent: "Home", breadcrumbLevel: 2 },
+    },
+    {
         path: "/user/:uid",
         name: "UserProfile",
         component: () => import("@/views/UserProfile.vue"),

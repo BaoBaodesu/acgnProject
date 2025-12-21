@@ -1,9 +1,7 @@
 import { defineStore } from 'pinia';
 import { ref, computed } from 'vue';
 import { ElMessage } from 'element-plus';
-
-// 模拟 API 或工具函数 (实际项目中应引入你的 request.js)
-const mockDelay = (ms) => new Promise((resolve) => setTimeout(resolve, ms));
+import request from '@/api/request';
 
 export const useUserProfileStore = defineStore('userProfile', () => {
     // --- State ---
@@ -32,6 +30,8 @@ export const useUserProfileStore = defineStore('userProfile', () => {
         { key: 'settings', label: '页面设置', icon: 'Cog6ToothIcon' },
     ];
 
+    const delay = (ms) => new Promise((resolve) => setTimeout(resolve, ms));
+
     const subTabsMap = {
         dynamic: [
             { key: 'all', label: '全部' },
@@ -56,19 +56,26 @@ export const useUserProfileStore = defineStore('userProfile', () => {
 
     // 加载用户信息
     const fetchUser = async (uid) => {
-        // 模拟 API 请求
-        // const res = await request.get(`/user/${uid}`);
-        await mockDelay(500); // 模拟网络延迟
-
-        // 模拟数据
-        user.value = {
-            uid: uid || '10001',
-            username: 'Tailwind 体验官',
-            avatar: '', //留空测试默认头像
-            gender: 1,
-            vip: 1,
-            signature: '热爱编程，热爱生活，Tailwind CSS 重度使用者。',
-        };
+        if (!uid) {
+            loadError.value = '缺少用户ID';
+            return;
+        }
+        isLoading.value = true;
+        loadError.value = null;
+        try {
+            const res = await request.get(`/user/${uid}`);
+            if (res.code === 200) {
+                user.value = res.data;
+            } else {
+                throw new Error(res.message || '获取用户信息失败');
+            }
+        } catch (e) {
+            loadError.value = e?.message || '获取用户信息失败';
+            user.value = null;
+            ElMessage.error(loadError.value);
+        } finally {
+            isLoading.value = false;
+        }
     };
 
     // 加载内容列表
@@ -78,7 +85,7 @@ export const useUserProfileStore = defineStore('userProfile', () => {
         contentList.value = [];
 
         try {
-            await mockDelay(600);
+            await delay(600);
 
             // 生成测试数据逻辑
             const baseList = Array.from({ length: 6 }).map((_, index) => ({

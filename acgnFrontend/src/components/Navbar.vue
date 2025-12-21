@@ -76,10 +76,10 @@
               <!-- 会员/点数 -->
               <div class="dropdown-vip">
                 <button class="vip-btn" @click.stop="handleCommand('vip')">
-                  {{ isVip ? "查看高级会员福利" : "购买高级会员" }}
+                  {{ isVip ? "查看会员状态" : "会员状态" }}
                 </button>
                 <button class="points-btn" @click.stop="handleCommand('points')">
-                  购买点数
+                  点数余额
                 </button>
               </div>
 
@@ -209,6 +209,10 @@ const handleCommand = async (command) => {
     case "history":
       goHistory()
       break
+    case "vip":
+    case "points":
+      router.push({ name: "VipCenter" })
+      break
     case "profile":
       const uid = localStorage.getItem("uid")
       router.push(`/user/${uid}`)
@@ -231,11 +235,6 @@ const goHistory = () => {
   }
   router.push({ name: "History" })
 }
-const goFavorites = () => console.log("进入收藏夹")
-const goSettings = () => console.log("进入设置")
-const goVipPage = () => console.log("查看会员福利")
-const buyVip = () => console.log("购买会员")
-const buyPoints = () => console.log("购买点数")
 const goHome = () => router.push("/home")
 
 const handleSearch = () => {
@@ -243,21 +242,6 @@ const handleSearch = () => {
   if (!q) return
   router.push({ name: "SearchResult", query: { q, type: "all" } })
 }
-
-// el-dropdown 的命令分发
-// const handleCommand = (cmd) => {
-//   switch (cmd) {
-//     case "vip": isVip.value ? goVipPage() : buyVip(); break
-//     case "points": buyPoints(); break
-//     case "profile": goProfile(); break
-//     case "history": goHistory(); break
-//     case "favorites": goFavorites(); break
-//     case "settings": goSettings(); break
-//     case "logout": logout(); break
-//   }
-//   router.push("/login")
-// }
-
 
 
 </script>
