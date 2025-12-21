@@ -5,6 +5,7 @@ import com.acgn.dto.PageResult;
 import com.acgn.dto.anime.AnimeInteractionStateDTO;
 import com.acgn.dto.anime.MyFollowAnimeDTO;
 import com.acgn.entity.Content;
+import com.acgn.entity.ContentStats;
 import com.acgn.entity.UserAction;
 import com.acgn.entity.VideoEpisode;
 import com.acgn.entity.enums.UserActionType;
@@ -155,6 +156,7 @@ public class AnimeInteractionServiceImpl implements AnimeInteractionService {
 
     @Override
     public AnimeInteractionStateDTO getInteractionState(long uid, long contentId) {
+        ContentStats stats = contentStatsMapper.selectById(contentId);
         List<UserAction> actions = userActionMapper.listByUidAndContentActions(
                 uid,
                 contentId,
@@ -169,6 +171,14 @@ public class AnimeInteractionServiceImpl implements AnimeInteractionService {
         );
 
         AnimeInteractionStateDTO dto = new AnimeInteractionStateDTO();
+        dto.setLikeCount(Optional.ofNullable(stats).map(ContentStats::getLikeCount).orElse(0L));
+        dto.setFavoriteCount(Optional.ofNullable(stats).map(ContentStats::getCollectCount).orElse(0L));
+        dto.setCommentCount(Optional.ofNullable(stats).map(ContentStats::getCommentCount).orElse(0L));
+        long dislikeCount = userActionMapper.selectCount(new LambdaQueryWrapper<UserAction>()
+                .eq(UserAction::getContentId, contentId)
+                .eq(UserAction::getContentType, ANIME_TYPE)
+                .eq(UserAction::getAction, UserActionType.DISLIKE.getCode()));
+        dto.setDislikeCount(dislikeCount);
         int watchedEpNo = 0;
         UserAction latestProgress = null;
 

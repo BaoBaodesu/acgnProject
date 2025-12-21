@@ -46,7 +46,7 @@
 </template>
 
 <script setup>
-import { ref } from 'vue'
+import { ref, watch } from 'vue'
 
 // 使用 import.meta.url 形式导入本地图片
 const icons = {
@@ -88,32 +88,47 @@ const dislikeCount = ref(props.dislike)
 const liked = ref(props.liked)
 const disliked = ref(props.disliked)
 
+watch(
+  () => props.like,
+  (val) => {
+    const next = Number(val)
+    likeCount.value = Number.isFinite(next) ? next : 0
+  },
+  { immediate: true }
+)
+watch(
+  () => props.dislike,
+  (val) => {
+    const next = Number(val)
+    dislikeCount.value = Number.isFinite(next) ? next : 0
+  },
+  { immediate: true }
+)
+watch(
+  () => props.liked,
+  (val) => {
+    liked.value = !!val
+  },
+  { immediate: true }
+)
+watch(
+  () => props.disliked,
+  (val) => {
+    disliked.value = !!val
+  },
+  { immediate: true }
+)
+
 function toggleLike() {
-  if (liked.value) likeCount.value--
-  else {
-    likeCount.value++
-    if (disliked.value) {
-      disliked.value = false
-      dislikeCount.value = Math.max(0, dislikeCount.value - 1)
-    }
-  }
-  liked.value = !liked.value
-  emit('update:liked', liked.value)
-  emit('like', liked.value)
+  const next = !liked.value
+  emit('update:liked', next)
+  emit('like', next)
 }
 
 function toggleDislike() {
-  if (disliked.value) dislikeCount.value--
-  else {
-    dislikeCount.value++
-    if (liked.value) {
-      liked.value = false
-      likeCount.value = Math.max(0, likeCount.value - 1)
-    }
-  }
-  disliked.value = !disliked.value
-  emit('update:disliked', disliked.value)
-  emit('dislike', disliked.value)
+  const next = !disliked.value
+  emit('update:disliked', next)
+  emit('dislike', next)
 }
 </script>
 
