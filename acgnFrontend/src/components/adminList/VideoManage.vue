@@ -1112,14 +1112,23 @@ async function fetchMediaList() {
   mediaLoading.value = true
   try {
     const list = await getVideoMediaList(episodeContext.value.id, mediaContext.value.id)
-    const seen = new Set()
-    mediaTable.value = (Array.isArray(list) ? list : []).reduce((acc, item) => {
-      const key = item.id ?? `${item.quality}|${item.url}`
-      if (seen.has(key)) return acc
-      seen.add(key)
-      acc.push({ ...item, displayUrl: toAbsoluteUrl(item.url) })
-      return acc
-    }, [])
+    const seenQuality = new Set()
+    const seenFallback = new Set()
+    const normalizedList = Array.isArray(list) ? list : []
+    const unique = []
+    normalizedList.forEach((item) => {
+      const qualityKey = (item?.quality || '').toString().trim().toUpperCase()
+      if (qualityKey) {
+        if (seenQuality.has(qualityKey)) return
+        seenQuality.add(qualityKey)
+      } else {
+        const fallbackKey = item?.id ?? `${item?.url || ''}-${item?.quality || ''}`
+        if (seenFallback.has(fallbackKey)) return
+        seenFallback.add(fallbackKey)
+      }
+      unique.push({ ...item, displayUrl: toAbsoluteUrl(item?.url) })
+    })
+    mediaTable.value = unique
   } catch (e) {
     console.error('获取媒资失败', e)
     ElMessage.error(e?.message || '获取媒资失败')
@@ -1226,6 +1235,7 @@ async function uploadSelectedMedia() {
       ElMessage.success(successMsg)
     }
     uploadPercentMedia.value = 100
+    await fetchMediaList()
     startTranscodePolling(true)
   } catch (e) {
     console.error('上传视频失败', e)

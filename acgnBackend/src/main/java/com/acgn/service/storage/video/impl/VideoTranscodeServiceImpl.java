@@ -49,7 +49,7 @@ public class VideoTranscodeServiceImpl implements VideoTranscodeService {
     private ExecutorService transcodeExecutor;
     private final ConcurrentHashMap<String, ProgressEntry> progressMap = new ConcurrentHashMap<>();
     private static final long PROGRESS_TTL_MILLIS = TimeUnit.MINUTES.toMillis(30);
-    private static final Pattern TIME_PATTERN = Pattern.compile("time=([0-9]{2}):([0-9]{2}):([0-9]{2}\\.[0-9]{2})");
+    private static final Pattern TIME_PATTERN = Pattern.compile("time=([0-9]{2}):([0-9]{2}):([0-9]{2}(?:\\.[0-9]{1,6})?)");
 
     @PostConstruct
     public void initTranscodePool() {
@@ -79,6 +79,7 @@ public class VideoTranscodeServiceImpl implements VideoTranscodeService {
                 : null;
         Integer qualityHeight = resolveQualityHeight(normalizedQuality, sourceHeight);
         List<TranscodeTarget> targets = Arrays.asList(
+                new TranscodeTarget("1080P", 1080),
                 new TranscodeTarget("720P", 720),
                 new TranscodeTarget("480P", 480)
         );
