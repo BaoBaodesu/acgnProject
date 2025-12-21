@@ -117,10 +117,18 @@
             <version>1.26.2</version>
         </dependency>
 
+        <!-- 7-Zip-JBinding：Java 部分 -->
         <dependency>
-            <groupId>com.github.junrar</groupId>
-            <artifactId>junrar</artifactId>
-            <version>7.5.4</version>
+            <groupId>net.sf.sevenzipjbinding</groupId>
+            <artifactId>sevenzipjbinding</artifactId>
+            <version>16.02-2.01</version>
+        </dependency>
+
+        <!-- 7-Zip-JBinding：native 部分（最简单：全平台） -->
+        <dependency>
+            <groupId>net.sf.sevenzipjbinding</groupId>
+            <artifactId>sevenzipjbinding-all-platforms</artifactId>
+            <version>16.02-2.01</version>
         </dependency>
 
         <!-- JUnit 5 -->
