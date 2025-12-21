@@ -162,7 +162,7 @@ public class VideoController {
         Map<String, VideoMedia> uniqueMap = new LinkedHashMap<>();
         list.forEach(m -> {
             m.setUrl(toWebVideoPath(m.getUrl()));
-            String key = buildQualityKey(m);
+            String key = buildMediaKey(m);
             uniqueMap.putIfAbsent(key, m);
         });
         return new ArrayList<>(uniqueMap.values());
@@ -193,6 +193,14 @@ public class VideoController {
             return "UNKNOWN-" + (media.getId() == null ? "" : media.getId());
         }
         return quality.trim().toUpperCase(Locale.ROOT);
+    }
+
+    private String buildMediaKey(VideoMedia media) {
+        String qualityKey = buildQualityKey(media);
+        String episodeKey = media == null
+                ? "UNKNOWN_EPISODE"
+                : (media.getEpisodeId() == null ? "GLOBAL" : "EP-" + media.getEpisodeId());
+        return episodeKey + "|" + qualityKey;
     }
 
     private void normalizeMediaStatus(VideoMedia media) {
