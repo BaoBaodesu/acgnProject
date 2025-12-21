@@ -10,7 +10,7 @@ import lombok.RequiredArgsConstructor;
 import lombok.extern.slf4j.Slf4j;
 import net.sf.sevenzipjbinding.ExtractOperationResult;
 import net.sf.sevenzipjbinding.IInArchive;
-import net.sf.sevenzipjbinding.ExtractOperationResult;
+import net.sf.sevenzipjbinding.ISequentialOutStream;
 import net.sf.sevenzipjbinding.SevenZip;
 import net.sf.sevenzipjbinding.SevenZipException;
 import net.sf.sevenzipjbinding.impl.RandomAccessFileInStream;
@@ -32,9 +32,7 @@ import java.nio.file.Files;
 import java.nio.file.Path;
 import java.nio.file.StandardOpenOption;
 import java.util.ArrayList;
-import java.util.Arrays;
 import java.util.List;
-import java.util.stream.Collectors;
 import java.util.zip.ZipEntry;
 import java.util.zip.ZipFile;
 
@@ -123,11 +121,23 @@ public class ComicArchiveExtractorImpl implements ComicArchiveExtractor {
 
         try (RandomAccessFile raf = new RandomAccessFile(archiveFile, "r");
              IInArchive inArchive = SevenZip.openInArchive(null, new RandomAccessFileInStream(raf))) {
-            List<ISimpleInArchiveItem> entries = Arrays.stream(inArchive.getSimpleInterface().getArchiveItems())
-                    .filter(item -> !Boolean.TRUE.equals(item.isFolder()))
-                    .filter(item -> isSupportedImage(item.getPath()))
-                    .sorted((a, b) -> StorageFileUtils.compareNatural(fileNameOf(a.getPath()), fileNameOf(b.getPath())))
-                    .collect(Collectors.toList());
+            ISimpleInArchive simple = inArchive.getSimpleInterface();
+            List<ISimpleInArchiveItem> entries = new ArrayList<>();
+            for (ISimpleInArchiveItem item : simple.getArchiveItems()) {
+                try {
+                    if (Boolean.TRUE.equals(item.isFolder())) {
+                        continue;
+                    }
+                    String path = item.getPath();
+                    if (!isSupportedImage(path)) {
+                        continue;
+                    }
+                    entries.add(item);
+                } catch (SevenZipException ex) {
+                    log.warn("读取条目信息失败，已跳过", ex);
+                }
+            }
+            entries.sort((a, b) -> StorageFileUtils.compareNatural(fileNameOf(safePath(a)), fileNameOf(safePath(b))));
 
             for (ISimpleInArchiveItem item : entries) {
                 ArchiveCopyResult result = writeArchiveEntry(item, outDir, context, index);
@@ -165,7 +175,13 @@ public class ComicArchiveExtractorImpl implements ComicArchiveExtractor {
                                                 Path chapterDir,
                                                 ExtractionContext context,
                                                 int index) throws IOException {
-        String path = item.getPath();
+        String path;
+        try {
+            path = item.getPath();
+        } catch (SevenZipException ex) {
+            log.warn("获取条目路径失败，已跳过", ex);
+            return null;
+        }
         if (!StringUtils.hasText(path)) {
             log.warn("条目名称缺失，已跳过");
             return null;
@@ -180,10 +196,17 @@ public class ComicArchiveExtractorImpl implements ComicArchiveExtractor {
         long[] written = new long[]{0L};
 
         try (OutputStream os = Files.newOutputStream(pagePath, StandardOpenOption.CREATE, StandardOpenOption.TRUNCATE_EXISTING)) {
-            ExtractOperationResult result = item.extractSlow(data -> {
-                os.write(data);
-                written[0] += data.length;
-                return data.length;
+            ExtractOperationResult result = item.extractSlow(new ISequentialOutStream() {
+                @Override
+                public int write(byte[] data) throws SevenZipException {
+                    try {
+                        os.write(data);
+                        written[0] += data.length;
+                        return data.length;
+                    } catch (IOException ex) {
+                        throw new SevenZipException(ex);
+                    }
+                }
             });
             if (result != ExtractOperationResult.OK) {
                 log.warn("解压条目失败: {}，状态: {}", path, result);
@@ -289,6 +312,16 @@ public class ComicArchiveExtractorImpl implements ComicArchiveExtractor {
             return path.substring(idx + 1);
         }
         return path;
+    }
+
+    private String safePath(ISimpleInArchiveItem item) {
+        try {
+            String path = item.getPath();
+            return path != null ? path : "";
+        } catch (SevenZipException ex) {
+            log.warn("排序时读取路径失败", ex);
+            return "";
+        }
     }
 
     private String resolveChapterSegment(Integer chapterNo, Long chapterId) {
