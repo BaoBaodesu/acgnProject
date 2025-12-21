@@ -197,11 +197,15 @@ public class ComicArchiveExtractorImpl implements ComicArchiveExtractor {
                                                               String chapterSegment,
                                                               Long contentId) throws IOException {
         List<Path> images;
-        try (java.util.stream.Stream<Path> stream = Files.list(chapterDir)) {
+        try (java.util.stream.Stream<Path> stream = Files.walk(chapterDir)) {
             images = stream
                     .filter(Files::isRegularFile)
                     .filter(path -> isSupportedImage(path.getFileName().toString()))
-                    .sorted((a, b) -> StorageFileUtils.compareNatural(fileNameOf(a.getFileName().toString()), fileNameOf(b.getFileName().toString())))
+                    .sorted((a, b) -> {
+                        String aName = chapterDir.relativize(a).toString();
+                        String bName = chapterDir.relativize(b).toString();
+                        return StorageFileUtils.compareNatural(aName, bName);
+                    })
                     .collect(Collectors.toList());
         }
 
