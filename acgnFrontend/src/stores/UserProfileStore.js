@@ -1,9 +1,78 @@
 import { defineStore } from 'pinia';
 import { ref, computed } from 'vue';
+import dayjs from 'dayjs';
 import { ElMessage } from 'element-plus';
+import request from '@/api/request';
+import { fetchHistory as fetchHistoryApi } from '@/api/historyApi';
+import { fetchMyFollowAnime } from '@/api/animeInteraction';
+import { fetchMyFollowComic } from '@/api/comicInteraction';
+import { fetchMyFollowNovel } from '@/api/novelInteraction';
+import { fetchMyGameLibrary, fetchMyGameWishlist } from '@/api/gameInteraction';
+import defaultAvatar from '@/assets/avatar.png';
 
-// 模拟 API 或工具函数 (实际项目中应引入你的 request.js)
-const mockDelay = (ms) => new Promise((resolve) => setTimeout(resolve, ms));
+const unwrap = (res) => {
+    if (res && typeof res === 'object' && 'code' in res) {
+        if (res.code !== 200) {
+            throw new Error(res.message || '请求失败');
+        }
+        return res.data;
+    }
+    return res;
+};
+
+const formatDate = (value) => (value ? dayjs(value).format('YYYY-MM-DD') : '');
+
+const historyTypeLabel = {
+    1: '视频',
+    2: '漫画',
+    3: '小说',
+    4: '游戏',
+    5: '音乐',
+    6: '番剧',
+};
+
+const historyTypeParam = {
+    all: 'all',
+    anime: 'anime',
+    comic: 'comic',
+    novel: 'novel',
+    game: 'game',
+};
+
+const buildHistoryCard = (record) => {
+    const episodeInfo = record.episodeTitle || (record.episodeNo ? `第 ${record.episodeNo} 集` : '');
+    const chapterInfo = record.chapterTitle || (record.chapterIndex ? `第 ${record.chapterIndex} 话` : '');
+    const progressInfo = record.progressValue ? `进度 ${record.progressValue}` : '';
+
+    return {
+        id: record.historyId || record.contentId,
+        title: record.title || '未命名内容',
+        cover: record.coverUrl || defaultAvatar,
+        type: historyTypeLabel[record.contentType] || '内容',
+        episodes: record.episodeNo || record.chapterIndex || '',
+        updateTime: record.lastViewedAt ? formatDate(record.lastViewedAt) : '',
+        meta: episodeInfo || chapterInfo || progressInfo || '',
+        descr: record.media || record.episodeTitle || record.chapterTitle || '',
+    };
+};
+
+const buildFollowCard = (item, type) => ({
+    id: item.contentId || item.animeId || item.comicId || item.novelId || item.gameId,
+    title: item.title || '未命名内容',
+    cover: item.coverUrl || defaultAvatar,
+    type,
+    updateTime: formatDate(item.lastUpdateTime || item.releaseDate),
+    meta: [
+        item.latestEpNo ? `最新第${item.latestEpNo}集` : '',
+        item.watchedEpNo ? `已看到第${item.watchedEpNo}集` : '',
+        item.latestChapterIndex ? `最新第${item.latestChapterIndex}话` : '',
+        item.lastReadChapterIndex ? `上次看到第${item.lastReadChapterIndex}话` : '',
+        item.platformText,
+        item.inLibrary ? '在库' : '',
+        item.inWishlist ? '愿望单' : '',
+    ].filter(Boolean).join(' · '),
+    descr: item.description || '',
+});
 
 export const useUserProfileStore = defineStore('userProfile', () => {
     // --- State ---
@@ -56,19 +125,14 @@ export const useUserProfileStore = defineStore('userProfile', () => {
 
     // 加载用户信息
     const fetchUser = async (uid) => {
-        // 模拟 API 请求
-        // const res = await request.get(`/user/${uid}`);
-        await mockDelay(500); // 模拟网络延迟
-
-        // 模拟数据
-        user.value = {
-            uid: uid || '10001',
-            username: 'Tailwind 体验官',
-            avatar: '', //留空测试默认头像
-            gender: 1,
-            vip: 1,
-            signature: '热爱编程，热爱生活，Tailwind CSS 重度使用者。',
-        };
+        try {
+            const res = await request.get(`/user/${uid}`);
+            const data = unwrap(res);
+            user.value = data;
+        } catch (error) {
+            ElMessage.error(error.message || '用户信息获取失败');
+            user.value = null;
+        }
     };
 
     // 加载内容列表
@@ -78,23 +142,63 @@ export const useUserProfileStore = defineStore('userProfile', () => {
         contentList.value = [];
 
         try {
-            await mockDelay(600);
+            if (activeTab.value === 'dynamic' || activeTab.value === 'history') {
+                const historyRes = await fetchHistoryApi({
+                    type: historyTypeParam[activeSubTab.value] || 'all',
+                    page: 1,
+                    size: 20,
+                });
+                if (historyRes?.code && historyRes.code !== 200) {
+                    throw new Error(historyRes.message || '历史记录加载失败');
+                }
+                const historyData = historyRes?.data ?? historyRes;
+                const records = historyData?.groups?.flatMap(group => group.items || []) || [];
+                contentList.value = records.map(buildHistoryCard);
+                return;
+            }
 
-            // 生成测试数据逻辑
-            const baseList = Array.from({ length: 6 }).map((_, index) => ({
-                id: Date.now() + index,
-                title: `${tabs.find(t=>t.key === activeTab.value)?.label} - ${currentSubTabs.value.find(s=>s.key === activeSubTab.value)?.label} 测试数据 ${index + 1}`,
-                cover: `https://picsum.photos/300/170?random=${index + Math.random()}`, // 随机图片
-                type: activeSubTab.value === 'all' ? '综合' : activeSubTab.value,
-                episodes: Math.floor(Math.random() * 24),
-                updateTime: new Date().toISOString().split('T')[0],
-                descr: '这是一段关于内容的详细描述，用于测试多行文本溢出省略的效果是否正常。Tailwind CSS 的 line-clamp 插件非常好用。',
-            }));
+            if (activeTab.value === 'favorite') {
+                const tasks = [];
+                if (['all', 'anime'].includes(activeSubTab.value)) {
+                    tasks.push(fetchMyFollowAnime().then(res => {
+                        const data = unwrap(res);
+                        return (data?.items || []).map(item => buildFollowCard(item, '番剧'));
+                    }));
+                }
+                if (['all', 'comic'].includes(activeSubTab.value)) {
+                    tasks.push(fetchMyFollowComic().then(res => {
+                        const data = unwrap(res);
+                        return (data?.items || []).map(item => buildFollowCard(item, '漫画'));
+                    }));
+                }
+                if (['all', 'novel'].includes(activeSubTab.value)) {
+                    tasks.push(fetchMyFollowNovel().then(res => {
+                        const data = unwrap(res);
+                        return (data?.items || []).map(item => buildFollowCard(item, '小说'));
+                    }));
+                }
+                if (['all', 'game-library'].includes(activeSubTab.value)) {
+                    tasks.push(fetchMyGameLibrary().then(res => {
+                        const data = unwrap(res);
+                        return (data?.items || []).map(item => buildFollowCard({ ...item, inLibrary: true }, '游戏'));
+                    }));
+                }
+                if (['all', 'game-wishlist'].includes(activeSubTab.value)) {
+                    tasks.push(fetchMyGameWishlist().then(res => {
+                        const data = unwrap(res);
+                        return (data?.items || []).map(item => buildFollowCard({ ...item, inWishlist: true }, '游戏'));
+                    }));
+                }
 
-            contentList.value = baseList;
+                const results = await Promise.all(tasks);
+                contentList.value = results.flat();
+                return;
+            }
+
+            contentList.value = [];
         } catch (e) {
             loadError.value = '加载失败，请重试';
-            ElMessage.error('数据加载出错');
+            ElMessage.error(e.message || '数据加载出错');
         } finally {
             isLoading.value = false;
         }
