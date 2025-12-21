@@ -8,6 +8,7 @@ import com.acgn.service.storage.support.StorageFileUtils;
 import com.acgn.service.storage.support.StoragePathUtils;
 import com.github.junrar.Archive;
 import com.github.junrar.exception.RarException;
+import com.github.junrar.impl.FileVolumeManager;
 import com.github.junrar.rarfile.FileHeader;
 import lombok.RequiredArgsConstructor;
 import lombok.extern.slf4j.Slf4j;
@@ -155,12 +156,8 @@ public class ComicArchiveExtractorImpl implements ComicArchiveExtractor {
         long totalSize = 0L;
         int index = 1;
 
-        try (Archive archive = new Archive(archiveFile.toFile())) {
-            List<FileHeader> headers = archive.getFileHeaders().stream()
-                    .filter(header -> !header.isDirectory())
-                    .filter(header -> isSupportedImage(getRarFileName(header)))
-                    .sorted((a, b) -> StorageFileUtils.compareNatural(fileNameOf(getRarFileName(a)), fileNameOf(getRarFileName(b))))
-                    .collect(Collectors.toList());
+        try (Archive archive = openRarArchive(archiveFile)) {
+            List<FileHeader> headers = collectRarImageHeaders(archive);
 
             for (FileHeader header : headers) {
                 String name = getRarFileName(header);
@@ -172,8 +169,6 @@ public class ComicArchiveExtractorImpl implements ComicArchiveExtractor {
                     index++;
                 }
             }
-        } catch (RarException e) {
-            throw new RuntimeException(e);
         }
 
         return new ArchiveExtractionResult(pages, totalSize);
@@ -198,6 +193,29 @@ public class ComicArchiveExtractorImpl implements ComicArchiveExtractor {
                 index,
                 size);
         return new ArchiveCopyResult(pageInfo, size);
+    }
+
+    private Archive openRarArchive(Path archiveFile) throws IOException {
+        try {
+            return new Archive(new FileVolumeManager(archiveFile.toFile()));
+        } catch (RarException ex) {
+            throw new IOException("无法读取 RAR 压缩包", ex);
+        }
+    }
+
+    private List<FileHeader> collectRarImageHeaders(Archive archive) throws IOException {
+        List<FileHeader> headers = new ArrayList<>();
+        try {
+            for (FileHeader header = archive.nextFileHeader(); header != null; header = archive.nextFileHeader()) {
+                if (!header.isDirectory() && isSupportedImage(getRarFileName(header))) {
+                    headers.add(header);
+                }
+            }
+            headers.sort((a, b) -> StorageFileUtils.compareNatural(fileNameOf(getRarFileName(a)), fileNameOf(getRarFileName(b))));
+            return headers;
+        } catch (RarException ex) {
+            throw new IOException("读取 RAR 条目失败", ex);
+        }
     }
 
     private ArchiveCopyResult writeArchiveEntry(Archive archive,
