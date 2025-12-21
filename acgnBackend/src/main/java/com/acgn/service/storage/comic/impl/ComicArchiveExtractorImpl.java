@@ -44,7 +44,6 @@ public class ComicArchiveExtractorImpl implements ComicArchiveExtractor {
     private static final List<String> SUPPORTED_IMAGE_EXTENSIONS = Arrays.asList("jpg", "jpeg", "png", "webp", "gif");
 
     private final FileUploadProperties props;
-    private final ThreadLocal<ExtractionContext> extractionContext = new ThreadLocal<>();
 
     @Override
     public ArchiveExtractionResult extract(Path archiveFile,
@@ -77,16 +76,11 @@ public class ComicArchiveExtractorImpl implements ComicArchiveExtractor {
                                                          String chapterSegment,
                                                          Long contentId) throws IOException {
         ExtractionContext context = new ExtractionContext(sanitizedTitle, sanitizedChapter, chapterSegment, contentId);
-        extractionContext.set(context);
-        try {
-            String ext = StorageFileUtils.getExt(archiveFile.getFileName().toString());
-            if ("7z".equals(ext) || "cb7".equals(ext) || "rar".equals(ext) || "cbr".equals(ext)) {
-                return extractBySevenZip(archiveFile.toFile(), chapterDir);
-            }
-            return extractZipImages(archiveFile, chapterDir, sanitizedTitle, sanitizedChapter, chapterSegment, contentId);
-        } finally {
-            extractionContext.remove();
+        String ext = StorageFileUtils.getExt(archiveFile.getFileName().toString());
+        if ("7z".equals(ext) || "cb7".equals(ext) || "rar".equals(ext) || "cbr".equals(ext)) {
+            return extractBySevenZip(archiveFile.toFile(), chapterDir, context);
         }
+        return extractZipImages(archiveFile, chapterDir, sanitizedTitle, sanitizedChapter, chapterSegment, contentId);
     }
 
     private ArchiveExtractionResult extractZipImages(Path archiveFile,
@@ -120,12 +114,7 @@ public class ComicArchiveExtractorImpl implements ComicArchiveExtractor {
         return new ArchiveExtractionResult(pages, totalSize);
     }
 
-    private ArchiveExtractionResult extractBySevenZip(File archiveFile, Path outDir) throws IOException {
-        ExtractionContext context = extractionContext.get();
-        if (context == null) {
-            throw new IllegalStateException("未找到解压上下文");
-        }
-
+    private ArchiveExtractionResult extractBySevenZip(File archiveFile, Path outDir, ExtractionContext context) throws IOException {
         List<ComicPageInfo> pages = new ArrayList<>();
         long totalSize = 0L;
         int index = 1;
@@ -310,7 +299,34 @@ public class ComicArchiveExtractorImpl implements ComicArchiveExtractor {
         return "chapter";
     }
 
-    private record ExtractionContext(String sanitizedTitle, String sanitizedChapter, String chapterSegment, Long contentId) {
+    private static final class ExtractionContext {
+        private final String sanitizedTitle;
+        private final String sanitizedChapter;
+        private final String chapterSegment;
+        private final Long contentId;
+
+        private ExtractionContext(String sanitizedTitle, String sanitizedChapter, String chapterSegment, Long contentId) {
+            this.sanitizedTitle = sanitizedTitle;
+            this.sanitizedChapter = sanitizedChapter;
+            this.chapterSegment = chapterSegment;
+            this.contentId = contentId;
+        }
+
+        private String sanitizedTitle() {
+            return sanitizedTitle;
+        }
+
+        private String sanitizedChapter() {
+            return sanitizedChapter;
+        }
+
+        private String chapterSegment() {
+            return chapterSegment;
+        }
+
+        private Long contentId() {
+            return contentId;
+        }
     }
 
     private static final class ArchiveCopyResult {
