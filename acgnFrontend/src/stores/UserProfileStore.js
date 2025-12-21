@@ -6,9 +6,12 @@ import request from '@/api/request';
 export const useUserProfileStore = defineStore('userProfile', () => {
     // --- State ---
     const user = ref(null);
-    const isLoading = ref(false);
-    const loadError = ref(null);
+    const userLoading = ref(false);
+    const userLoaded = ref(false);
+    const userError = ref(null);
     const contentList = ref([]);
+    const contentLoading = ref(false);
+    const contentError = ref(null);
 
     // 导航状态
     const activeTab = ref('dynamic');
@@ -57,31 +60,34 @@ export const useUserProfileStore = defineStore('userProfile', () => {
     // 加载用户信息
     const fetchUser = async (uid) => {
         if (!uid) {
-            loadError.value = '缺少用户ID';
+            userError.value = '缺少用户ID';
             return;
         }
-        isLoading.value = true;
-        loadError.value = null;
+        userLoading.value = true;
+        userError.value = null;
+        userLoaded.value = false;
         try {
             const res = await request.get(`/user/${uid}`);
             if (res.code === 200) {
                 user.value = res.data;
+                userLoaded.value = true;
             } else {
                 throw new Error(res.message || '获取用户信息失败');
             }
         } catch (e) {
-            loadError.value = e?.message || '获取用户信息失败';
+            userError.value = e?.message || '获取用户信息失败';
             user.value = null;
-            ElMessage.error(loadError.value);
+            userLoaded.value = true;
+            ElMessage.error(userError.value);
         } finally {
-            isLoading.value = false;
+            userLoading.value = false;
         }
     };
 
     // 加载内容列表
     const fetchContent = async () => {
-        isLoading.value = true;
-        loadError.value = null;
+        contentLoading.value = true;
+        contentError.value = null;
         contentList.value = [];
 
         try {
@@ -100,10 +106,10 @@ export const useUserProfileStore = defineStore('userProfile', () => {
 
             contentList.value = baseList;
         } catch (e) {
-            loadError.value = '加载失败，请重试';
+            contentError.value = '加载失败，请重试';
             ElMessage.error('数据加载出错');
         } finally {
-            isLoading.value = false;
+            contentLoading.value = false;
         }
     };
 
@@ -121,8 +127,11 @@ export const useUserProfileStore = defineStore('userProfile', () => {
 
     return {
         user,
-        isLoading,
-        loadError,
+        userLoading,
+        userLoaded,
+        userError,
+        contentLoading,
+        contentError,
         contentList,
         activeTab,
         activeSubTab,

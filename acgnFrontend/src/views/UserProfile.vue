@@ -1,8 +1,14 @@
 <template>
   <div class="min-h-screen bg-gray-50 pb-10">
 
-    <div v-if="!store.user" class="flex justify-center items-center h-screen text-gray-400">
+    <div v-if="store.userLoading" class="flex justify-center items-center h-screen text-gray-400">
       <div class="animate-pulse">正在加载用户信息...</div>
+    </div>
+
+    <div v-else-if="store.userError" class="flex flex-col justify-center items-center h-screen text-gray-500 space-y-4">
+      <div class="text-lg font-semibold">加载用户信息失败</div>
+      <div class="text-sm text-gray-400">{{ store.userError }}</div>
+      <el-button type="primary" @click="retryFetchUser">重试</el-button>
     </div>
 
     <div v-else class="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8 py-6">
@@ -119,8 +125,8 @@
         <main class="lg:col-span-3 min-h-[400px]">
 
           <ContentState
-              :loading="store.isLoading"
-              :error="store.loadError"
+              :loading="store.contentLoading"
+              :error="store.contentError"
               :empty="store.contentList.length === 0"
               @retry="store.fetchContent"
           >
@@ -214,6 +220,7 @@ const route = useRoute();
 const router = useRouter();
 const store = useUserProfileStore();
 const vipStore = useVipStore();
+const uid = route.params.uid;
 
 // 图标映射辅助函数
 const iconMap = {
@@ -227,8 +234,11 @@ const editUser = () => {
   }
 };
 
+const retryFetchUser = () => {
+  store.fetchUser(uid);
+};
+
 onMounted(() => {
-  const uid = route.params.uid;
   store.fetchUser(uid);
   store.fetchContent();
   vipStore.loadStatus();
