@@ -8,11 +8,14 @@ import com.acgn.service.storage.support.StorageFileUtils;
 import com.acgn.service.storage.support.StoragePathUtils;
 import com.github.junrar.Archive;
 import com.github.junrar.exception.RarException;
+import com.github.junrar.exception.UnsupportedRarV5Exception;
 import com.github.junrar.rarfile.FileHeader;
 import lombok.RequiredArgsConstructor;
 import lombok.extern.slf4j.Slf4j;
 import org.apache.commons.compress.archivers.sevenz.SevenZArchiveEntry;
 import org.apache.commons.compress.archivers.sevenz.SevenZFile;
+import org.apache.commons.compress.archivers.rar.RarArchiveEntry;
+import org.apache.commons.compress.archivers.rar.RarArchiveInputStream;
 import org.springframework.stereotype.Service;
 import org.springframework.util.StringUtils;
 
@@ -25,9 +28,11 @@ import java.nio.charset.Charset;
 import java.nio.charset.StandardCharsets;
 import java.nio.file.Files;
 import java.nio.file.Path;
+import java.nio.file.StandardCopyOption;
 import java.nio.file.StandardOpenOption;
 import java.util.ArrayList;
 import java.util.Arrays;
+import java.util.Comparator;
 import java.util.List;
 import java.util.stream.Collectors;
 import java.util.stream.StreamSupport;
@@ -151,6 +156,23 @@ public class ComicArchiveExtractorImpl implements ComicArchiveExtractor {
                                                      String sanitizedChapter,
                                                      String chapterSegment,
                                                      Long contentId) throws IOException {
+        try {
+            return extractRarWithJunrar(archiveFile, chapterDir, sanitizedTitle, sanitizedChapter, chapterSegment, contentId);
+        } catch (UnsupportedRarV5Exception ex) {
+            log.info("检测到 RAR5 压缩包，切换 commons-compress 处理: {}", archiveFile);
+            return extractRarWithCommons(archiveFile, chapterDir, sanitizedTitle, sanitizedChapter, chapterSegment, contentId);
+        } catch (RarException ex) {
+            log.warn("使用 junrar 解析 RAR 失败，尝试 commons-compress: {}", archiveFile, ex);
+            return extractRarWithCommons(archiveFile, chapterDir, sanitizedTitle, sanitizedChapter, chapterSegment, contentId);
+        }
+    }
+
+    private ArchiveExtractionResult extractRarWithJunrar(Path archiveFile,
+                                                         Path chapterDir,
+                                                         String sanitizedTitle,
+                                                         String sanitizedChapter,
+                                                         String chapterSegment,
+                                                         Long contentId) throws IOException, RarException {
         List<ComicPageInfo> pages = new ArrayList<>();
         long totalSize = 0L;
         int index = 1;
@@ -172,11 +194,119 @@ public class ComicArchiveExtractorImpl implements ComicArchiveExtractor {
                     index++;
                 }
             }
-        } catch (RarException e) {
-            throw new RuntimeException(e);
         }
 
         return new ArchiveExtractionResult(pages, totalSize);
+    }
+
+    private ArchiveExtractionResult extractRarWithCommons(Path archiveFile,
+                                                          Path chapterDir,
+                                                          String sanitizedTitle,
+                                                          String sanitizedChapter,
+                                                          String chapterSegment,
+                                                          Long contentId) throws IOException {
+        Path tempDir = Files.createTempDirectory(chapterDir, "rar-v5-");
+        List<RarTempEntry> tempEntries = new ArrayList<>();
+
+        try (InputStream fis = Files.newInputStream(archiveFile);
+             RarArchiveInputStream rarInputStream = new RarArchiveInputStream(fis)) {
+            RarArchiveEntry entry;
+            int tempIndex = 0;
+            while ((entry = rarInputStream.getNextEntry()) != null) {
+                if (entry.isDirectory()) {
+                    drainEntry(rarInputStream);
+                    continue;
+                }
+                String name = entry.getName();
+                if (!isSupportedImage(name)) {
+                    drainEntry(rarInputStream);
+                    continue;
+                }
+
+                String ext = StorageFileUtils.getExt(name);
+                Path tempFile = tempDir.resolve("entry-" + tempIndex + (StringUtils.hasText(ext) ? "." + ext : ""));
+                long size = copyArchiveStream(rarInputStream, tempFile);
+                tempEntries.add(new RarTempEntry(name, tempFile, size));
+                tempIndex++;
+            }
+        } catch (IOException ex) {
+            cleanupTempDir(tempDir);
+            throw ex;
+        }
+
+        tempEntries.sort((a, b) -> StorageFileUtils.compareNatural(fileNameOf(a.entryName), fileNameOf(b.entryName)));
+
+        List<ComicPageInfo> pages = new ArrayList<>();
+        long totalSize = 0L;
+        int index = 1;
+        try {
+            for (RarTempEntry entry : tempEntries) {
+                Path pagePath = resolvePagePath(chapterDir, sanitizedTitle, sanitizedChapter, index, entry.entryName);
+                Files.move(entry.tempFile, pagePath, StandardCopyOption.REPLACE_EXISTING);
+                ComicPageInfo pageInfo = buildPageInfo(pagePath,
+                        StoragePathUtils.normalizeUrl(props.getComicAccessPath(), contentId, chapterSegment, pagePath.getFileName().toString()),
+                        index,
+                        Files.size(pagePath));
+                pages.add(pageInfo);
+                totalSize += entry.size;
+                index++;
+            }
+        } finally {
+            cleanupTempDir(tempDir);
+        }
+
+        return new ArchiveExtractionResult(pages, totalSize);
+    }
+
+    private void drainEntry(InputStream inputStream) throws IOException {
+        byte[] buffer = new byte[8192];
+        while (inputStream.read(buffer) != -1) {
+            // discard
+        }
+    }
+
+    private long copyArchiveStream(InputStream inputStream, Path destination) throws IOException {
+        try (OutputStream os = Files.newOutputStream(destination, StandardOpenOption.CREATE, StandardOpenOption.TRUNCATE_EXISTING)) {
+            byte[] buffer = new byte[8192];
+            long total = 0L;
+            int len;
+            while ((len = inputStream.read(buffer)) != -1) {
+                os.write(buffer, 0, len);
+                total += len;
+            }
+            return total;
+        }
+    }
+
+    private void cleanupTempDir(Path tempDir) {
+        if (tempDir == null) {
+            return;
+        }
+        try {
+            Files.walk(tempDir)
+                    .sorted(Comparator.comparingInt(Path::getNameCount).reversed())
+                    .forEach(path -> {
+                        try {
+                            Files.deleteIfExists(path);
+                        } catch (IOException ignored) {
+                            // best-effort cleanup
+                        }
+                    });
+        } catch (IOException ignored) {
+            // ignore cleanup issues
+        }
+    }
+
+    private static final class RarTempEntry {
+        private final String entryName;
+        private final Path tempFile;
+        private final long size;
+
+        private RarTempEntry(String entryName, Path tempFile, long size) {
+            this.entryName = entryName;
+            this.tempFile = tempFile;
+            this.size = size;
+        }
     }
 
     private String getRarFileName(FileHeader header) {
