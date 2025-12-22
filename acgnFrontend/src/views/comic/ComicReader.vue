@@ -203,7 +203,7 @@ const router = useRouter()
 const comicId = ref(route.params.id ? String(route.params.id) : (route.query.comicId ? String(route.query.comicId) : ''))
 const detail = ref(null)
 const chapters = ref([])
-const currentChapterId = ref(route.query.chapterId ? Number(route.query.chapterId) : null)
+const currentChapterId = ref(route.query.chapterId ? String(route.query.chapterId) : null)
 const isLoading = ref(false)
 const loadError = ref(null)
 const chapterFavoriteLoading = ref(false)
@@ -255,12 +255,20 @@ const formatChapterName = (item) => {
   return [no, item.title].filter(Boolean).join(' · ') || item.title || ''
 }
 
+const normalizeChapterId = (val) => {
+  if (val === null || val === undefined) return null
+  const str = typeof val === 'string' ? val.trim() : String(val)
+  return str || null
+}
+
+const getChapterKey = (chapter) => normalizeChapterId(chapter?.id ?? chapter?.chapterId)
+
 const currentChapter = computed(() => {
-  return chapters.value.find((c) => (c.id ?? c.chapterId) === currentChapterId.value) || null
+  return chapters.value.find((c) => getChapterKey(c) === currentChapterId.value) || null
 })
 
 const currentChapterTitle = computed(() => {
-  const chapter = chapters.value.find((c) => (c.id ?? c.chapterId) === currentChapterId.value)
+  const chapter = chapters.value.find((c) => getChapterKey(c) === currentChapterId.value)
   return formatChapterName(chapter)
 })
 
@@ -284,11 +292,6 @@ const userStatus = computed(() => {
   return '普通用户'
 })
 
-const normalizeChapterId = (val) => {
-  const num = Number(val)
-  return Number.isFinite(num) ? num : null
-}
-
 const applyReadingPreferences = (comic) => {
   if (!comic) return
   if (comic.readingMode === 'VERTICAL_SCROLL') {
@@ -303,10 +306,11 @@ const applyReadingPreferences = (comic) => {
 }
 
 const loadChapterPages = async (chapterId) => {
-  if (!comicId.value || !chapterId) return
+  const normalizedId = normalizeChapterId(chapterId)
+  if (!comicId.value || !normalizedId) return
   store.setLoading(true)
   try {
-    const { items } = await getChapterPages(comicId.value, chapterId)
+    const { items } = await getChapterPages(comicId.value, normalizedId)
     const normalized = (items || []).map((item) => ({
       ...item,
       imageUrl: toAbsoluteUrl(item.imageUrl),
@@ -314,7 +318,7 @@ const loadChapterPages = async (chapterId) => {
     }))
     store.setPages(normalized)
     store.currentPage = normalized.length > 0 ? 1 : 0
-    currentChapterId.value = normalizeChapterId(chapterId)
+    currentChapterId.value = normalizedId
   } catch (error) {
     console.error('加载章节失败', error)
     loadError.value = error?.message || '章节加载失败'
@@ -332,19 +336,22 @@ const resolveChapterIndex = (chapter) => {
 
 const reportProgress = async (chapter) => {
   if (!chapter || !comicId.value) return
+  const chapterIdentifier = getChapterKey(chapter)
   const idx = resolveChapterIndex(chapter)
-  if (!idx) return
-  await saveComicChapterProgress(Number(comicId.value), chapter.id ?? chapter.chapterId, idx)
+  if (!idx || !chapterIdentifier) return
+  await saveComicChapterProgress(comicId.value, chapterIdentifier, idx)
 }
 
 const onToggleChapterFavorite = async () => {
   const chapter = currentChapter.value
   if (!chapter || !comicId.value || chapterFavoriteLoading.value) return
+  const chapterIdentifier = getChapterKey(chapter)
+  if (!chapterIdentifier) return
   chapterFavoriteLoading.value = true
   try {
     const res = await toggleComicChapterFavorite(
-        Number(comicId.value),
-        chapter.id ?? chapter.chapterId,
+        comicId.value,
+        chapterIdentifier,
         resolveChapterIndex(chapter)
     )
     if (res.code === 200) {
@@ -370,7 +377,15 @@ const loadComicData = async () => {
 
     const fromDetail = Array.isArray(detailRes?.chapters) ? detailRes.chapters : []
     const fetchedChapters = fromDetail.length ? fromDetail : (chaptersRes?.items || [])
-    chapters.value = fetchedChapters.sort((a, b) => (a.chapterNo ?? 0) - (b.chapterNo ?? 0))
+    const normalizedChapters = fetchedChapters.map((item) => {
+      const identifier = getChapterKey(item)
+      return {
+        ...item,
+        id: identifier ?? item?.id ?? item?.chapterId,
+        chapterId: identifier ?? item?.chapterId ?? item?.id
+      }
+    })
+    chapters.value = normalizedChapters.sort((a, b) => (a.chapterNo ?? 0) - (b.chapterNo ?? 0))
 
     const targetChapterId = normalizeChapterId(route.query.chapterId)
         ?? normalizeChapterId(chapters.value[0]?.id)
@@ -399,15 +414,16 @@ const retryLoadComic = async () => {
 }
 
 const handleSelectChapter = async (chapterId) => {
-  if (!chapterId || !comicId.value) return
+  const normalizedId = normalizeChapterId(chapterId)
+  if (!normalizedId || !comicId.value) return
   await reportProgress(currentChapter.value)
-  await router.replace({ name: 'ReaderModule', params: { id: comicId.value }, query: { chapterId } })
-  await loadChapterPages(chapterId)
+  await router.replace({ name: 'ReaderModule', params: { id: comicId.value }, query: { chapterId: normalizedId } })
+  await loadChapterPages(normalizedId)
   showChapters.value = false
 }
 
 const nextChapterTitle = computed(() => {
-  const idx = chapters.value.findIndex((c) => (c.id ?? c.chapterId) === currentChapterId.value)
+  const idx = chapters.value.findIndex((c) => getChapterKey(c) === currentChapterId.value)
   if (idx >= 0 && idx < chapters.value.length - 1) {
     return formatChapterName(chapters.value[idx + 1])
   }
@@ -415,9 +431,9 @@ const nextChapterTitle = computed(() => {
 })
 
 const handleRequestNextChapter = () => {
-  const idx = chapters.value.findIndex((c) => (c.id ?? c.chapterId) === currentChapterId.value)
+  const idx = chapters.value.findIndex((c) => getChapterKey(c) === currentChapterId.value)
   if (idx >= 0 && idx < chapters.value.length - 1) {
-    const nextId = chapters.value[idx + 1].id ?? chapters.value[idx + 1].chapterId
+    const nextId = getChapterKey(chapters.value[idx + 1]) ?? chapters.value[idx + 1].id ?? chapters.value[idx + 1].chapterId
     handleSelectChapter(nextId)
   }
 }
