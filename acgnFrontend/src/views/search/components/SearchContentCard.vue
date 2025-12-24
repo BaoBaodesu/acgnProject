@@ -1,12 +1,12 @@
 <template>
   <div
-    class="flex gap-4 bg-slate-900 border border-slate-800 rounded-xl p-4 hover:border-blue-500 transition-colors"
+    class="flex gap-4 bg-white border border-gray-200 rounded-xl p-4 hover:border-blue-500 hover:shadow transition-colors"
     :class="[
       highlight ? 'shadow-lg shadow-blue-900/30' : '',
       compact ? 'items-center' : 'items-start',
     ]"
   >
-    <div class="w-40 h-24 flex-shrink-0 overflow-hidden rounded-lg bg-slate-800">
+    <div class="w-40 h-24 flex-shrink-0 overflow-hidden rounded-lg bg-gray-100">
       <img
         v-if="item?.coverUrl"
         :src="item.coverUrl"
@@ -15,8 +15,8 @@
       />
     </div>
     <div class="flex-1 flex flex-col gap-2">
-      <div class="text-base font-semibold line-clamp-2">{{ item?.title }}</div>
-      <div class="text-xs text-slate-400 flex flex-wrap items-center gap-3">
+      <div class="text-base font-semibold text-gray-900 line-clamp-2">{{ item?.title }}</div>
+      <div class="text-xs text-gray-600 flex flex-wrap items-center gap-3">
         <span>类型: {{ formatType(item?.contentType) }}</span>
         <span v-if="item?.viewCount">播放 {{ item.viewCount }}</span>
         <span v-if="item?.createTime">发布于 {{ (item.createTime as string)?.slice(0, 10) }}</span>

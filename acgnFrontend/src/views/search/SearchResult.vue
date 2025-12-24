@@ -1,36 +1,36 @@
 <template>
-  <div class="min-h-screen bg-slate-950 text-slate-100">
+  <div class="min-h-screen bg-white text-gray-900">
     <!-- 顶部搜索栏 -->
     <div
-      class="border-b border-slate-800 px-4 py-3 flex items-center gap-4 sticky top-0 bg-slate-950/95 backdrop-blur z-20"
+      class="border-b border-gray-200 px-4 py-3 flex items-center gap-2 sticky top-0 bg-white/95 backdrop-blur z-20 shadow-sm"
     >
-      <form class="flex-1 flex" @submit.prevent="handleSearchSubmit">
+      <form class="flex-1 flex items-center gap-0" @submit.prevent="handleSearchSubmit">
         <input
           v-model="q"
           type="text"
-          class="flex-1 rounded-l-full bg-slate-900 border border-slate-700 px-4 py-2 text-sm focus:outline-none focus:border-blue-500"
+          class="flex-1 rounded-l-lg border border-gray-300 px-4 h-10 text-sm text-gray-900 bg-white focus:outline-none focus:border-blue-500 focus:ring-2 focus:ring-blue-100"
           placeholder="搜索番剧 / 漫画 / 小说 / 游戏 / 音乐 / 用户"
         />
         <button
           type="submit"
-          class="w-12 rounded-r-full bg-slate-800 flex items-center justify-center hover:bg-slate-700"
+          class="-ml-px px-4 h-10 rounded-r-lg bg-blue-600 text-white flex items-center justify-center hover:bg-blue-700 focus:outline-none focus:ring-2 focus:ring-blue-200"
         >
           <MagnifyingGlassIcon class="w-5 h-5" />
         </button>
       </form>
-      <div class="hidden md:flex items-center gap-2 text-xs text-slate-400">
+      <div class="hidden md:flex items-center gap-2 text-xs text-gray-500">
         <span>参考 YouTube / B站 / niconico 搜索布局</span>
       </div>
     </div>
 
     <!-- Tabs -->
-    <div class="border-b border-slate-800 px-4">
-      <nav class="flex gap-4 overflow-x-auto text-sm">
+    <div class="border-b border-gray-200 px-4 bg-white">
+      <nav class="flex gap-4 overflow-x-auto text-sm text-gray-600">
         <button
           v-for="tab in tabOptions"
           :key="tab.key"
           class="py-3 border-b-2 transition-colors"
-          :class="activeTab === tab.key ? 'border-blue-500 text-blue-400' : 'border-transparent text-slate-400 hover:text-slate-200'"
+          :class="activeTab === tab.key ? 'border-blue-500 text-blue-600 font-semibold' : 'border-transparent text-gray-500 hover:text-gray-800'"
           @click="handleTabChange(tab.key)"
         >
           {{ tab.label }}
@@ -39,26 +39,26 @@
     </div>
 
     <!-- Filters -->
-    <div class="px-4 py-2 flex flex-wrap gap-3 text-xs text-slate-300 border-b border-slate-800">
+    <div class="px-4 py-2 flex flex-wrap gap-3 text-xs text-gray-600 border-b border-gray-200 bg-gray-50">
       <div class="flex items-center gap-2">
-        <span class="text-slate-400">排序:</span>
+        <span class="text-gray-500">排序:</span>
         <button
           v-for="opt in sortOptions"
           :key="opt.value"
-          class="px-3 py-1 rounded-full border border-slate-700 hover:border-blue-500"
-          :class="sort === opt.value ? 'bg-blue-900/40 text-blue-200 border-blue-500' : ''"
+          class="px-3 py-1 rounded-full border border-gray-300 hover:border-blue-500 hover:text-blue-600"
+          :class="sort === opt.value ? 'bg-blue-50 text-blue-700 border-blue-500' : ''"
           @click="changeSort(opt.value)"
         >
           {{ opt.label }}
         </button>
       </div>
       <div class="flex items-center gap-2">
-        <span class="text-slate-400">时间:</span>
+        <span class="text-gray-500">时间:</span>
         <button
           v-for="opt in timeOptions"
           :key="opt.value"
-          class="px-3 py-1 rounded-full border border-slate-700 hover:border-blue-500"
-          :class="timeRange === opt.value ? 'bg-blue-900/40 text-blue-200 border-blue-500' : ''"
+          class="px-3 py-1 rounded-full border border-gray-300 hover:border-blue-500 hover:text-blue-600"
+          :class="timeRange === opt.value ? 'bg-blue-50 text-blue-700 border-blue-500' : ''"
           @click="changeTime(opt.value)"
         >
           {{ opt.label }}
@@ -67,11 +67,11 @@
     </div>
 
     <!-- Content -->
-    <div class="px-4 py-4 space-y-6">
+    <div class="px-4 py-4 space-y-6 bg-white">
       <!-- 综合 -->
       <div v-if="activeTab === 'all'">
-        <div v-if="resultAll?.topResult" class="bg-slate-900 border border-slate-800 rounded-xl p-4 mb-6">
-          <div class="text-xs text-slate-400 mb-2">最佳匹配</div>
+        <div v-if="resultAll?.topResult" class="bg-blue-50 border border-blue-100 rounded-xl p-4 mb-6">
+          <div class="text-xs text-blue-700 mb-2">最佳匹配</div>
           <SearchContentCard :item="resultAll.topResult" highlight />
         </div>
         <SearchSection v-for="block in allBlocks" :key="block.key" :title="block.title" :items="block.items">
@@ -92,13 +92,13 @@
         <div class="text-center" v-if="hasMore || loading">
           <button
             v-if="hasMore && !loading"
-            class="px-4 py-2 rounded-lg bg-slate-800 hover:bg-slate-700"
+            class="px-4 py-2 rounded-lg bg-blue-600 text-white hover:bg-blue-700 shadow-sm"
             @click="loadMore"
           >
             加载更多
           </button>
-          <div v-else-if="loading" class="text-slate-400 text-sm">加载中...</div>
-          <div v-else class="text-slate-500 text-sm">没有更多了</div>
+          <div v-else-if="loading" class="text-gray-500 text-sm">加载中...</div>
+          <div v-else class="text-gray-500 text-sm">没有更多了</div>
         </div>
       </div>
       <!-- 用户类型 -->
@@ -107,13 +107,13 @@
         <div class="text-center" v-if="hasMore || loading">
           <button
             v-if="hasMore && !loading"
-            class="px-4 py-2 rounded-lg bg-slate-800 hover:bg-slate-700"
+            class="px-4 py-2 rounded-lg bg-blue-600 text-white hover:bg-blue-700 shadow-sm"
             @click="loadMore"
           >
             加载更多
           </button>
-          <div v-else-if="loading" class="text-slate-400 text-sm">加载中...</div>
-          <div v-else class="text-slate-500 text-sm">没有更多了</div>
+          <div v-else-if="loading" class="text-gray-500 text-sm">加载中...</div>
+          <div v-else class="text-gray-500 text-sm">没有更多了</div>
         </div>
       </div>
     </div>
