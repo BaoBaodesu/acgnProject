@@ -1,6 +1,6 @@
 <template>
   <div v-if="items && items.length" class="space-y-3">
-    <div class="text-sm font-semibold text-slate-200">{{ title }}</div>
+    <div class="text-sm font-semibold text-gray-800">{{ title }}</div>
     <div class="space-y-3">
       <slot v-for="item in items" :item="item" :key="item.id || item.uid" />
     </div>
