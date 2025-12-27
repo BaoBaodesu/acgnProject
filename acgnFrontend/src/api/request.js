@@ -5,7 +5,7 @@ import { ElMessage } from 'element-plus';
 import { useUserStore } from '@/js/user';
 import { getActivePinia } from 'pinia';
 
-const API_BASE = import.meta.env?.VITE_API_BASE_URL || "/api"
+const API_BASE = import.meta.env?.VITE_API_BASE_URL ?? ""
 
 const normalizeBaseUrl = (url) => {
     if (!url) return ""
@@ -19,7 +19,7 @@ const normalizeBaseUrl = (url) => {
 
 const BASE = normalizeBaseUrl(API_BASE)
 const request = axios.create({
-    baseURL: BASE || "/api",
+    baseURL: BASE || "",
     timeout: 15000,
     withCredentials: true
 });

@@ -114,83 +114,50 @@
 </template>
 
 <script setup>
-import { ref, watch, onMounted, computed } from 'vue';
+import { ref, watch, computed } from 'vue';
 import { useRoute, useRouter } from 'vue-router';
 import { useMusicPlayerStore } from '@/stores/useMusicPlayerStore';
 import { ChevronRight, SearchX, Music2, Disc, User } from 'lucide-vue-next';
-
-// 引入子组件
 import MusicSearchBar from '@/components/music/MusicSearchBar.vue';
 import TrackList from '@/components/music/TrackList.vue';
 import MusicCard from '@/components/music/MusicCard.vue';
 import ArtistCard from '@/components/music/ArtistCard.vue';
+import { searchMusic } from '@/api/music';
+import { mapPlaylistItems, mapTrackItems, useMusicPlayback } from '@/js/useMusicPlayback';
 
 const route = useRoute();
 const router = useRouter();
 const playerStore = useMusicPlayerStore();
+const playback = useMusicPlayback();
 
-// 状态
 const keyword = ref('');
 const loading = ref(false);
-const hasSearched = ref(false); // 是否执行过搜索
+const hasSearched = ref(false);
 const searchResult = ref({
   tracks: [],
   playlists: [],
   artists: []
 });
 
-// 计算是否有结果
 const hasAnyResult = computed(() => {
   if (!searchResult.value) return false;
   const { tracks, playlists, artists } = searchResult.value;
   return tracks.length > 0 || playlists.length > 0 || artists.length > 0;
 });
 
-// ----------------------------------------------------------------
-// Mock Search API
-// ----------------------------------------------------------------
-
-const searchMusic = async (kw) => {
+const searchMusicRemote = async (kw) => {
   loading.value = true;
   hasSearched.value = true;
-
-  // 模拟网络延迟
-  await new Promise(resolve => setTimeout(resolve, 600));
-
-  // 简单模拟：如果关键词为空，返回空；否则返回一些假数据
-  // 在实际项目中，这里会根据 kw 调用后端 API
-  if (!kw.trim()) {
-    searchResult.value = { tracks: [], playlists: [], artists: [] };
-    loading.value = false;
-    return;
-  }
-
-  // 构造模拟数据
-  // 这里为了演示，无论搜什么都返回一些数据，除非搜 "empty"
-  if (kw.toLowerCase() === 'empty') {
-    searchResult.value = { tracks: [], playlists: [], artists: [] };
-  } else {
+  const res = await searchMusic(kw);
+  if (res?.code === 200 && res.data) {
     searchResult.value = {
-      tracks: [
-        { id: 's-1', title: `${kw} - Live Version`, artistName: 'Radwimps', albumName: 'Human Bloom', duration: 245, coverUrl: 'https://images.unsplash.com/photo-1507838153414-b4b713384ebd?w=100&h=100&fit=crop' },
-        { id: 's-2', title: `The Song of ${kw}`, artistName: 'Aimer', albumName: 'Walpurgis', duration: 210, coverUrl: 'https://images.unsplash.com/photo-1516450360452-9312f5e86fc7?w=100&h=100&fit=crop' },
-        { id: 's-3', title: `Loving ${kw}`, artistName: 'Taylor Swift', albumName: 'Lover', duration: 195, coverUrl: 'https://images.unsplash.com/photo-1496293455970-f8581aae0e3c?w=100&h=100&fit=crop' },
-        { id: 's-4', title: `${kw} (Remix)`, artistName: 'Zedd', albumName: 'Stay', duration: 188, coverUrl: 'https://images.unsplash.com/photo-1470225620780-dba8ba36b745?w=100&h=100&fit=crop' },
-        { id: 's-5', title: 'Intro', artistName: 'The xx', albumName: 'xx', duration: 128, coverUrl: 'https://images.unsplash.com/photo-1511379938547-c1f69419868d?w=100&h=100&fit=crop' },
-      ],
-      playlists: [
-        { id: 'pl-1', title: `${kw} 精选集`, description: '最懂你的歌单', coverUrl: 'https://images.unsplash.com/photo-1532012197267-da84d127e765?w=300&h=300&fit=crop', type: 'playlist' },
-        { id: 'pl-2', title: `${kw} 2024 新曲`, description: '每周五更新', coverUrl: 'https://images.unsplash.com/photo-1614613535308-eb5fbd3d2c17?w=300&h=300&fit=crop', type: 'playlist' },
-        { id: 'al-1', title: `Album: ${kw}`, description: 'Aimer • 2022', coverUrl: 'https://images.unsplash.com/photo-1621360841012-3f6f252b06a7?w=300&h=300&fit=crop', type: 'album' },
-      ],
-      artists: [
-        { id: 'ar-1', name: `DJ ${kw}`, description: '知名制作人', avatarUrl: 'https://images.unsplash.com/photo-1520333789090-1afc82db536a?w=300&h=300&fit=crop' },
-        { id: 'ar-2', name: `${kw} Band`, description: '摇滚乐队', avatarUrl: 'https://images.unsplash.com/photo-1511671782779-c97d3d27a1d4?w=300&h=300&fit=crop' },
-        { id: 'ar-3', name: 'MC Happy', description: '说唱歌手', avatarUrl: null },
-      ]
+      tracks: mapTrackItems(res.data.tracks || []),
+      playlists: mapPlaylistItems(res.data.playlists || []),
+      artists: res.data.artists || []
     };
+  } else {
+    searchResult.value = { tracks: [], playlists: [], artists: [] };
   }
-
   loading.value = false;
 };
 
@@ -209,7 +176,7 @@ const doSearch = (kw) => {
 watch(() => route.query.q, (newQ) => {
   if (newQ) {
     keyword.value = newQ;
-    searchMusic(newQ);
+    searchMusicRemote(newQ);
   } else {
     // 如果没有 q 参数，重置
     keyword.value = '';
@@ -219,8 +186,8 @@ watch(() => route.query.q, (newQ) => {
 }, { immediate: true });
 
 // 播放歌曲
-const handlePlayTrack = ({ track }) => {
-  playerStore.play(track, searchResult.value.tracks);
+const handlePlayTrack = async ({ track }) => {
+  await playback.playTrackById(track.id, searchResult.value.tracks);
 };
 
 // 跳转歌单/专辑
@@ -233,15 +200,8 @@ const handlePlaylistClick = (item) => {
 };
 
 // 播放歌单/专辑 (Mock)
-const handlePlaylistPlay = (item) => {
-  playerStore.play({
-    id: `mock-search-${item.id}`,
-    title: `Intro: ${item.title}`,
-    artistName: 'Various Artists',
-    albumName: item.title,
-    coverUrl: item.coverUrl,
-    duration: 180
-  });
+const handlePlaylistPlay = async (item) => {
+  await playback.playPlaylistFirst(item.id);
 };
 
 // 跳转艺人

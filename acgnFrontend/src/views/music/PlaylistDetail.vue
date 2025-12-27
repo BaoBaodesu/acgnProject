@@ -46,19 +46,19 @@
             </div>
 
             <!-- Meta 信息 -->
-            <div class="flex flex-wrap items-center gap-4 text-sm font-medium text-gray-500">
-              <span class="flex items-center">
-                <Music2 class="w-4 h-4 mr-1.5" />
-                {{ playlistData.playlist.trackCount }} 首歌
-              </span>
-              <span class="w-1 h-1 bg-gray-300 rounded-full"></span>
-              <span class="flex items-center">
-                <Clock class="w-4 h-4 mr-1.5" />
-                {{ playlistData.playlist.totalDurationText }}
-              </span>
-              <span class="w-1 h-1 bg-gray-300 rounded-full hidden sm:block"></span>
-              <span class="hidden sm:inline">更新于 {{ playlistData.playlist.updatedAt }}</span>
-            </div>
+              <div class="flex flex-wrap items-center gap-4 text-sm font-medium text-gray-500">
+                <span class="flex items-center">
+                  <Music2 class="w-4 h-4 mr-1.5" />
+                  {{ playlistData.playlist.trackCount }} 首歌
+                </span>
+                <span class="w-1 h-1 bg-gray-300 rounded-full"></span>
+                <span class="flex items-center">
+                  <Clock class="w-4 h-4 mr-1.5" />
+                  {{ playlistData.playlist.totalDurationText }}
+                </span>
+                <span class="w-1 h-1 bg-gray-300 rounded-full hidden sm:block"></span>
+                <span class="hidden sm:inline">更新于 {{ playlistData.playlist.updatedAt }}</span>
+              </div>
 
             <!-- 标签 Chips -->
             <div v-if="playlistData.playlist.tags" class="flex flex-wrap gap-2">
@@ -111,11 +111,11 @@
 
       <!-- 2. 歌曲列表区域 -->
       <div class="max-w-7xl mx-auto w-full px-8 py-8">
-        <TrackList
-            :tracks="playlistData.tracks"
-            :show-header="true"
-            :sortable="true"
-            :current-track-id="playerStore.currentTrack?.id"
+                <TrackList
+                    :tracks="playlistData.tracks"
+                    :show-header="true"
+                    :sortable="true"
+                    :current-track-id="playerStore.currentTrack?.id"
             @play-track="handlePlayTrack"
             @more-click="handleMoreClick"
         />
@@ -126,7 +126,7 @@
 </template>
 
 <script setup>
-import { ref, onMounted, computed, watch } from 'vue';
+import { ref, computed, watch } from 'vue';
 import { useRoute } from 'vue-router';
 import { useMusicPlayerStore } from '@/stores/useMusicPlayerStore';
 import {
@@ -137,110 +137,74 @@ import {
   Clock,
   Music2
 } from 'lucide-vue-next';
-
-// 引入子组件
+import { fetchPlaylistDetail } from '@/api/music';
 import TrackList from '@/components/music/TrackList.vue';
+import { formatDurationText, mapTrackSummary } from '@/js/musicMapper';
+import { useMusicPlayback } from '@/js/useMusicPlayback';
 
 const route = useRoute();
 const playerStore = useMusicPlayerStore();
+const { playTrackById } = useMusicPlayback();
 
-// 状态
 const loading = ref(true);
-const playlistData = ref(null); // { playlist, tracks }
+const playlistData = ref(null);
 const isFavorite = ref(false);
 
-// ----------------------------------------------------------------
-// Mock Data Fetching
-// ----------------------------------------------------------------
-
-const getPlaylistDetail = async (id) => {
+const loadPlaylist = async (id) => {
   loading.value = true;
-  // 模拟网络延迟
-  await new Promise(resolve => setTimeout(resolve, 600));
-
-  // 模拟根据 ID 返回不同数据 (这里只写死一份做演示)
-  playlistData.value = {
-    playlist: {
-      id: id,
-      title: '二次元燃曲精选：燃烧你的中二魂',
-      description: '精选近年来最热门的 ACG 燃向歌曲，涵盖热血战斗、运动番、机甲番等多种题材。戴上耳机，此刻就是觉醒之时！',
-      coverUrl: 'https://images.unsplash.com/photo-1532012197267-da84d127e765?w=600&h=600&fit=crop',
-      tags: ['ACG', 'J-Pop', 'Rock', '热血'],
-      trackCount: 32,
-      totalDurationText: '2 小时 15 分钟',
-      updatedAt: '2023-11-15'
-    },
-    tracks: [
-      { id: 'p-101', title: 'Idol (アイドル)', artistName: 'YOASOBI', albumName: 'Oshi no Ko', duration: 213, coverUrl: 'https://images.unsplash.com/photo-1470225620780-dba8ba36b745?w=100&h=100&fit=crop' },
-      { id: 'p-102', title: 'Kick Back', artistName: 'Kenshi Yonezu', albumName: 'Chainsaw Man', duration: 193, coverUrl: 'https://images.unsplash.com/photo-1511379938547-c1f69419868d?w=100&h=100&fit=crop' },
-      { id: 'p-103', title: 'Gurenge (紅蓮華)', artistName: 'LiSA', albumName: 'Demon Slayer', duration: 238, coverUrl: 'https://images.unsplash.com/photo-1519834785169-98be25ec3f84?w=100&h=100&fit=crop' },
-      { id: 'p-104', title: 'Mixed Nuts', artistName: 'Official HIGE DANdism', albumName: 'Spy x Family', duration: 213, coverUrl: 'https://images.unsplash.com/photo-1614613535308-eb5fbd3d2c17?w=100&h=100&fit=crop' },
-      { id: 'p-105', title: 'Seishun Complex', artistName: 'Kessoku Band', albumName: 'Bocchi the Rock!', duration: 203, coverUrl: 'https://images.unsplash.com/photo-1493225255756-d9584f8606e9?w=100&h=100&fit=crop' },
-      { id: 'p-106', title: 'Kaikai Kitan', artistName: 'Eve', albumName: 'Jujutsu Kaisen', duration: 221, coverUrl: 'https://images.unsplash.com/photo-1621360841012-3f6f252b06a7?w=100&h=100&fit=crop' },
-      { id: 'p-107', title: 'Inferno', artistName: 'Mrs. GREEN APPLE', albumName: 'Fire Force', duration: 214, coverUrl: 'https://images.unsplash.com/photo-1511671782779-c97d3d27a1d4?w=100&h=100&fit=crop' },
-      { id: 'p-108', title: 'The Rumbling', artistName: 'SiM', albumName: 'Attack on Titan', duration: 220, coverUrl: 'https://images.unsplash.com/photo-1505740420928-5e560c06d30e?w=100&h=100&fit=crop' },
-    ]
-  };
-
+  const res = await fetchPlaylistDetail(id);
+  if (res?.code === 200 && res.data) {
+    const tracks = (res.data.tracks || []).map(mapTrackSummary);
+    playlistData.value = {
+      playlist: {
+        id: res.data.id,
+        title: res.data.title,
+        description: res.data.description,
+        coverUrl: res.data.coverUrl,
+        tags: res.data.tags,
+        trackCount: res.data.trackCount,
+        totalDurationText: formatDurationText(res.data.totalDurationSeconds),
+        updatedAt: '',
+      },
+      tracks,
+    };
+  }
   loading.value = false;
 };
 
-// 监听路由参数变化
+const playlistTracks = computed(() => playlistData.value?.tracks || []);
+
 watch(() => route.params.id, (newId) => {
   if (newId) {
-    getPlaylistDetail(newId);
+    loadPlaylist(newId);
   }
 }, { immediate: true });
 
-// ----------------------------------------------------------------
-// 交互逻辑
-// ----------------------------------------------------------------
-
-// 播放全部
-const handlePlayAll = () => {
-  const { tracks } = playlistData.value;
-  if (!tracks || tracks.length === 0) return;
-
-  // 设置顺序播放模式
+const handlePlayAll = async () => {
+  if (!playlistTracks.value.length) return;
   playerStore.setPlayMode('sequence');
-  // 播放第一首，并设置整个列表为队列
-  playerStore.play(tracks[0], tracks);
+  await playTrackById(playlistTracks.value[0].id, playlistTracks.value);
 };
 
-// 随机播放
-const handleShufflePlay = () => {
-  const { tracks } = playlistData.value;
-  if (!tracks || tracks.length === 0) return;
-
-  // 深拷贝并打乱数组 (Fisher-Yates shuffle)
-  const shuffledTracks = [...tracks];
+const handleShufflePlay = async () => {
+  if (!playlistTracks.value.length) return;
+  const shuffledTracks = [...playlistTracks.value];
   for (let i = shuffledTracks.length - 1; i > 0; i--) {
     const j = Math.floor(Math.random() * (i + 1));
     [shuffledTracks[i], shuffledTracks[j]] = [shuffledTracks[j], shuffledTracks[i]];
   }
-
-  // 设置随机模式 (或者这里只负责打乱队列，模式依然可以是 sequence，取决于 Store 实现)
-  // 为了让 Store 知道我们在“随机播放”，这里显式设置模式
   playerStore.setPlayMode('shuffle');
-
-  // 播放打乱后列表的第一首
-  playerStore.play(shuffledTracks[0], shuffledTracks);
+  await playTrackById(shuffledTracks[0].id, shuffledTracks);
 };
 
-// 播放单曲 (从列表中点击)
-const handlePlayTrack = ({ track, index }) => {
-  // 播放点击的歌曲，并将当前歌单设置为队列
-  // 注意：这里我们传入原始顺序的 tracks，
-  // 这样用户点击第三首时，下一首自然是第四首
-  playerStore.play(track, playlistData.value.tracks);
+const handlePlayTrack = async ({ track }) => {
+  await playTrackById(track.id, playlistTracks.value);
 };
 
-// 收藏
 const toggleFavorite = () => {
   isFavorite.value = !isFavorite.value;
 };
 
-// 更多操作
 const handleMoreClick = ({ track }) => {
   console.log('Track more options:', track.title);
 };

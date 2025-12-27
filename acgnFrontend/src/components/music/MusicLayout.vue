@@ -1,5 +1,5 @@
 <template>
-  <div class="flex h-screen w-full bg-gradient-to-br from-slate-50 via-white to-slate-100 overflow-hidden text-slate-900 font-sans">
+<div class="flex h-screen w-full bg-gradient-to-br from-slate-50 via-white to-slate-100 overflow-hidden text-slate-900 font-sans">
 
     <div class="flex-shrink-0 h-full z-20">
       <MusicSidebar
@@ -26,9 +26,9 @@
             @next="handleNext"
             @prev="handlePrev"
             @seek="handleSeek"
-            @set-volume="handleVolumeChange"
-            @set-mode="handleModeChange"
-            @toggle-queue="handleToggleQueue"
+            @change-volume="handleVolumeChange"
+            @change-play-mode="handleModeChange"
+            @toggle-queue-panel="handleToggleQueue"
         />
       </div>
 
@@ -60,13 +60,16 @@
 
       </div>
     </div>
+    <audio ref="audioRef" class="hidden" preload="metadata"></audio>
   </div>
 </template>
 
 <script setup>
-import { computed } from 'vue';
+import { computed, onBeforeUnmount, onMounted, ref, watch } from 'vue';
 import { useRoute, useRouter } from 'vue-router';
 import { useMusicPlayerStore } from '@/stores/useMusicPlayerStore';
+import { fetchTrackDetail, recordPlayProgress, recordMusicPlay } from '@/api/music';
+import { mapTrackDetailToPlayable } from '@/js/musicMapper';
 
 // 引入子组件
 import MusicSidebar from './MusicSidebar.vue';
@@ -77,6 +80,9 @@ import MusicQueuePanel from './MusicQueuePanel.vue';
 const route = useRoute();
 const router = useRouter();
 const playerStore = useMusicPlayerStore();
+const audioRef = ref(null);
+
+const sourceCache = new Map();
 
 // 计算当前激活的路由名称，传给 Sidebar 高亮使用
 const activeRouteName = computed(() => route.name);
@@ -109,16 +115,124 @@ const handleSelectPlaylist = (playlist) => {
 const handleTogglePlay = () => playerStore.togglePlay();
 const handleNext = () => playerStore.playNext();
 const handlePrev = () => playerStore.playPrev();
-const handleSeek = (time) => playerStore.setProgress(time);
-const handleVolumeChange = (vol) => playerStore.setVolume(vol);
+const handleSeek = (time) => {
+  playerStore.setProgress(time);
+  if (audioRef.value) {
+    audioRef.value.currentTime = time;
+    recordPlayProgress(playerStore.currentTrack?.id, Math.floor(time)).catch(() => {});
+  }
+};
+const handleVolumeChange = (vol) => {
+  playerStore.setVolume(vol);
+  if (audioRef.value) {
+    audioRef.value.volume = vol;
+  }
+};
 const handleModeChange = (mode) => playerStore.setPlayMode(mode);
 const handleToggleQueue = () => playerStore.toggleQueuePanel();
 
 // 队列操作
 const handlePlayQueueItem = (item) => {
-  // 比如：双击队列中的歌曲直接播放
-  console.log('Play queue item:', item);
+  if (!item?.id) return;
+  playerStore.play(item, playerStore.queue);
 };
+
+const loadTrackDetailIfNeeded = async (track) => {
+  if (!track || track.audioUrl) return track;
+  if (sourceCache.has(track.id)) {
+    return { ...track, ...sourceCache.get(track.id) };
+  }
+  const res = await fetchTrackDetail(track.id);
+  if (res?.code === 200 && res.data) {
+    const playable = mapTrackDetailToPlayable(res.data);
+    sourceCache.set(track.id, playable);
+    playerStore.queue = playerStore.queue.map((t) => (t.id === track.id ? { ...t, ...playable } : t));
+    return { ...track, ...playable };
+  }
+  return track;
+};
+
+const syncAudioSource = async (track) => {
+  if (!audioRef.value) return;
+  if (!track) {
+    audioRef.value.pause();
+    audioRef.value.src = '';
+    return;
+  }
+  const playable = await loadTrackDetailIfNeeded(track);
+  if (playable && (playable.audioUrl !== track.audioUrl || playable.duration !== track.duration)) {
+    playerStore.currentTrack = playable;
+  }
+  if (!playable?.audioUrl) {
+    playerStore.isPlaying = false;
+    return;
+  }
+  audioRef.value.src = playable.audioUrl;
+  audioRef.value.currentTime = playerStore.currentTime || 0;
+  audioRef.value.volume = playerStore.volume;
+  if (playerStore.isPlaying) {
+    try {
+      await audioRef.value.play();
+      recordMusicPlay(playable.id, Math.floor(audioRef.value.currentTime)).catch(() => {});
+    } catch (err) {
+      console.error('audio play error', err);
+      playerStore.isPlaying = false;
+    }
+  }
+};
+
+const handleTimeUpdate = () => {
+  if (!audioRef.value) return;
+  playerStore.currentTime = audioRef.value.currentTime;
+};
+
+const handleLoadedMetadata = () => {
+  if (!audioRef.value) return;
+  playerStore.duration = Math.floor(audioRef.value.duration) || playerStore.duration;
+};
+
+const handleEnded = () => {
+  if (!audioRef.value) return;
+  if (playerStore.playMode === 'repeat-one') {
+    audioRef.value.currentTime = 0;
+    audioRef.value.play();
+    return;
+  }
+  playerStore.playNext();
+};
+
+onMounted(() => {
+  if (!audioRef.value) return;
+  audioRef.value.addEventListener('timeupdate', handleTimeUpdate);
+  audioRef.value.addEventListener('loadedmetadata', handleLoadedMetadata);
+  audioRef.value.addEventListener('ended', handleEnded);
+});
+
+onBeforeUnmount(() => {
+  if (!audioRef.value) return;
+  audioRef.value.removeEventListener('timeupdate', handleTimeUpdate);
+  audioRef.value.removeEventListener('loadedmetadata', handleLoadedMetadata);
+  audioRef.value.removeEventListener('ended', handleEnded);
+});
+
+watch(() => playerStore.currentTrack, (track) => {
+  syncAudioSource(track);
+});
+
+watch(() => playerStore.isPlaying, (playing) => {
+  if (!audioRef.value || !playerStore.currentTrack?.audioUrl) return;
+  if (playing) {
+    audioRef.value.play();
+  } else {
+    audioRef.value.pause();
+  }
+});
+
+watch(() => playerStore.volume, (vol) => {
+  if (audioRef.value) {
+    audioRef.value.volume = vol;
+  }
+});
 
 </script>
 
