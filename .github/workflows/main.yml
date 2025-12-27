@@ -43,12 +43,15 @@ jobs:
           cache: maven
 
       - name: Install Apache Maven 3.5.2
+        env:
+          MAVEN_VERSION: 3.5.2
         run: |
-          MAVEN_VERSION=3.5.2
-          curl -sL https://archive.apache.org/dist/maven/maven-3/${MAVEN_VERSION}/binaries/apache-maven-${MAVEN_VERSION}-bin.tar.gz -o maven.tar.gz
+          MAVEN_DOWNLOAD_URL="https://archive.apache.org/dist/maven/maven-3/${MAVEN_VERSION}/binaries/apache-maven-${MAVEN_VERSION}-bin.tar.gz"
+          echo "Downloading Maven ${MAVEN_VERSION} from ${MAVEN_DOWNLOAD_URL}"
+          curl -fSL --retry 5 --retry-delay 5 --retry-max-time 120 --connect-timeout 20 "${MAVEN_DOWNLOAD_URL}" -o maven.tar.gz
           sudo tar -xzf maven.tar.gz -C /opt
           echo "/opt/apache-maven-${MAVEN_VERSION}/bin" >> $GITHUB_PATH
-          mvn -v
+          /opt/apache-maven-${MAVEN_VERSION}/bin/mvn -v
 
       - name: Wait for MySQL 8.0.33
         run: |
