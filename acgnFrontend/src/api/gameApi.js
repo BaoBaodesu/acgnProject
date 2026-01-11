@@ -3,7 +3,7 @@ import request from '@/api/request';
 
 /**
  * 注意：
- * 1. “全部游戏 / 新闻 / 平台 / 我的游戏库 / 补丁&Mod” 都走下面的静态测试数据
+ * 1. “全部游戏 / 新闻 / 平台 / 我的游戏库” 都走下面的静态测试数据
  * 2. 其它还没用到的接口，先保留原来的 request 调用
  */
 
@@ -262,43 +262,6 @@ let MOCK_MY_GAMES = [
         lastPlayed: '2025-01-10',
         addedDate: '2023-05-20',
         isFavorited: false
-    }
-];
-
-// 补丁 / Mod
-const MOCK_PATCH_MODS = [
-    {
-        id: 1,
-        title: '《上古卷轴V》4K 高清材质包',
-        associatedGame: { id: 9991, name: '上古卷轴 V：天际' },
-        type: 'mod',
-        version: 'v3.2',
-        platform: 'PC (Steam)',
-        updatedAt: '2025-12-02',
-        description: '替换绝大部分场景与人物材质，支持最高 4K 分辨率。',
-        downloadUrl: '#'
-    },
-    {
-        id: 2,
-        title: '《艾尔登法环》帧数解锁补丁',
-        associatedGame: { id: 102, name: '艾尔登法环' },
-        type: 'mod',
-        version: 'v1.0',
-        platform: 'PC (Steam)',
-        updatedAt: '2025-11-30',
-        description: '解除 60fps 限制，支持高刷显示器。',
-        downloadUrl: '#'
-    },
-    {
-        id: 3,
-        title: '《黑神话：悟空》官方性能优化补丁',
-        associatedGame: { id: 101, name: '黑神话：悟空' },
-        type: 'official_patch',
-        version: '1.0.5',
-        platform: 'PC / PS5',
-        updatedAt: '2025-12-01',
-        description: '优化加载时间、修复部分卡顿与闪退问题。',
-        downloadUrl: '#'
     }
 ];
 
@@ -611,33 +574,6 @@ const gameApi = {
         return this.toggleFavoriteGame(id, true);
     },
 
-    /* --------- 补丁 / Mod Hub ---------- */
-    fetchPatchModList(params = {}) {
-        const { gameId, type, platformCode, page = 1, pageSize = 15 } = params;
-        let list = [...MOCK_PATCH_MODS];
-
-        if (gameId) {
-            list = list.filter(
-                (p) => p.associatedGame.id === Number(gameId)
-            );
-        }
-        if (type && type !== 'all') {
-            list = list.filter((p) => p.type === type);
-        }
-        if (platformCode && platformCode !== 'all') {
-            list = list.filter((p) =>
-                p.platform.toLowerCase().includes(platformCode)
-            );
-        }
-
-        list.sort(
-            (a, b) =>
-                new Date(b.updatedAt) - new Date(a.updatedAt)
-        );
-
-        return Promise.resolve(filterAndPaginate(list, { page, pageSize }));
-    },
-
     /* ==========================
      * 其它接口：暂时保持原样
      * ========================== */
@@ -666,16 +602,6 @@ const gameApi = {
     fetchGameNews(id) {
         return request.get(`/game/${id}/news`);
     },
-    fetchGamePatchMods(id) {
-        return request.get(`/game/${id}/patch-mods`);
-    },
-    fetchGamePatchModList(params) {
-        // 已在上面用静态数据实现，这个保留只是为了兼容旧代码
-        return this.fetchPatchModList(params);
-    },
-    fetchGamePatchModsByGame(id) {
-        return request.get(`/game/${id}/patch-mods`);
-    }
 };
 
 export default gameApi;

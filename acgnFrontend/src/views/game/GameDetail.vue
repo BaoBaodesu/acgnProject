@@ -196,8 +196,8 @@
         </aside>
       </section>
 
-      <!-- 相关新闻 + 补丁 Mod -->
-      <section class="grid gap-6 lg:grid-cols-2">
+      <!-- 相关新闻 -->
+      <section>
         <div
             class="rounded-2xl bg-white p-6 text-slate-900 shadow dark:bg-slate-800 dark:text-white"
         >
@@ -232,49 +232,6 @@
             </button>
           </div>
         </div>
-
-        <div
-            class="rounded-2xl bg-white p-6 text-slate-900 shadow dark:bg-slate-800 dark:text-white"
-        >
-          <div class="mb-4 flex items-center justify-between">
-            <h4 class="text-lg font-bold">补丁 &amp; Mod</h4>
-            <router-link
-                to="/game/patches"
-                class="inline-flex items-center gap-1 text-sm text-[var(--theme-accent,#e60012)]"
-            >
-              查看全部
-              <ChevronRightIcon class="h-4 w-4" />
-            </router-link>
-          </div>
-          <div class="space-y-3">
-            <div
-                v-for="item in patchMods"
-                :key="item.id"
-                class="rounded-lg bg-slate-50 px-3 py-2 text-sm dark:bg-slate-700"
-            >
-              <div class="flex items-center justify-between">
-                <div class="font-semibold">
-                  {{ item.title }}
-                </div>
-                <span class="text-xs text-slate-500">
-                  {{ item.updatedAt }}
-                </span>
-              </div>
-              <p class="text-xs text-slate-500">
-                {{ item.type }} · {{ item.platform }}
-              </p>
-              <a
-                  :href="item.url"
-                  target="_blank"
-                  rel="noopener"
-                  class="inline-flex items-center gap-1 text-xs text-[var(--theme-accent,#e60012)]"
-              >
-                前往下载页
-                <ArrowTopRightOnSquareIcon class="h-3 w-3" />
-              </a>
-            </div>
-          </div>
-        </div>
       </section>
 
       <!-- 评论占位 -->
@@ -299,7 +256,7 @@ import {
   toggleGameLibrary,
   toggleGameWishlist,
 } from '@/api/gameInteraction'
-import type { GameNewsItem, PatchModItem, GameStatus } from '@/types/game'
+import type { GameNewsItem, GameStatus } from '@/types/game'
 import {
   ArrowTopRightOnSquareIcon,
   ChatBubbleLeftEllipsisIcon,
@@ -314,7 +271,6 @@ const router = useRouter()
 
 const detail = ref<any>(null)
 const news = ref<GameNewsItem[]>([])
-const patchMods = ref<PatchModItem[]>([])
 const status = ref<GameStatus>('not-started')
 
 const interaction = ref({
@@ -355,16 +311,6 @@ const fetchNews = async () => {
     news.value = res?.data || res || []
   } catch (e) {
     console.error('Failed to fetch game news:', e)
-  }
-}
-
-const fetchPatchMods = async () => {
-  try {
-    const { id } = route.params
-    const res = await gameApi.fetchGamePatchMods(id as string)
-    patchMods.value = res?.data || res || []
-  } catch (e) {
-    console.error('Failed to fetch patch/mod list:', e)
   }
 }
 
@@ -443,14 +389,14 @@ const openMedia = (item: any) => {
 // 初始化 & 路由复用
 onMounted(async () => {
   await fetchDetail()
-  await Promise.all([fetchNews(), fetchPatchMods(), loadInteraction()])
+  await Promise.all([fetchNews(), loadInteraction()])
 })
 
 watch(
     () => route.params.id,
     async () => {
       await fetchDetail()
-      await Promise.all([fetchNews(), fetchPatchMods(), loadInteraction()])
+      await Promise.all([fetchNews(), loadInteraction()])
     },
 )
 

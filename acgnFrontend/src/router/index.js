@@ -156,16 +156,6 @@ const routes = [
                 },
             },
             {
-                path: "patches",
-                name: "GamePatchModHub",
-                component: () => import("@/views/game/GamePatchModHub.vue"),
-                meta: {
-                    breadcrumb: "补丁与Mod",
-                    breadcrumbParent: "GameHome",
-                    breadcrumbLevel: 2,
-                },
-            },
-            {
                 path: "my-library",
                 name: "MyGameLibrary",
                 component: () => import("@/views/game/MyGameLibrary.vue"),
