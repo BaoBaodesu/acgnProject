@@ -94,8 +94,7 @@
           <el-menu-item index="5-1">游戏列表</el-menu-item>
           <el-menu-item index="5-2">游戏平台</el-menu-item>
           <el-menu-item index="5-3">游戏新闻</el-menu-item>
-          <el-menu-item index="5-4">补丁 & Mod</el-menu-item>
-          <el-menu-item index="5-5">首页游戏配置</el-menu-item>
+          <el-menu-item index="5-4">首页游戏配置</el-menu-item>
         </el-sub-menu>
 
         <!-- 小说管理 -->
@@ -159,7 +158,6 @@ import NewAnimeManage from '@/components/adminList/NewAnimeManage.vue'
 import GameManage from '@/components/adminList/GameManage.vue'
 import GamePlatformManage from '@/components/adminList/GamePlatformManage.vue'
 import GameNewsManage from '@/components/adminList/GameNewsManage.vue'
-import GamePatchModManage from '@/components/adminList/GamePatchModManage.vue'
 import GameHomeConfig from '@/components/adminList/GameHomeConfig.vue'
 
 const router = useRouter()
@@ -185,8 +183,7 @@ const componentConfig = {
   '5-1': { title: '游戏列表', comp: GameManage },
   '5-2': { title: '游戏平台管理', comp: GamePlatformManage },
   '5-3': { title: '游戏新闻管理', comp: GameNewsManage },
-  '5-4': { title: '补丁 & Mod 管理', comp: GamePatchModManage },
-  '5-5': { title: '首页游戏区配置', comp: GameHomeConfig },
+  '5-4': { title: '首页游戏区配置', comp: GameHomeConfig },
 
   '8-1': { title: '标签维护', comp: TagManage },
   '9-1': { title: '后台偏好设置', comp: AdminSetting }

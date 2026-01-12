@@ -222,111 +222,38 @@
       />
     </section>
 
-    <!-- 底部：按平台浏览 + 补丁 & Mod -->
-    <div class="grid gap-8 lg:grid-cols-2">
-      <section>
-        <div class="mb-5 flex items-center gap-3">
-          <div class="h-6 w-1 rounded-full bg-gray-800" />
-          <h3 class="text-xl font-extrabold text-gray-900">
-            按平台浏览
-          </h3>
-        </div>
-        <div class="grid grid-cols-2 gap-4 sm:grid-cols-2">
-          <router-link
-              v-for="p in PLATFORM_ENTRIES"
-              :key="p.code"
-              :to="`/game/platform/${p.code}`"
-              class="group relative flex aspect-video flex-col items-center justify-center overflow-hidden rounded-xl shadow-sm transition-all duration-300 hover:-translate-y-1 hover:shadow-lg"
-              :class="p.theme"
-          >
-            <div class="z-10 text-center">
-              <span class="text-xl font-black tracking-wider">
-                {{ p.name }}
-              </span>
-              <p class="mt-1 text-xs font-medium opacity-80">
-                点击进入专区
-              </p>
-            </div>
-            <div
-                class="absolute -bottom-4 -right-4 rotate-[-15deg] opacity-20 transition-transform duration-500 group-hover:scale-110 group-hover:opacity-30"
-            >
-              <div class="h-24 w-24 rounded-full bg-white" />
-            </div>
-          </router-link>
-        </div>
-      </section>
-
-      <section>
-        <div class="mb-5 flex items-center gap-3">
-          <div class="h-6 w-1 rounded-full bg-gray-800" />
-          <h3 class="text-xl font-extrabold text-gray-900">
-            补丁 &amp; Mod 速递
-          </h3>
-        </div>
-
-        <div class="rounded-xl bg-white p-1 shadow-sm ring-1 ring-gray-100">
-          <div
-              v-if="recentPatchMods.length === 0"
-              class="p-4 text-center text-gray-400"
-          >
-            Loading...
+    <!-- 底部：按平台浏览 -->
+    <section>
+      <div class="mb-5 flex items-center gap-3">
+        <div class="h-6 w-1 rounded-full bg-gray-800" />
+        <h3 class="text-xl font-extrabold text-gray-900">
+          按平台浏览
+        </h3>
+      </div>
+      <div class="grid grid-cols-2 gap-4 sm:grid-cols-2">
+        <router-link
+            v-for="p in PLATFORM_ENTRIES"
+            :key="p.code"
+            :to="`/game/platform/${p.code}`"
+            class="group relative flex aspect-video flex-col items-center justify-center overflow-hidden rounded-xl shadow-sm transition-all duration-300 hover:-translate-y-1 hover:shadow-lg"
+            :class="p.theme"
+        >
+          <div class="z-10 text-center">
+            <span class="text-xl font-black tracking-wider">
+              {{ p.name }}
+            </span>
+            <p class="mt-1 text-xs font-medium opacity-80">
+              点击进入专区
+            </p>
           </div>
           <div
-              v-else
-              class="divide-y divide-gray-100"
+              class="absolute -bottom-4 -right-4 rotate-[-15deg] opacity-20 transition-transform duration-500 group-hover:scale-110 group-hover:opacity-30"
           >
-            <a
-                v-for="item in recentPatchMods"
-                :key="item.id"
-                :href="item.downloadUrl"
-                target="_blank"
-                rel="noopener noreferrer"
-                class="group flex items-center justify-between px-5 py-4 transition-colors hover:bg-gray-50"
-            >
-              <div class="flex flex-col gap-0.5">
-                <span
-                    class="line-clamp-1 text-sm font-bold text-gray-800 group-hover:text-red-600"
-                >
-                  {{ item.title }}
-                </span>
-                <span class="text-xs text-gray-500">
-                  {{ item.associatedGame.name }} ·
-                  {{ new Date(item.updatedAt).toLocaleDateString() }}
-                </span>
-              </div>
-              <div
-                  class="text-gray-300 transition-transform group-hover:translate-x-1 group-hover:text-red-500"
-              >
-                <svg
-                    xmlns="http://www.w3.org/2000/svg"
-                    class="h-4 w-4"
-                    fill="none"
-                    viewBox="0 0 24 24"
-                    stroke="currentColor"
-                >
-                  <path
-                      stroke-linecap="round"
-                      stroke-linejoin="round"
-                      stroke-width="2"
-                      d="M10 6H6a2 2 0 00-2 2v10a2 2 0 002 2h10a2 2 0 002-2v-4M14 4h6m0 0v6m0-6L10 14"
-                  />
-                </svg>
-              </div>
-            </a>
+            <div class="h-24 w-24 rounded-full bg-white" />
           </div>
-          <div
-              class="border-t border-gray-100 bg-gray-50 px-5 py-3 text-center"
-          >
-            <router-link
-                to="/game/patches"
-                class="text-xs font-bold text-gray-600 hover:text-red-600"
-            >
-              查看全部补丁 >
-            </router-link>
-          </div>
-        </div>
-      </section>
-    </div>
+        </router-link>
+      </div>
+    </section>
   </div>
 </template>
 
@@ -374,14 +301,6 @@ interface GameBrief {
   coverUrl: string;
   releaseDate?: string;
   platforms?: { code: string; name: string }[];
-}
-
-interface PatchModItem {
-  id: number;
-  title: string;
-  associatedGame: { id: number; name: string };
-  updatedAt: string;
-  downloadUrl: string;
 }
 
 // 平台入口配置
@@ -515,50 +434,6 @@ const gameApi = {
           ),
       ),
 
-  fetchRecentPatchMods: async () =>
-      new Promise<PatchModItem[]>((resolve) =>
-          setTimeout(
-              () =>
-                  resolve([
-                    {
-                      id: 1,
-                      title: '高清材质包 4K Texture Pack',
-                      associatedGame: { id: 501, name: '上古卷轴5' },
-                      updatedAt: '2025-12-04',
-                      downloadUrl: '#',
-                    },
-                    {
-                      id: 2,
-                      title: 'SteamDeck 电池寿命优化补丁',
-                      associatedGame: { id: 502, name: 'Steam Deck' },
-                      updatedAt: '2025-12-03',
-                      downloadUrl: '#',
-                    },
-                    {
-                      id: 3,
-                      title: '汉化补丁 v1.2 (修正字体)',
-                      associatedGame: { id: 503, name: '星空' },
-                      updatedAt: '2025-12-02',
-                      downloadUrl: '#',
-                    },
-                    {
-                      id: 4,
-                      title: '无主之地3：乱斗模式 Mod',
-                      associatedGame: { id: 504, name: '无主之地3' },
-                      updatedAt: '2025-12-01',
-                      downloadUrl: '#',
-                    },
-                    {
-                      id: 5,
-                      title: '帧数解锁工具',
-                      associatedGame: { id: 505, name: '艾尔登法环' },
-                      updatedAt: '2025-11-30',
-                      downloadUrl: '#',
-                    },
-                  ]),
-              800,
-          ),
-      ),
 };
 
 const router = useRouter();
@@ -578,16 +453,12 @@ const activeGameTab = ref<'popular' | 'upcoming' | 'recent'>('popular');
 const gamesList = ref<GameBrief[]>([]);
 const gameListLoading = ref(false);
 
-// Bottom Section
-const recentPatchMods = ref<PatchModItem[]>([]);
-
 // 数据初始化
 const initData = async () => {
-  const [bannerData, highlightData, newsData, patchData] = await Promise.all([
+  const [bannerData, highlightData, newsData] = await Promise.all([
     gameApi.fetchFeaturedBanners(),
     gameApi.fetchMonthlyHighlight(),
     gameApi.fetchRecentNews(),
-    gameApi.fetchRecentPatchMods(),
   ]);
 
   banners.value = bannerData as unknown as Banner[];
@@ -595,7 +466,6 @@ const initData = async () => {
 
   monthlyHighlight.value = highlightData;
   recentNews.value = newsData;
-  recentPatchMods.value = patchData;
 
   fetchGameList('popular');
 };

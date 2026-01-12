@@ -8,15 +8,12 @@ import com.acgn.dto.game.GameNewsDetailVO;
 import com.acgn.dto.game.GameNewsItemVO;
 import com.acgn.dto.game.GameNewsQuery;
 import com.acgn.dto.game.GameNewsSearchQuery;
-import com.acgn.dto.game.GamePatchModQuery;
-import com.acgn.dto.game.GamePatchModVO;
 import com.acgn.dto.game.GameSearchQuery;
 import com.acgn.dto.IdNameVO;
 import com.acgn.dto.MonthlyHighlightVO;
 import com.acgn.dto.PageResult;
 import com.acgn.service.game.GameLibraryService;
 import com.acgn.service.game.GameNewsService;
-import com.acgn.service.game.GamePatchModService;
 import com.acgn.service.game.GameQueryService;
 import java.util.List;
 import lombok.Data;
@@ -35,7 +32,6 @@ public class GamePortalController {
 
     private final GameQueryService gameQueryService;
     private final GameNewsService gameNewsService;
-    private final GamePatchModService gamePatchModService;
     private final GameLibraryService gameLibraryService;
     private final LoginUserProvider loginUserProvider;
 
@@ -93,10 +89,6 @@ public class GamePortalController {
         return CustomResponse.success(gameNewsService.listGameNews(id));
     }
 
-    @GetMapping("/{id}/patch-mods")
-    public CustomResponse<List<GamePatchModVO>> listGamePatchMods(@PathVariable("id") Long id) {
-        return CustomResponse.success(gamePatchModService.listGamePatchMods(id));
-    }
 
     @GetMapping("/news")
     public CustomResponse<PageResult<GameNewsItemVO>> pageNews(GameNewsQuery query) {
@@ -123,10 +115,6 @@ public class GamePortalController {
         return CustomResponse.success(gameNewsService.searchNews(query));
     }
 
-    @GetMapping("/patch-mods")
-    public CustomResponse<PageResult<GamePatchModVO>> pagePatchMods(GamePatchModQuery query) {
-        return CustomResponse.success(gamePatchModService.pagePatchMods(query));
-    }
 
     @PostMapping("/{id}/favorite")
     public CustomResponse<Void> toggleFavorite(@PathVariable("id") Long id, @RequestBody FavoriteRequest request) {

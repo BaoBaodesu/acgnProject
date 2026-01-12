@@ -41,18 +41,6 @@ export interface GameNewsItem {
     viewCount?: number
 }
 
-export interface PatchModItem {
-    id: number
-    title: string
-    gameTitle: string
-    type: string
-    version?: string
-    platform?: string
-    updatedAt?: string
-    description?: string
-    url: string
-}
-
 export interface PaginationResult<T> {
     list: T[]
     page: number
