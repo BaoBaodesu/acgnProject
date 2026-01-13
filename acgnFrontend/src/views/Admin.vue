@@ -1,6 +1,6 @@
 <template>
   <el-header
-      style="background: #fff; padding: 0 20px; display: flex; justify-content: space-between; align-items: center;"
+    style="background: #fff; padding: 0 20px; display: flex; justify-content: space-between; align-items: center;"
   >
     <!-- 左侧标题 -->
     <h3>{{ pageTitle }}</h3>
@@ -30,9 +30,9 @@
     <!-- 左侧菜单 -->
     <el-aside width="220px" style="background-color: #f5f5f5;">
       <el-menu
-          :default-openeds="['0', '1', '2', '3', '4', '5', '6', '8', '9']"
-          :default-active="activeMenu"
-          @select="handleSelect"
+        :default-openeds="['0', '1', '2', '3', '4', '5', '6', '8', '9']"
+        :default-active="activeMenu"
+        @select="handleSelect"
       >
         <!-- 首页管理（暂留占位） -->
         <el-sub-menu index="0">
@@ -41,8 +41,16 @@
             <span>首页管理</span>
           </template>
           <el-menu-item index="0-1">轮播图</el-menu-item>
-          <el-menu-item index="0-8">热门游戏区</el-menu-item>
-          <el-menu-item index="0-9">游戏资讯区</el-menu-item>
+          <el-menu-item index="0-2">今日推荐专辑</el-menu-item>
+          <el-menu-item index="0-3">每日一卦 + 日期</el-menu-item>
+          <el-menu-item index="0-4">今日推荐</el-menu-item>
+          <el-menu-item index="0-5">最新更新</el-menu-item>
+          <el-menu-item index="0-6">热门动画</el-menu-item>
+          <el-menu-item index="0-7">热门漫画</el-menu-item>
+          <el-menu-item index="0-8">热门小说</el-menu-item>
+          <el-menu-item index="0-9">游戏中心</el-menu-item>
+          <el-menu-item index="0-10">最新资讯</el-menu-item>
+          <el-menu-item index="0-11">热门排行</el-menu-item>
         </el-sub-menu>
 
         <!-- 用户管理 -->
@@ -130,64 +138,24 @@
     <!-- 右侧内容 -->
     <el-container>
       <el-main style="background: #fff;">
-        <component :is="currentComponent" />
+        <router-view />
       </el-main>
     </el-container>
   </el-container>
 </template>
 
 <script setup>
-import { ref, onMounted } from 'vue'
-import { useRouter } from 'vue-router'
+import { ref, onMounted, watch } from 'vue'
+import { useRoute, useRouter } from 'vue-router'
 import { ElMessage } from 'element-plus'
 import request, { BASE_URL } from '@/api/request.js'
 import { clearAuth } from '@/js/auth.js'
 
-// 现有子组件
-import UserList from '@/components/adminList/UserList.vue'
-import AdminManage from '@/components/adminList/AdminManage.vue'
-import AnimeManage from '@/components/adminList/AnimeManage.vue'
-import VideoManage from '@/components/adminList/VideoManage.vue'
-import VideoUpload from '@/components/video/VideoUpload.vue'
-import AdminSetting from '@/components/adminList/AdminSetting.vue'
-import TagManage from '@/components/adminList/TagManage.vue'
-import ComicManage from '@/components/adminList/ComicManage.vue'
-import NewAnimeManage from '@/components/adminList/NewAnimeManage.vue'
-
-// 新增：游戏管理端组件
-import GameManage from '@/components/adminList/GameManage.vue'
-import GamePlatformManage from '@/components/adminList/GamePlatformManage.vue'
-import GameNewsManage from '@/components/adminList/GameNewsManage.vue'
-import GameHomeConfig from '@/components/adminList/GameHomeConfig.vue'
-
 const router = useRouter()
+const route = useRoute()
 
-const activeMenu = ref('1-1')
-const pageTitle = ref('用户列表')
-const currentComponent = ref(UserList)
-
-// 菜单 index => 标题 + 组件映射（新增 5-1 ~ 5-5）
-const componentConfig = {
-  '1-1': { title: '用户列表', comp: UserList },
-  '1-2': { title: '管理员管理', comp: AdminManage },
-
-  '2-1': { title: '视频列表', comp: VideoManage },
-  '2-2': { title: '视频上传', comp: VideoUpload },
-
-  '3-1': { title: '番剧列表', comp: AnimeManage },
-  '3-4': { title: '新番管理', comp: NewAnimeManage },
-
-  '4-1': { title: '漫画列表', comp: ComicManage },
-
-  // 游戏管理
-  '5-1': { title: '游戏列表', comp: GameManage },
-  '5-2': { title: '游戏平台管理', comp: GamePlatformManage },
-  '5-3': { title: '游戏新闻管理', comp: GameNewsManage },
-  '5-4': { title: '首页游戏区配置', comp: GameHomeConfig },
-
-  '8-1': { title: '标签维护', comp: TagManage },
-  '9-1': { title: '后台偏好设置', comp: AdminSetting }
-}
+const activeMenu = ref(route.meta?.menuIndex || '1-1')
+const pageTitle = ref(route.meta?.title || '管理后台')
 
 const avatarUrl = ref('')
 const defaultAvatar = '/src/assets/avatar.png'
@@ -233,17 +201,54 @@ const goDocs = () => {
 }
 
 // 菜单切换逻辑
+const menuRouteMap = {
+  '0-1': '/admin/home/carousel',
+  '0-2': '/admin/home/today-album',
+  '0-3': '/admin/home/fortune',
+  '0-4': '/admin/home/today-recommend',
+  '0-5': '/admin/home/latest',
+  '0-6': '/admin/home/hot-anime',
+  '0-7': '/admin/home/hot-comic',
+  '0-8': '/admin/home/hot-novel',
+  '0-9': '/admin/home/game-center',
+  '0-10': '/admin/home/latest-news',
+  '0-11': '/admin/home/ranking',
+  '1-1': '/admin/users',
+  '1-2': '/admin/admins',
+  '2-1': '/admin/videos',
+  '2-2': '/admin/videos/upload',
+  '3-1': '/admin/anime',
+  '3-4': '/admin/anime/new',
+  '4-1': '/admin/comic',
+  '4-2': '/admin/comic/create',
+  '5-1': '/admin/game/list',
+  '5-2': '/admin/game/platforms',
+  '5-3': '/admin/game/news',
+  '5-4': '/admin/game/home-config',
+  '6-1': '/admin/novel',
+  '6-2': '/admin/novel/create',
+  '8-1': '/admin/tags',
+  '9-1': '/admin/settings',
+}
+
 const handleSelect = (index) => {
   activeMenu.value = index
-  const config = componentConfig[index]
-  if (config) {
-    pageTitle.value = config.title
-    currentComponent.value = config.comp
-  } else {
-    pageTitle.value = '管理后台'
-    currentComponent.value = null
+  const target = menuRouteMap[index]
+  if (target) {
+    router.push(target)
   }
 }
+
+const syncFromRoute = () => {
+  activeMenu.value = route.meta?.menuIndex || activeMenu.value
+  pageTitle.value = route.meta?.title || '管理后台'
+}
+
+watch(
+  () => route.fullPath,
+  () => syncFromRoute(),
+  { immediate: true },
+)
 
 onMounted(() => {
   fetchAdminInfo()
