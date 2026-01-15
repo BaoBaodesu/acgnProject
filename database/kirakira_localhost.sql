@@ -1275,3 +1275,17 @@ UNLOCK TABLES;
 /*!40111 SET SQL_NOTES=@OLD_SQL_NOTES */;
 
 -- Dump completed on 2025-12-20 21:31:21
+
+-- ----------------------------
+-- Table structure for home_page_config
+-- ----------------------------
+DROP TABLE IF EXISTS `home_page_config`;
+CREATE TABLE `home_page_config` (
+  `id` bigint(20) NOT NULL,
+  `version` bigint(20) DEFAULT NULL,
+  `status` varchar(32) DEFAULT NULL,
+  `payload_json` longtext,
+  `created_at` datetime DEFAULT NULL,
+  `updated_at` datetime DEFAULT NULL,
+  PRIMARY KEY (`id`)
+) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4;

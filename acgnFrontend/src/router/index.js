@@ -64,6 +64,139 @@ const routes = [
         name: "Admin",
         component: () => import("@/views/Admin.vue"),
         meta: { hideNavbar: true, hideFooter: true, requiresAuth: true, breadcrumb: false, hideBreadcrumb: true },
+        redirect: "/admin/users",
+        children: [
+            {
+                path: "home",
+                redirect: "/admin/home/carousel",
+                meta: { hideNavbar: true, hideFooter: true, requiresAuth: true, breadcrumb: false, hideBreadcrumb: true },
+            },
+            {
+                path: "home/carousel",
+                component: () => import("@/views/admin/home/HomeManage.vue"),
+                meta: { title: "轮播图", section: "carousel", hideNavbar: true, hideFooter: true, requiresAuth: true, breadcrumb: false, hideBreadcrumb: true },
+            },
+            {
+                path: "home/today-album",
+                component: () => import("@/views/admin/home/HomeManage.vue"),
+                meta: { title: "今日推荐专辑", section: "today-album", hideNavbar: true, hideFooter: true, requiresAuth: true, breadcrumb: false, hideBreadcrumb: true },
+            },
+            {
+                path: "home/fortune-date",
+                component: () => import("@/views/admin/home/HomeManage.vue"),
+                meta: { title: "每日一卦 + 日期", section: "fortune-date", hideNavbar: true, hideFooter: true, requiresAuth: true, breadcrumb: false, hideBreadcrumb: true },
+            },
+            {
+                path: "home/recommend",
+                component: () => import("@/views/admin/home/HomeManage.vue"),
+                meta: { title: "今日推荐", section: "recommend", hideNavbar: true, hideFooter: true, requiresAuth: true, breadcrumb: false, hideBreadcrumb: true },
+            },
+            {
+                path: "home/latest",
+                component: () => import("@/views/admin/home/HomeManage.vue"),
+                meta: { title: "最新更新", section: "latest", hideNavbar: true, hideFooter: true, requiresAuth: true, breadcrumb: false, hideBreadcrumb: true },
+            },
+            {
+                path: "home/hot-anime",
+                component: () => import("@/views/admin/home/HomeManage.vue"),
+                meta: { title: "热门动画", section: "hot-anime", hideNavbar: true, hideFooter: true, requiresAuth: true, breadcrumb: false, hideBreadcrumb: true },
+            },
+            {
+                path: "home/hot-comic",
+                component: () => import("@/views/admin/home/HomeManage.vue"),
+                meta: { title: "热门漫画", section: "hot-comic", hideNavbar: true, hideFooter: true, requiresAuth: true, breadcrumb: false, hideBreadcrumb: true },
+            },
+            {
+                path: "home/hot-novel",
+                component: () => import("@/views/admin/home/HomeManage.vue"),
+                meta: { title: "热门小说", section: "hot-novel", hideNavbar: true, hideFooter: true, requiresAuth: true, breadcrumb: false, hideBreadcrumb: true },
+            },
+            {
+                path: "home/game-center",
+                component: () => import("@/views/admin/home/HomeManage.vue"),
+                meta: { title: "游戏中心", section: "game-center", hideNavbar: true, hideFooter: true, requiresAuth: true, breadcrumb: false, hideBreadcrumb: true },
+            },
+            {
+                path: "home/news",
+                component: () => import("@/views/admin/home/HomeManage.vue"),
+                meta: { title: "最新资讯", section: "news", hideNavbar: true, hideFooter: true, requiresAuth: true, breadcrumb: false, hideBreadcrumb: true },
+            },
+            {
+                path: "home/ranking",
+                component: () => import("@/views/admin/home/HomeManage.vue"),
+                meta: { title: "热门排行", section: "ranking", hideNavbar: true, hideFooter: true, requiresAuth: true, breadcrumb: false, hideBreadcrumb: true },
+            },
+            {
+                path: "users",
+                component: () => import("@/components/adminList/UserList.vue"),
+                meta: { title: "用户列表", hideNavbar: true, hideFooter: true, requiresAuth: true, breadcrumb: false, hideBreadcrumb: true },
+            },
+            {
+                path: "admins",
+                component: () => import("@/components/adminList/AdminManage.vue"),
+                meta: { title: "管理员管理", hideNavbar: true, hideFooter: true, requiresAuth: true, breadcrumb: false, hideBreadcrumb: true },
+            },
+            {
+                path: "videos",
+                component: () => import("@/components/adminList/VideoManage.vue"),
+                meta: { title: "视频列表", hideNavbar: true, hideFooter: true, requiresAuth: true, breadcrumb: false, hideBreadcrumb: true },
+            },
+            {
+                path: "videos/upload",
+                component: () => import("@/components/video/VideoUpload.vue"),
+                meta: { title: "视频上传", hideNavbar: true, hideFooter: true, requiresAuth: true, breadcrumb: false, hideBreadcrumb: true },
+            },
+            {
+                path: "anime",
+                component: () => import("@/components/adminList/AnimeManage.vue"),
+                meta: { title: "番剧列表", hideNavbar: true, hideFooter: true, requiresAuth: true, breadcrumb: false, hideBreadcrumb: true },
+            },
+            {
+                path: "anime/new-season",
+                component: () => import("@/components/adminList/NewAnimeManage.vue"),
+                meta: { title: "新番管理", hideNavbar: true, hideFooter: true, requiresAuth: true, breadcrumb: false, hideBreadcrumb: true },
+            },
+            {
+                path: "comics",
+                component: () => import("@/components/adminList/ComicManage.vue"),
+                meta: { title: "漫画列表", hideNavbar: true, hideFooter: true, requiresAuth: true, breadcrumb: false, hideBreadcrumb: true },
+            },
+            {
+                path: "games",
+                component: () => import("@/components/adminList/GameManage.vue"),
+                meta: { title: "游戏列表", hideNavbar: true, hideFooter: true, requiresAuth: true, breadcrumb: false, hideBreadcrumb: true },
+            },
+            {
+                path: "games/platforms",
+                component: () => import("@/components/adminList/GamePlatformManage.vue"),
+                meta: { title: "游戏平台管理", hideNavbar: true, hideFooter: true, requiresAuth: true, breadcrumb: false, hideBreadcrumb: true },
+            },
+            {
+                path: "games/news",
+                component: () => import("@/components/adminList/GameNewsManage.vue"),
+                meta: { title: "游戏新闻管理", hideNavbar: true, hideFooter: true, requiresAuth: true, breadcrumb: false, hideBreadcrumb: true },
+            },
+            {
+                path: "games/home-config",
+                component: () => import("@/components/adminList/GameHomeConfig.vue"),
+                meta: { title: "首页游戏区配置", hideNavbar: true, hideFooter: true, requiresAuth: true, breadcrumb: false, hideBreadcrumb: true },
+            },
+            {
+                path: "novels",
+                component: () => import("@/components/adminList/NovelManage.vue"),
+                meta: { title: "小说列表", hideNavbar: true, hideFooter: true, requiresAuth: true, breadcrumb: false, hideBreadcrumb: true },
+            },
+            {
+                path: "tags",
+                component: () => import("@/components/adminList/TagManage.vue"),
+                meta: { title: "标签管理", hideNavbar: true, hideFooter: true, requiresAuth: true, breadcrumb: false, hideBreadcrumb: true },
+            },
+            {
+                path: "settings",
+                component: () => import("@/components/adminList/AdminSetting.vue"),
+                meta: { title: "后台偏好设置", hideNavbar: true, hideFooter: true, requiresAuth: true, breadcrumb: false, hideBreadcrumb: true },
+            },
+        ],
     },
     {
         path: "/anime",

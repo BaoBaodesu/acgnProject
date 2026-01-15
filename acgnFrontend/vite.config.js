@@ -7,10 +7,10 @@ export default defineConfig({
     server: {
         port: 5173, // 前端端口
         proxy: {
-            '/api': {
+            '/backend': {
                 target: 'http://localhost:8080',
                 changeOrigin: true,
-                rewrite: (path) => path.replace(/^\/api/, '')
+                rewrite: (path) => path.replace(/^\/backend/, '')
             }
         }
     },
