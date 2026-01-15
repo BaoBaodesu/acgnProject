@@ -1,4 +1,5 @@
 import { defineStore } from 'pinia'
+import request from '@/api/request'
 
 // 抽签文案池，放在模块顶层避免每次调用重新创建数组
 const fortunePool = [
@@ -13,6 +14,7 @@ export const useHomeStore = defineStore('home', {
     state: () => ({
         activeTab: 'hot',
         fortune: '点击抽签获取今日运势~',
+        fortunePool: [...fortunePool],
         date: new Date().toLocaleDateString(),
 
         carouselItems: [
@@ -117,9 +119,35 @@ export const useHomeStore = defineStore('home', {
         setActiveTab(tab) {
             this.activeTab = tab
         },
+        async fetchHomeData() {
+            try {
+                const res = await request.get('/portal/home')
+                if (res?.code !== 200 || !res.data) return
+                const data = res.data
+                this.carouselItems = data.carouselItems || []
+                this.todayAlbum = data.todayAlbum || this.todayAlbum
+                this.recommendList = data.recommendList || []
+                this.latestList = data.latestList || []
+                this.animeList = data.animeList || []
+                this.comicsList = data.comicsList || []
+                this.novelsList = data.novelsList || []
+                this.hotGames = data.hotGames || []
+                this.upcomingGames = data.upcomingGames || []
+                this.gameNews = data.gameNews || []
+                this.rankingList = data.rankingList || []
+                this.fortune = data.fortune || this.fortune
+                this.date = data.date || this.date
+                if (Array.isArray(data.fortunePool) && data.fortunePool.length) {
+                    this.fortunePool = data.fortunePool
+                }
+            } catch (error) {
+                console.warn('首页数据加载失败', error)
+            }
+        },
         drawFortune() {
-            const index = Math.floor(Math.random() * fortunePool.length)
-            this.fortune = fortunePool[index]
+            const pool = this.fortunePool.length ? this.fortunePool : fortunePool
+            const index = Math.floor(Math.random() * pool.length)
+            this.fortune = pool[index]
         },
         shuffleRecommend() {
             // 返回一个新数组，避免原地 sort 带来的潜在副作用

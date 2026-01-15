@@ -26,23 +26,31 @@
     </el-dropdown>
   </el-header>
 
-  <el-container style="height: 100vh;">
-    <!-- 左侧菜单 -->
+    <el-container style="height: 100vh;">
+      <!-- 左侧菜单 -->
     <el-aside width="220px" style="background-color: #f5f5f5;">
       <el-menu
-          :default-openeds="['0', '1', '2', '3', '4', '5', '6', '8', '9']"
+          :default-openeds="['home', '1', '2', '3', '4', '5', '6', '8', '9']"
           :default-active="activeMenu"
           @select="handleSelect"
       >
-        <!-- 首页管理（暂留占位） -->
-        <el-sub-menu index="0">
+        <!-- 首页管理 -->
+        <el-sub-menu index="home">
           <template #title>
             <i class="el-icon-s-home"></i>
             <span>首页管理</span>
           </template>
-          <el-menu-item index="0-1">轮播图</el-menu-item>
-          <el-menu-item index="0-8">热门游戏区</el-menu-item>
-          <el-menu-item index="0-9">游戏资讯区</el-menu-item>
+          <el-menu-item index="/admin/home-manage/carousel">轮播图</el-menu-item>
+          <el-menu-item index="/admin/home-manage/todayAlbum">今日推荐专辑</el-menu-item>
+          <el-menu-item index="/admin/home-manage/fortune">每日一卦 + 日期</el-menu-item>
+          <el-menu-item index="/admin/home-manage/todayRecommend">今日推荐</el-menu-item>
+          <el-menu-item index="/admin/home-manage/latest">最新更新</el-menu-item>
+          <el-menu-item index="/admin/home-manage/hotAnime">热门动画</el-menu-item>
+          <el-menu-item index="/admin/home-manage/hotComic">热门漫画</el-menu-item>
+          <el-menu-item index="/admin/home-manage/hotNovel">热门小说</el-menu-item>
+          <el-menu-item index="/admin/home-manage/gameCenter">游戏中心</el-menu-item>
+          <el-menu-item index="/admin/home-manage/latestNews">最新资讯</el-menu-item>
+          <el-menu-item index="/admin/home-manage/ranking">热门排行</el-menu-item>
         </el-sub-menu>
 
         <!-- 用户管理 -->
@@ -137,8 +145,8 @@
 </template>
 
 <script setup>
-import { ref, onMounted } from 'vue'
-import { useRouter } from 'vue-router'
+import { ref, onMounted, watch } from 'vue'
+import { useRouter, useRoute } from 'vue-router'
 import { ElMessage } from 'element-plus'
 import request, { BASE_URL } from '@/api/request.js'
 import { clearAuth } from '@/js/auth.js'
@@ -159,8 +167,10 @@ import GameManage from '@/components/adminList/GameManage.vue'
 import GamePlatformManage from '@/components/adminList/GamePlatformManage.vue'
 import GameNewsManage from '@/components/adminList/GameNewsManage.vue'
 import GameHomeConfig from '@/components/adminList/GameHomeConfig.vue'
+import HomeManage from '@/views/admin/homeManage/HomeManage.vue'
 
 const router = useRouter()
+const route = useRoute()
 
 const activeMenu = ref('1-1')
 const pageTitle = ref('用户列表')
@@ -187,6 +197,20 @@ const componentConfig = {
 
   '8-1': { title: '标签维护', comp: TagManage },
   '9-1': { title: '后台偏好设置', comp: AdminSetting }
+}
+
+const homeTabLabels = {
+  carousel: '轮播图',
+  todayAlbum: '今日推荐专辑',
+  fortune: '每日一卦 + 日期',
+  todayRecommend: '今日推荐',
+  latest: '最新更新',
+  hotAnime: '热门动画',
+  hotComic: '热门漫画',
+  hotNovel: '热门小说',
+  gameCenter: '游戏中心',
+  latestNews: '最新资讯',
+  ranking: '热门排行'
 }
 
 const avatarUrl = ref('')
@@ -234,6 +258,13 @@ const goDocs = () => {
 
 // 菜单切换逻辑
 const handleSelect = (index) => {
+  if (index.startsWith('/admin/home-manage/')) {
+    router.push(index)
+    return
+  }
+  if (route.path.startsWith('/admin/home-manage')) {
+    router.push('/admin')
+  }
   activeMenu.value = index
   const config = componentConfig[index]
   if (config) {
@@ -245,9 +276,31 @@ const handleSelect = (index) => {
   }
 }
 
+const syncHomeManageRoute = () => {
+  const tab = route.params?.tab || route.query?.tab
+  if (route.path.startsWith('/admin/home-manage') && tab) {
+    const menuIndex = `/admin/home-manage/${tab}`
+    activeMenu.value = menuIndex
+    pageTitle.value = homeTabLabels[tab] ? `首页管理 - ${homeTabLabels[tab]}` : '首页管理'
+    currentComponent.value = HomeManage
+    return
+  }
+  if (route.path === '/admin') {
+    return
+  }
+}
+
 onMounted(() => {
   fetchAdminInfo()
+  syncHomeManageRoute()
 })
+
+watch(
+  () => route.fullPath,
+  () => {
+    syncHomeManageRoute()
+  }
+)
 </script>
 
 <style scoped>

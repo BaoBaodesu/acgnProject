@@ -472,7 +472,7 @@
 </template>
 
 <script setup>
-import { computed } from 'vue'
+import { computed, onMounted } from 'vue'
 import { useRouter } from 'vue-router'
 import { storeToRefs } from 'pinia'
 import { useHomeStore } from '@/stores/home'
@@ -514,7 +514,7 @@ const {
 } = storeToRefs(homeStore)
 
 // actions
-const { setActiveTab, drawFortune, shuffleRecommend } = homeStore
+const { setActiveTab, drawFortune, shuffleRecommend, fetchHomeData } = homeStore
 
 // 「最新更新 / 热门动画」配置抽离
 const sectionConfigs = computed(() => [
@@ -547,6 +547,10 @@ const goMore = (path) => router.push(path)
 const scrollToTop = () => {
   window.scrollTo({ top: 0, behavior: 'smooth' })
 }
+
+onMounted(() => {
+  fetchHomeData()
+})
 </script>
 
 <style>

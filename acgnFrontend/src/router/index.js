@@ -66,6 +66,12 @@ const routes = [
         meta: { hideNavbar: true, hideFooter: true, requiresAuth: true, breadcrumb: false, hideBreadcrumb: true },
     },
     {
+        path: "/admin/home-manage/:tab",
+        name: "AdminHomeManage",
+        component: () => import("@/views/Admin.vue"),
+        meta: { hideNavbar: true, hideFooter: true, requiresAuth: true, breadcrumb: false, hideBreadcrumb: true },
+    },
+    {
         path: "/anime",
         name: "Anime",
         component: () => import("@/views/anime/Anime.vue"),
