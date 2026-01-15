@@ -1,0 +1,319 @@
+<template>
+  <div class="home-section-panel">
+    <div class="panel-header">
+      <div>
+        <h2 class="panel-title">{{ title }}</h2>
+        <p class="panel-subtitle">仅管理首页展示位配置，内容均来自已有资源。</p>
+      </div>
+      <div class="panel-actions">
+        <el-button @click="handleSaveDraft">保存草稿</el-button>
+        <el-button type="primary" @click="handlePublish">发布</el-button>
+        <el-button type="info" @click="handleRefresh">刷新预览</el-button>
+      </div>
+    </div>
+
+    <el-table :data="items" style="width: 100%">
+      <el-table-column prop="contentId" label="ID" width="120" />
+      <el-table-column prop="title" label="标题" min-width="220" />
+      <el-table-column label="类型" width="120">
+        <template #default="scope">
+          {{ formatType(scope.row.contentType) }}
+        </template>
+      </el-table-column>
+      <el-table-column label="状态" width="120">
+        <template #default="scope">
+          <el-tag :type="scope.row.enabled ? 'success' : 'info'">
+            {{ scope.row.enabled ? '启用' : '停用' }}
+          </el-tag>
+        </template>
+      </el-table-column>
+      <el-table-column prop="sort" label="排序" width="90" />
+      <el-table-column prop="updatedAt" label="更新时间" width="180" />
+      <el-table-column label="操作" width="220">
+        <template #default="scope">
+          <el-button size="small" @click="moveItem(scope.$index, -1)">上移</el-button>
+          <el-button size="small" @click="moveItem(scope.$index, 1)">下移</el-button>
+          <el-button size="small" type="danger" @click="removeItem(scope.$index)">移除</el-button>
+        </template>
+      </el-table-column>
+    </el-table>
+
+    <div class="panel-footer">
+      <el-button type="primary" @click="openDialog">从已有内容选择</el-button>
+    </div>
+
+    <el-dialog v-model="dialogVisible" title="从已有内容选择" width="720px">
+      <div class="dialog-toolbar">
+        <el-input
+          v-model="searchForm.keyword"
+          placeholder="输入关键字"
+          clearable
+          @keyup.enter="fetchSearch"
+        />
+        <el-select v-model="searchForm.type" placeholder="类型" clearable>
+          <el-option v-for="option in typeOptions" :key="option.value" :label="option.label" :value="option.value" />
+        </el-select>
+        <el-button type="primary" @click="fetchSearch">搜索</el-button>
+      </div>
+      <el-table :data="searchResults" style="width: 100%">
+        <el-table-column prop="id" label="ID" width="120" />
+        <el-table-column prop="title" label="标题" min-width="240" />
+        <el-table-column label="类型" width="120">
+          <template #default="scope">
+            {{ formatType(scope.row.contentType) }}
+          </template>
+        </el-table-column>
+        <el-table-column label="更新时间" width="180">
+          <template #default="scope">
+            {{ scope.row.updateTime || '-' }}
+          </template>
+        </el-table-column>
+        <el-table-column label="操作" width="120">
+          <template #default="scope">
+            <el-button size="small" type="primary" @click="addItem(scope.row)">添加</el-button>
+          </template>
+        </el-table-column>
+      </el-table>
+      <div class="dialog-footer">
+        <el-pagination
+          background
+          layout="prev, pager, next"
+          :current-page="searchForm.page"
+          :page-size="searchForm.pageSize"
+          :total="searchTotal"
+          @current-change="handlePageChange"
+        />
+      </div>
+    </el-dialog>
+  </div>
+</template>
+
+<script setup>
+import { computed, onMounted, reactive, ref } from 'vue'
+import { ElMessage } from 'element-plus'
+import { getHomeConfig, publishHomeConfig, saveHomeConfig, searchHomeContent } from '@/api/homeAdminApi.js'
+
+const props = defineProps({
+  title: {
+    type: String,
+    required: true
+  },
+  sectionKey: {
+    type: String,
+    required: true
+  }
+})
+
+const dialogVisible = ref(false)
+const items = ref([])
+const configPayload = ref({ sections: {} })
+
+const searchForm = reactive({
+  keyword: '',
+  type: '',
+  page: 1,
+  pageSize: 10
+})
+const searchResults = ref([])
+const searchTotal = ref(0)
+
+const typeOptions = [
+  { label: '动画', value: 1 },
+  { label: '漫画', value: 2 },
+  { label: '小说', value: 3 },
+  { label: '游戏', value: 4 },
+  { label: '音乐', value: 5 }
+]
+
+const sectionItems = computed(() => {
+  const section = configPayload.value.sections?.[props.sectionKey] || {}
+  return Array.isArray(section.items) ? section.items : []
+})
+
+const normalizeItems = (source) => {
+  const normalized = source.map((item, index) => ({
+    ...item,
+    sort: item.sort ?? index + 1,
+    enabled: item.enabled ?? 1
+  }))
+  items.value = normalized
+}
+
+const formatType = (value) => {
+  const matched = typeOptions.find((option) => option.value === value)
+  return matched ? matched.label : '未知'
+}
+
+const updatePayload = () => {
+  const sections = configPayload.value.sections || {}
+  sections[props.sectionKey] = {
+    items: items.value.map((item, index) => ({
+      ...item,
+      sort: index + 1
+    }))
+  }
+  configPayload.value.sections = sections
+}
+
+const loadConfig = async () => {
+  try {
+    const res = await getHomeConfig()
+    if (res.code === 200) {
+      configPayload.value = res.data?.payload || { sections: {} }
+      normalizeItems(sectionItems.value)
+    }
+  } catch (error) {
+    console.warn('获取首页配置失败', error)
+  }
+}
+
+const handleSaveDraft = async () => {
+  updatePayload()
+  try {
+    const res = await saveHomeConfig({ payload: configPayload.value })
+    if (res.code === 200) {
+      ElMessage.success('草稿已保存')
+      configPayload.value = res.data?.payload || configPayload.value
+    }
+  } catch (error) {
+    ElMessage.error('保存草稿失败')
+  }
+}
+
+const handlePublish = async () => {
+  updatePayload()
+  try {
+    const res = await publishHomeConfig({ payload: configPayload.value })
+    if (res.code === 200) {
+      ElMessage.success('已发布')
+      configPayload.value = res.data?.payload || configPayload.value
+    }
+  } catch (error) {
+    ElMessage.error('发布失败')
+  }
+}
+
+const handleRefresh = async () => {
+  await loadConfig()
+  ElMessage.success('已刷新预览数据')
+}
+
+const moveItem = (index, offset) => {
+  const targetIndex = index + offset
+  if (targetIndex < 0 || targetIndex >= items.value.length) return
+  const updated = [...items.value]
+  const temp = updated[index]
+  updated[index] = updated[targetIndex]
+  updated[targetIndex] = temp
+  items.value = updated.map((item, idx) => ({
+    ...item,
+    sort: idx + 1
+  }))
+}
+
+const removeItem = (index) => {
+  items.value = items.value.filter((_, idx) => idx !== index).map((item, idx) => ({
+    ...item,
+    sort: idx + 1
+  }))
+}
+
+const openDialog = async () => {
+  dialogVisible.value = true
+  await fetchSearch()
+}
+
+const handlePageChange = (page) => {
+  searchForm.page = page
+  fetchSearch()
+}
+
+const fetchSearch = async () => {
+  try {
+    const res = await searchHomeContent({
+      type: searchForm.type || undefined,
+      keyword: searchForm.keyword,
+      page: searchForm.page,
+      pageSize: searchForm.pageSize
+    })
+    if (res.code === 200) {
+      searchResults.value = res.data?.items || []
+      searchTotal.value = res.data?.total || 0
+    }
+  } catch (error) {
+    ElMessage.error('搜索内容失败')
+  }
+}
+
+const addItem = (row) => {
+  if (items.value.some((item) => item.contentId === row.id)) {
+    ElMessage.warning('该内容已存在于列表中')
+    return
+  }
+  const nextSort = items.value.length + 1
+  items.value.push({
+    contentId: row.id,
+    title: row.title,
+    contentType: row.contentType,
+    status: row.status,
+    sort: nextSort,
+    updatedAt: row.updateTime,
+    enabled: 1
+  })
+}
+
+onMounted(() => {
+  loadConfig()
+})
+</script>
+
+<style scoped>
+.home-section-panel {
+  display: flex;
+  flex-direction: column;
+  gap: 16px;
+}
+
+.panel-header {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  flex-wrap: wrap;
+  gap: 12px;
+}
+
+.panel-title {
+  font-size: 20px;
+  margin: 0 0 4px;
+}
+
+.panel-subtitle {
+  color: #8c8c8c;
+  margin: 0;
+  font-size: 13px;
+}
+
+.panel-actions {
+  display: flex;
+  gap: 8px;
+  flex-wrap: wrap;
+}
+
+.panel-footer {
+  display: flex;
+  justify-content: flex-start;
+}
+
+.dialog-toolbar {
+  display: flex;
+  gap: 12px;
+  margin-bottom: 12px;
+  flex-wrap: wrap;
+}
+
+.dialog-footer {
+  margin-top: 16px;
+  display: flex;
+  justify-content: flex-end;
+}
+</style>
