@@ -13,6 +13,8 @@ import com.acgn.service.storage.comic.ComicStorageService;
 import com.acgn.service.storage.dto.ComicArchiveResult;
 import com.acgn.service.storage.dto.ComicPageInfo;
 import com.acgn.service.storage.dto.UploadStatus;
+import com.acgn.service.storage.oss.OssStorageService;
+import com.acgn.service.storage.support.OssKeyResolver;
 import com.acgn.service.storage.support.StorageFileUtils;
 import com.acgn.service.storage.support.StoragePathUtils;
 import lombok.RequiredArgsConstructor;
@@ -57,6 +59,8 @@ public class ComicStorageServiceImpl implements ComicStorageService {
     private final ComicChapterService comicChapterService;
     private final ComicPageService comicPageService;
     private final ComicArchiveExtractor comicArchiveExtractor;
+    private final OssStorageService ossStorageService;
+    private final OssKeyResolver keyResolver;
 
     private ExecutorService comicExecutor;
 
@@ -177,6 +181,16 @@ public class ComicStorageServiceImpl implements ComicStorageService {
             String url = StoragePathUtils.normalizeUrl(props.getComicAccessPath(), contentId, chapterSegment, newName);
             ComicPageInfo info = buildPageInfo(target, url, pageNumber, size);
             infos.add(info);
+
+            String dirFromUpload = Paths.get(props.getComicPath(), String.valueOf(contentId), chapterSegment)
+                    .toString().replace("\\", "/");
+            String objectKey = keyResolver.join(dirFromUpload, newName);
+
+            // [OSS] 上传到 OSS（替代本地写盘）
+            try (InputStream inputStream = Files.newInputStream(target)) {
+                String contentType = Files.probeContentType(target);
+                ossStorageService.put(inputStream, size, contentType, objectKey);
+            }
 
             ComicPage update = new ComicPage();
             update.setId(page.getPageId());

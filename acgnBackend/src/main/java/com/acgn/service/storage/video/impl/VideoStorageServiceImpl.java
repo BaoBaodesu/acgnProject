@@ -4,6 +4,8 @@ import com.baomidou.mybatisplus.core.conditions.query.LambdaQueryWrapper;
 import com.acgn.config.FileUploadProperties;
 import com.acgn.entity.VideoEpisode;
 import com.acgn.entity.VideoMedia;
+import com.acgn.service.storage.oss.OssStorageService;
+import com.acgn.service.storage.support.OssKeyResolver;
 import com.acgn.service.storage.support.StorageFileUtils;
 import com.acgn.service.storage.support.StoragePathUtils;
 import com.acgn.service.storage.support.VideoFileNamingStrategy;
@@ -19,13 +21,12 @@ import org.springframework.util.StringUtils;
 import org.springframework.web.multipart.MultipartFile;
 
 import java.io.IOException;
+import java.io.InputStream;
 import java.nio.file.Files;
 import java.nio.file.Path;
 import java.nio.file.Paths;
 import java.nio.file.StandardCopyOption;
-import java.util.Comparator;
 import java.util.Locale;
-import java.util.stream.Stream;
 
 @Slf4j
 @Service
@@ -36,6 +37,8 @@ public class VideoStorageServiceImpl implements VideoStorageService {
     private final VideoMediaService videoMediaService;
     private final VideoEpisodeService episodeService;
     private final VideoTranscodeService videoTranscodeService;
+    private final OssStorageService ossStorageService;
+    private final OssKeyResolver keyResolver;
 
     @Override
     public String saveVideo(MultipartFile file, Long contentId, String contentTitle,
@@ -81,14 +84,27 @@ public class VideoStorageServiceImpl implements VideoStorageService {
                 orig
         );
 
+        // [本地存储-已停用] 保留原逻辑方便回滚
+        /*
         Path target = dir.resolve(safe);
         if (!tempTarget.equals(target)) {
             Files.move(tempTarget, target, StandardCopyOption.REPLACE_EXISTING);
         }
+        */
+        Path target = tempTarget;
 
         String url = StoragePathUtils.normalizeUrl(props.getVideoAccessPath(), contentId, "ep" + episodeNo, safe);
 
         Long sizeBytes = Files.size(target);
+
+        String dirFromUpload = Paths.get(props.getVideoPath(), String.valueOf(contentId), "ep" + episodeNo)
+                .toString().replace("\\", "/");
+        String objectKey = keyResolver.join(dirFromUpload, safe);
+
+        // [OSS] 上传到 OSS（替代本地写盘）
+        try (InputStream inputStream = Files.newInputStream(target)) {
+            ossStorageService.put(inputStream, sizeBytes, file.getContentType(), objectKey);
+        }
 
         Long episodeId = episodeService.lambdaQuery()
                 .eq(VideoEpisode::getContentId, contentId)
@@ -146,9 +162,31 @@ public class VideoStorageServiceImpl implements VideoStorageService {
             return false;
         }
 
+        String accessPrefix = StoragePathUtils.normalizedAccessPrefix(props.getVideoAccessPath());
+        videoMediaService.lambdaQuery()
+                .eq(VideoMedia::getContentId, contentId)
+                .list()
+                .forEach(media -> {
+                    String u = media.getUrl();
+                    if (!StringUtils.hasText(u)) {
+                        return;
+                    }
+                    String normalized = u.trim();
+                    if (normalized.startsWith("//")) normalized = normalized.substring(1);
+                    if (!normalized.startsWith("/")) normalized = "/" + normalized;
+                    if (!normalized.startsWith(accessPrefix)) {
+                        return;
+                    }
+                    String rel = normalized.substring(accessPrefix.length()).replaceFirst("^/+", "");
+                    String objectKey = keyResolver.join(props.getVideoPath(), rel);
+                    ossStorageService.delete(objectKey);
+                });
+
         videoMediaService.remove(new LambdaQueryWrapper<VideoMedia>()
                 .eq(VideoMedia::getContentId, contentId));
 
+        // [本地存储-已停用] 保留原逻辑方便回滚
+        /*
         Path base = Paths.get(props.getVideoPath()).toAbsolutePath().normalize();
         Path dir = base.resolve(String.valueOf(contentId)).normalize();
 
@@ -171,6 +209,9 @@ public class VideoStorageServiceImpl implements VideoStorageService {
         } catch (IOException e) {
             return false;
         }
+        */
+
+        return true;
     }
 
     private String determineQuality(String requestedQuality, VideoTranscodeService.MediaInfo sourceInfo, String fallbackName) {

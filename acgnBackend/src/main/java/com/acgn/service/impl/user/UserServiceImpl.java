@@ -3,6 +3,8 @@ package com.acgn.service.impl.user;
 import com.acgn.entity.User;
 import com.acgn.service.user.UserService;
 import com.acgn.mapper.UserMapper;
+import com.acgn.service.storage.oss.OssStorageService;
+import com.acgn.service.storage.support.OssKeyResolver;
 import com.baomidou.mybatisplus.core.conditions.query.LambdaQueryWrapper;
 import com.baomidou.mybatisplus.core.metadata.IPage;
 import com.baomidou.mybatisplus.extension.plugins.pagination.Page;
@@ -11,12 +13,19 @@ import org.springframework.beans.factory.annotation.Value;
 import org.springframework.stereotype.Service;
 import org.springframework.web.multipart.MultipartFile;
 
-import java.io.File;
 import java.io.IOException;
 import java.util.UUID;
 
 @Service
 public class UserServiceImpl extends ServiceImpl<UserMapper, User> implements UserService {
+
+    private final OssStorageService ossStorageService;
+    private final OssKeyResolver keyResolver;
+
+    public UserServiceImpl(OssStorageService ossStorageService, OssKeyResolver keyResolver) {
+        this.ossStorageService = ossStorageService;
+        this.keyResolver = keyResolver;
+    }
 
     @Override
     public IPage<User> getUserList(int page, int size, String keyword, Integer role) {
@@ -57,12 +66,18 @@ public class UserServiceImpl extends ServiceImpl<UserMapper, User> implements Us
         if (user.getAvatar() != null && !user.getAvatar().isEmpty()) {
             // 头像路径可能是 /avatars/xxx.png 形式，需要拼接实际路径
             String fileName = user.getAvatar().replace("/avatars/", "");
+            String objectKey = keyResolver.join(avatarPath, fileName);
+            ossStorageService.delete(objectKey);
+
+            // [本地存储-已停用] 保留原逻辑方便回滚
+            /*
             File avatarFile = new File(System.getProperty("user.dir")
                     + "/" + avatarPath, fileName);
 
             if (avatarFile.exists()) {
                 avatarFile.delete(); // 删除本地文件
             }
+            */
         }
 
         // 删除数据库记录
@@ -90,19 +105,33 @@ public class UserServiceImpl extends ServiceImpl<UserMapper, User> implements Us
     @Override
     public String saveUserAvatar(Integer uid, MultipartFile file) throws IOException {
         // 本地存储路径（项目相对路径）
+        // 生成唯一文件名
+        String originalFilename = file.getOriginalFilename();
+        String suffix = "";
+        if (originalFilename != null) {
+            int dotIndex = originalFilename.lastIndexOf('.');
+            if (dotIndex >= 0) {
+                suffix = originalFilename.substring(dotIndex);
+            }
+        }
+        String fileName = UUID.randomUUID().toString() + suffix;
+
+        String objectKey = keyResolver.join(avatarPath, fileName);
+
+        // [OSS] 上传到 OSS（替代本地写盘）
+        ossStorageService.put(file.getInputStream(), file.getSize(), file.getContentType(), objectKey);
+
+        // [本地存储-已停用] 保留原逻辑方便回滚
+        /*
         String uploadDir = System.getProperty("user.dir") + "/" + avatarPath;
         File dir = new File(uploadDir);
         if (!dir.exists()) {
             dir.mkdirs();
         }
 
-        // 生成唯一文件名
-        String originalFilename = file.getOriginalFilename();
-        String suffix = originalFilename.substring(originalFilename.lastIndexOf("."));
-        String fileName = UUID.randomUUID().toString() + suffix;
-
         File dest = new File(uploadDir, fileName);
         file.transferTo(dest);
+        */
 
         // 构造访问 URL
         String url = accessPath.replace("**", "") + fileName;
@@ -111,9 +140,14 @@ public class UserServiceImpl extends ServiceImpl<UserMapper, User> implements Us
         User user = this.getById(uid);
         if (user != null) {
             // 删除旧文件
-            String oldAvatar = user.getAvatar();
+                String oldAvatar = user.getAvatar();
             if (oldAvatar != null && !oldAvatar.isEmpty()) {
                 String oldFileName = oldAvatar.substring(oldAvatar.lastIndexOf("/") + 1);
+                String oldKey = keyResolver.join(avatarPath, oldFileName);
+                ossStorageService.delete(oldKey);
+
+                // [本地存储-已停用] 保留原逻辑方便回滚
+                /*
                 File oldFile = new File(uploadDir, oldFileName);
                 if (oldFile.exists() && oldFile.isFile()) {
                     boolean deleted = oldFile.delete();
@@ -121,6 +155,7 @@ public class UserServiceImpl extends ServiceImpl<UserMapper, User> implements Us
                         System.out.println("旧头像文件删除失败: " + oldFile.getAbsolutePath());
                     }
                 }
+                */
             }
 
             user.setAvatar(url);

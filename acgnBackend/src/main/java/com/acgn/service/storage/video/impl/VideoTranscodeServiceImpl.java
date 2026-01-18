@@ -3,6 +3,8 @@ package com.acgn.service.storage.video.impl;
 import com.acgn.config.FileUploadProperties;
 import com.acgn.entity.VideoEpisode;
 import com.acgn.entity.VideoMedia;
+import com.acgn.service.storage.oss.OssStorageService;
+import com.acgn.service.storage.support.OssKeyResolver;
 import com.acgn.service.storage.support.StoragePathUtils;
 import com.acgn.service.storage.video.VideoTranscodeService;
 import com.acgn.service.video.VideoEpisodeService;
@@ -19,6 +21,7 @@ import javax.annotation.PreDestroy;
 import java.io.BufferedReader;
 import java.io.IOException;
 import java.io.InputStreamReader;
+import java.io.InputStream;
 import java.nio.charset.StandardCharsets;
 import java.nio.file.Files;
 import java.nio.file.Path;
@@ -45,6 +48,8 @@ public class VideoTranscodeServiceImpl implements VideoTranscodeService {
     private final FileUploadProperties props;
     private final VideoMediaService videoMediaService;
     private final VideoEpisodeService episodeService;
+    private final OssStorageService ossStorageService;
+    private final OssKeyResolver keyResolver;
 
     private ExecutorService transcodeExecutor;
     private final ConcurrentHashMap<String, ProgressEntry> progressMap = new ConcurrentHashMap<>();
@@ -246,11 +251,21 @@ public class VideoTranscodeServiceImpl implements VideoTranscodeService {
             media.setQuality(target.getQuality());
             media.setCodec(codec);
             media.setBitrateKbps(bitrateKbps);
+            String fileName = output.getFileName().toString();
             media.setUrl(StoragePathUtils.normalizeUrl(props.getVideoAccessPath(), contentId, "ep" + episodeNo,
-                    output.getFileName().toString()));
+                    fileName));
             media.setSizeBytes(sizeBytes);
             media.setStatus(1);
             videoMediaService.save(media);
+
+            String dirFromUpload = java.nio.file.Paths.get(props.getVideoPath(), String.valueOf(contentId), "ep" + episodeNo)
+                    .toString().replace("\\", "/");
+            String objectKey = keyResolver.join(dirFromUpload, fileName);
+
+            // [OSS] 上传到 OSS（替代本地写盘）
+            try (InputStream inputStream = Files.newInputStream(output)) {
+                ossStorageService.put(inputStream, sizeBytes, "video/mp4", objectKey);
+            }
 
             videoMediaService.lambdaUpdate()
                     .set(VideoMedia::getStatus, 0)

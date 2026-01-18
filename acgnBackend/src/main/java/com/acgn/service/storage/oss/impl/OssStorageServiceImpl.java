@@ -2,14 +2,14 @@ package com.acgn.service.storage.oss.impl;
 
 import com.acgn.config.OssProperties;
 import com.acgn.service.storage.oss.OssStorageService;
+import com.aliyun.oss.HttpMethod;
 import com.aliyun.oss.OSS;
+import com.aliyun.oss.model.GeneratePresignedUrlRequest;
 import com.aliyun.oss.model.ObjectMetadata;
 import org.springframework.stereotype.Service;
 
-import java.io.InputStream;
 import java.net.URL;
 import java.util.Date;
-import java.util.UUID;
 
 @Service
 public class OssStorageServiceImpl implements OssStorageService {
@@ -23,33 +23,34 @@ public class OssStorageServiceImpl implements OssStorageService {
     }
 
     @Override
-    public String upload(InputStream in, long size, String originalFilename, String contentType) {
-        String ext = "";
-        if (originalFilename != null) {
-            int idx = originalFilename.lastIndexOf('.');
-            if (idx >= 0) ext = originalFilename.substring(idx);
-        }
-
-        String prefix = props.getPrefix() == null ? "" : props.getPrefix();
-        String objectKey = prefix + "test/" + UUID.randomUUID().toString().replace("-", "") + ext;
-
+    public void put(java.io.InputStream in, long size, String contentType, String objectKey) {
         ObjectMetadata meta = new ObjectMetadata();
         meta.setContentLength(size);
         if (contentType != null && !contentType.isEmpty()) {
             meta.setContentType(contentType);
         }
-
-        // putObject(bucket, objectKey, inputStream, metadata)
         oss.putObject(props.getBucketName(), objectKey, in, meta);
-
-        // 建议返回 objectKey，便于你入库；需要 URL 时用 presignGetUrl 或 baseUrl 拼接
-        return objectKey;
     }
 
     @Override
     public String presignGetUrl(String objectKey, int expireSeconds) {
         Date expiration = new Date(System.currentTimeMillis() + expireSeconds * 1000L);
         URL url = oss.generatePresignedUrl(props.getBucketName(), objectKey, expiration);
+        return url.toString();
+    }
+
+    @Override
+    public String presignDownloadUrl(String objectKey, String downloadFilename, int expireSeconds) {
+        Date expiration = new Date(System.currentTimeMillis() + expireSeconds * 1000L);
+
+        GeneratePresignedUrlRequest req = new GeneratePresignedUrlRequest(props.getBucketName(), objectKey, HttpMethod.GET);
+        req.setExpiration(expiration);
+
+        // 指定下载时的文件名：response-content-disposition 参数
+        req.addQueryParameter("response-content-disposition",
+                "attachment; filename=\"" + downloadFilename + "\"");
+
+        URL url = oss.generatePresignedUrl(req);
         return url.toString();
     }
 

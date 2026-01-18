@@ -7,7 +7,6 @@ import org.springframework.context.annotation.Configuration;
 
 @Configuration
 public class OssConfig {
-
     @Bean
     public OSS ossClient(OssProperties props) {
         return new OSSClientBuilder().build(

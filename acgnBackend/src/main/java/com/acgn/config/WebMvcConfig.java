@@ -51,11 +51,15 @@ public class WebMvcConfig implements WebMvcConfigurer {
 
     @Override
     public void addResourceHandlers(ResourceHandlerRegistry registry) {
+        // [OSS] 已切换到阿里云 OSS：读取/下载由 FileAccessController 通过预签名 URL 302 跳转实现。
+        // [回滚] 如需回滚本地存储，取消下面注释并移除/禁用 FileAccessController。
+        /*
         // 使用配置值进行注册（不再硬编码）
         registerStaticResource(registry, videoAccessPath, videoPath);
         registerStaticResource(registry, coverAccessPath, coverPath);
         registerStaticResource(registry, accessPath,     avatarPath);
         registerStaticResource(registry, comicAccessPath, comicPath);
+        */
 
     }
 
