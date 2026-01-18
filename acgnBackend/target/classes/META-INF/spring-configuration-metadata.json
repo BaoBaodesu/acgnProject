@@ -1,12 +1,47 @@
 {
   "groups": [
     {
+      "name": "aliyun.oss",
+      "type": "com.acgn.config.OssProperties",
+      "sourceType": "com.acgn.config.OssProperties"
+    },
+    {
       "name": "file.upload",
       "type": "com.acgn.config.FileUploadProperties",
       "sourceType": "com.acgn.config.FileUploadProperties"
     }
   ],
   "properties": [
+    {
+      "name": "aliyun.oss.access-key-id",
+      "type": "java.lang.String",
+      "sourceType": "com.acgn.config.OssProperties"
+    },
+    {
+      "name": "aliyun.oss.access-key-secret",
+      "type": "java.lang.String",
+      "sourceType": "com.acgn.config.OssProperties"
+    },
+    {
+      "name": "aliyun.oss.base-url",
+      "type": "java.lang.String",
+      "sourceType": "com.acgn.config.OssProperties"
+    },
+    {
+      "name": "aliyun.oss.bucket-name",
+      "type": "java.lang.String",
+      "sourceType": "com.acgn.config.OssProperties"
+    },
+    {
+      "name": "aliyun.oss.endpoint",
+      "type": "java.lang.String",
+      "sourceType": "com.acgn.config.OssProperties"
+    },
+    {
+      "name": "aliyun.oss.prefix",
+      "type": "java.lang.String",
+      "sourceType": "com.acgn.config.OssProperties"
+    },
     {
       "name": "file.upload.access-path",
       "type": "java.lang.String",
