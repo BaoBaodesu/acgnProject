@@ -26,14 +26,20 @@
               <button type="button" class="more-btn" @click="goMore">▷ 更多</button>
             </div>
 
-            <div class="card-grid grid-6">
+            <div class="grid grid-cols-2 sm:grid-cols-3 md:grid-cols-4 lg:grid-cols-5 xl:grid-cols-6 gap-4">
               <div
                   v-for="item in filteredSchedule.slice(0, 6)"
                   :key="item.id"
                   class="card schedule-card"
                   @click="goDetail(item.id)"
               >
-                <img :src="item.cover" class="card-cover" />
+                <img
+                    :src="item.cover"
+                    :alt="item.title"
+                    class="w-full aspect-[3/4] object-cover bg-slate-100"
+                    loading="lazy"
+                    decoding="async"
+                />
                 <div class="card-info">
                   <span class="card-type">{{ item.day }}</span>
                   <span class="card-title">{{ item.title }}</span>
@@ -78,7 +84,7 @@
 
     <!-- 中间容器 -->
     <div class="center-container page-container">
-      <ComicCard />
+      <ComicList />
     </div>
   </div>
 </template>
@@ -89,7 +95,7 @@ import { useRouter } from "vue-router"
 import FollowComic from "@/components/comic/FollowComic.vue"
 import ComicRankList from "@/components/comic/ComicRankList.vue"
 import NewComicStrip from "@/components/comic/NewComicStrip.vue"
-import ComicCard from "@/components/comic/ComicCard.vue"
+import ComicList from "@/views/comic/ComicList.vue"
 import { getComicList, getComicChapters } from "@/api/comicApi.js"
 
 const router = useRouter()

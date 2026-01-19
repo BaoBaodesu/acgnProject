@@ -14,7 +14,13 @@
           @click="emit('enter', item.id)"
       >
         <span class="rank-num">{{ idx + 1 }}</span>
-        <img :src="item.cover" class="rank-cover" loading="lazy" alt="" />
+        <img
+            :src="item.cover"
+            :alt="item.title"
+            class="w-[70px] aspect-[3/4] object-cover rounded bg-slate-100 mx-2"
+            loading="lazy"
+            decoding="async"
+        />
         <div class="rank-info">
           <p class="rank-title">{{ item.title }}</p>
           <p class="rank-extra">{{ item.extra }}</p>

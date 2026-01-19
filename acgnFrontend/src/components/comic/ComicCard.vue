@@ -1,7 +1,13 @@
 <!-- src/components/comic/ComicCard.vue -->
 <template>
   <div class="comic-card" @click="emit('click')">
-    <img :src="cover" :alt="title" class="cover" loading="lazy" />
+    <img
+        :src="cover"
+        :alt="title"
+        class="w-full aspect-[3/4] object-cover bg-slate-100"
+        loading="lazy"
+        decoding="async"
+    />
     <div class="body">
       <div class="row">
         <span class="score" v-if="score">评分 {{ score }}</span>

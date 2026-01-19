@@ -17,7 +17,13 @@
             :key="item.id"
             @click="$emit('enter', item.id)"
         >
-          <img :src="item.cover" class="follow-cover" />
+          <img
+              :src="item.cover"
+              :alt="item.title"
+              class="w-full aspect-[3/4] object-cover bg-slate-100"
+              loading="lazy"
+              decoding="async"
+          />
           <div class="card-info">
             <span class="card-title">{{ item.title }}</span>
           </div>
