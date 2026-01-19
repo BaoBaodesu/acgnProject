@@ -33,6 +33,10 @@ const contentCache = new Map()
 const toAbsoluteUrl = (url) => {
     if (!url) return ""
     if (/^https?:/i.test(url)) return url
+    if (url.startsWith("//")) return `https:${url}`
+    if (/^[a-z0-9.-]+\.[a-z]{2,}(?::\d+)?(\/|$)/i.test(url)) {
+        return `https://${url}`
+    }
     const normalized = url.startsWith("/") ? url : `/${url}`
     return `${BASE_URL}${normalized}`
 }
