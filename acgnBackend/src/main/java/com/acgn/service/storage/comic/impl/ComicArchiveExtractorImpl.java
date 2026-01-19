@@ -4,6 +4,8 @@ import com.acgn.config.FileUploadProperties;
 import com.acgn.service.storage.comic.ArchiveExtractionResult;
 import com.acgn.service.storage.comic.ComicArchiveExtractor;
 import com.acgn.service.storage.dto.ComicPageInfo;
+import com.acgn.service.storage.oss.OssStorageService;
+import com.acgn.service.storage.support.OssKeyResolver;
 import com.acgn.service.storage.support.StorageFileUtils;
 import com.acgn.service.storage.support.StoragePathUtils;
 import lombok.RequiredArgsConstructor;
@@ -46,6 +48,8 @@ public class ComicArchiveExtractorImpl implements ComicArchiveExtractor {
     private static final List<String> SUPPORTED_IMAGE_EXTENSIONS = Arrays.asList("jpg", "jpeg", "png", "webp");
 
     private final FileUploadProperties props;
+    private final OssStorageService oss;
+    private final OssKeyResolver keyResolver;
 
     @Override
     public ArchiveExtractionResult extract(Path archiveFile,
@@ -192,6 +196,7 @@ public class ComicArchiveExtractorImpl implements ComicArchiveExtractor {
                                                 int index) throws IOException {
         Path pagePath = resolvePagePath(chapterDir, sanitizedTitle, sanitizedChapter, index, entryName);
         long size = copyToFile(source, pagePath);
+        uploadPageToOss(pagePath, size, contentId, chapterSegment);
         ComicPageInfo pageInfo = buildPageInfo(pagePath,
                 StoragePathUtils.normalizeUrl(props.getComicAccessPath(), contentId, chapterSegment, pagePath.getFileName().toString()),
                 index,
@@ -240,6 +245,7 @@ public class ComicArchiveExtractorImpl implements ComicArchiveExtractor {
                 StoragePathUtils.normalizeUrl(props.getComicAccessPath(), contentId, chapterSegment, pagePath.getFileName().toString()),
                 index,
                 written[0]);
+        uploadPageToOss(pagePath, written[0], contentId, chapterSegment);
         return new ArchiveCopyResult(pageInfo, written[0]);
     }
 
@@ -266,6 +272,14 @@ public class ComicArchiveExtractorImpl implements ComicArchiveExtractor {
                 total += len;
             }
             return total;
+        }
+    }
+
+    private void uploadPageToOss(Path pagePath, long sizeBytes, Long contentId, String chapterSegment) throws IOException {
+        String objectDir = props.getComicPath() + "/" + contentId + "/" + chapterSegment;
+        String objectKey = keyResolver.join(objectDir, pagePath.getFileName().toString());
+        try (InputStream in = Files.newInputStream(pagePath)) {
+            oss.upload(in, sizeBytes, pagePath.getFileName().toString(), Files.probeContentType(pagePath), objectKey);
         }
     }
 
