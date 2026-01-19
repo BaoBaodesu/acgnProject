@@ -147,6 +147,10 @@ const currentPage = ref(1)
 const pageSize = ref(24)
 
 const fallbackTypes = ['连载', '短篇', '单行本', '完结']
+const seriesTypeMap = {
+  0: '单行本',
+  1: '连载'
+}
 
 /* 搜索 */
 const keyword = ref('')
@@ -216,15 +220,61 @@ onMounted(() => document.addEventListener('click', handleClickOutside))
 onBeforeUnmount(() => document.removeEventListener('click', handleClickOutside))
 
 /* 列表过滤与排序 */
+const splitTags = (value) => {
+  if (!value) return []
+  if (Array.isArray(value)) return value.filter(Boolean)
+  if (typeof value === 'string') {
+    return value
+        .split(/[,，、\s/]+/)
+        .map(tag => tag.trim())
+        .filter(Boolean)
+  }
+  return []
+}
+
+const formatDate = (value) => {
+  if (!value) return ''
+  if (typeof value === 'string') return value.split('T')[0]
+  if (value instanceof Date) return value.toISOString().split('T')[0]
+  return String(value)
+}
+
+const normalizeComic = (item) => {
+  if (!item) return null
+  const raw = item.raw || item
+  const tags = splitTags(raw.tags ?? raw.tagNames ?? raw.tag)
+  const typeLabel = seriesTypeMap[item.seriesType] || raw.seriesTypeName || raw.type || ''
+  return {
+    ...item,
+    id: item.id ?? raw.comicId ?? raw.id,
+    cover: item.cover || raw.cover || raw.coverUrl || '',
+    title: item.title || raw.title || '',
+    date: item.date || formatDate(raw.uploadTime ?? raw.updateTime ?? raw.publishTime),
+    desc: item.desc || raw.summary || raw.description || '',
+    tag: item.tag || (tags[0] || ''),
+    tags,
+    type: item.type || typeLabel,
+    hot: item.hot ?? raw.hot ?? 0,
+    views: item.views ?? raw.views ?? 0,
+    score: item.score ?? raw.score ?? ''
+  }
+}
+
+const normalizedList = computed(() =>
+    (rawList.value || [])
+        .map(normalizeComic)
+        .filter(Boolean)
+)
+
 const filteredAllComics = computed(() => {
-  let result = [...(rawList.value || [])]
+  let result = [...normalizedList.value]
 
   // 搜索
   if (keyword.value.trim()) {
     const kw = keyword.value.trim().toLowerCase()
     result = result.filter(item =>
         (item.title || '').toLowerCase().includes(kw) ||
-        (item.summary || '').toLowerCase().includes(kw)
+        (item.desc || '').toLowerCase().includes(kw)
     )
   }
 
@@ -263,7 +313,7 @@ async function fetchAll() {
     const { items } = await getComicList({
       page: currentPage.value,
       pageSize: pageSize.value,
-      kw: keyword.value.trim() || undefined
+      keyword: keyword.value.trim() || undefined
     })
     rawList.value = items
   } catch (error) {
