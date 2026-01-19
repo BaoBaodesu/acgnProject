@@ -2,11 +2,13 @@ package com.acgn.controller;
 
 import com.acgn.common.CustomResponse;
 import com.acgn.common.LoginUserProvider;
+import com.acgn.dto.PageResult;
 import com.acgn.dto.music.AlbumDetailDto;
 import com.acgn.dto.music.ArtistDetailDto;
 import com.acgn.dto.music.MusicHomeDto;
 import com.acgn.dto.music.MusicSearchQuery;
 import com.acgn.dto.music.MusicSearchResultDto;
+import com.acgn.dto.music.PlaylistCardDto;
 import com.acgn.dto.music.PlaylistDetailDto;
 import com.acgn.dto.music.TrackDetailDto;
 import com.acgn.service.music.MusicService;
@@ -71,12 +73,42 @@ public class MusicController {
         return CustomResponse.success();
     }
 
+    @GetMapping("/my/favorites")
+    public CustomResponse<PageResult<PlaylistCardDto>> myFavoritePlaylists(
+            @RequestParam(value = "pageNo", defaultValue = "1") int pageNo,
+            @RequestParam(value = "pageSize", defaultValue = "20") int pageSize) {
+        Long userId = getCurrentUserIdOrNull();
+        if (userId == null) {
+            return CustomResponse.success(PageResult.empty(pageNo, pageSize));
+        }
+        return CustomResponse.success(musicService.pageMyFavoritePlaylists(userId, pageNo, pageSize));
+    }
+
+    @PostMapping("/playlists/{id}/favorite")
+    public CustomResponse<Boolean> toggleFavorite(@PathVariable("id") Long id, @RequestBody FavoriteRequest request) {
+        Long userId = getCurrentUserIdOrNull();
+        boolean favorite = request != null && Boolean.TRUE.equals(request.getFavorite());
+        return CustomResponse.success(musicService.toggleFavoritePlaylist(userId, id, favorite));
+    }
+
     @PostMapping("/play/progress")
     public CustomResponse<Void> recordPlayProgress(@RequestParam("contentId") Long contentId,
                                                    @RequestParam(value = "pos", required = false) Long pos) {
         Long userId = getCurrentUserIdOrNull();
         musicService.recordPlayProgress(contentId, userId, pos);
         return CustomResponse.success();
+    }
+
+    private static class FavoriteRequest {
+        private Boolean favorite;
+
+        public Boolean getFavorite() {
+            return favorite;
+        }
+
+        public void setFavorite(Boolean favorite) {
+            this.favorite = favorite;
+        }
     }
 
     private Long getCurrentUserIdOrNull() {

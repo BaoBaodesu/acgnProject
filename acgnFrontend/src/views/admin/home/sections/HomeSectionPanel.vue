@@ -89,7 +89,7 @@
 </template>
 
 <script setup>
-import { computed, onMounted, reactive, ref } from 'vue'
+import { computed, onMounted, reactive, ref, watch } from 'vue'
 import { ElMessage } from 'element-plus'
 import { getHomeConfig, publishHomeConfig, saveHomeConfig, searchHomeContent } from '@/api/homeAdminApi.js'
 
@@ -117,13 +117,29 @@ const searchForm = reactive({
 const searchResults = ref([])
 const searchTotal = ref(0)
 
-const typeOptions = [
-  { label: '动画', value: 1 },
-  { label: '漫画', value: 2 },
-  { label: '小说', value: 3 },
-  { label: '游戏', value: 4 },
-  { label: '音乐', value: 5 }
+const allTypeOptions = [
+  { label: '番剧', value: 1 },
+  { label: '视频', value: 2 },
+  { label: '漫画', value: 3 },
+  { label: '轻小说', value: 4 },
+  { label: '游戏', value: 5 },
+  { label: '音乐', value: 6 }
 ]
+
+const sectionTypeMap = {
+  'today-album': [6],
+  'hot-anime': [1],
+  'hot-comic': [3],
+  'hot-novel': [4],
+  'game-center': [5]
+}
+
+const allowedTypes = computed(() => sectionTypeMap[props.sectionKey] || null)
+const typeOptions = computed(() => {
+  const allowed = allowedTypes.value
+  if (!allowed) return allTypeOptions
+  return allTypeOptions.filter((option) => allowed.includes(option.value))
+})
 
 const sectionItems = computed(() => {
   const section = configPayload.value.sections?.[props.sectionKey] || {}
@@ -140,8 +156,22 @@ const normalizeItems = (source) => {
 }
 
 const formatType = (value) => {
-  const matched = typeOptions.find((option) => option.value === value)
+  const matched = allTypeOptions.find((option) => option.value === value)
   return matched ? matched.label : '未知'
+}
+
+const syncSearchType = () => {
+  const allowed = allowedTypes.value
+  if (!allowed) {
+    return
+  }
+  if (allowed.length === 1) {
+    searchForm.type = allowed[0]
+    return
+  }
+  if (searchForm.type && !allowed.includes(searchForm.type)) {
+    searchForm.type = ''
+  }
 }
 
 const updatePayload = () => {
@@ -219,6 +249,7 @@ const removeItem = (index) => {
 }
 
 const openDialog = async () => {
+  syncSearchType()
   dialogVisible.value = true
   await fetchSearch()
 }
@@ -264,6 +295,10 @@ const addItem = (row) => {
 
 onMounted(() => {
   loadConfig()
+})
+
+watch(() => props.sectionKey, () => {
+  syncSearchType()
 })
 </script>
 

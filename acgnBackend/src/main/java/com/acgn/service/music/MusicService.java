@@ -5,6 +5,8 @@ import com.acgn.dto.music.ArtistDetailDto;
 import com.acgn.dto.music.MusicHomeDto;
 import com.acgn.dto.music.MusicSearchQuery;
 import com.acgn.dto.music.MusicSearchResultDto;
+import com.acgn.dto.PageResult;
+import com.acgn.dto.music.PlaylistCardDto;
 import com.acgn.dto.music.PlaylistDetailDto;
 import com.acgn.dto.music.TrackDetailDto;
 
@@ -25,4 +27,8 @@ public interface MusicService {
     void recordPlay(Long contentId, Long currentUserId, Long positionSeconds);
 
     void recordPlayProgress(Long contentId, Long currentUserId, Long positionSeconds);
+
+    PageResult<PlaylistCardDto> pageMyFavoritePlaylists(Long currentUserId, int pageNo, int pageSize);
+
+    boolean toggleFavoritePlaylist(Long currentUserId, Long playlistId, boolean favorite);
 }

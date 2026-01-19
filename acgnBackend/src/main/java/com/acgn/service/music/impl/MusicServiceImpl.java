@@ -1,5 +1,7 @@
 package com.acgn.service.music.impl;
 
+import com.acgn.common.ContentType;
+import com.acgn.dto.PageResult;
 import com.acgn.dto.music.AlbumDetailDto;
 import com.acgn.dto.music.ArtistDetailDto;
 import com.acgn.dto.music.MusicHomeDto;
@@ -13,15 +15,18 @@ import com.acgn.dto.music.TrackDto;
 import com.acgn.entity.Album;
 import com.acgn.entity.Content;
 import com.acgn.entity.ContentStats;
+import com.acgn.entity.FavoriteItem;
 import com.acgn.entity.Music;
 import com.acgn.entity.MusicSource;
 import com.acgn.entity.Person;
 import com.acgn.entity.Playlist;
 import com.acgn.entity.PlaylistTrack;
 import com.acgn.entity.UserAction;
+import com.acgn.entity.enums.FavoriteFolderType;
 import com.acgn.mapper.AlbumMapper;
 import com.acgn.mapper.ContentMapper;
 import com.acgn.mapper.ContentStatsMapper;
+import com.acgn.mapper.FavoriteItemMapper;
 import com.acgn.mapper.MusicMapper;
 import com.acgn.mapper.MusicSourceMapper;
 import com.acgn.mapper.PersonMapper;
@@ -29,7 +34,9 @@ import com.acgn.mapper.PlaylistMapper;
 import com.acgn.mapper.PlaylistTrackMapper;
 import com.acgn.mapper.UserActionMapper;
 import com.acgn.service.music.MusicService;
+import com.baomidou.mybatisplus.core.conditions.query.LambdaQueryWrapper;
 import com.baomidou.mybatisplus.core.conditions.query.QueryWrapper;
+import com.baomidou.mybatisplus.extension.plugins.pagination.Page;
 import lombok.RequiredArgsConstructor;
 import org.springframework.stereotype.Service;
 import org.springframework.util.CollectionUtils;
@@ -54,6 +61,7 @@ public class MusicServiceImpl implements MusicService {
     private final PersonMapper personMapper;
     private final ContentStatsMapper contentStatsMapper;
     private final UserActionMapper userActionMapper;
+    private final FavoriteItemMapper favoriteItemMapper;
 
     @Override
     public MusicHomeDto getHome(Long currentUserId) {
@@ -207,6 +215,47 @@ public class MusicServiceImpl implements MusicService {
         recordPlay(contentId, currentUserId, positionSeconds);
     }
 
+    @Override
+    public PageResult<PlaylistCardDto> pageMyFavoritePlaylists(Long currentUserId, int pageNo, int pageSize) {
+        if (currentUserId == null) {
+            return PageResult.empty(pageNo, pageSize);
+        }
+        long favoriteId = buildFavoriteId(currentUserId, FavoriteFolderType.MUSIC);
+        Page<FavoriteItem> page = favoriteItemMapper.selectPageByFavoriteId(
+                new Page<>(pageNo, pageSize), favoriteId, ContentType.MUSIC.getCode());
+        if (CollectionUtils.isEmpty(page.getRecords())) {
+            return PageResult.empty(pageNo, pageSize);
+        }
+        List<Long> playlistIds = page.getRecords().stream()
+                .map(FavoriteItem::getTargetId)
+                .filter(Objects::nonNull)
+                .collect(Collectors.toList());
+        if (CollectionUtils.isEmpty(playlistIds)) {
+            return PageResult.empty((int) page.getCurrent(), (int) page.getSize());
+        }
+        List<Playlist> playlists = playlistMapper.selectBatchIds(playlistIds);
+        List<PlaylistCardDto> items = mapPlaylistCardsByOrder(playlistIds, playlists);
+        return new PageResult<PlaylistCardDto>()
+                .setTotal(page.getTotal())
+                .setPage((int) page.getCurrent())
+                .setPageSize((int) page.getSize())
+                .setItems(items);
+    }
+
+    @Override
+    public boolean toggleFavoritePlaylist(Long currentUserId, Long playlistId, boolean favorite) {
+        if (currentUserId == null || playlistId == null) {
+            return false;
+        }
+        long favoriteId = buildFavoriteId(currentUserId, FavoriteFolderType.MUSIC);
+        if (favorite) {
+            addFavoriteItem(favoriteId, playlistId);
+        } else {
+            removeFavoriteItem(favoriteId, playlistId);
+        }
+        return favorite;
+    }
+
     private void incrementView(Long contentId) {
         ContentStats stats = contentStatsMapper.selectById(contentId);
         if (stats == null) {
@@ -291,6 +340,56 @@ public class MusicServiceImpl implements MusicService {
         dto.setIsPublic(playlist.getIsPublic() != null && playlist.getIsPublic() == 1);
         dto.setOwnerName(playlist.getOwnerName());
         return dto;
+    }
+
+    private List<PlaylistCardDto> mapPlaylistCardsByOrder(List<Long> orderedIds, List<Playlist> playlists) {
+        if (CollectionUtils.isEmpty(orderedIds) || CollectionUtils.isEmpty(playlists)) {
+            return Collections.emptyList();
+        }
+        return orderedIds.stream()
+                .map(id -> playlists.stream()
+                        .filter(p -> Objects.equals(p.getId(), id) && !Objects.equals(p.getIsDeleted(), 1))
+                        .findFirst()
+                        .orElse(null))
+                .filter(Objects::nonNull)
+                .map(this::toPlaylistCard)
+                .collect(Collectors.toList());
+    }
+
+    private void addFavoriteItem(long favoriteId, long playlistId) {
+        FavoriteItem existing = favoriteItemMapper.selectOne(new LambdaQueryWrapper<FavoriteItem>()
+                .eq(FavoriteItem::getFavoriteId, favoriteId)
+                .eq(FavoriteItem::getTargetType, ContentType.MUSIC.getCode())
+                .eq(FavoriteItem::getTargetId, playlistId)
+                .last("LIMIT 1"));
+        if (existing == null) {
+            FavoriteItem item = new FavoriteItem();
+            item.setFavoriteId(favoriteId);
+            item.setTargetType(ContentType.MUSIC.getCode());
+            item.setTargetId(playlistId);
+            item.setIsRemoved(0);
+            item.setCreatedAt(LocalDateTime.now());
+            favoriteItemMapper.insert(item);
+        } else if (existing.getIsRemoved() != null && existing.getIsRemoved() != 0) {
+            existing.setIsRemoved(0);
+            favoriteItemMapper.updateById(existing);
+        }
+    }
+
+    private void removeFavoriteItem(long favoriteId, long playlistId) {
+        FavoriteItem existing = favoriteItemMapper.selectOne(new LambdaQueryWrapper<FavoriteItem>()
+                .eq(FavoriteItem::getFavoriteId, favoriteId)
+                .eq(FavoriteItem::getTargetType, ContentType.MUSIC.getCode())
+                .eq(FavoriteItem::getTargetId, playlistId)
+                .last("LIMIT 1"));
+        if (existing != null) {
+            existing.setIsRemoved(1);
+            favoriteItemMapper.updateById(existing);
+        }
+    }
+
+    private long buildFavoriteId(long uid, FavoriteFolderType folderType) {
+        return uid * 100 + folderType.getCode();
     }
 
     private MusicSourceDto toSourceDto(MusicSource source) {
