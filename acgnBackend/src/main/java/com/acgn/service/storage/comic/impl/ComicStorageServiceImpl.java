@@ -13,6 +13,8 @@ import com.acgn.service.storage.comic.ComicStorageService;
 import com.acgn.service.storage.dto.ComicArchiveResult;
 import com.acgn.service.storage.dto.ComicPageInfo;
 import com.acgn.service.storage.dto.UploadStatus;
+import com.acgn.service.storage.oss.OssStorageService;
+import com.acgn.service.storage.support.OssKeyResolver;
 import com.acgn.service.storage.support.StorageFileUtils;
 import com.acgn.service.storage.support.StoragePathUtils;
 import lombok.RequiredArgsConstructor;
@@ -57,6 +59,8 @@ public class ComicStorageServiceImpl implements ComicStorageService {
     private final ComicChapterService comicChapterService;
     private final ComicPageService comicPageService;
     private final ComicArchiveExtractor comicArchiveExtractor;
+    private final OssStorageService oss;
+    private final OssKeyResolver keyResolver;
 
     private ExecutorService comicExecutor;
 
@@ -175,6 +179,7 @@ public class ComicStorageServiceImpl implements ComicStorageService {
             long size = Files.size(target);
             totalSize += size;
             String url = StoragePathUtils.normalizeUrl(props.getComicAccessPath(), contentId, chapterSegment, newName);
+            uploadComicPage(target, size, contentId, chapterSegment);
             ComicPageInfo info = buildPageInfo(target, url, pageNumber, size);
             infos.add(info);
 
@@ -211,12 +216,28 @@ public class ComicStorageServiceImpl implements ComicStorageService {
         if (contentId == null) {
             return false;
         }
-        Path chapterDir = resolveComicChapterDir(contentId, chapterNo, chapterId);
         boolean deleted = false;
+        if (chapterId != null) {
+            comicPageService.lambdaQuery()
+                    .eq(ComicPage::getChapterId, chapterId)
+                    .list()
+                    .stream()
+                    .map(ComicPage::getImageUrl)
+                    .filter(StringUtils::hasText)
+                    .forEach(this::deleteByUrl);
+            deleted = true;
+        }
+
+        // ============================
+        // 已迁移到 OSS：本地删除逻辑禁用（保留作回滚）
+        // ============================
+        /*
+        Path chapterDir = resolveComicChapterDir(contentId, chapterNo, chapterId);
         if (Files.exists(chapterDir)) {
             deleteDirectoryRecursively(chapterDir);
             deleted = true;
         }
+        */
         if (chapterId != null) {
             try {
                 comicPageService.removeByChapter(chapterId);
@@ -414,6 +435,32 @@ public class ComicStorageServiceImpl implements ComicStorageService {
             return ".zip";
         }
         return "." + ext;
+    }
+
+    private void uploadComicPage(Path path, long sizeBytes, Long contentId, String chapterSegment) throws IOException {
+        String objectDir = props.getComicPath() + "/" + contentId + "/" + chapterSegment;
+        String objectKey = keyResolver.join(objectDir, path.getFileName().toString());
+        try (InputStream in = Files.newInputStream(path)) {
+            oss.upload(in, sizeBytes, path.getFileName().toString(), Files.probeContentType(path), objectKey);
+        }
+    }
+
+    private void deleteByUrl(String url) {
+        String accessPrefix = StoragePathUtils.normalizedAccessPrefix(props.getComicAccessPath());
+        String u = url.trim();
+        if (u.startsWith("//")) u = u.substring(1);
+        if (!u.startsWith("/")) u = "/" + u;
+        if (!u.startsWith(accessPrefix)) {
+            return;
+        }
+        String rel = u.substring(accessPrefix.length());
+        rel = rel.replaceFirst("^/+", "");
+        int slash = rel.lastIndexOf('/');
+        String dir = slash > 0 ? rel.substring(0, slash) : "";
+        String name = slash > 0 ? rel.substring(slash + 1) : rel;
+        String objectDir = props.getComicPath() + (StringUtils.hasText(dir) ? "/" + dir : "");
+        String objectKey = keyResolver.join(objectDir, name);
+        oss.delete(objectKey);
     }
 
     private ExecutorService ensureComicExecutor() {
