@@ -7,7 +7,8 @@ import { fetchHistory as fetchHistoryApi } from '@/api/historyApi';
 import { fetchMyFollowAnime } from '@/api/animeInteraction';
 import { fetchMyFollowComic } from '@/api/comicInteraction';
 import { fetchMyFollowNovel } from '@/api/novelInteraction';
-import { fetchMyGameLibrary, fetchMyGameWishlist } from '@/api/gameInteraction';
+import { fetchMyGameLibrary } from '@/api/gameInteraction';
+import { fetchMyFavoritePlaylists } from '@/api/musicApi';
 import defaultAvatar from '@/assets/avatar.png';
 
 const unwrap = (res) => {
@@ -74,6 +75,16 @@ const buildFollowCard = (item, type) => ({
     descr: item.description || '',
 });
 
+const buildMusicFavoriteCard = (item) => ({
+    id: item.id,
+    title: item.title || '未命名专辑',
+    cover: item.coverUrl || defaultAvatar,
+    type: '音乐专辑',
+    updateTime: '',
+    meta: item.trackCount ? `${item.trackCount} 首歌曲` : '',
+    descr: item.description || '',
+});
+
 export const useUserProfileStore = defineStore('userProfile', () => {
     // --- State ---
     const user = ref(null);
@@ -112,8 +123,10 @@ export const useUserProfileStore = defineStore('userProfile', () => {
         favorite: [
             { key: 'all', label: '全部收藏' },
             { key: 'anime', label: '番剧收藏' },
+            { key: 'comic', label: '漫画收藏' },
+            { key: 'novel', label: '轻小说收藏' },
+            { key: 'music', label: '音乐专辑收藏' },
             { key: 'game-library', label: '游戏库' },
-            { key: 'game-wishlist', label: '愿望单' },
         ],
         history: [{ key: 'all', label: '全部记录' }],
         settings: [{ key: 'all', label: '通用设置' }],
@@ -174,19 +187,19 @@ export const useUserProfileStore = defineStore('userProfile', () => {
                 if (['all', 'novel'].includes(activeSubTab.value)) {
                     tasks.push(fetchMyFollowNovel().then(res => {
                         const data = unwrap(res);
-                        return (data?.items || []).map(item => buildFollowCard(item, '小说'));
+                        return (data?.items || []).map(item => buildFollowCard(item, '轻小说'));
+                    }));
+                }
+                if (['all', 'music'].includes(activeSubTab.value)) {
+                    tasks.push(fetchMyFavoritePlaylists().then(res => {
+                        const data = unwrap(res);
+                        return (data?.items || []).map(item => buildMusicFavoriteCard(item));
                     }));
                 }
                 if (['all', 'game-library'].includes(activeSubTab.value)) {
                     tasks.push(fetchMyGameLibrary().then(res => {
                         const data = unwrap(res);
                         return (data?.items || []).map(item => buildFollowCard({ ...item, inLibrary: true }, '游戏'));
-                    }));
-                }
-                if (['all', 'game-wishlist'].includes(activeSubTab.value)) {
-                    tasks.push(fetchMyGameWishlist().then(res => {
-                        const data = unwrap(res);
-                        return (data?.items || []).map(item => buildFollowCard({ ...item, inWishlist: true }, '游戏'));
                     }));
                 }
 
