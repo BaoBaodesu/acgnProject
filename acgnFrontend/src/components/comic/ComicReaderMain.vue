@@ -86,11 +86,12 @@
     <transition name="fade">
       <div
           v-if="showHint"
-          class="fixed bottom-8 left-1/2 transform -translate-x-1/2 bg-gray-800/80 text-white px-4 py-2 rounded-lg shadow-lg text-sm"
+          class="fixed left-1/2 top-1/2 -translate-x-1/2 -translate-y-1/2 bg-gray-800/80 text-white px-4 py-2 rounded-lg shadow-lg text-sm z-50"
       >
         {{ hintText }}
       </div>
     </transition>
+
 
     <!-- 下一话确认弹窗 -->
     <div

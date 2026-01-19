@@ -12,7 +12,7 @@
 
         <div class="relative group">
           <img
-              :src="store.user.avatar || defaultAvatar"
+              :src="avatarUrl"
               alt="User Avatar"
               class="w-24 h-24 md:w-28 md:h-28 rounded-full object-cover border-4 border-white shadow-md group-hover:scale-105 transition-transform duration-300"
           />
@@ -172,11 +172,12 @@
 </template>
 
 <script setup>
-import { onMounted } from 'vue';
+import { computed, onMounted } from 'vue';
 import { useRoute, useRouter } from 'vue-router';
 import { useUserProfileStore } from '@/stores/UserProfileStore';
 import ContentState from '@/components/ContentState.vue'; // 假设你已有此组件
 import defaultAvatar from '@/assets/avatar.png'; // 确保路径正确
+import { BASE_URL } from '@/api/request';
 
 // 引入 Heroicons
 import {
@@ -210,6 +211,12 @@ const editUser = () => {
     router.push(`/user/${store.user.uid}/edit`);
   }
 };
+
+const avatarUrl = computed(() => {
+  const avatar = store.user?.avatar;
+  if (!avatar) return defaultAvatar;
+  return /^https?:\/\//i.test(avatar) ? avatar : `${BASE_URL}${avatar}`;
+});
 
 onMounted(async () => {
   const uid = route.params.uid;
