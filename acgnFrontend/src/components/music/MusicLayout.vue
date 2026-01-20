@@ -15,7 +15,7 @@
 
       <div class="flex-shrink-0 z-30 border-b border-white/60 bg-white/85 backdrop-blur-xl shadow-sm">
         <MusicPlayerBar
-            :current-track="playerStore.currentTrack"
+            :track="playerStore.currentTrack"
             :is-playing="playerStore.isPlaying"
             :current-time="playerStore.currentTime"
             :duration="playerStore.duration"
@@ -26,9 +26,9 @@
             @next="handleNext"
             @prev="handlePrev"
             @seek="handleSeek"
-            @set-volume="handleVolumeChange"
-            @set-mode="handleModeChange"
-            @toggle-queue="handleToggleQueue"
+            @change-volume="handleVolumeChange"
+            @change-play-mode="handleModeChange"
+            @toggle-queue-panel="handleToggleQueue"
         />
       </div>
 
@@ -117,7 +117,7 @@ const handleToggleQueue = () => playerStore.toggleQueuePanel();
 // 队列操作
 const handlePlayQueueItem = (item) => {
   // 比如：双击队列中的歌曲直接播放
-  console.log('Play queue item:', item);
+  playerStore.play(item);
 };
 
 </script>

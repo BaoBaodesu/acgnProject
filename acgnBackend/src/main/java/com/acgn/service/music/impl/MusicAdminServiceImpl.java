@@ -137,14 +137,23 @@ public class MusicAdminServiceImpl implements MusicAdminService {
 
     @Override
     public List<MusicSourceDto> uploadMasterAndTranscode(Long musicId, MultipartFile file, AudioQualityLevel masterLevel) {
-        if (file == null) {
+        if (file == null || file.isEmpty()) {
             return Collections.emptyList();
         }
+        AudioQualityLevel resolvedLevel = masterLevel == null ? AudioQualityLevel.STANDARD : masterLevel;
+        String originalFilename = file.getOriginalFilename();
+        String suffix = ".tmp";
+        if (originalFilename != null) {
+            int dotIndex = originalFilename.lastIndexOf('.');
+            if (dotIndex >= 0 && dotIndex < originalFilename.length() - 1) {
+                suffix = originalFilename.substring(dotIndex);
+            }
+        }
+        File temp = null;
         try {
-            File temp = File.createTempFile("master", file.getOriginalFilename());
+            temp = File.createTempFile("music-master-", suffix);
             file.transferTo(temp);
-            List<MusicSource> sources = audioTranscodeService.generateSources(musicId, temp, masterLevel);
-            temp.delete();
+            List<MusicSource> sources = audioTranscodeService.generateSources(musicId, temp, resolvedLevel);
             return sources.stream().map(s -> MusicSourceDto.builder()
                     .id(s.getId())
                     .qualityLevel(s.getQualityLevel())
@@ -157,6 +166,10 @@ public class MusicAdminServiceImpl implements MusicAdminService {
                     .build()).collect(Collectors.toList());
         } catch (IOException e) {
             throw new RuntimeException(e);
+        } finally {
+            if (temp != null && temp.exists()) {
+                temp.delete();
+            }
         }
     }
 

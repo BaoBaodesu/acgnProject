@@ -1,4 +1,53 @@
 import { defineStore } from 'pinia';
+import { fetchTrackDetail } from '@/api/musicApi';
+
+const resolveAudioUrl = (url) => {
+    if (!url) return '';
+    if (/^https?:\/\//i.test(url)) return url;
+    const base = import.meta.env?.VITE_API_BASE_URL || '';
+    const trimmedBase = base.replace(/\/$/, '');
+    const normalizedUrl = url.startsWith('/') ? url : `/${url}`;
+    return trimmedBase ? `${trimmedBase}${normalizedUrl}` : normalizedUrl;
+};
+
+const pickBestSource = (sources) => {
+    if (!Array.isArray(sources) || sources.length === 0) return '';
+    const sorted = [...sources].sort((a, b) => (b?.qualityLevel || 0) - (a?.qualityLevel || 0));
+    return sorted.find((item) => item?.url)?.url || '';
+};
+
+let audioInstance = null;
+const ensureAudio = (store) => {
+    if (audioInstance) return;
+    audioInstance = new Audio();
+    audioInstance.preload = 'metadata';
+    audioInstance.addEventListener('loadedmetadata', () => {
+        store.duration = audioInstance.duration || store.duration;
+    });
+    audioInstance.addEventListener('timeupdate', () => {
+        store.currentTime = audioInstance.currentTime || 0;
+        store.duration = audioInstance.duration || store.duration;
+    });
+    audioInstance.addEventListener('ended', () => {
+        if (store.playMode === 'repeat-one') {
+            audioInstance.currentTime = 0;
+            audioInstance.play().catch(() => {
+                store.isPlaying = false;
+            });
+        } else {
+            store.playNext();
+        }
+    });
+    audioInstance.addEventListener('play', () => {
+        store.isPlaying = true;
+    });
+    audioInstance.addEventListener('pause', () => {
+        store.isPlaying = false;
+    });
+    audioInstance.addEventListener('error', () => {
+        store.isPlaying = false;
+    });
+};
 
 /**
  * @typedef {Object} Track
@@ -55,32 +104,69 @@ export const useMusicPlayerStore = defineStore('musicPlayer', {
          * @param {Track} track - 要播放的歌曲
          * @param {Track[]} [newQueue] - 可选：替换新的播放队列
          */
-        play(track, newQueue = null) {
+        async play(track, newQueue = null) {
             if (!track) return;
+            ensureAudio(this);
+
+            const normalizedTrack = { ...track, id: track.id ?? track.contentId };
 
             // 如果有正在播放的歌曲，将其加入历史记录 (去重，避免连续重复)
-            if (this.currentTrack && this.currentTrack.id !== track.id) {
+            if (this.currentTrack && this.currentTrack.id !== normalizedTrack.id) {
                 this.history.unshift(this.currentTrack);
                 // 限制历史记录长度，比如保留最近50首
                 if (this.history.length > 50) this.history.pop();
             }
 
-            this.currentTrack = track;
+            const resolvedTrack = { ...normalizedTrack };
+            if (!resolvedTrack.audioUrl) {
+                resolvedTrack.audioUrl = pickBestSource(track.sources);
+            }
+            if (!resolvedTrack.audioUrl) {
+                const trackId = normalizedTrack.contentId ?? normalizedTrack.id;
+                if (trackId != null) {
+                    try {
+                        const detail = await fetchTrackDetail(trackId);
+                        const data = detail?.data ?? detail;
+                        resolvedTrack.audioUrl = pickBestSource(data?.sources);
+                        resolvedTrack.duration = resolvedTrack.duration ?? data?.durationSeconds;
+                        resolvedTrack.title = resolvedTrack.title ?? data?.title;
+                        resolvedTrack.artistName = resolvedTrack.artistName ?? data?.primaryArtistName;
+                        resolvedTrack.albumName = resolvedTrack.albumName ?? data?.albumTitle;
+                        resolvedTrack.coverUrl = resolvedTrack.coverUrl ?? data?.coverUrl;
+                    } catch (error) {
+                        // ignore fetch errors
+                    }
+                }
+            }
+
+            this.currentTrack = resolvedTrack;
             this.isPlaying = true;
 
             // 重置进度
             this.currentTime = 0;
-            this.duration = track.duration || 0;
+            this.duration = resolvedTrack.duration || resolvedTrack.durationSeconds || 0;
+
+            const audioUrl = resolveAudioUrl(resolvedTrack.audioUrl);
+            if (audioUrl) {
+                audioInstance.src = audioUrl;
+                audioInstance.currentTime = 0;
+                audioInstance.volume = this.volume;
+                audioInstance.play().catch(() => {
+                    this.isPlaying = false;
+                });
+            } else {
+                this.isPlaying = false;
+            }
 
             // 如果传入了新队列，则替换
             if (newQueue && Array.isArray(newQueue)) {
-                this.queue = [...newQueue];
+                this.queue = newQueue.map(item => ({ ...item, id: item.id ?? item.contentId }));
             } else {
                 // 如果当前队列里没有这首歌，且没传新队列，则添加到队列末尾
                 // 也可以选择添加到当前播放位置的下一首，这里简单处理为添加到末尾
-                const exists = this.queue.some(t => t.id === track.id);
+                const exists = this.queue.some(t => t.id === resolvedTrack.id);
                 if (!exists) {
-                    this.queue.push(track);
+                    this.queue.push(resolvedTrack);
                 }
             }
         },
@@ -127,6 +213,9 @@ export const useMusicPlayerStore = defineStore('musicPlayer', {
             // 如果当前播放超过 3 秒，通常行为是重播当前曲目
             if (this.currentTime > 3) {
                 this.currentTime = 0;
+                if (audioInstance) {
+                    audioInstance.currentTime = 0;
+                }
                 return;
             }
 
@@ -149,10 +238,17 @@ export const useMusicPlayerStore = defineStore('musicPlayer', {
          * 切换播放/暂停状态
          */
         togglePlay() {
+            ensureAudio(this);
             if (!this.currentTrack && this.queue.length > 0) {
                 this.play(this.queue[0]);
-            } else if (this.currentTrack) {
-                this.isPlaying = !this.isPlaying;
+            } else if (this.currentTrack && audioInstance) {
+                if (audioInstance.paused) {
+                    audioInstance.play().catch(() => {
+                        this.isPlaying = false;
+                    });
+                } else {
+                    audioInstance.pause();
+                }
             }
         },
 
@@ -162,6 +258,9 @@ export const useMusicPlayerStore = defineStore('musicPlayer', {
          */
         setProgress(time) {
             this.currentTime = time;
+            if (audioInstance) {
+                audioInstance.currentTime = time;
+            }
         },
 
         /**
@@ -171,6 +270,9 @@ export const useMusicPlayerStore = defineStore('musicPlayer', {
         setVolume(value) {
             // 限制范围
             this.volume = Math.max(0, Math.min(1, value));
+            if (audioInstance) {
+                audioInstance.volume = this.volume;
+            }
         },
 
         /**
@@ -188,13 +290,15 @@ export const useMusicPlayerStore = defineStore('musicPlayer', {
         addToQueue(trackOrList) {
             if (Array.isArray(trackOrList)) {
                 // 简单的去重添加
-                const newTracks = trackOrList.filter(
+                const normalizedTracks = trackOrList.map(item => ({ ...item, id: item.id ?? item.contentId }));
+                const newTracks = normalizedTracks.filter(
                     newT => !this.queue.some(existT => existT.id === newT.id)
                 );
                 this.queue.push(...newTracks);
             } else {
-                if (!this.queue.some(t => t.id === trackOrList.id)) {
-                    this.queue.push(trackOrList);
+                const normalizedTrack = { ...trackOrList, id: trackOrList.id ?? trackOrList.contentId };
+                if (!this.queue.some(t => t.id === normalizedTrack.id)) {
+                    this.queue.push(normalizedTrack);
                 }
             }
         },

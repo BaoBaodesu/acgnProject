@@ -1,7 +1,7 @@
 <template>
   <div class="relative" @keyup.esc="closePanel">
     <button
-      class="relative inline-flex items-center justify-center w-9 h-9 rounded-full hover:bg-gray-100 focus:outline-none"
+      class="relative inline-flex items-center justify-center w-9 h-9 rounded-full hover:bg-gray-100 focus:outline-none cursor-pointer"
       @click="togglePanel"
     >
       <BellIcon class="w-5 h-5 text-white" />
