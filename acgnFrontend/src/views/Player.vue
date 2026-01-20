@@ -157,8 +157,13 @@ const commentPage = ref(1)
 const commentPageSize = ref(COMMENT_PAGE_SIZE)
 let commentFetchId = 0
 
+function formatQuality(value) {
+  const raw = (value ?? '默认').toString().trim()
+  return raw ? raw.toUpperCase() : '默认'
+}
+
 function normQ(q) {
-  return (q || '').toString().trim().toLowerCase(); // '1080p' == '1080P'
+  return formatQuality(q).toLowerCase() // '1080p' == '1080P'
 }
 
 function sortSourcesLatestFirst(list = []) {
@@ -171,17 +176,24 @@ function sortSourcesLatestFirst(list = []) {
   return arr;
 }
 
+function resolveSourceByQuality(sources, targetQuality) {
+  const targetKey = normQ(targetQuality)
+  if (!targetKey) return sources[0]
+  const exact = sources.find(s => normQ(s?.quality) === targetKey)
+  if (exact?.url) return exact
+  const fuzzy = sources.find(s => {
+    const sourceKey = normQ(s?.quality)
+    return sourceKey && (sourceKey.includes(targetKey) || targetKey.includes(sourceKey))
+  })
+  return fuzzy?.url ? fuzzy : sources[0]
+}
+
 const currentPlayUrl = computed(() => {
-  const raw = Array.isArray(ep.value?.sources) ? ep.value.sources : [];
-  const sources = sortSourcesLatestFirst(raw);
-
-  // 1) 先按清晰度（忽略大小写）找
-  const prefer = sources.find(s => normQ(s.quality) === normQ(quality.value));
-  if (prefer?.url) return prefer.url;
-
-  // 2) 找不到就用“新文件中的第一个”
-  return sources[0]?.url || '';
-});
+  const raw = Array.isArray(ep.value?.sources) ? ep.value.sources : []
+  const sources = sortSourcesLatestFirst(raw)
+  const match = resolveSourceByQuality(sources, quality.value)
+  return match?.url || ''
+})
 
 const animeTitle = computed(() => animeDetail.value?.title || '')
 const toAbsoluteUrl = (url) => {
@@ -357,14 +369,22 @@ function updateCurrentEpisode(rawId) {
   ep.value = target
   if (target) {
     const sources = Array.isArray(target.sources) ? target.sources : []
-    const opts = sources.map(s => (s.quality || '默认').toString())
-        .map(s => s.toUpperCase())         // 显示统一成大写
-    .filter((v, i, a) => a.indexOf(v) === i); // 去重
+    const qualityMap = new Map()
+    const opts = []
+    sources.forEach(source => {
+      const label = formatQuality(source?.quality)
+      const key = normQ(label)
+      if (qualityMap.has(key)) return
+      qualityMap.set(key, label)
+      opts.push(label)
+    })
     qualityOptions.value = opts.length ? opts : ['默认']
 
-    if (!qualityOptions.value.length) qualityOptions.value = ['默认']
-    if (!qualityOptions.value.includes(quality.value)) {
-      quality.value = qualityOptions.value[0]   // 质量值用大写
+    const currentKey = normQ(quality.value)
+    if (qualityMap.has(currentKey)) {
+      quality.value = qualityMap.get(currentKey)
+    } else {
+      quality.value = qualityOptions.value[0]
     }
     subtitleOptions.value = (target.subtitles || []).map(s => ({ lang: s.lang || '字幕', url: s.url }))
     if (!subtitleOptions.value.some(item => !item.url)) {
