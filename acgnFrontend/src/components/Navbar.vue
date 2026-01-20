@@ -367,6 +367,9 @@ const handleSearch = () => {
   margin-right: 5%;
   position: relative;
 }
+.user-actions .action {
+  cursor: pointer;
+}
 .user-actions .avatar {
   width: 35px;
   height: 35px;

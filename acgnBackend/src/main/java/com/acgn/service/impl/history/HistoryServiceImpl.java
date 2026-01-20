@@ -170,15 +170,15 @@ public class HistoryServiceImpl implements HistoryService {
         }
         switch (type) {
             case "anime":
-                return 6;
+                return 1;
             case "comic":
-                return 2;
-            case "novel":
                 return 3;
-            case "game":
+            case "novel":
                 return 4;
-            case "music":
+            case "game":
                 return 5;
+            case "music":
+                return 6;
             default:
                 return null;
         }

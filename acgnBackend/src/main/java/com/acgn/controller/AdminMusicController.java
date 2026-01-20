@@ -72,8 +72,9 @@ public class AdminMusicController {
     @PostMapping("/tracks/{id}/sources")
     public CustomResponse<List<MusicSourceDto>> uploadMaster(@PathVariable Long id,
                                                              @RequestPart("file") MultipartFile file,
-                                                             @RequestParam("masterLevel") int masterLevelCode) {
-        return CustomResponse.success(musicAdminService.uploadMasterAndTranscode(id, file, AudioQualityLevel.fromCode(masterLevelCode)));
+                                                             @RequestParam(value = "masterLevel", required = false) Integer masterLevelCode) {
+        AudioQualityLevel level = masterLevelCode == null ? AudioQualityLevel.STANDARD : AudioQualityLevel.fromCode(masterLevelCode);
+        return CustomResponse.success(musicAdminService.uploadMasterAndTranscode(id, file, level));
     }
 
     @GetMapping("/playlists")

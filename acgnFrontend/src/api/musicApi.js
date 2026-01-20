@@ -7,3 +7,7 @@ export function fetchMyFavoritePlaylists(pageNo = 1, pageSize = 20) {
 export function togglePlaylistFavorite(playlistId, favorite) {
   return request.post(`/music/playlists/${playlistId}/favorite`, { favorite });
 }
+
+export function fetchTrackDetail(trackId) {
+  return request.get(`/music/tracks/${trackId}`);
+}
