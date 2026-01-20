@@ -144,6 +144,7 @@ const episodeList = ref([])
 const animeDetail = ref(null)
 
 const quality = ref('1080P')
+const preferredQuality = ref('1080P')
 const subtitle = ref('')
 const qualityOptions = ref(['480P','720P','1080P'])
 const subtitleOptions = ref([])
@@ -159,6 +160,28 @@ let commentFetchId = 0
 
 function normQ(q) {
   return (q || '').toString().trim().toLowerCase(); // '1080p' == '1080P'
+}
+
+function normalizeQuality(q) {
+  return (q || '').toString().trim().toUpperCase()
+}
+
+function buildQualityOptions(sources = []) {
+  const opts = []
+  const seen = new Set()
+  sources.forEach((source) => {
+    const label = normalizeQuality(source?.quality || '默认')
+    if (!label || seen.has(label)) return
+    seen.add(label)
+    opts.push(label)
+  })
+  return opts.length ? opts : ['默认']
+}
+
+function findQualityMatch(options = [], target) {
+  const normalized = normalizeQuality(target)
+  if (!normalized) return ''
+  return options.find(item => normalizeQuality(item) === normalized) || ''
 }
 
 function sortSourcesLatestFirst(list = []) {
@@ -357,14 +380,14 @@ function updateCurrentEpisode(rawId) {
   ep.value = target
   if (target) {
     const sources = Array.isArray(target.sources) ? target.sources : []
-    const opts = sources.map(s => (s.quality || '默认').toString())
-        .map(s => s.toUpperCase())         // 显示统一成大写
-    .filter((v, i, a) => a.indexOf(v) === i); // 去重
-    qualityOptions.value = opts.length ? opts : ['默认']
+    const opts = buildQualityOptions(sources)
+    qualityOptions.value = opts
 
-    if (!qualityOptions.value.length) qualityOptions.value = ['默认']
-    if (!qualityOptions.value.includes(quality.value)) {
-      quality.value = qualityOptions.value[0]   // 质量值用大写
+    const keptQuality = findQualityMatch(opts, preferredQuality.value || quality.value)
+    if (keptQuality) {
+      quality.value = keptQuality
+    } else {
+      quality.value = opts[0]
     }
     subtitleOptions.value = (target.subtitles || []).map(s => ({ lang: s.lang || '字幕', url: s.url }))
     if (!subtitleOptions.value.some(item => !item.url)) {
@@ -401,9 +424,12 @@ watch(commentOrder, () => {
 
 function onQualitySelect(val){
   if (!val) return
-  const match = qualityOptions.value.find(item => String(item).toUpperCase() === String(val).toUpperCase())
+  const match = findQualityMatch(qualityOptions.value, val)
   if (match) {
     quality.value = match
+    preferredQuality.value = match
+  } else {
+    preferredQuality.value = normalizeQuality(val)
   }
 }
 
