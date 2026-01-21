@@ -50,6 +50,13 @@
           </div>
         </div>
         <div class="flex items-center gap-2">
+          <component
+              :is="detailTo ? RouterLink : 'button'"
+              :to="detailTo"
+              class="px-3 py-1.5 text-xs sm:text-sm rounded-full border border-white/20 text-white/90 hover:border-white"
+          >
+            返回详情
+          </component>
           <button class="px-3 py-1.5 text-xs sm:text-sm rounded-full border border-white/20 text-white/90 hover:border-white">
             历史
           </button>
@@ -91,6 +98,10 @@ const props = defineProps({
   userStatus: {
     type: String,
     default: ''
+  },
+  detailTo: {
+    type: [Object, String],
+    default: null
   }
 })
 
@@ -98,4 +109,3 @@ const displayAvatar = computed(() => props.userAvatar || defaultAvatar)
 const displayNickname = computed(() => props.userNickname || '游客')
 const displayStatus = computed(() => props.userStatus || '未登录')
 </script>
-
