@@ -3,12 +3,14 @@
 </template>
 
 <script setup>
-import { ref, onMounted, onBeforeUnmount, watch } from 'vue'
+import { ref, onMounted, onBeforeUnmount, watch, defineProps, defineEmits, h, render } from 'vue'
 import Artplayer from 'artplayer'
 import Hls from 'hls.js'
+// 引入 Heroicons
+import { SignalIcon, ChatBubbleLeftRightIcon } from '@heroicons/vue/24/outline'
 
 const props = defineProps({
-  src: { type: String, required: true },      // .mp4 或 .m3u8
+  src: { type: String, required: true },
   poster: { type: String, default: '' },
   autoPlay: { type: Boolean, default: false },
   muted: { type: Boolean, default: false },
@@ -26,6 +28,7 @@ let art = null
 let extraControlsEl = null
 const dropdownCleanups = []
 
+// --- 数据处理工具函数 ---
 function getQualityList() {
   if (!Array.isArray(props.qualities)) return []
   return props.qualities
@@ -60,10 +63,12 @@ function getSubtitleList() {
       })
       .filter(Boolean)
   if (!list.some(item => !item.value)) {
-    list.push({ label: '关闭字幕', value: '' })
+    list.push({ label: '关闭', value: '' })
   }
   return list
 }
+
+// --- DOM 操作逻辑 ---
 
 function destroyExtraControls() {
   dropdownCleanups.splice(0).forEach(fn => fn?.())
@@ -73,40 +78,65 @@ function destroyExtraControls() {
   }
 }
 
-function createDropdown({ title, value, items, onSelect }) {
+// 创建类似原生风格的下拉菜单
+function createDropdown({ title, value, items, onSelect, icon: IconComp }) {
   const control = document.createElement('div')
-  control.className = 'extra-control'
+  // 添加 art-control 类以便继承部分原生行为（如高度对齐）
+  control.className = 'extra-control art-control'
 
-  const button = document.createElement('button')
-  button.type = 'button'
+  const button = document.createElement('div')
   button.className = 'extra-btn'
+
   const current = items.find(item => item.value === value) || items[0] || { label: title, value: value }
-  button.textContent = `${title}：${current?.label || ''}`
+
+  // 1. 图标部分
+  const iconWrap = document.createElement('span')
+  iconWrap.className = 'extra-icon'
+  button.appendChild(iconWrap)
+
+  if (IconComp) {
+    // 渲染 Heroicons，设置宽高使其与原生图标一致
+    render(h(IconComp, { class: 'w-5 h-5' }), iconWrap)
+    dropdownCleanups.push(() => render(null, iconWrap))
+  }
+
+  // 2. 文本部分 (例如: "1080P")
+  const textWrap = document.createElement('span')
+  textWrap.className = 'extra-text'
+  // 简化显示：只显示当前选中的 label，去除 "画质：" 前缀以保持简洁，更像原生风格
+  textWrap.textContent = current?.label || title
+  button.appendChild(textWrap)
+
   control.appendChild(button)
 
+  // 3. 下拉菜单
   const menu = document.createElement('ul')
   menu.className = 'extra-menu'
   const menuItems = []
+
   items.forEach(item => {
     const li = document.createElement('li')
     li.textContent = item.label
     if (item.value === value) li.classList.add('active')
+
     li.addEventListener('click', (e) => {
       e.stopPropagation()
       menuItems.forEach(entry => entry.el.classList.toggle('active', entry.value === item.value))
-      button.textContent = `${title}：${item.label}`
+
+      // 更新按钮文字
+      textWrap.textContent = item.label
+
       onSelect?.(item.value)
       closeMenu()
     })
     menuItems.push({ el: li, value: item.value })
     menu.appendChild(li)
   })
+
   control.appendChild(menu)
 
   const handleOutside = (event) => {
-    if (!control.contains(event.target)) {
-      closeMenu()
-    }
+    if (!control.contains(event.target)) closeMenu()
   }
 
   function openMenu() {
@@ -130,38 +160,55 @@ function createDropdown({ title, value, items, onSelect }) {
   return control
 }
 
+
 function renderExtraControls() {
   destroyExtraControls()
   if (!wrap.value) return
+
   const qList = getQualityList()
   const sList = getSubtitleList()
   if (!qList.length && !sList.length) return
 
   extraControlsEl = document.createElement('div')
+  // 使用 art-controls-left 或 right 的对齐方式
   extraControlsEl.className = 'art-extra-controls'
 
+  // 画质
   if (qList.length) {
     const control = createDropdown({
       title: '画质',
       value: props.quality || qList[0].value,
       items: qList,
+      icon: SignalIcon,
       onSelect: (val) => emit('quality-change', val),
     })
     extraControlsEl.appendChild(control)
   }
 
+  // 字幕
   if (sList.length) {
     const control = createDropdown({
-      title: '设置',
+      title: '字幕',
       value: props.subtitle,
       items: sList,
+      icon: ChatBubbleLeftRightIcon,
       onSelect: (val) => emit('subtitle-change', val),
     })
     extraControlsEl.appendChild(control)
   }
 
-  wrap.value.appendChild(extraControlsEl)
+  // 插入到 Artplayer 控制栏右侧区域的最前面
+  const rightControls =
+      (art?.template && (art.template.$controlsRight || art.template.controlsRight)) ||
+      wrap.value.querySelector('.art-controls-right')
+
+  if (rightControls) {
+    rightControls.prepend(extraControlsEl)
+  } else {
+    wrap.value.appendChild(extraControlsEl)
+  }
 }
+
 
 function applySubtitle() {
   if (!art) return
@@ -186,10 +233,7 @@ function applySubtitle() {
 }
 
 function createArt() {
-  if (!props.src) {
-    console.warn('[Art] src 为空，未创建播放器实例')
-    return
-  }
+  if (!props.src) return
   if (art) { art.destroy(false); art = null }
   destroyExtraControls()
 
@@ -201,20 +245,15 @@ function createArt() {
     muted: props.muted,
     autoSize: true,
     autoMini: true,
-    setting: true,          // 显示“设置”入口
+    setting: true,
     hotkey: true,
-    pip: true,              // 画中画
-    flip: true,             // 反转
-    rotate: true,           // 旋转
-    playbackRate: true,     // 倍速按钮
-    aspectRatio: true,      // 比例
+    pip: true,
     fullscreen: true,
-    fullscreenWeb: true,    // 网页全屏（影院）
+    fullscreenWeb: true,
     miniProgressBar: true,
     lang: 'zh-cn',
     theme: '#3596e5',
     moreVideoAttr: { crossOrigin: 'anonymous', playsinline: true },
-    // m3u8 支持
     customType: {
       m3u8: (video, url, artInstance) => {
         if (Hls.isSupported()) {
@@ -224,154 +263,142 @@ function createArt() {
           artInstance.on('destroy', () => hls.destroy())
         } else if (video.canPlayType('application/vnd.apple.mpegurl')) {
           video.src = url
-        } else {
-          artInstance.notice.show = '当前环境不支持 HLS'
         }
       },
     },
   })
 
-  // 起始时间
   if (props.initialTime > 0) art.seek(props.initialTime)
 
-  // 中文增强
   art.i18n.update({
-    'Play': '播放', 'Pause': '暂停', 'Speed': '倍速', 'Playback rate': '倍速',
-    'PIP Mode': '画中画', 'Web Fullscreen': '网页全屏', 'Fullscreen': '全屏',
-    'Settings': '设置', 'Flip': '反转', 'Rotate': '旋转', 'Aspect ratio': '画面比例',
+    'Play': '播放', 'Pause': '暂停', 'Speed': '倍速', 'PIP Mode': '画中画',
+    'Web Fullscreen': '网页全屏', 'Fullscreen': '全屏', 'Settings': '设置'
   })
 
-  // —— 自定义按钮：后退10秒 / 前进10秒 / 下载 —— //
-// 后退10秒
-  art.controls.add({
-    position: 'left',
-    html: `
-    <svg xmlns="http://www.w3.org/2000/svg" width="22" height="22" fill="white" viewBox="0 0 24 24">
-      <path d="M12 5V2L8 6l4 4V7c3.31 0 6 2.69 6 6a6 6 0 0 1-6 6v2a8 8 0 0 0 0-16zm-2 9v-2H6v2h4z"/>
-    </svg>
-  `,
-    tooltip: '后退10秒',
-    click: (ctx) => ctx.seek(Math.max(ctx.currentTime - 10, 0)),
-  })
-
-// 前进10秒
-  art.controls.add({
-    position: 'left',
-    html: `
-    <svg xmlns="http://www.w3.org/2000/svg" width="22" height="22" fill="white" viewBox="0 0 24 24">
-      <path d="M12 5V2l4 4-4 4V7a6 6 0 0 0-6 6c0 3.31 2.69 6 6 6v2a8 8 0 0 1 0-16zm2 9v-2h4v2h-4z"/>
-    </svg>
-  `,
-    tooltip: '前进10秒',
-    click: (ctx) => ctx.seek(Math.min(ctx.currentTime + 10, ctx.duration || 0)),
-  })
-  applySubtitle()
+  // 渲染自定义控件
   renderExtraControls()
+  applySubtitle()
 }
 
 onMounted(createArt)
 onBeforeUnmount(() => art?.destroy?.())
 onBeforeUnmount(destroyExtraControls)
 
-// 切换视频地址时平滑切换
 watch(() => props.src, (val) => { if (art) art.switchUrl(val) })
-
-watch(() => props.qualities, () => { if (art) renderExtraControls() }, { deep: true })
-watch(() => props.quality, () => { if (art) renderExtraControls() })
-watch(() => props.subtitles, () => {
-  if (!art) return
-  renderExtraControls()
-  applySubtitle()
-}, { deep: true })
-watch(() => props.subtitle, () => {
-  if (!art) return
-  renderExtraControls()
-  applySubtitle()
-})
+watch([() => props.qualities, () => props.subtitles], () => { if (art) renderExtraControls() }, { deep: true })
+watch([() => props.quality, () => props.subtitle], () => { if (art) renderExtraControls(); applySubtitle() })
 </script>
 
 <style scoped>
-.art-wrap{
-  width:100%;
-  max-width:1600px;
-  margin:0 auto;
-  aspect-ratio:16/9;
-  background:#000;
-  border-radius:10px;
-  overflow:hidden;
-  position:relative;
-}
-.art-wrap .art-control svg {
-  transition: transform .15s ease, filter .15s ease, color .15s ease;
-}
-.art-wrap .art-control:hover svg {
-  transform: scale(1.18);
-  color: #3596e5; /* 或用当前 Artplayer theme 色 */
-  filter: drop-shadow(0 0 4px rgba(53,150,229,.6));
+.art-wrap {
+  width: 100%;
+  max-width: 1600px;
+  margin: 0 auto;
+  aspect-ratio: 16/9;
+  background: #000;
+  border-radius: 10px;
+  overflow: hidden;
+  position: relative;
+  /* 防止图标在外部影响 */
+  --art-theme: #3596e5;
 }
 
+/* --- 自定义控件容器 --- */
 .art-wrap :deep(.art-extra-controls) {
-  position: absolute;
-  right: 16px;
-  bottom: 16px;
   display: flex;
-  gap: 10px;
-  z-index: 10;
+  height: 100%; /* 填满控制栏高度 */
+  align-items: center;
 }
 
+/* --- 单个控件包装 --- */
 .art-wrap :deep(.extra-control) {
   position: relative;
-}
-
-.art-wrap :deep(.extra-btn) {
-  background: rgba(0, 0, 0, 0.6);
-  color: #fff;
-  border: 1px solid rgba(255, 255, 255, 0.3);
-  border-radius: 999px;
-  padding: 4px 14px;
-  font-size: 13px;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  height: 100%; /* 关键：高度与原生控件一致 */
   cursor: pointer;
+  margin-right: 5px; /* 控件间距 */
+}
+
+/* --- 按钮主体 (透明风格) --- */
+.art-wrap :deep(.extra-btn) {
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  gap: 6px;
+  padding: 0 10px;
+  height: 100%;
+  color: rgba(255, 255, 255, 0.8); /* 默认微透明白色 */
+  font-size: 13px;
   transition: all 0.2s ease;
+  background: transparent; /* 关键：去除背景 */
+  border: none; /* 关键：去除边框 */
+  border-radius: 0;
 }
 
-.art-wrap :deep(.extra-btn:hover) {
-  background: rgba(0, 0, 0, 0.8);
+/* 悬停效果：变亮，像原生图标一样 */
+.art-wrap :deep(.extra-btn:hover),
+.art-wrap :deep(.extra-control.open .extra-btn) {
+  color: #fff;
+  opacity: 1;
 }
 
-.art-wrap :deep(.extra-control .extra-menu) {
+/* 文本微调 */
+.art-wrap :deep(.extra-text) {
+  font-weight: 500;
+  white-space: nowrap;
+}
+
+/* 图标微调 */
+.art-wrap :deep(.extra-icon) {
+  display: flex;
+  align-items: center;
+  justify-content: center;
+}
+
+/* --- 下拉菜单 (保持原有逻辑，微调位置) --- */
+.art-wrap :deep(.extra-menu) {
   position: absolute;
-  right: 0;
-  bottom: calc(100% + 8px);
-  background: rgba(0, 0, 0, 0.85);
-  border: 1px solid rgba(255, 255, 255, 0.2);
-  border-radius: 8px;
-  padding: 6px 0;
-  min-width: 120px;
+  left: 50%;
+  transform: translateX(-50%) translateY(10px);
+  bottom: 45px; /* 控制栏高度之上 */
+  background: rgba(21, 21, 21, 0.9); /* 深色背景 */
+  border: 1px solid rgba(255, 255, 255, 0.1);
+  border-radius: 4px;
+  padding: 5px 0;
+  min-width: 100px;
   list-style: none;
   margin: 0;
   opacity: 0;
-  pointer-events: none;
-  transform: translateY(6px);
-  transition: all 0.15s ease;
-  backdrop-filter: blur(4px);
+  visibility: hidden;
+  transition: all 0.2s ease;
+  backdrop-filter: blur(5px);
+  z-index: 50;
+  text-align: center;
+  box-shadow: 0 5px 15px rgba(0,0,0,0.3);
 }
 
 .art-wrap :deep(.extra-control.open .extra-menu) {
   opacity: 1;
-  pointer-events: auto;
-  transform: translateY(0);
+  visibility: visible;
+  transform: translateX(-50%) translateY(0);
 }
 
-.art-wrap :deep(.extra-control .extra-menu li) {
-  padding: 6px 14px;
+.art-wrap :deep(.extra-menu li) {
+  padding: 8px 15px;
   cursor: pointer;
-  color: #fff;
+  color: #ccc;
   font-size: 13px;
+  transition: background 0.15s;
 }
 
-.art-wrap :deep(.extra-control .extra-menu li:hover),
-.art-wrap :deep(.extra-control .extra-menu li.active) {
+.art-wrap :deep(.extra-menu li:hover) {
   background: rgba(255, 255, 255, 0.1);
+  color: #fff;
 }
 
+.art-wrap :deep(.extra-menu li.active) {
+  color: var(--art-theme); /* 选中高亮色 */
+}
 </style>

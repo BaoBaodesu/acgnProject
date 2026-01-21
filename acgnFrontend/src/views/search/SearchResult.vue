@@ -18,9 +18,6 @@
           <MagnifyingGlassIcon class="w-5 h-5" />
         </button>
       </form>
-      <div class="hidden md:flex items-center gap-2 text-xs text-gray-500">
-        <span>参考 YouTube / B站 / niconico 搜索布局</span>
-      </div>
     </div>
 
     <!-- Tabs -->

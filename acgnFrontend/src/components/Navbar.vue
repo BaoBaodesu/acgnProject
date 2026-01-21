@@ -35,9 +35,9 @@
       <!-- 搜索框 -->
       <form class="search-bar" @submit.prevent="handleSearch">
         <input
-          type="text"
-          v-model="searchQuery"
-          placeholder="搜索番剧 / 漫画 / 小说 / 游戏 / 音乐 / 用户"
+            type="text"
+            v-model="searchQuery"
+            placeholder="搜索番剧 / 漫画 / 小说 / 游戏 / 音乐 / 用户"
         />
         <button type="submit" class="search-button">
           <MagnifyingGlassIcon class="icon" />
@@ -317,13 +317,16 @@ const handleSearch = () => {
 }
 
 
-/* 搜索框 */
+/* 搜索框容器 */
 .search-bar {
   flex: 1;
   display: flex;
   justify-content: center;
+  align-items: center; /* 确保输入框和按钮垂直居中 */
   position: relative;
 }
+
+/* 输入框 */
 .search-bar input {
   padding: 8px 14px;
   width: 360px;
@@ -334,29 +337,44 @@ const handleSearch = () => {
   color: #e2e8f0;
   transition: border-color 0.2s ease;
 }
+
 .search-bar input:focus {
   outline: none;
   border-color: #3b82f6;
 }
+
+/* 搜索按钮 - 修改部分 */
 .search-bar .search-button {
-  position: absolute;
-  right: 6px;
-  top: 50%;
-  transform: translateY(-50%);
+  /* 移除绝对定位，让它自然排在 input 右边 */
+  position: static;
+  transform: none;
+
+  /* 添加左边距，与输入框隔开 */
+  margin-left: 10px;
+
+  /* 按钮基础样式 */
   border: none;
   background: transparent;
   color: #94a3b8;
   cursor: pointer;
-  padding: 6px;
-  border-radius: 9999px;
+  padding: 8px; /* 稍微增加点击范围 */
+  border-radius: 50%; /* 圆形悬停效果 */
+
+  /* 确保按钮不被压缩 */
+  flex-shrink: 0;
+  display: flex;
+  align-items: center;
+  justify-content: center;
 }
+
 .search-bar .search-button:hover {
   color: #e2e8f0;
-  background: rgba(148, 163, 184, 0.12);
+  background: rgba(148, 163, 184, 0.2); /* 悬停背景色稍微加深 */
 }
+
 .search-bar .icon {
-  width: 18px;
-  height: 18px;
+  width: 20px; /* 稍微调大一点图标 */
+  height: 20px;
 }
 
 /* 用户操作区 */

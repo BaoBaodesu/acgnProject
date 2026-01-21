@@ -1,5 +1,5 @@
 <template>
-  <div class="anime-page page-wrapper">
+  <div class="anime-page page-wrapper ">
     <div class="main-container page-container">
       <!-- 左侧容器 -->
       <div class="left-container">

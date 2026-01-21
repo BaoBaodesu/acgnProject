@@ -1,15 +1,14 @@
 <!-- src/views/Novel.vue：轻小说首页 -->
 <template>
-  <!-- 背景改成和番剧类似的浅色 -->
   <div class="min-h-screen bg-gray-100 text-slate-900">
-    <div class="max-w-6xl mx-auto px-4 py-6 space-y-6">
+    <div class="max-w-7xl mx-auto px-4 py-6 space-y-6">
       <!-- 顶部标题 + 导航 -->
       <header class="space-y-3">
         <div class="flex items-center justify-between">
           <div>
-            <h1 class="text-2xl font-semibold">小说</h1>
+            <h1 class="text-2xl font-semibold">轻小说</h1>
             <p class="mt-1 text-sm text-gray-500">
-              轻小说 / 网文阅读专区，支持书架、最近更新、新作小说等功能。
+
             </p>
           </div>
 

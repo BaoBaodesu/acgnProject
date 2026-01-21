@@ -38,22 +38,33 @@
           <!-- 双页模式 -->
           <div
               v-else
-              class="flex space-x-4 transition-transform duration-300 w-full"
+              class="flex transition-transform duration-300 w-full"
+              :class="store.flipMode === 'manga' ? 'gap-0' : 'gap-4'"
               :style="{ transform: `scale(${store.zoom / 100})` }"
           >
             <div
                 v-for="(img, index) in getDoublePages()"
                 :key="index"
-                class="flex-1 max-w-[50vw] bg-white/5 shadow-2xl shadow-black/50 border border-white/10 overflow-hidden"
-            >
+                class="flex-1 min-w-0 max-w-[50vw] bg-white/5 overflow-hidden border border-white/10"
+                :class="[
+                      // 日漫模式：尽量不要阴影，避免中间看起来像有一道缝
+                      store.flipMode === 'manga' ? 'shadow-none' : 'shadow-2xl shadow-black/50',
+
+                      // 日漫模式 + 确实是双页时：去掉中间两侧边框，让两张图贴合
+                      store.flipMode === 'manga' && getDoublePages().length === 2
+                        ? (index === 0 ? 'border-r-0' : 'border-l-0')
+                        : ''
+                    ]"
+                            >
               <img
                   :src="img"
                   :alt="`Page ${store.currentPage + index}`"
-                  class="max-h-screen w-full object-contain select-none"
+                  class="block max-h-screen w-full object-contain select-none"
                   draggable="false"
               />
             </div>
           </div>
+
         </div>
       </div>
     </template>
@@ -61,15 +72,15 @@
     <!-- 上下滚动模式 -->
     <template v-else>
       <div
-        class="w-full max-w-5xl lg:max-w-6xl xl:max-w-7xl 2xl:max-w-[1400px] mx-auto flex flex-col items-center"
-        :style="{ gap: pageGap }"
+          class="w-full max-w-5xl lg:max-w-6xl xl:max-w-7xl 2xl:max-w-[1400px] mx-auto flex flex-col items-center"
+          :style="{ gap: pageGap }"
       >
         <div
-          v-for="(img, index) in displayImages"
-          :key="index"
-          class="relative transition-transform duration-300 w-full"
-          :style="{ transform: `scale(${store.zoom / 100})`, transformOrigin: 'top center' }"
-          :ref="(el) => setPageRef(el, index)"
+            v-for="(img, index) in displayImages"
+            :key="index"
+            class="relative"
+            :style="{ width: `${store.zoom}%` }"
+            :ref="(el) => setPageRef(el, index)"
         >
           <div class="bg-white/5 shadow-2xl shadow-black/50 border border-white/10 overflow-hidden">
             <img
@@ -162,8 +173,8 @@ const displayImages = computed(() => {
   }).filter(Boolean)
 })
 
-const BASE_PAGE_GAP = 24
-const pageGap = computed(() => `${(BASE_PAGE_GAP * store.zoom) / 100}px`)
+const BASE_PAGE_GAP = 0
+const pageGap = computed(() => `${BASE_PAGE_GAP}px`)
 
 const setPageRef = (el, index) => {
   if (el) {
