@@ -310,7 +310,7 @@ watch(() => props.subtitle, () => {
   filter: drop-shadow(0 0 4px rgba(53,150,229,.6));
 }
 
-.art-extra-controls {
+.art-wrap :deep(.art-extra-controls) {
   position: absolute;
   right: 16px;
   bottom: 16px;
@@ -319,11 +319,11 @@ watch(() => props.subtitle, () => {
   z-index: 10;
 }
 
-.extra-control {
+.art-wrap :deep(.extra-control) {
   position: relative;
 }
 
-.extra-btn {
+.art-wrap :deep(.extra-btn) {
   background: rgba(0, 0, 0, 0.6);
   color: #fff;
   border: 1px solid rgba(255, 255, 255, 0.3);
@@ -334,11 +334,11 @@ watch(() => props.subtitle, () => {
   transition: all 0.2s ease;
 }
 
-.extra-btn:hover {
+.art-wrap :deep(.extra-btn:hover) {
   background: rgba(0, 0, 0, 0.8);
 }
 
-.extra-control .extra-menu {
+.art-wrap :deep(.extra-control .extra-menu) {
   position: absolute;
   right: 0;
   bottom: calc(100% + 8px);
@@ -356,21 +356,21 @@ watch(() => props.subtitle, () => {
   backdrop-filter: blur(4px);
 }
 
-.extra-control.open .extra-menu {
+.art-wrap :deep(.extra-control.open .extra-menu) {
   opacity: 1;
   pointer-events: auto;
   transform: translateY(0);
 }
 
-.extra-control .extra-menu li {
+.art-wrap :deep(.extra-control .extra-menu li) {
   padding: 6px 14px;
   cursor: pointer;
   color: #fff;
   font-size: 13px;
 }
 
-.extra-control .extra-menu li:hover,
-.extra-control .extra-menu li.active {
+.art-wrap :deep(.extra-control .extra-menu li:hover),
+.art-wrap :deep(.extra-control .extra-menu li.active) {
   background: rgba(255, 255, 255, 0.1);
 }
 
