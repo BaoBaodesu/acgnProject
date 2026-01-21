@@ -138,8 +138,8 @@ public class NovelInteractionServiceImpl implements NovelInteractionService {
             progress.setContentId(contentId);
             progress.setContentType(NOVEL_TYPE);
             progress.setAction(UserActionType.PROGRESS.getCode());
-            progress.setCreatedAt(LocalDateTime.now());
         }
+        progress.setCreatedAt(LocalDateTime.now());
         progress.setValue((long) chapterIndex);
         progress.setExtra(buildChapterExtra(chapterId, chapterIndex, percent));
         if (progress.getId() == null) {
