@@ -8,6 +8,7 @@
       'flex items-center justify-center overflow-hidden': store.readingMode === 'leftRight'
     }"
       @click="handleReaderClick"
+      @scroll="handleScroll"
       @wheel="handleWheelScroll"
       @auxclick="handleAuxClick"
       @mousemove="handleMouseMoveEvent"
@@ -66,8 +67,9 @@
         <div
             v-for="(img, index) in displayImages"
             :key="index"
-            class="relative transition-transform duration-300 w-full"
-            :style="{ transform: `scale(${store.zoom / 100})` }"
+            :ref="(el) => setPageRef(el, index)"
+            class="relative transition-[width] duration-300"
+            :style="{ width: `${store.zoom}%` }"
         >
           <div class="bg-white/5 shadow-2xl shadow-black/50 border border-white/10 overflow-hidden">
             <img
@@ -122,7 +124,7 @@
 </template>
 
 <script setup>
-import { computed, ref, defineEmits, defineProps, watch } from 'vue'
+import { computed, ref, defineEmits, defineProps, watch, nextTick } from 'vue'
 import { useReaderStore } from '@/stores/useReaderStore.js'
 
 const store = useReaderStore()
@@ -130,6 +132,8 @@ const readerRef = ref(null)
 const showHint = ref(false)
 const hintText = ref('')
 const emit = defineEmits(['readerCenterClick', 'shortcutTriggered', 'toggleFullscreen', 'request-next-chapter'])
+const pageRefs = ref([])
+const isProgrammaticScroll = ref(false)
 
 const props = defineProps({
   nextChapterTitle: {
@@ -158,6 +162,11 @@ const displayImages = computed(() => {
     return item.previewUrl || item.imageUrl || item.url || ''
   }).filter(Boolean)
 })
+
+const setPageRef = (el, index) => {
+  if (!el) return
+  pageRefs.value[index] = el
+}
 
 // 双页显示（根据阅读方向决定左右顺序）
 const getDoublePages = () => {
@@ -266,6 +275,40 @@ const handleAuxClick = (event) => {
   emit('toggleFullscreen')
 }
 
+const scrollToPage = (page) => {
+  if (store.readingMode !== 'upDown') return
+  if (!readerRef.value) return
+  if (!page || page < 1) return
+  const target = pageRefs.value[page - 1]
+  if (!target) return
+  isProgrammaticScroll.value = true
+  target.scrollIntoView({ behavior: 'smooth', block: 'start' })
+  window.setTimeout(() => {
+    isProgrammaticScroll.value = false
+  }, 200)
+}
+
+const handleScroll = () => {
+  if (store.readingMode !== 'upDown' || !readerRef.value || isProgrammaticScroll.value) return
+  const container = readerRef.value
+  const anchor = container.scrollTop + container.clientHeight / 2
+  let closestIndex = 0
+  let closestDistance = Number.POSITIVE_INFINITY
+  pageRefs.value.forEach((el, index) => {
+    if (!el) return
+    const midpoint = el.offsetTop + el.offsetHeight / 2
+    const distance = Math.abs(midpoint - anchor)
+    if (distance < closestDistance) {
+      closestDistance = distance
+      closestIndex = index
+    }
+  })
+  const nextPage = closestIndex + 1
+  if (nextPage !== store.currentPage) {
+    store.currentPage = nextPage
+  }
+}
+
 // 鼠标样式逻辑（箭头方向同步）
 const handleMouseMoveEvent = (e) => {
   if (store.readingMode !== 'leftRight' || !readerRef.value) return
@@ -289,6 +332,24 @@ const getCursorStyle = () => {
   }
   return 'default'
 }
+
+watch(() => store.currentPage, (page) => {
+  if (store.readingMode !== 'upDown') return
+  scrollToPage(page)
+})
+
+watch(() => displayImages.value.length, async () => {
+  if (store.readingMode !== 'upDown') return
+  pageRefs.value = []
+  await nextTick()
+  scrollToPage(store.currentPage)
+})
+
+watch(() => store.zoom, async () => {
+  if (store.readingMode !== 'upDown') return
+  await nextTick()
+  scrollToPage(store.currentPage)
+})
 </script>
 
 <style scoped>
