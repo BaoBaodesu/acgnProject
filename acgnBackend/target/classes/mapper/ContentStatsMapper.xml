@@ -5,13 +5,13 @@
 
     <update id="increaseLikeCount">
         UPDATE content_stats
-        SET like_count = like_count + #{delta}
+        SET like_count = GREATEST(IFNULL(like_count, 0) + #{delta}, 0)
         WHERE content_id = #{contentId}
     </update>
 
     <update id="increaseCollectCount">
         UPDATE content_stats
-        SET collect_count = collect_count + #{delta}
+        SET collect_count = GREATEST(IFNULL(collect_count, 0) + #{delta}, 0)
         WHERE content_id = #{contentId}
     </update>
 </mapper>

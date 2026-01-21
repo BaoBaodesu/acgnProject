@@ -2,7 +2,7 @@
 <template>
   <section class="content-section">
     <div class="section-header">
-      <h2 class="page-title">我的追漫</h2>
+      <h3 class="page-title">我的追漫</h3>
     </div>
 
     <div class="follow-wrapper">
@@ -69,6 +69,7 @@ onMounted(() => {
 </script>
 
 <style scoped>
+.page-title { font-size:22px; font-weight:700; }
 .follow-wrapper {
   position: relative;
   display: flex;

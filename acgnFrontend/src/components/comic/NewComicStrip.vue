@@ -2,7 +2,7 @@
 <template>
   <section class="content-section comic-section">
     <div class="section-header">
-      <h2 class="page-title">{{ title }}</h2>
+      <h3 class="page-title">{{ title }}</h3>
       <button type="button" class="more-btn" @click="$emit('more')">▷ 更多</button>
     </div>
 

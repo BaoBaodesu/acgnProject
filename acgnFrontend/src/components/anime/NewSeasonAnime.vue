@@ -2,7 +2,7 @@
 <template>
   <section class="content-section anime-section">
     <div class="section-header">
-      <h2 class="page-title">{{ title }}</h2>
+      <h3 class="page-title">{{ title }}</h3>
       <button
           v-if="showMoreButton"
           type="button"
