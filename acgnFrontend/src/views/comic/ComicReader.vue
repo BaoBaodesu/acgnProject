@@ -8,6 +8,7 @@
         :user-avatar="userAvatar"
         :user-nickname="userNickname"
         :user-status="userStatus"
+        :detail-to="detailLink"
     />
 
     <!-- Comic Reader Area -->
@@ -230,6 +231,7 @@ const MATCH_PANEL_AUTO_CLOSE_DELAY = 2000
 const matchOriginalSettings = ref(null)
 const matchActive = ref(false)
 const isFullscreen = ref(false)
+const detailLink = computed(() => (comicId.value ? { name: 'ComicDetail', params: { id: comicId.value } } : null))
 
 const shortcutGroups = [
   {
