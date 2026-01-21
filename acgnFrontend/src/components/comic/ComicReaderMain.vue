@@ -1,17 +1,17 @@
 <template>
   <!-- Comic Reader Area -->
   <div
-      ref="readerRef"
-      class="absolute inset-0 bg-neutral-900 text-white pt-20 pb-16 px-2 sm:px-4 lg:px-8 xl:px-12"
-      :class="{
+    ref="readerRef"
+    class="absolute inset-0 bg-neutral-900 text-white pt-20 pb-16 px-2 sm:px-4 lg:px-8 xl:px-12"
+    :class="{
       'flex flex-col items-center justify-start overflow-y-auto': store.readingMode === 'upDown',
       'flex items-center justify-center overflow-hidden': store.readingMode === 'leftRight'
     }"
-      @click="handleReaderClick"
-      @wheel="handleWheelScroll"
-      @auxclick="handleAuxClick"
-      @mousemove="handleMouseMoveEvent"
-      :style="{ cursor: getCursorStyle() }"
+    @click="handleReaderClick"
+    @wheel="handleWheelScroll"
+    @auxclick="handleAuxClick"
+    @mousemove="handleMouseMoveEvent"
+    :style="{ cursor: getCursorStyle() }"
   >
     <!-- 左右翻页模式 -->
     <template v-if="store.readingMode === 'leftRight'">
@@ -61,13 +61,15 @@
     <!-- 上下滚动模式 -->
     <template v-else>
       <div
-          class="w-full max-w-5xl lg:max-w-6xl xl:max-w-7xl 2xl:max-w-[1400px] mx-auto flex flex-col items-center space-y-6"
+        class="w-full max-w-5xl lg:max-w-6xl xl:max-w-7xl 2xl:max-w-[1400px] mx-auto flex flex-col items-center"
+        :style="{ gap: pageGap }"
       >
         <div
-            v-for="(img, index) in displayImages"
-            :key="index"
-            class="relative transition-transform duration-300 w-full"
-            :style="{ transform: `scale(${store.zoom / 100})` }"
+          v-for="(img, index) in displayImages"
+          :key="index"
+          class="relative transition-transform duration-300 w-full"
+          :style="{ transform: `scale(${store.zoom / 100})`, transformOrigin: 'top center' }"
+          :ref="(el) => setPageRef(el, index)"
         >
           <div class="bg-white/5 shadow-2xl shadow-black/50 border border-white/10 overflow-hidden">
             <img
@@ -122,11 +124,12 @@
 </template>
 
 <script setup>
-import { computed, ref, defineEmits, defineProps, watch } from 'vue'
+import { computed, ref, defineEmits, defineProps, watch, nextTick } from 'vue'
 import { useReaderStore } from '@/stores/useReaderStore.js'
 
 const store = useReaderStore()
 const readerRef = ref(null)
+const pageRefs = ref([])
 const showHint = ref(false)
 const hintText = ref('')
 const emit = defineEmits(['readerCenterClick', 'shortcutTriggered', 'toggleFullscreen', 'request-next-chapter'])
@@ -159,6 +162,15 @@ const displayImages = computed(() => {
   }).filter(Boolean)
 })
 
+const BASE_PAGE_GAP = 24
+const pageGap = computed(() => `${(BASE_PAGE_GAP * store.zoom) / 100}px`)
+
+const setPageRef = (el, index) => {
+  if (el) {
+    pageRefs.value[index] = el
+  }
+}
+
 // 双页显示（根据阅读方向决定左右顺序）
 const getDoublePages = () => {
   const i = store.currentPage - 1
@@ -167,6 +179,32 @@ const getDoublePages = () => {
   if (displayImages.value[i + 1]) imgs.push(displayImages.value[i + 1])
   return store.flipMode === 'manga' ? imgs.reverse() : imgs
 }
+
+const scrollToPage = async (pageIndex) => {
+  if (store.readingMode !== 'upDown') return
+  if (!readerRef.value) return
+  if (!pageIndex || pageIndex < 1) return
+  await nextTick()
+  const target = pageRefs.value[pageIndex - 1]
+  if (!target) return
+  target.scrollIntoView({ behavior: 'smooth', block: 'start' })
+}
+
+watch(displayImages, () => {
+  pageRefs.value = []
+})
+
+watch(() => store.currentPage, (page, prevPage) => {
+  if (store.readingMode !== 'upDown') return
+  if (page === prevPage) return
+  scrollToPage(page)
+})
+
+watch(() => store.readingMode, (mode) => {
+  if (mode === 'upDown') {
+    scrollToPage(store.currentPage)
+  }
+})
 
 
 // 翻页提示函数
