@@ -145,8 +145,8 @@ public class ComicInteractionServiceImpl implements ComicInteractionService {
             progress.setContentId(contentId);
             progress.setContentType(COMIC_TYPE);
             progress.setAction(UserActionType.PROGRESS.getCode());
-            progress.setCreatedAt(LocalDateTime.now());
         }
+        progress.setCreatedAt(LocalDateTime.now());
         progress.setValue((long) chapterIndex);
         progress.setExtra(buildChapterExtra(chapterId, chapterIndex));
         if (progress.getId() == null) {

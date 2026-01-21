@@ -141,13 +141,13 @@ public class AnimeInteractionServiceImpl implements AnimeInteractionService {
             progress.setContentId(contentId);
             progress.setContentType(ANIME_TYPE);
             progress.setAction(UserActionType.PROGRESS.getCode());
-            progress.setCreatedAt(LocalDateTime.now());
-            progress.setValue(positionSeconds);
-            progress.setExtra(buildEpisodeExtra(episodeId, epNo));
+        }
+        progress.setCreatedAt(LocalDateTime.now());
+        progress.setValue(positionSeconds);
+        progress.setExtra(buildEpisodeExtra(episodeId, epNo));
+        if (progress.getId() == null) {
             userActionMapper.insert(progress);
         } else {
-            progress.setValue(positionSeconds);
-            progress.setExtra(buildEpisodeExtra(episodeId, epNo));
             userActionMapper.updateById(progress);
         }
 
