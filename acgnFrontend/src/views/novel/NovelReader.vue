@@ -168,6 +168,7 @@ const loadChapters = async () => {
     isVip: Boolean(item.isVip),
     content: []
   }))
+      .sort((a, b) => (a.index || 0) - (b.index || 0))
   const targetId = Number(route.query.chapterId || 0)
   const initialIndex = targetId
       ? chapters.value.findIndex((c) => c.id === targetId)

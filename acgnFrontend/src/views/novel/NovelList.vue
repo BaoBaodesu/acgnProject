@@ -85,30 +85,6 @@
         </div>
       </div>
 
-      <!-- 字数段 -->
-      <div class="flex flex-col gap-2 text-xs md:text-sm">
-        <div class="flex items-center gap-2">
-          <span class="w-14 text-gray-500 shrink-0">字数：</span>
-          <div class="flex flex-wrap gap-2">
-            <button
-                v-for="w in wordRangeOptions"
-                :key="w.value"
-                type="button"
-                class="px-2.5 py-1 rounded-full border transition
-                     hover:border-blue-400 hover:text-blue-600"
-                :class="
-                activeWordRange === w.value
-                  ? 'bg-blue-50 text-blue-600 border-blue-400'
-                  : 'bg-gray-50 text-gray-700 border-gray-200'
-              "
-                @click="selectWordRange(w.value)"
-            >
-              {{ w.label }}
-            </button>
-          </div>
-        </div>
-      </div>
-
       <!-- 状态 -->
       <div class="flex flex-col gap-2 text-xs md:text-sm">
         <div class="flex items-center gap-2">
@@ -138,7 +114,7 @@
     <section class="space-y-4">
       <div class="flex items-center justify-between text-xs text-gray-500">
         <span>共 {{ totalCount }} 部小说</span>
-        <span v-if="filteredList.length">
+        <span v-if="novelList.length">
           第 {{ currentPage }} / {{ totalPages }} 页
         </span>
       </div>
@@ -168,11 +144,11 @@
 
       <!-- 小说网格 -->
       <div
-          v-else-if="filteredList.length"
+          v-else-if="novelList.length"
           class="grid grid-cols-2 sm:grid-cols-3 md:grid-cols-4 xl:grid-cols-5 gap-4"
       >
         <NovelCard
-            v-for="novel in filteredList"
+            v-for="novel in novelList"
             :key="novel.id"
             :cover="novel.coverUrl"
             :title="novel.title"
@@ -231,16 +207,17 @@
 </template>
 
 <script setup>
-import { ref, computed, onMounted } from 'vue'
-import { useRouter } from 'vue-router'
+import { ref, computed, onMounted, watch } from 'vue'
+import { useRoute, useRouter } from 'vue-router'
 import NovelCard from '@/components/novel/NovelCard.vue'
 import { getNovelPage, resolveCoverUrl } from '@/api/novelApi'
 
 const router = useRouter()
+const route = useRoute()
 
 /* -------------------- 后端数据 -------------------- */
 
-const allNovels = ref([])
+const novelList = ref([])
 const totalCount = ref(0)
 const loading = ref(false)
 const errorMessage = ref('')
@@ -260,14 +237,6 @@ const categoryOptions = [
   { label: '轻小说', value: 'light_novel' }
 ]
 const activeCategory = ref('all')
-
-const wordRangeOptions = [
-  { label: '全部', value: 'all' },
-  { label: '< 30 万字', value: 'lt_30' },
-  { label: '30 - 100 万字', value: '30_100' },
-  { label: '> 100 万字', value: 'gt_100' }
-]
-const activeWordRange = ref('all')
 
 const statusOptions = [
   { label: '全部', value: 'all' },
@@ -323,46 +292,6 @@ const normalizeNovel = (record) => ({
   coverUrl: resolveCoverUrl(record.coverUrl ?? record.cover ?? '')
 })
 
-const filteredList = computed(() => {
-  let list = [...allNovels.value]
-
-  // 字数段
-  if (activeWordRange.value !== 'all') {
-    list = list.filter((item) => {
-      const w = item.wordCount || 0
-      switch (activeWordRange.value) {
-        case 'lt_30':
-          return w < 300000
-        case '30_100':
-          return w >= 300000 && w <= 1000000
-        case 'gt_100':
-          return w > 1000000
-        default:
-          return true
-      }
-    })
-  }
-
-  // 排序
-  list.sort((a, b) => {
-    if (sortBy.value === 'latest') {
-      return new Date(b.updatedAt) - new Date(a.updatedAt)
-    }
-    if (sortBy.value === 'popular') {
-      return (b.viewCount || 0) - (a.viewCount || 0)
-    }
-    if (sortBy.value === 'favorite') {
-      return (b.favoriteCount || 0) - (a.favoriteCount || 0)
-    }
-    if (sortBy.value === 'word_count') {
-      return (b.wordCount || 0) - (a.wordCount || 0)
-    }
-    return 0
-  })
-
-  return list
-})
-
 const totalPages = computed(() =>
     totalCount.value === 0 ? 1 : Math.ceil(totalCount.value / pageSize.value)
 )
@@ -370,42 +299,31 @@ const totalPages = computed(() =>
 /* ---------------------------- 事件 ---------------------------- */
 
 const handleSearch = () => {
-  currentPage.value = 1
-  fetchNovels()
+  updateRoutePage(1)
 }
 
 const resetFilters = () => {
   keyword.value = ''
   sortBy.value = 'latest'
   activeCategory.value = 'all'
-  activeWordRange.value = 'all'
   activeStatus.value = 'all'
-  currentPage.value = 1
-  fetchNovels()
+  updateRoutePage(1)
 }
 
 const selectCategory = (value) => {
   activeCategory.value = value
-  currentPage.value = 1
-  fetchNovels()
-}
-
-const selectWordRange = (value) => {
-  activeWordRange.value = value
-  currentPage.value = 1
+  updateRoutePage(1)
 }
 
 const selectStatus = (value) => {
   activeStatus.value = value
-  currentPage.value = 1
-  fetchNovels()
+  updateRoutePage(1)
 }
 
 const changePage = (delta) => {
   const next = currentPage.value + delta
   if (next < 1 || next > totalPages.value) return
-  currentPage.value = next
-  fetchNovels()
+  updateRoutePage(next)
 }
 
 const goDetail = (id) => {
@@ -427,10 +345,10 @@ const fetchNovels = async () => {
       category: activeCategory.value === 'all' ? undefined : activeCategory.value,
       sort: sortBy.value
     })
-    allNovels.value = items.map(normalizeNovel)
+    novelList.value = items.map(normalizeNovel)
     totalCount.value = total ?? items.length
   } catch {
-    allNovels.value = []
+    novelList.value = []
     totalCount.value = 0
     errorMessage.value = '小说列表加载失败，请稍后重试。'
   } finally {
@@ -438,7 +356,36 @@ const fetchNovels = async () => {
   }
 }
 
+const updateRoutePage = (page) => {
+  const nextPage = Math.max(1, Number(page || 1))
+  router.push({
+    path: route.path,
+    query: {
+      ...route.query,
+      page: String(nextPage)
+    }
+  })
+}
+
 onMounted(() => {
+  const initialPage = Number(route.query.page || 1)
+  currentPage.value = Number.isNaN(initialPage) ? 1 : initialPage
   fetchNovels()
+})
+
+watch(
+    () => route.query.page,
+    (next) => {
+      const parsed = Number(next || 1)
+      const safePage = Number.isNaN(parsed) ? 1 : parsed
+      if (safePage !== currentPage.value) {
+        currentPage.value = safePage
+      }
+      fetchNovels()
+    }
+)
+
+watch([sortBy, activeCategory, activeStatus], () => {
+  updateRoutePage(1)
 })
 </script>

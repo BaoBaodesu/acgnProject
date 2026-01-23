@@ -30,6 +30,7 @@ import static org.hamcrest.Matchers.equalTo;
 import static org.hamcrest.Matchers.is;
 import static org.mockito.ArgumentMatchers.any;
 import static org.mockito.ArgumentMatchers.eq;
+import static org.mockito.ArgumentMatchers.isNull;
 import static org.mockito.Mockito.when;
 import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.delete;
 import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.get;
@@ -73,7 +74,7 @@ class NovelControllerTest {
         sample.setStatus(1);
         page.setRecords(Collections.singletonList(sample));
 
-        when(novelService.pageQuery(any(Page.class), eq("Title"), eq("Author"), eq(1), eq("Fantasy")))
+        when(novelService.pageQuery(any(Page.class), isNull(), eq("Title"), eq("Author"), eq(1), eq("Fantasy")))
                 .thenReturn(page);
 
         MvcResult result = mockMvc.perform(get("/novel/page")
