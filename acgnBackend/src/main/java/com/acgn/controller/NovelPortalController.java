@@ -49,7 +49,7 @@ public class NovelPortalController {
                                                             @RequestParam(required = false) String category,
                                                             @RequestParam(required = false) String sort,
                                                             @RequestParam(required = false) Integer status) {
-        Page<Novel> page = novelService.pageQuery(new Page<>(pageNum, pageSize), keyword, null, status, category);
+        Page<Novel> page = novelService.pageQuery(new Page<>(pageNum, pageSize), keyword, null, null, status, category);
         List<Long> contentIds = page.getRecords().stream()
                 .map(Novel::getId)
                 .collect(Collectors.toList());

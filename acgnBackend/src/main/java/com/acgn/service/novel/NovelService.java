@@ -10,7 +10,7 @@ public interface NovelService extends IService<Novel> {
 
     boolean updateWithContent(Novel novel, String title, String coverUrl, Integer status);
 
-    Page<Novel> pageQuery(Page<Novel> page, String title, String author, Integer status, String category);
+    Page<Novel> pageQuery(Page<Novel> page, String keyword, String title, String author, Integer status, String category);
 
     boolean removeAll(Long id);
 }

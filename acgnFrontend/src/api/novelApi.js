@@ -79,7 +79,8 @@ export async function getNovelPageAdmin(params = {}) {
         params: {
             pageNum: page,
             pageSize,
-            title: title ?? keyword,
+            keyword,
+            title,
             author,
             status,
             category,

@@ -88,12 +88,16 @@ public class NovelServiceImpl extends ServiceImpl<NovelMapper, Novel> implements
     }
 
     @Override
-    public Page<Novel> pageQuery(Page<Novel> page, String title, String author, Integer status, String category) {
+    public Page<Novel> pageQuery(Page<Novel> page, String keyword, String title, String author, Integer status, String category) {
         LambdaQueryWrapper<Novel> wrapper = new LambdaQueryWrapper<>();
         wrapper.eq(status != null, Novel::getStatus, status)
                 .eq(StringUtils.hasText(category), Novel::getCategory, category)
                 .like(StringUtils.hasText(author), Novel::getAuthor, author)
-                .like(StringUtils.hasText(title), Novel::getTitle, title);
+                .like(StringUtils.hasText(title), Novel::getTitle, title)
+                .and(StringUtils.hasText(keyword), query -> query
+                        .like(Novel::getTitle, keyword)
+                        .or()
+                        .like(Novel::getAuthor, keyword));
         return this.page(page, wrapper);
     }
 

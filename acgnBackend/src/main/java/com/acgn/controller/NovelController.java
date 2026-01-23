@@ -34,11 +34,12 @@ public class NovelController {
     @GetMapping("/page")
     public CustomResponse<Page<Novel>> page(@RequestParam(defaultValue = "1") long pageNum,
                                             @RequestParam(defaultValue = "10") long pageSize,
+                                            @RequestParam(required = false) String keyword,
                                             @RequestParam(required = false) String title,
                                             @RequestParam(required = false) String author,
                                             @RequestParam(required = false) Integer status,
                                             @RequestParam(required = false) String category) {
-        Page<Novel> page = novelService.pageQuery(new Page<>(pageNum, pageSize), title, author, status, category);
+        Page<Novel> page = novelService.pageQuery(new Page<>(pageNum, pageSize), keyword, title, author, status, category);
         return CustomResponse.success(page);
     }
 
