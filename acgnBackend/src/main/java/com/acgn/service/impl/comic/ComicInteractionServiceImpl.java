@@ -18,6 +18,7 @@ import com.acgn.mapper.ContentStatsMapper;
 import com.acgn.mapper.FavoriteItemMapper;
 import com.acgn.mapper.UserActionMapper;
 import com.acgn.service.comic.ComicInteractionService;
+import com.acgn.service.history.HistoryService;
 import com.baomidou.mybatisplus.core.conditions.query.LambdaQueryWrapper;
 import com.baomidou.mybatisplus.extension.plugins.pagination.Page;
 import com.fasterxml.jackson.core.JsonProcessingException;
@@ -52,6 +53,7 @@ public class ComicInteractionServiceImpl implements ComicInteractionService {
     private final ContentMapper contentMapper;
     private final FavoriteItemMapper favoriteItemMapper;
     private final ObjectMapper objectMapper;
+    private final HistoryService historyService;
 
     @Override
     public boolean toggleLike(long uid, long contentId) {
@@ -135,6 +137,9 @@ public class ComicInteractionServiceImpl implements ComicInteractionService {
 
     @Override
     public void saveChapterProgress(long uid, long contentId, long chapterId, int chapterIndex) {
+        if (historyService.isPaused(uid)) {
+            return;
+        }
         validateComicContent(contentId);
         validateChapterBelongsToContent(chapterId, contentId, chapterIndex);
 

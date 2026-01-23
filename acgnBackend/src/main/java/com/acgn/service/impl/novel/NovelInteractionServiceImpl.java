@@ -15,6 +15,7 @@ import com.acgn.mapper.NovelChapterMapper;
 import com.acgn.mapper.NovelMapper;
 import com.acgn.mapper.UserActionMapper;
 import com.acgn.service.novel.NovelInteractionService;
+import com.acgn.service.history.HistoryService;
 import com.baomidou.mybatisplus.core.conditions.query.LambdaQueryWrapper;
 import com.baomidou.mybatisplus.extension.plugins.pagination.Page;
 import com.fasterxml.jackson.core.JsonProcessingException;
@@ -48,6 +49,7 @@ public class NovelInteractionServiceImpl implements NovelInteractionService {
     private final NovelChapterMapper novelChapterMapper;
     private final ContentMapper contentMapper;
     private final ObjectMapper objectMapper;
+    private final HistoryService historyService;
 
     @Override
     public boolean toggleLike(long uid, long contentId) {
@@ -128,6 +130,9 @@ public class NovelInteractionServiceImpl implements NovelInteractionService {
 
     @Override
     public void saveChapterProgress(long uid, long contentId, long chapterId, int chapterIndex, int percent) {
+        if (historyService.isPaused(uid)) {
+            return;
+        }
         validateNovelContent(contentId);
         validateChapterBelongsToContent(chapterId, contentId, chapterIndex);
 
