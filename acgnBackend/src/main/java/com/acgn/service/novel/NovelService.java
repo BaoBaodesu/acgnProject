@@ -12,5 +12,7 @@ public interface NovelService extends IService<Novel> {
 
     Page<Novel> pageQuery(Page<Novel> page, String title, String author, Integer status, String category);
 
+    Page<Novel> pageQuery(Page<Novel> page, String keyword, String title, String author, String category, Integer status, String sort);
+
     boolean removeAll(Long id);
 }

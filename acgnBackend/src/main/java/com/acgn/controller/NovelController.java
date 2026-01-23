@@ -32,14 +32,19 @@ public class NovelController {
     private final ObjectMapper objectMapper;
 
     @GetMapping("/page")
-    public CustomResponse<Page<Novel>> page(@RequestParam(defaultValue = "1") long pageNum,
-                                            @RequestParam(defaultValue = "10") long pageSize,
+    public CustomResponse<Page<Novel>> page(@RequestParam(value = "page", required = false) Long page,
+                                            @RequestParam(value = "pageNum", required = false) Long pageNum,
+                                            @RequestParam(value = "pageSize", defaultValue = "10") long pageSize,
+                                            @RequestParam(required = false) String keyword,
                                             @RequestParam(required = false) String title,
                                             @RequestParam(required = false) String author,
                                             @RequestParam(required = false) Integer status,
-                                            @RequestParam(required = false) String category) {
-        Page<Novel> page = novelService.pageQuery(new Page<>(pageNum, pageSize), title, author, status, category);
-        return CustomResponse.success(page);
+                                            @RequestParam(required = false) String category,
+                                            @RequestParam(required = false) String sort) {
+        long pageIndex = resolvePage(page, pageNum);
+        Page<Novel> pageResult = novelService.pageQuery(new Page<>(pageIndex, pageSize),
+                keyword, title, author, category, status, sort);
+        return CustomResponse.success(pageResult);
     }
 
     @PostMapping("/save")
@@ -103,6 +108,16 @@ public class NovelController {
         } catch (IOException e) {
             throw new IllegalArgumentException("导入参数解析失败", e);
         }
+    }
+
+    private long resolvePage(Long page, Long pageNum) {
+        if (page != null && page > 0) {
+            return page;
+        }
+        if (pageNum != null && pageNum > 0) {
+            return pageNum;
+        }
+        return 1L;
     }
 
     @Data

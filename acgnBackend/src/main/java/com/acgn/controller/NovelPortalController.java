@@ -43,19 +43,25 @@ public class NovelPortalController {
     private final ContentTagService contentTagService;
 
     @GetMapping
-    public CustomResponse<IPage<NovelSummaryResponse>> page(@RequestParam(defaultValue = "1") long pageNum,
-                                                            @RequestParam(defaultValue = "10") long pageSize,
+    public CustomResponse<IPage<NovelSummaryResponse>> page(@RequestParam(value = "page", required = false) Long page,
+                                                            @RequestParam(value = "pageNum", required = false) Long pageNum,
+                                                            @RequestParam(value = "pageSize", defaultValue = "10") long pageSize,
                                                             @RequestParam(required = false) String keyword,
+                                                            @RequestParam(required = false) String title,
+                                                            @RequestParam(required = false) String author,
                                                             @RequestParam(required = false) String category,
                                                             @RequestParam(required = false) String sort,
                                                             @RequestParam(required = false) Integer status) {
-        Page<Novel> page = novelService.pageQuery(new Page<>(pageNum, pageSize), keyword, null, status, category);
-        List<Long> contentIds = page.getRecords().stream()
+        long pageIndex = resolvePage(page, pageNum);
+        Integer resolvedStatus = status != null ? status : 1;
+        Page<Novel> pageResult = novelService.pageQuery(new Page<>(pageIndex, pageSize),
+                keyword, title, author, category, resolvedStatus, sort);
+        List<Long> contentIds = pageResult.getRecords().stream()
                 .map(Novel::getId)
                 .collect(Collectors.toList());
         List<Content> contents = contentIds.isEmpty() ? Collections.emptyList() : contentService.listByIds(contentIds);
         List<ContentStats> statsList = contentIds.isEmpty() ? Collections.emptyList() : contentStatsService.listByIds(contentIds);
-        IPage<NovelSummaryResponse> result = page.convert(novel -> toSummary(novel, contents, statsList));
+        IPage<NovelSummaryResponse> result = pageResult.convert(novel -> toSummary(novel, contents, statsList));
         return CustomResponse.success(result);
     }
 
@@ -206,5 +212,15 @@ public class NovelPortalController {
     public static class NovelChapterContentResponse {
         private Long chapterId;
         private String contentText;
+    }
+
+    private long resolvePage(Long page, Long pageNum) {
+        if (page != null && page > 0) {
+            return page;
+        }
+        if (pageNum != null && pageNum > 0) {
+            return pageNum;
+        }
+        return 1L;
     }
 }

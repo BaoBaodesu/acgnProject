@@ -20,15 +20,19 @@ export async function getNovelPage(params = {}) {
         page = 1,
         pageSize = 10,
         keyword,
+        title,
+        author,
         category,
         sort,
         status,
     } = params
     const res = await request.get("/portal/novels", {
         params: {
-            pageNum: page,
+            page,
             pageSize,
             keyword,
+            title,
+            author,
             category,
             sort,
             status,
@@ -74,15 +78,21 @@ export async function getNovelPageAdmin(params = {}) {
         author,
         status,
         category,
+        sort,
     } = params
+    const hasSpecificFilters = Boolean(
+        (title && title.trim()) || (author && author.trim())
+    )
     const res = await request.get("/novel/page", {
         params: {
-            pageNum: page,
+            page,
             pageSize,
-            title: title ?? keyword,
+            keyword: hasSpecificFilters ? undefined : keyword,
+            title,
             author,
             status,
             category,
+            sort,
         },
     })
     const body = unwrap(res)
