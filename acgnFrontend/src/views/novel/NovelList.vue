@@ -137,8 +137,8 @@
     <!-- 列表区 -->
     <section class="space-y-4">
       <div class="flex items-center justify-between text-xs text-gray-500">
-        <span>共 {{ filteredList.length }} 部小说</span>
-        <span v-if="filteredList.length">
+        <span>共 {{ total }} 部小说</span>
+        <span v-if="total">
           第 {{ currentPage }} / {{ totalPages }} 页
         </span>
       </div>
@@ -208,102 +208,15 @@
 </template>
 
 <script setup>
-import { ref, computed } from 'vue'
+import { ref, computed, onMounted, watch } from 'vue'
 import { useRouter } from 'vue-router'
 import NovelCard from '@/components/novel/NovelCard.vue'
-import testCover from '@/assets/images/AveMujica123.png'
+import { getNovelPage } from '@/api/novelApi.js'
 
 const router = useRouter()
 
-/* -------------------- 静态测试数据（后续可替换为接口数据） -------------------- */
-
-const allNovels = ref([
-  {
-    id: 1,
-    title: '葬送的芙莉莲：旅途的起点',
-    author: '原作·山田太郎',
-    status: 'ongoing',
-    statusLabel: '连载',
-    latestChapter: '第 12 章 北境的雪',
-    lastRead: '',
-    updatedAt: '2025-11-18T18:32:00',
-    updatedAtDisplay: '2025-11-18 18:32',
-    category: 'fantasy',
-    wordCount: 320000,
-    popularity: 9500,
-    favoriteCount: 4300,
-    tags: ['奇幻', '冒险', '旅途'],
-    cover: testCover
-  },
-  {
-    id: 2,
-    title: '葬送的芙莉莲：千年之后',
-    author: '原作·山田太郎',
-    status: 'ongoing',
-    statusLabel: '连载',
-    latestChapter: '第 5 章 再会',
-    lastRead: '',
-    updatedAt: '2025-11-16T10:12:00',
-    updatedAtDisplay: '2025-11-16 10:12',
-    category: 'light_novel',
-    wordCount: 180000,
-    popularity: 8400,
-    favoriteCount: 3900,
-    tags: ['轻小说', '治愈'],
-    cover: testCover
-  },
-  {
-    id: 3,
-    title: '葬送的芙莉莲：勇者的回忆录',
-    author: '原作·山田太郎',
-    status: 'finished',
-    statusLabel: '完结',
-    latestChapter: '最终章 勇者',
-    lastRead: '',
-    updatedAt: '2025-09-30T21:05:00',
-    updatedAtDisplay: '2025-09-30 21:05',
-    category: 'fantasy',
-    wordCount: 450000,
-    popularity: 12000,
-    favoriteCount: 6200,
-    tags: ['奇幻', '成长'],
-    cover: testCover
-  },
-  {
-    id: 4,
-    title: '葬送的芙莉莲：魔法都市物语',
-    author: '原作·山田太郎',
-    status: 'ongoing',
-    statusLabel: '连载',
-    latestChapter: '第 3 章 古书店',
-    lastRead: '',
-    updatedAt: '2025-11-10T15:40:00',
-    updatedAtDisplay: '2025-11-10 15:40',
-    category: 'scifi',
-    wordCount: 90000,
-    popularity: 5600,
-    favoriteCount: 2400,
-    tags: ['城市奇幻', '魔法'],
-    cover: testCover
-  },
-  {
-    id: 5,
-    title: '葬送的芙莉莲：校园余响',
-    author: '原作·山田太郎',
-    status: 'ongoing',
-    statusLabel: '连载',
-    latestChapter: '第 8 章 文化祭',
-    lastRead: '',
-    updatedAt: '2025-11-15T09:20:00',
-    updatedAtDisplay: '2025-11-15 09:20',
-    category: 'campus',
-    wordCount: 220000,
-    popularity: 7300,
-    favoriteCount: 3100,
-    tags: ['校园', '日常', '恋爱'],
-    cover: testCover
-  }
-])
+const pageItems = ref([])
+const total = ref(0)
 
 /* -------------------------- 筛选条件 -------------------------- */
 
@@ -312,12 +225,11 @@ const sortBy = ref('latest')
 
 const categoryOptions = [
   { label: '全部', value: 'all' },
-  { label: '奇幻', value: 'fantasy' },
-  { label: '科幻', value: 'scifi' },
-  { label: '恋爱', value: 'romance' },
-  { label: '校园', value: 'campus' },
-  { label: '悬疑', value: 'suspense' },
-  { label: '轻小说', value: 'light_novel' }
+  { label: '奇幻', value: '奇幻' },
+  { label: '校园', value: '校园' },
+  { label: '恋爱', value: '恋爱' },
+  { label: '悬疑', value: '悬疑' },
+  { label: '其他', value: '其他' },
 ]
 const activeCategory = ref('all')
 
@@ -341,79 +253,53 @@ const activeStatus = ref('all')
 const currentPage = ref(1)
 const pageSize = ref(20)
 
-/* ------------------------ 过滤 + 排序逻辑 ------------------------ */
-
-const filteredList = computed(() => {
-  let list = [...allNovels.value]
-
-  // 搜索
-  if (keyword.value) {
-    const kw = keyword.value.toLowerCase()
-    list = list.filter((item) => item.title.toLowerCase().includes(kw))
-  }
-
-  // 分类
-  if (activeCategory.value !== 'all') {
-    list = list.filter((item) => item.category === activeCategory.value)
-  }
-
-  // 字数段
-  if (activeWordRange.value !== 'all') {
-    list = list.filter((item) => {
-      const w = item.wordCount || 0
-      switch (activeWordRange.value) {
-        case 'lt_30':
-          return w < 300000
-        case '30_100':
-          return w >= 300000 && w <= 1000000
-        case 'gt_100':
-          return w > 1000000
-        default:
-          return true
-      }
-    })
-  }
-
-  // 状态
-  if (activeStatus.value !== 'all') {
-    list = list.filter((item) => item.status === activeStatus.value)
-  }
-
-  // 排序
-  list.sort((a, b) => {
-    if (sortBy.value === 'latest') {
-      return new Date(b.updatedAt) - new Date(a.updatedAt)
-    }
-    if (sortBy.value === 'popular') {
-      return (b.popularity || 0) - (a.popularity || 0)
-    }
-    if (sortBy.value === 'favorite') {
-      return (b.favoriteCount || 0) - (a.favoriteCount || 0)
-    }
-    if (sortBy.value === 'word_count') {
-      return (b.wordCount || 0) - (a.wordCount || 0)
-    }
-    return 0
-  })
-
-  return list
-})
-
 const totalPages = computed(() =>
-    filteredList.value.length === 0
-        ? 1
-        : Math.ceil(filteredList.value.length / pageSize.value)
+  total.value === 0 ? 1 : Math.ceil(total.value / pageSize.value)
 )
 
-const pagedList = computed(() => {
-  const start = (currentPage.value - 1) * pageSize.value
-  return filteredList.value.slice(start, start + pageSize.value)
-})
+const pagedList = computed(() => pageItems.value)
+
+const resolveWordRange = () => {
+  if (activeWordRange.value === 'lt_30') return { min: 0, max: 299999 }
+  if (activeWordRange.value === '30_100') return { min: 300000, max: 1000000 }
+  if (activeWordRange.value === 'gt_100') return { min: 1000001, max: undefined }
+  return { min: undefined, max: undefined }
+}
+
+const formatDateTime = (val) => {
+  if (!val) return ''
+  const date = new Date(val)
+  if (Number.isNaN(date.getTime())) return String(val)
+  return date.toLocaleString()
+}
+
+const fetchList = async () => {
+  const wordRange = resolveWordRange()
+  const { items, total: totalCount } = await getNovelPage({
+    page: currentPage.value,
+    pageSize: pageSize.value,
+    keyword: keyword.value || undefined,
+    status: activeStatus.value === 'all' ? undefined : activeStatus.value,
+    category: activeCategory.value === 'all' ? undefined : activeCategory.value,
+    sortBy: sortBy.value,
+    minWords: wordRange.min,
+    maxWords: wordRange.max,
+  })
+  pageItems.value = items.map(item => ({
+    ...item,
+    statusLabel: item.statusLabel || '',
+    updatedAt: item.updateTime || item.latestUpdateTime,
+    updatedAtDisplay: formatDateTime(item.updateTime || item.latestUpdateTime),
+    latestChapter: item.latestChapter,
+  }))
+  total.value = totalCount ?? items.length
+}
 
 /* ---------------------------- 事件 ---------------------------- */
 
 const handleSearch = () => {
   currentPage.value = 1
+  fetchList()
 }
 
 const resetFilters = () => {
@@ -423,6 +309,7 @@ const resetFilters = () => {
   activeWordRange.value = 'all'
   activeStatus.value = 'all'
   currentPage.value = 1
+  fetchList()
 }
 
 const selectCategory = (value) => {
@@ -450,4 +337,10 @@ const goDetail = (id) => {
   if (id == null) return
   router.push(`/novel/${id}`)
 }
+
+watch([activeCategory, activeWordRange, activeStatus, sortBy, currentPage], fetchList)
+
+onMounted(() => {
+  fetchList()
+})
 </script>

@@ -276,7 +276,7 @@
 </template>
 
 <script setup>
-import { computed, onMounted, ref } from 'vue'
+import { computed, onMounted, ref, watch } from 'vue'
 import { useRoute, useRouter } from 'vue-router'
 import {
   HandThumbUpIcon,
@@ -298,6 +298,7 @@ import {
   toggleNovelLike,
   toggleNovelSubscribe,
 } from '@/api/novelInteraction'
+import { getNovelChapters, getNovelDetail, toAbsoluteUrl } from '@/api/novelApi.js'
 
 const route = useRoute()
 const router = useRouter()
@@ -315,26 +316,25 @@ const interaction = ref({
 })
 
 const novel = ref({
-  id: Number(novelId) || 1,
-  title: '葬送的芙莉莲：旅途的起点',
-  author: '原作·山田太郎',
-  cover: testCover,
-  status: 'ongoing',
-  statusLabel: '连载',
-  wordCount: 320000,
-  updatedAt: '2025-11-18T18:32:00',
-  updatedAtDisplay: '2025-11-18 18:32',
-  firstPublishAt: '2025-09-01',
-  popularity: 9500,
-  favoriteCount: 4300,
-  latestChapter: '第 12 章 北境的雪',
-  lastReadChapterId: 3,
-  lastReadChapterTitle: '第 3 章 出发',
-  category: 'fantasy',
-  categoryLabel: '奇幻 · 轻小说',
-  tags: ['奇幻', '冒险', '旅途', '治愈'],
-  intro:
-      '在与魔王决战后的漫长岁月里，精灵魔法使芙莉莲开始回望与勇者一行的旅途——那些在她漫长生命中仿佛稍纵即逝的人类记忆，渐渐凝结成无法忽视的重量。为了理解「告别」与「牵挂」的意义，她踏上了一段新的旅程。'
+  id: Number(novelId) || 0,
+  title: '',
+  author: '',
+  cover: '',
+  status: null,
+  statusLabel: '',
+  wordCount: 0,
+  updatedAt: '',
+  updatedAtDisplay: '',
+  firstPublishAt: '',
+  popularity: 0,
+  favoriteCount: 0,
+  latestChapter: '',
+  lastReadChapterId: null,
+  lastReadChapterTitle: '',
+  category: '',
+  categoryLabel: '',
+  tags: [],
+  intro: ''
 })
 
 async function loadInteraction() {
@@ -342,6 +342,48 @@ async function loadInteraction() {
   const res = await fetchNovelInteraction(contentId.value)
   if (res.code === 200 && res.data) {
     interaction.value = res.data
+  }
+}
+
+async function loadNovelDetail() {
+  if (!contentId.value) return
+  const detail = await getNovelDetail(contentId.value)
+  if (!detail) return
+  const categories = Array.isArray(detail.categories) ? detail.categories : []
+  const cover = detail.coverUrl ? toAbsoluteUrl(detail.coverUrl) : ''
+  novel.value = {
+    ...novel.value,
+    id: detail.id,
+    title: detail.title,
+    author: detail.author,
+    cover: cover || testCover,
+    status: detail.status,
+    statusLabel: detail.statusLabel,
+    wordCount: detail.wordCount,
+    wordCountDisplay: formatWordCount(detail.wordCount),
+    updatedAt: detail.updateTime || detail.latestUpdateTime || '',
+    updatedAtDisplay: formatDateTime(detail.updateTime || detail.latestUpdateTime),
+    popularity: detail.popularity || 0,
+    favoriteCount: detail.favoriteCount || 0,
+    latestChapter: detail.latestChapter || '',
+    category: detail.category || (categories[0] || ''),
+    categoryLabel: categories.length ? categories.join(' · ') : (detail.category || ''),
+    tags: detail.tags || [],
+    intro: detail.description || '',
+  }
+}
+
+async function loadChapters() {
+  if (!contentId.value) return
+  const { items } = await getNovelChapters(contentId.value)
+  const mapped = mapChapterList(items || [])
+  chapters.value = mapped
+  if (interaction.value.lastReadChapterIndex) {
+    const match = mapped.find((c) => c.index === interaction.value.lastReadChapterIndex)
+    if (match) {
+      novel.value.lastReadChapterId = match.id
+      novel.value.lastReadChapterTitle = match.title
+    }
   }
 }
 
@@ -399,120 +441,29 @@ async function onToggleSubscribe() {
   }
 }
 
-const chapters = ref([
-  {
-    id: 1,
-    index: 1,
-    title: '第 1 章 冒险的终点',
-    publishTime: '2025-09-01',
-    wordCount: 9500,
-    isVip: false
-  },
-  {
-    id: 2,
-    index: 2,
-    title: '第 2 章 魔法师与勇者',
-    publishTime: '2025-09-05',
-    wordCount: 9800,
-    isVip: false
-  },
-  {
-    id: 3,
-    index: 3,
-    title: '第 3 章 出发',
-    publishTime: '2025-09-10',
-    wordCount: 10200,
-    isVip: false
-  },
-  {
-    id: 4,
-    index: 4,
-    title: '第 4 章 北境的寒风',
-    publishTime: '2025-09-18',
-    wordCount: 11000,
-    isVip: true
-  },
-  {
-    id: 5,
-    index: 5,
-    title: '第 5 章 再会',
-    publishTime: '2025-09-25',
-    wordCount: 11500,
-    isVip: true
-  },
-  {
-    id: 6,
-    index: 6,
-    title: '第 6 章 千年的约定',
-    publishTime: '2025-10-01',
-    wordCount: 12000,
-    isVip: true
-  },
-  {
-    id: 7,
-    index: 7,
-    title: '第 7 章 魔法都市',
-    publishTime: '2025-10-10',
-    wordCount: 11800,
-    isVip: true
-  },
-  {
-    id: 8,
-    index: 8,
-    title: '第 8 章 少女的憧憬',
-    publishTime: '2025-10-18',
-    wordCount: 10900,
-    isVip: true
-  },
-  {
-    id: 9,
-    index: 9,
-    title: '第 9 章 被遗忘的祈祷',
-    publishTime: '2025-10-26',
-    wordCount: 12300,
-    isVip: true
-  },
-  {
-    id: 10,
-    index: 10,
-    title: '第 10 章 雪原的尽头',
-    publishTime: '2025-11-02',
-    wordCount: 13000,
-    isVip: true
-  },
-  {
-    id: 11,
-    index: 11,
-    title: '第 11 章 静谧之夜',
-    publishTime: '2025-11-10',
-    wordCount: 12700,
-    isVip: true
-  },
-  {
-    id: 12,
-    index: 12,
-    title: '第 12 章 北境的雪',
-    publishTime: '2025-11-18',
-    wordCount: 13500,
-    isVip: true
-  }
-])
+const chapters = ref([])
 
 const inShelf = ref(false)
 
-const novelWordCountDisplay = computed(() => {
-  const n = novel.value.wordCount || 0
+const formatWordCount = (count) => {
+  const n = Number(count) || 0
   if (n >= 10000) {
     const w = (n / 10000).toFixed(n % 10000 === 0 ? 0 : 1)
     return `${w} 万字`
   }
   return `${n} 字`
-})
+}
 
-novel.value.wordCountDisplay = novelWordCountDisplay.value
+const formatDateTime = (val) => {
+  if (!val) return ''
+  const date = new Date(val)
+  if (Number.isNaN(date.getTime())) return String(val)
+  return date.toLocaleString()
+}
 
-chapters.value = chapters.value.map((c) => ({
+const mapChapterList = (list) => list.map((c) => ({
   ...c,
+  index: c.chapterIndex ?? c.orderNo ?? c.index ?? 1,
   wordCountDisplay:
       c.wordCount >= 10000
           ? `${(c.wordCount / 10000).toFixed(1)} 万字`
@@ -564,7 +515,18 @@ const toggleOrder = () => {
   ascOrder.value = !ascOrder.value
 }
 
+watch([interaction, chapters], () => {
+  if (!interaction.value?.lastReadChapterIndex || !chapters.value.length) return
+  const match = chapters.value.find((c) => c.index === interaction.value.lastReadChapterIndex)
+  if (match) {
+    novel.value.lastReadChapterId = match.id
+    novel.value.lastReadChapterTitle = match.title
+  }
+})
+
 onMounted(() => {
   loadInteraction()
+  loadNovelDetail()
+  loadChapters()
 })
 </script>

@@ -8,6 +8,48 @@ const unwrap = (res) => {
     return res
 }
 
+const STATUS_CODE_MAP = {
+    ONGOING: 0,
+    FINISHED: 1,
+    OFFLINE: 2,
+    ongoing: 0,
+    finished: 1,
+    offline: 2,
+}
+
+const STATUS_LABEL_MAP = {
+    0: "连载",
+    1: "完结",
+    2: "下架",
+}
+
+const STATUS_ADMIN_MAP = {
+    0: "ONGOING",
+    1: "FINISHED",
+    2: "OFFLINE",
+}
+
+const STATUS_KEY_MAP = {
+    0: "ongoing",
+    1: "finished",
+    2: "offline",
+}
+
+const normalizeStatus = (status) => {
+    if (typeof status === "number") return status
+    if (!status) return undefined
+    return STATUS_CODE_MAP[status] ?? undefined
+}
+
+const splitValues = (value) => {
+    if (!value) return []
+    if (Array.isArray(value)) return value
+    return String(value)
+        .split(",")
+        .map((item) => item.trim())
+        .filter(Boolean)
+}
+
 export const toAbsoluteUrl = (url) => {
     if (!url) return ""
     if (/^https?:/i.test(url)) return url
@@ -22,14 +64,20 @@ export async function getNovelPage(params = {}) {
         keyword,
         status,
         category,
+        sortBy,
+        minWords,
+        maxWords,
     } = params
     const res = await request.get("/novels", {
         params: {
             pageNum: page,
             pageSize,
             keyword,
-            status,
+            status: normalizeStatus(status),
             category,
+            sortBy,
+            minWords,
+            maxWords,
         },
     })
     const body = unwrap(res)
@@ -45,12 +93,21 @@ export async function getNovelPage(params = {}) {
         coverUrl: record.coverUrl ?? "",
         cover: toAbsoluteUrl(record.coverUrl),
         status: record.status ?? null,
-        categories: record.categories || record.categoryList || [],
-        tags: record.tags || record.tagList || [],
+        statusLabel: STATUS_LABEL_MAP[record.status] || "",
+        statusAdmin: STATUS_ADMIN_MAP[record.status] || "",
+        statusKey: STATUS_KEY_MAP[record.status] || "",
+        categories: splitValues(record.categories || record.categoryList || record.category),
+        tags: splitValues(record.tags || record.tagList),
         totalChapters: record.totalChapters ?? record.chapterCount ?? 0,
         totalWords: record.totalWords ?? record.wordCount ?? 0,
-        latestChapter: record.latestChapter ?? record.lastChapterTitle ?? "",
+        wordCount: record.wordCount ?? record.totalWords ?? 0,
+        latestChapter: record.latestChapterTitle ?? record.latestChapter ?? record.lastChapterTitle ?? "",
         latestUpdateTime: record.latestUpdateTime ?? record.updateTime ?? record.lastUpdateTime ?? null,
+        updateTime: record.updateTime ?? record.latestUpdateTime ?? null,
+        createTime: record.createTime ?? null,
+        description: record.description ?? "",
+        popularity: record.viewCount ?? record.popularity ?? 0,
+        favoriteCount: record.collectCount ?? record.favoriteCount ?? 0,
         raw: record,
     }))
     return {
@@ -62,11 +119,17 @@ export async function getNovelPage(params = {}) {
 }
 
 export function saveNovel(payload) {
-    return request.post("/novels", payload)
+    return request.post("/novels", {
+        ...payload,
+        status: normalizeStatus(payload?.status),
+    })
 }
 
 export function updateNovel(novelId, payload) {
-    return request.put(`/novels/${novelId}`, payload)
+    return request.put(`/novels/${novelId}`, {
+        ...payload,
+        status: normalizeStatus(payload?.status),
+    })
 }
 
 export function deleteNovel(novelId) {
@@ -85,7 +148,8 @@ export async function getNovelChapters(novelId) {
         id: item.id ?? item.chapterId ?? idx,
         chapterId: item.id ?? item.chapterId ?? idx,
         title: item.title ?? item.name ?? `第${idx + 1}章`,
-        orderNo: item.orderNo ?? item.chapterNo ?? idx + 1,
+        orderNo: item.orderNo ?? item.chapterNo ?? item.chapterIndex ?? idx + 1,
+        chapterIndex: item.chapterIndex ?? item.orderNo ?? item.chapterNo ?? idx + 1,
         isVip: item.isVip ?? item.vip ?? false,
         wordCount: item.wordCount ?? item.words ?? 0,
         publishTime: item.publishTime ?? item.releaseTime ?? item.createTime ?? null,
@@ -133,6 +197,54 @@ export async function importNovelChapters(novelId, payload = {}) {
     })
 }
 
+export async function getNovelDetail(novelId) {
+    if (!novelId) throw new Error("缺少小说ID")
+    const res = await request.get(`/novels/${novelId}`)
+    const body = unwrap(res)
+    if (!body) return null
+    return {
+        id: body.id ?? body.novelId ?? novelId,
+        title: body.title ?? "",
+        author: body.author ?? "",
+        coverUrl: body.coverUrl ?? "",
+        cover: toAbsoluteUrl(body.coverUrl),
+        status: body.status ?? null,
+        statusLabel: STATUS_LABEL_MAP[body.status] || "",
+        statusKey: STATUS_KEY_MAP[body.status] || "",
+        statusAdmin: STATUS_ADMIN_MAP[body.status] || "",
+        categories: splitValues(body.categories || body.categoryList || body.category),
+        tags: splitValues(body.tags || body.tagList),
+        wordCount: body.wordCount ?? 0,
+        totalChapters: body.totalChapters ?? 0,
+        latestChapter: body.latestChapterTitle ?? "",
+        latestUpdateTime: body.latestUpdateTime ?? body.updateTime ?? null,
+        updateTime: body.updateTime ?? body.latestUpdateTime ?? null,
+        description: body.description ?? "",
+        popularity: body.viewCount ?? 0,
+        favoriteCount: body.collectCount ?? 0,
+        raw: body,
+    }
+}
+
+export async function getNovelChapterDetail(novelId, chapterId) {
+    if (!novelId) throw new Error("缺少小说ID")
+    if (!chapterId) throw new Error("缺少章节ID")
+    const res = await request.get(`/novels/${novelId}/chapters/${chapterId}`)
+    const body = unwrap(res)
+    if (!body) return null
+    return {
+        id: body.id ?? chapterId,
+        chapterId: body.id ?? chapterId,
+        title: body.title ?? "",
+        chapterIndex: body.chapterIndex ?? body.orderNo ?? 1,
+        isVip: body.isVip ?? false,
+        wordCount: body.wordCount ?? 0,
+        publishTime: body.publishTime ?? null,
+        contentText: body.contentText ?? "",
+        raw: body,
+    }
+}
+
 export default {
     getNovelPage,
     saveNovel,
@@ -142,4 +254,6 @@ export default {
     updateChapter,
     reorderChapters,
     importNovelChapters,
+    getNovelDetail,
+    getNovelChapterDetail,
 }

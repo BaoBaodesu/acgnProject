@@ -95,20 +95,20 @@ import ChapterList from '@/components/novel/ChapterList.vue'
 import testCover from '@/assets/images/AveMujica123.png'
 import { saveNovelChapterProgress, toggleNovelChapterFavorite } from '@/api/novelInteraction'
 import { recordHistory } from '@/api/historyApi'
+import { getNovelChapterDetail, getNovelChapters, getNovelDetail, toAbsoluteUrl } from '@/api/novelApi.js'
 
 const route = useRoute()
 const router = useRouter()
 
 // 路由里的小说 id（实际项目中可用于请求后端）
-const novelId = Number(route.params.id || 1)
+const novelId = Number(route.params.id || 0)
 const contentId = ref(novelId)
 const chapterFavoriteLoading = ref(false)
 
-// 静态测试用小说信息，接接口后替换为接口数据即可
 const novel = ref({
   id: novelId,
-  title: '葬送的芙莉莲：旅途的起点',
-  cover: testCover
+  title: '',
+  cover: ''
 })
 
 // 用户信息（先用静态数据）
@@ -118,57 +118,51 @@ const user = ref({
   status: '已登录'
 })
 
-// 章节列表（实际使用时从 /novel/:id/chapters 接口获取）
-const chapters = ref([
-  {
-    id: 1,
-    index: 1,
-    title: '第 1 章 冒险的终点',
-    publishTime: '2025-09-01',
-    wordCount: 9500,
-    isVip: false,
-    content: [
-      '勇者一行与魔王的决战已经结束，王都的天空重新恢复了澄澈。',
-      '人们在庆典与烟火中欢呼，而精灵魔法使芙莉莲却只是仰望星空——对她而言，这十年的旅途在漫长的寿命里仿佛只是短暂一瞬。',
-      '当其他人沉浸在胜利的余温中时，她却在思考一个问题：分别之后，这些记忆还会在自己心中停留多久。'
-    ]
-  },
-  {
-    id: 2,
-    index: 2,
-    title: '第 2 章 魔法师与勇者',
-    publishTime: '2025-09-05',
-    wordCount: 9800,
-    isVip: false,
-    content: [
-      '庆典散去之后，勇者邀请芙莉莲一同观赏流星雨。',
-      '在人类看来珍贵的奇景，在精灵漫长的岁月里其实并不罕见。',
-      '然而这一次，芙莉莲忽然意识到，也许自己真正该珍惜的，并不是天空中划过的光迹，而是身边这些终有一日会离去的同伴。'
-    ]
-  },
-  {
-    id: 3,
-    index: 3,
-    title: '第 3 章 出发',
-    publishTime: '2025-09-10',
-    wordCount: 10200,
-    isVip: false,
-    content: [
-      '十年后，芙莉莲再次来到王都，发现当年的同伴皆已不再年轻。',
-      '在人类的时间尺度里，这十年承载了太多改变，而对她来说却像是前几日刚刚道别。',
-      '在告别勇者之后，她终于决定踏上一段真正属于自己的旅途——去理解所谓「告别」的意义。'
-    ]
-  }
-])
+const chapters = ref([])
 
 // 当前章节 index（在 chapters 中的下标）
 const currentIndex = ref(0)
 
-const currentChapter = computed(() => chapters.value[currentIndex.value] || chapters.value[0])
+const currentChapter = computed(() => chapters.value[currentIndex.value] || chapters.value[0] || {})
 
 const resolveChapterIndex = (chapter) => {
   if (!chapter) return 0
   return chapter.index ?? chapter.chapterIndex ?? 0
+}
+
+const loadNovelDetail = async () => {
+  if (!contentId.value) return
+  const detail = await getNovelDetail(contentId.value)
+  if (!detail) return
+  novel.value = {
+    id: detail.id,
+    title: detail.title,
+    cover: detail.coverUrl ? toAbsoluteUrl(detail.coverUrl) : testCover,
+  }
+}
+
+const loadChapters = async () => {
+  if (!contentId.value) return
+  const { items } = await getNovelChapters(contentId.value)
+  chapters.value = (items || []).map((item) => ({
+    ...item,
+    index: item.chapterIndex ?? item.orderNo ?? item.index ?? 1,
+    content: item.content || '',
+  }))
+  const targetId = Number(route.query?.chapterId || 0)
+  if (targetId) {
+    const idx = chapters.value.findIndex((c) => c.id === targetId)
+    currentIndex.value = idx >= 0 ? idx : 0
+  }
+  await loadCurrentChapterContent()
+}
+
+const loadCurrentChapterContent = async () => {
+  const chapter = currentChapter.value
+  if (!chapter || chapter.content) return
+  const detail = await getNovelChapterDetail(contentId.value, chapter.id)
+  if (!detail) return
+  chapter.content = detail.contentText || ''
 }
 
 const toggleChapterFavorite = async () => {
@@ -240,6 +234,7 @@ const goPrevChapter = async () => {
   if (currentIndex.value <= 0) return
   await saveProgress(currentChapter.value, 0)
   currentIndex.value -= 1
+  await loadCurrentChapterContent()
   scrollToTop()
 }
 
@@ -247,6 +242,7 @@ const goNextChapter = async () => {
   if (currentIndex.value >= chapters.value.length - 1) return
   await saveProgress(currentChapter.value, 0)
   currentIndex.value += 1
+  await loadCurrentChapterContent()
   scrollToTop()
 }
 
@@ -255,6 +251,7 @@ const handleChapterSelect = async (id) => {
   if (idx !== -1) {
     await saveProgress(currentChapter.value, 0)
     currentIndex.value = idx
+    await loadCurrentChapterContent()
     scrollToTop()
   }
 }
@@ -279,11 +276,14 @@ const scrollToTop = () => {
 
 onMounted(() => {
   handleUserActivity()
+  loadNovelDetail()
+  loadChapters()
 })
 
 watch(currentChapter, (next) => {
   if (next) {
     recordNovelHistory(next)
+    loadCurrentChapterContent()
   }
 })
 

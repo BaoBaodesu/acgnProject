@@ -45,6 +45,12 @@ public class Novel {
 
     private String category;
 
+    @TableField("tags")
+    private String tags;
+
+    @TableField("description")
+    private String description;
+
     @TableField(value = "create_time", fill = FieldFill.INSERT)
     private LocalDateTime createTime;
 
@@ -141,6 +147,22 @@ public class Novel {
 
     public void setCategory(String category) {
         this.category = category;
+    }
+
+    public String getTags() {
+        return tags;
+    }
+
+    public void setTags(String tags) {
+        this.tags = tags;
+    }
+
+    public String getDescription() {
+        return description;
+    }
+
+    public void setDescription(String description) {
+        this.description = description;
     }
 
     public LocalDateTime getCreateTime() {

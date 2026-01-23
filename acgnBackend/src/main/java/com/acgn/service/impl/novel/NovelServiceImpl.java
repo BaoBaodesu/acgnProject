@@ -36,6 +36,9 @@ public class NovelServiceImpl extends ServiceImpl<NovelMapper, Novel> implements
         if (novel == null) {
             novel = new Novel();
         }
+        if (StringUtils.hasText(title)) {
+            novel.setTitle(title);
+        }
         Content content = new Content();
         content.setTitle(title);
         content.setCoverUrl(coverUrl);
@@ -75,6 +78,7 @@ public class NovelServiceImpl extends ServiceImpl<NovelMapper, Novel> implements
         update.setId(novel.getId());
         if (StringUtils.hasText(title)) {
             update.setTitle(title);
+            novel.setTitle(title);
         }
         if (StringUtils.hasText(coverUrl)) {
             update.setCoverUrl(coverUrl);

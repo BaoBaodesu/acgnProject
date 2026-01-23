@@ -18,6 +18,12 @@ public class NovelImportOptions {
     /** 当 append 时是否继承已有章节索引，否则从 1 开始 */
     private boolean continueIndex = true;
 
+    /** 指定导入起始章节序号 */
+    private Integer startIndex;
+
+    /** 是否将导入章节标记为 VIP */
+    private Boolean vip;
+
     public String resolvedPattern() {
         if (splitStrategy == SplitStrategy.REGEX && StringUtils.hasText(chapterPattern)) {
             return chapterPattern;

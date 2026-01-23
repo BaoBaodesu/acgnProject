@@ -92,13 +92,18 @@ public class NovelImportServiceImpl implements NovelImportService {
         int inserted = 0;
         int replaced = 0;
         LocalDateTime now = LocalDateTime.now();
+        int baseIndex = options.getStartIndex() != null && options.getStartIndex() > 0
+                ? options.getStartIndex()
+                : 1;
 
         for (ChapterChunk chunk : chunks) {
             int targetIndex = chunk.getIndex() != null ? chunk.getIndex() : 0;
             if (options.getImportMode() == NovelImportOptions.ImportMode.APPEND && options.isContinueIndex()) {
                 targetIndex = ++maxIndex;
-            } else if (targetIndex <= 0) {
-                targetIndex = byIndex.size() + 1;
+            } else if (targetIndex > 0) {
+                targetIndex = baseIndex + targetIndex - 1;
+            } else {
+                targetIndex = baseIndex + byIndex.size();
             }
 
             NovelChapter existingChapter = byIndex.get(targetIndex);
@@ -111,14 +116,14 @@ public class NovelImportServiceImpl implements NovelImportService {
                 replaced++;
             } else if (existingChapter != null && options.getImportMode() == NovelImportOptions.ImportMode.APPEND) {
                 targetIndex = ++maxIndex;
-                NovelChapter chapter = buildChapter(novel.getId(), targetIndex, chunk, now);
+                NovelChapter chapter = buildChapter(novel.getId(), targetIndex, chunk, now, options.getVip());
                 chapterService.save(chapter);
                 saveOrUpdateContent(chapter.getId(), chunk.getText());
                 inserted++;
             } else {
                 NovelChapter chapter = existingChapter;
                 if (chapter == null) {
-                    chapter = buildChapter(novel.getId(), targetIndex, chunk, now);
+                    chapter = buildChapter(novel.getId(), targetIndex, chunk, now, options.getVip());
                     chapterService.save(chapter);
                     inserted++;
                 } else {
@@ -180,12 +185,12 @@ public class NovelImportServiceImpl implements NovelImportService {
         }
     }
 
-    private NovelChapter buildChapter(Long novelId, int index, ChapterChunk chunk, LocalDateTime now) {
+    private NovelChapter buildChapter(Long novelId, int index, ChapterChunk chunk, LocalDateTime now, Boolean vip) {
         NovelChapter chapter = new NovelChapter();
         chapter.setNovelId(novelId);
         chapter.setChapterIndex(index);
         chapter.setTitle(chunk.getTitle());
-        chapter.setIsVip(0);
+        chapter.setIsVip(Boolean.TRUE.equals(vip) ? 1 : 0);
         chapter.setWordCount(chunk.getWordCount());
         chapter.setPublishTime(now);
         return chapter;

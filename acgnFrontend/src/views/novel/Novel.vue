@@ -62,7 +62,7 @@
       <section
           class="rounded-2xl bg-white p-4 shadow-sm border border-gray-200"
       >
-        <FollowNovel @enter="goNovelDetail" />
+        <FollowNovel :list="followList" @enter="goNovelDetail" />
       </section>
 
       <!-- 2. 最近更新小说 -->
@@ -70,6 +70,7 @@
           class="rounded-2xl bg-white p-4 shadow-sm border border-gray-200"
       >
         <RecentUpdateNovel
+            :list="recentUpdates"
             @enter="goNovelDetail"
             @range-change="handleRecentRangeChange"
         />
@@ -80,6 +81,7 @@
           class="rounded-2xl bg-white p-4 shadow-sm border border-gray-200"
       >
         <NewSeasonNovel
+            :list="newSeasonList"
             @enter="goNovelDetail"
             @more="goNewNovelPage"
             @season-change="handleSeasonChange"
@@ -103,12 +105,18 @@
 </template>
 
 <script setup>
+import { onMounted, ref } from 'vue'
 import { useRouter } from 'vue-router'
 import FollowNovel from '@/components/novel/FollowNovel.vue'
 import RecentUpdateNovel from '@/components/novel/RecentUpdateNovel.vue'
 import NewSeasonNovel from '@/components/novel/NewSeasonNovel.vue'
+import { fetchMyFollowNovel } from '@/api/novelInteraction'
+import { getNovelPage, toAbsoluteUrl } from '@/api/novelApi.js'
 
 const router = useRouter()
+const followList = ref([])
+const recentUpdates = ref([])
+const newSeasonList = ref([])
 
 // 跳转小说详情 / 阅读页面
 const goNovelDetail = (id) => {
@@ -144,4 +152,88 @@ const handleSeasonChange = (season) => {
 const handleSeriesTypeChange = (type) => {
   // TODO: 根据新作 / 续作刷新新作列表
 }
+
+const formatDate = (val) => {
+  if (!val) return ''
+  const date = new Date(val)
+  if (Number.isNaN(date.getTime())) return String(val)
+  return date.toLocaleDateString()
+}
+
+const resolveGroupLabel = (val) => {
+  if (!val) return { label: '更早', date: '' }
+  const date = new Date(val)
+  if (Number.isNaN(date.getTime())) return { label: '更早', date: '' }
+  const now = new Date()
+  const diffDays = Math.floor((now - date) / (24 * 60 * 60 * 1000))
+  if (diffDays === 0) return { label: '今天', date: formatDate(val) }
+  if (diffDays === 1) return { label: '昨天', date: formatDate(val) }
+  return { label: '更早', date: formatDate(val) }
+}
+
+const loadFollowList = async () => {
+  const res = await fetchMyFollowNovel(1, 12)
+  if (res.code !== 200) return
+  followList.value = (res.data?.items || []).map((item) => ({
+    id: item.novelId || item.contentId,
+    title: item.title || '',
+    author: '',
+    coverUrl: item.coverUrl || '',
+    cover: item.coverUrl ? toAbsoluteUrl(item.coverUrl) : '',
+    latestChapter: item.latestChapterIndex ? `第 ${item.latestChapterIndex} 章` : '',
+    lastRead: item.lastReadChapterIndex ? `第 ${item.lastReadChapterIndex} 章` : '',
+    updatedAt: item.lastUpdateTime ? formatDate(item.lastUpdateTime) : '',
+    wordCount: 0,
+    tags: [],
+  }))
+}
+
+const loadRecentUpdates = async () => {
+  const { items } = await getNovelPage({ page: 1, pageSize: 12, sortBy: 'latest' })
+  recentUpdates.value = items.map((item) => {
+    const info = resolveGroupLabel(item.latestUpdateTime || item.updateTime)
+    return {
+      id: item.id,
+      title: item.title,
+      latestChapter: item.latestChapter || '',
+      updatedAt: formatDate(item.latestUpdateTime || item.updateTime),
+      status: item.statusLabel || '',
+      updateType: '',
+      groupLabel: info.label,
+      groupDate: info.date,
+    }
+  })
+}
+
+const resolveSeason = (val) => {
+  if (!val) return '2025Q1'
+  const date = new Date(val)
+  const year = date.getFullYear()
+  const quarter = Math.floor(date.getMonth() / 3) + 1
+  return `${year}Q${quarter}`
+}
+
+const loadNewSeason = async () => {
+  const { items } = await getNovelPage({ page: 1, pageSize: 12, sortBy: 'latest' })
+  newSeasonList.value = items.map((item) => ({
+    id: item.id,
+    cover: item.cover || (item.coverUrl ? toAbsoluteUrl(item.coverUrl) : ''),
+    title: item.title,
+    author: item.author,
+    status: item.statusLabel || '',
+    latestChapter: item.latestChapter || '',
+    lastRead: '',
+    updatedAt: formatDate(item.latestUpdateTime || item.updateTime),
+    wordCount: item.wordCount || 0,
+    tags: item.tags || [],
+    season: resolveSeason(item.createTime || item.updateTime),
+    seriesType: 'new',
+  }))
+}
+
+onMounted(() => {
+  loadFollowList()
+  loadRecentUpdates()
+  loadNewSeason()
+})
 </script>

@@ -687,6 +687,8 @@ CREATE TABLE `novel` (
   `latest_update_time` datetime DEFAULT NULL,
   `reading_direction` tinyint DEFAULT '0',
   `category` varchar(64) DEFAULT NULL,
+  `tags` varchar(255) DEFAULT NULL,
+  `description` text,
   `create_time` datetime NOT NULL DEFAULT CURRENT_TIMESTAMP,
   `update_time` datetime NOT NULL DEFAULT CURRENT_TIMESTAMP ON UPDATE CURRENT_TIMESTAMP,
   `is_deleted` tinyint NOT NULL DEFAULT '0',

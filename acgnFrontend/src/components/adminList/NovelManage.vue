@@ -345,14 +345,14 @@ const isLoading = ref(false)
 const tableRef = ref(null)
 
 const statusOptions = [
-  { label: '连载', value: 'ONGOING' },
-  { label: '完结', value: 'FINISHED' },
-  { label: '下架', value: 'OFFLINE' },
+  { label: '连载', value: 0 },
+  { label: '完结', value: 1 },
+  { label: '下架', value: 2 },
 ]
 const statusMap = {
-  ONGOING: '连载',
-  FINISHED: '完结',
-  OFFLINE: '下架',
+  0: '连载',
+  1: '完结',
+  2: '下架',
 }
 const categoryOptions = [
   { label: '奇幻', value: '奇幻' },
@@ -371,7 +371,7 @@ const novelForm = reactive({
   author: '',
   categories: [],
   tags: [],
-  status: 'ONGOING',
+  status: 0,
   description: '',
   coverUrl: '',
 })
@@ -399,9 +399,9 @@ const {
 })
 
 function statusTagType(status) {
-  if (status === 'ONGOING') return 'success'
-  if (status === 'FINISHED') return 'info'
-  if (status === 'OFFLINE') return 'warning'
+  if (status === 0) return 'success'
+  if (status === 1) return 'info'
+  if (status === 2) return 'warning'
   return 'info'
 }
 
@@ -461,7 +461,7 @@ function openEditDialog(row) {
       author: row.author,
       categories: Array.isArray(row.categories) ? row.categories.slice() : [],
       tags: Array.isArray(row.tags) ? row.tags.slice() : [],
-      status: row.status || 'ONGOING',
+      status: row.status ?? 0,
       description: row.raw?.description || row.description || '',
       coverUrl: row.coverUrl || '',
     })
@@ -474,7 +474,7 @@ function openEditDialog(row) {
       author: '',
       categories: [],
       tags: [],
-      status: 'ONGOING',
+      status: 0,
       description: '',
       coverUrl: '',
     })
