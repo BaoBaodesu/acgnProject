@@ -9,7 +9,10 @@ import com.aliyun.oss.model.ObjectMetadata;
 import org.springframework.stereotype.Service;
 
 import java.io.InputStream;
+import java.io.UnsupportedEncodingException;
 import java.net.URL;
+import java.net.URLEncoder;
+import java.nio.charset.StandardCharsets;
 import java.util.Date;
 
 @Service
@@ -52,8 +55,9 @@ public class OssStorageServiceImpl implements OssStorageService {
         GeneratePresignedUrlRequest req =
                 new GeneratePresignedUrlRequest(props.getBucketName(), objectKey, HttpMethod.GET);
         req.setExpiration(expiration);
+        String encodedFilename = encodeDownloadFilename(downloadFilename);
         req.addQueryParameter("response-content-disposition",
-                "attachment; filename=\"" + downloadFilename + "\"");
+                "attachment; filename=\"" + encodedFilename + "\"; filename*=UTF-8''" + encodedFilename);
         URL url = oss.generatePresignedUrl(req);
         return url.toString();
     }
@@ -73,5 +77,17 @@ public class OssStorageServiceImpl implements OssStorageService {
     @Override
     public void delete(String objectKey) {
         oss.deleteObject(props.getBucketName(), objectKey);
+    }
+
+    private String encodeDownloadFilename(String downloadFilename) {
+        if (downloadFilename == null || downloadFilename.isEmpty()) {
+            return "download";
+        }
+        try {
+            return URLEncoder.encode(downloadFilename, StandardCharsets.UTF_8.name())
+                    .replace("+", "%20");
+        } catch (UnsupportedEncodingException ex) {
+            return downloadFilename;
+        }
     }
 }
