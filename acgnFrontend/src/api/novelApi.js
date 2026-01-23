@@ -20,14 +20,17 @@ export async function getNovelPage(params = {}) {
         page = 1,
         pageSize = 10,
         keyword,
+        title,
+        author,
         status,
         category,
     } = params
-    const res = await request.get("/novels", {
+    const res = await request.get("/novel/page", {
         params: {
             pageNum: page,
             pageSize,
-            keyword,
+            title: title ?? keyword,
+            author,
             status,
             category,
         },
@@ -62,20 +65,26 @@ export async function getNovelPage(params = {}) {
 }
 
 export function saveNovel(payload) {
-    return request.post("/novels", payload)
+    return request.post("/novel/save", payload)
 }
 
 export function updateNovel(novelId, payload) {
-    return request.put(`/novels/${novelId}`, payload)
+    return request.post("/novel/update", {
+        ...payload,
+        novel: {
+            ...(payload?.novel || {}),
+            id: novelId,
+        },
+    })
 }
 
 export function deleteNovel(novelId) {
-    return request.delete(`/novels/${novelId}`)
+    return request.delete(`/novel/${novelId}`)
 }
 
 export async function getNovelChapters(novelId) {
     if (!novelId) throw new Error("缺少小说ID")
-    const res = await request.get(`/novels/${novelId}/chapters`)
+    const res = await request.get(`/novel/${novelId}/chapters`)
     const body = unwrap(res)
     const records = Array.isArray(body?.records) ? body.records
         : Array.isArray(body?.items) ? body.items
@@ -97,14 +106,18 @@ export async function getNovelChapters(novelId) {
 export function updateChapter(novelId, chapterId, payload) {
     if (!novelId) throw new Error("缺少小说ID")
     if (chapterId) {
-        return request.put(`/novels/${novelId}/chapters/${chapterId}`, payload)
+        return request.post("/novel/chapter/update", {
+            ...payload,
+            id: chapterId,
+            novelId,
+        })
     }
-    return request.post(`/novels/${novelId}/chapters`, payload)
+    throw new Error("后端暂不支持新增章节接口")
 }
 
 export function reorderChapters(novelId, orderedChapterIds = []) {
     if (!novelId) throw new Error("缺少小说ID")
-    return request.post(`/novels/${novelId}/chapters/reorder`, {
+    return request.post(`/novel/${novelId}/chapters/reorder`, {
         orderedChapterIds,
     })
 }
@@ -128,7 +141,7 @@ export async function importNovelChapters(novelId, payload = {}) {
     if (mode) formData.append("mode", mode)
     if (startIndex != null) formData.append("startIndex", startIndex)
     if (typeof isVip === "boolean") formData.append("isVip", isVip)
-    return request.post(`/novels/${novelId}/chapters/import`, formData, {
+    return request.post(`/novel/${novelId}/import`, formData, {
         headers: { "Content-Type": "multipart/form-data" },
     })
 }
