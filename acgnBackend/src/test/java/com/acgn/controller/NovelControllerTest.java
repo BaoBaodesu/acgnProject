@@ -73,11 +73,11 @@ class NovelControllerTest {
         sample.setStatus(1);
         page.setRecords(Collections.singletonList(sample));
 
-        when(novelService.pageQuery(any(Page.class), eq("Title"), eq("Author"), eq(1), eq("Fantasy")))
+        when(novelService.pageQuery(any(Page.class), eq(null), eq("Title"), eq("Author"), eq("Fantasy"), eq(1), eq(null)))
                 .thenReturn(page);
 
         MvcResult result = mockMvc.perform(get("/novel/page")
-                        .param("pageNum", "1")
+                        .param("page", "1")
                         .param("pageSize", "10")
                         .param("title", "Title")
                         .param("author", "Author")

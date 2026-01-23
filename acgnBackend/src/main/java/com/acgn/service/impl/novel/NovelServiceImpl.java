@@ -89,11 +89,31 @@ public class NovelServiceImpl extends ServiceImpl<NovelMapper, Novel> implements
 
     @Override
     public Page<Novel> pageQuery(Page<Novel> page, String title, String author, Integer status, String category) {
+        return pageQuery(page, null, title, author, category, status, null);
+    }
+
+    @Override
+    public Page<Novel> pageQuery(Page<Novel> page, String keyword, String title, String author, String category, Integer status, String sort) {
+        String normalizedKeyword = normalize(keyword);
+        String normalizedTitle = normalize(title);
+        String normalizedAuthor = normalize(author);
+        String normalizedCategory = normalize(category);
+        String normalizedSort = normalize(sort);
+
         LambdaQueryWrapper<Novel> wrapper = new LambdaQueryWrapper<>();
         wrapper.eq(status != null, Novel::getStatus, status)
-                .eq(StringUtils.hasText(category), Novel::getCategory, category)
-                .like(StringUtils.hasText(author), Novel::getAuthor, author)
-                .like(StringUtils.hasText(title), Novel::getTitle, title);
+                .eq(normalizedCategory != null, Novel::getCategory, normalizedCategory);
+
+        if (StringUtils.hasText(normalizedKeyword)) {
+            wrapper.and(w -> w.like(Novel::getTitle, normalizedKeyword)
+                    .or()
+                    .like(Novel::getAuthor, normalizedKeyword));
+        } else {
+            wrapper.like(StringUtils.hasText(normalizedTitle), Novel::getTitle, normalizedTitle)
+                    .like(StringUtils.hasText(normalizedAuthor), Novel::getAuthor, normalizedAuthor);
+        }
+
+        applySort(wrapper, normalizedSort);
         return this.page(page, wrapper);
     }
 
@@ -115,5 +135,39 @@ public class NovelServiceImpl extends ServiceImpl<NovelMapper, Novel> implements
                 .eq(ContentStats::getContentId, id));
         contentService.removeByIdForce(id);
         return this.removeById(id);
+    }
+
+    private void applySort(LambdaQueryWrapper<Novel> wrapper, String sort) {
+        if (!StringUtils.hasText(sort)) {
+            wrapper.orderByDesc(Novel::getUpdateTime);
+            return;
+        }
+        switch (sort) {
+            case "latest":
+                wrapper.orderByDesc(Novel::getLatestUpdateTime).orderByDesc(Novel::getUpdateTime);
+                break;
+            case "new":
+                wrapper.orderByDesc(Novel::getCreateTime);
+                break;
+            case "hot":
+            case "popular":
+                wrapper.orderByDesc(Novel::getWordCount).orderByDesc(Novel::getLatestUpdateTime);
+                break;
+            case "favorite":
+            case "word_count":
+                wrapper.orderByDesc(Novel::getWordCount);
+                break;
+            default:
+                wrapper.orderByDesc(Novel::getUpdateTime);
+                break;
+        }
+    }
+
+    private String normalize(String value) {
+        if (!StringUtils.hasText(value)) {
+            return null;
+        }
+        String trimmed = value.trim();
+        return trimmed.isEmpty() ? null : trimmed;
     }
 }
