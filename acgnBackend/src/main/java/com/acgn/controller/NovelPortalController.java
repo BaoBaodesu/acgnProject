@@ -33,7 +33,7 @@ import java.util.stream.Collectors;
 @RestController
 @RequestMapping("/portal/novels")
 @RequiredArgsConstructor
-public class NovelPublicController {
+public class NovelPortalController {
 
     private final NovelService novelService;
     private final NovelChapterService chapterService;
