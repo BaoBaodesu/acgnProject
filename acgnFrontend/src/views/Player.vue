@@ -40,7 +40,7 @@
                 @collect="toggleCollect"
                 @subscribe="toggleSubscribe"
                 @share="share"
-                @download="downloadEpisode"
+                @download="openDownloadDialog"
             />
           </div>
 
@@ -93,6 +93,39 @@
         </div>
       </div>
     </ContentState>
+
+    <el-dialog v-model="downloadDialogVisible" width="420px" :close-on-click-modal="false">
+      <template #header>
+        <div class="text-base font-semibold text-slate-800">下载确认</div>
+      </template>
+      <div class="space-y-4 text-sm text-slate-600">
+        <p class="text-slate-700">是否下载{{ downloadTitle }}</p>
+        <div>
+          <div class="mb-2 text-sm font-medium text-slate-700">选择清晰度</div>
+          <el-radio-group v-model="downloadQuality" class="flex flex-wrap gap-2">
+            <el-radio v-for="opt in downloadQualityOptions" :key="opt" :label="opt" class="!mr-0">
+              {{ opt }}
+            </el-radio>
+          </el-radio-group>
+        </div>
+      </div>
+      <template #footer>
+        <div class="flex justify-end gap-2">
+          <button
+            class="rounded-md border border-slate-300 px-4 py-1.5 text-sm text-slate-600 transition hover:bg-slate-50"
+            @click="downloadDialogVisible = false"
+          >
+            取消
+          </button>
+          <button
+            class="rounded-md bg-blue-600 px-4 py-1.5 text-sm text-white transition hover:bg-blue-700"
+            @click="confirmDownload"
+          >
+            确认下载
+          </button>
+        </div>
+      </template>
+    </el-dialog>
   </div>
 </template>
 
@@ -148,6 +181,8 @@ const quality = ref('1080P')
 const subtitle = ref('')
 const qualityOptions = ref(['480P','720P','1080P'])
 const subtitleOptions = ref([])
+const downloadDialogVisible = ref(false)
+const downloadQuality = ref('')
 
 const testVideo = ref('')
 const COMMENT_PAGE_SIZE = 10
@@ -198,6 +233,15 @@ const currentPlayUrl = computed(() => {
 })
 
 const animeTitle = computed(() => animeDetail.value?.title || '')
+const downloadTitle = computed(() => {
+  const base = animeTitle.value || '番剧'
+  const episodeNo = ep.value?.epNo
+  return episodeNo ? `${base} 第${episodeNo}集` : base
+})
+const downloadQualityOptions = computed(() => {
+  const opts = Array.isArray(qualityOptions.value) ? qualityOptions.value : []
+  return opts.length ? opts : ['默认']
+})
 const toAbsoluteUrl = (url) => {
   if (!url) return ''
   if (/^https?:/i.test(url)) return url
@@ -455,19 +499,46 @@ function onSubtitleSelect(val){
   subtitle.value = val || ''
 }
 
-function downloadEpisode(){
-  const url = ep.value?.downloadUrl || currentPlayUrl.value
+function openDownloadDialog(){
+  if (!ep.value) {
+    ElMessage.warning('暂无可下载的剧集')
+    return
+  }
+  const opts = downloadQualityOptions.value
+  const current = quality.value
+  const preferred = opts.find(item => normQ(item) === normQ(current))
+  downloadQuality.value = preferred || opts[0] || current || '默认'
+  downloadDialogVisible.value = true
+}
+
+function buildDownloadUrl(rawUrl) {
+  if (!rawUrl || typeof window === 'undefined') return rawUrl || ''
+  try {
+    const base = new URL(rawUrl, window.location.origin)
+    if (base.pathname.startsWith('/videos/') && !base.searchParams.has('download')) {
+      base.searchParams.set('download', '1')
+    }
+    return base.toString()
+  } catch (error) {
+    return rawUrl
+  }
+}
+
+function confirmDownload(){
+  const sources = Array.isArray(ep.value?.sources) ? ep.value.sources : []
+  const match = resolveSourceByQuality(sortSourcesLatestFirst(sources), downloadQuality.value || quality.value)
+  const url = match?.url || ep.value?.downloadUrl || currentPlayUrl.value
   if (!url) {
-    if (typeof window !== 'undefined') window.alert('暂无可下载的视频链接')
-    else console.warn('暂无可下载的视频链接')
+    ElMessage.warning('暂无可下载的视频链接')
     return
   }
   const a = document.createElement('a')
-  a.href = url
+  a.href = buildDownloadUrl(url)
   a.download = ''
   document.body.appendChild(a)
   a.click()
   a.remove()
+  downloadDialogVisible.value = false
 }
 let tick = 0
 async function onTime(e){
