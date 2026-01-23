@@ -121,12 +121,20 @@ watch(
 
 function toggleLike() {
   const next = !liked.value
+  liked.value = next
+  if (next && disliked.value) {
+    disliked.value = false
+  }
   emit('update:liked', next)
   emit('like', next)
 }
 
 function toggleDislike() {
   const next = !disliked.value
+  disliked.value = next
+  if (next && liked.value) {
+    liked.value = false
+  }
   emit('update:disliked', next)
   emit('dislike', next)
 }

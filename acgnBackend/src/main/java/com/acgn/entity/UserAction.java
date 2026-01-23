@@ -13,7 +13,7 @@ import java.time.LocalDateTime;
 @Data
 public class UserAction {
 
-    @TableId(type = IdType.AUTO)
+    @TableId(type = IdType.ASSIGN_ID)
     private Long id;
 
     @TableField("uid")
