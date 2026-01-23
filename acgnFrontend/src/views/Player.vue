@@ -128,6 +128,7 @@ import {
   likeComment as likeCommentApi,
   postComment
 } from '@/api/comment'
+import { recordHistory } from '@/api/historyApi'
 import { BASE_URL } from '@/api/request'
 
 const route = useRoute()
@@ -156,6 +157,7 @@ const commentOrder = ref('hot')
 const commentPage = ref(1)
 const commentPageSize = ref(COMMENT_PAGE_SIZE)
 let commentFetchId = 0
+let lastHistoryEpisodeId = null
 
 function formatQuality(value) {
   const raw = (value ?? '默认').toString().trim()
@@ -368,6 +370,9 @@ function updateCurrentEpisode(rawId) {
   }
   ep.value = target
   if (target) {
+    recordHistoryView(target)
+  }
+  if (target) {
     const sources = Array.isArray(target.sources) ? target.sources : []
     const qualityMap = new Map()
     const opts = []
@@ -393,6 +398,25 @@ function updateCurrentEpisode(rawId) {
     const firstSubtitle = subtitleOptions.value.find(item => item.url)
     subtitle.value = firstSubtitle?.url || ''
   }
+}
+
+async function recordHistoryView(targetEpisode) {
+  if (!targetEpisode || !contentId.value) return
+  const episodeId = String(targetEpisode.id)
+  if (lastHistoryEpisodeId === episodeId) return
+  lastHistoryEpisodeId = episodeId
+  try {
+    await recordHistory({
+      contentId: Number(contentId.value),
+      contentType: 1,
+      progressValue: 0,
+      extra: {
+        episodeId: Number(targetEpisode.id),
+        episodeNo: targetEpisode.epNo,
+        episodeTitle: targetEpisode.title
+      }
+    })
+  } catch {}
 }
 
 watch(() => route.params.id, (val) => {

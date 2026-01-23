@@ -24,12 +24,12 @@ const unwrap = (res) => {
 const formatDate = (value) => (value ? dayjs(value).format('YYYY-MM-DD') : '');
 
 const historyTypeLabel = {
-    1: '视频',
-    2: '漫画',
-    3: '小说',
-    4: '游戏',
-    5: '音乐',
-    6: '番剧',
+    1: '番剧',
+    2: '视频',
+    3: '漫画',
+    4: '小说',
+    5: '游戏',
+    6: '音乐',
 };
 
 const historyTypeParam = {

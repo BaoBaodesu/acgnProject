@@ -1,7 +1,7 @@
 export interface HistoryRecord {
     historyId: number
     contentId: number
-    contentType: number // 1视频（含跨类型视频内容） 2漫画 3小说 4游戏 5音乐 6番剧（视频形式）
+    contentType: number // 1番剧 2视频 3漫画 4小说 5游戏 6音乐
     title: string
     coverUrl?: string
     lastViewedAt: string

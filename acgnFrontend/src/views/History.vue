@@ -104,12 +104,12 @@ import type { HistoryGroup, HistoryRecord } from '@/types/history'
 type HistoryType = 'all' | 'anime' | 'comic' | 'novel' | 'music' | 'game'
 
 const CONTENT_TYPE_ROUTE: Record<number, string> = {
-  1: '/video',
-  2: '/comic',
-  3: '/novel',
-  4: '/game',
-  5: '/music',
-  6: '/video',
+  1: '/player',
+  2: '/player',
+  3: '/comic',
+  4: '/novel',
+  5: '/game',
+  6: '/music',
 }
 
 const router = useRouter()
@@ -276,11 +276,11 @@ const handleLoadMore = async () => {
 }
 
 const handleItemClick = (record: HistoryRecord) => {
-  const preferVideoRoute = record.contentType === 6 || record.episodeNo !== undefined
-  const basePath = preferVideoRoute ? '/video' : CONTENT_TYPE_ROUTE[record.contentType] || '/video'
+  const preferPlayerRoute = record.episodeId !== undefined || record.contentType === 1 || record.contentType === 2
+  const basePath = preferPlayerRoute ? '/player' : CONTENT_TYPE_ROUTE[record.contentType] || '/player'
   if (!basePath) return
   const query: Record<string, string | number> = {}
-  if (record.episodeNo !== undefined) query.episode = record.episodeNo
+  if (record.episodeId !== undefined) query.episodeId = record.episodeId
   if (record.chapterTitle) query.chapter = record.chapterTitle
   if (record.pageNo !== undefined) query.page = record.pageNo
 
