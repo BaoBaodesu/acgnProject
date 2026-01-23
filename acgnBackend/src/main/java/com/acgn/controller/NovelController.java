@@ -37,9 +37,10 @@ public class NovelController {
                                             @RequestParam(required = false) String keyword,
                                             @RequestParam(required = false) String title,
                                             @RequestParam(required = false) String author,
+                                            @RequestParam(required = false) String sort,
                                             @RequestParam(required = false) Integer status,
                                             @RequestParam(required = false) String category) {
-        Page<Novel> page = novelService.pageQuery(new Page<>(pageNum, pageSize), keyword, title, author, status, category);
+        Page<Novel> page = novelService.pageQuery(new Page<>(pageNum, pageSize), keyword, title, author, category, status, sort);
         return CustomResponse.success(page);
     }
 

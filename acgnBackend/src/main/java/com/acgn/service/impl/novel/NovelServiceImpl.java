@@ -89,15 +89,47 @@ public class NovelServiceImpl extends ServiceImpl<NovelMapper, Novel> implements
 
     @Override
     public Page<Novel> pageQuery(Page<Novel> page, String keyword, String title, String author, Integer status, String category) {
+        return pageQuery(page, keyword, title, author, category, status, null);
+    }
+
+    @Override
+    public Page<Novel> pageQuery(Page<Novel> page, String keyword, String title, String author, String category, Integer status, String sort) {
+        String keywordValue = keyword == null ? null : keyword.trim();
+        String titleValue = title == null ? null : title.trim();
+        String authorValue = author == null ? null : author.trim();
+        String categoryValue = category == null ? null : category.trim();
+        String sortValue = sort == null ? null : sort.trim();
         LambdaQueryWrapper<Novel> wrapper = new LambdaQueryWrapper<>();
         wrapper.eq(status != null, Novel::getStatus, status)
-                .eq(StringUtils.hasText(category), Novel::getCategory, category)
-                .like(StringUtils.hasText(author), Novel::getAuthor, author)
-                .like(StringUtils.hasText(title), Novel::getTitle, title)
-                .and(StringUtils.hasText(keyword), query -> query
-                        .like(Novel::getTitle, keyword)
-                        .or()
-                        .like(Novel::getAuthor, keyword));
+                .eq(StringUtils.hasText(categoryValue), Novel::getCategory, categoryValue);
+        if (StringUtils.hasText(keywordValue)) {
+            wrapper.and(query -> query
+                    .like(Novel::getTitle, keywordValue)
+                    .or()
+                    .like(Novel::getAuthor, keywordValue));
+        } else {
+            wrapper.like(StringUtils.hasText(titleValue), Novel::getTitle, titleValue)
+                    .like(StringUtils.hasText(authorValue), Novel::getAuthor, authorValue);
+        }
+        if (StringUtils.hasText(sortValue)) {
+            switch (sortValue) {
+                case "new":
+                    wrapper.orderByDesc(Novel::getCreateTime);
+                    break;
+                case "word_count":
+                    wrapper.orderByDesc(Novel::getWordCount);
+                    break;
+                case "hot":
+                    wrapper.orderByDesc(Novel::getUpdateTime);
+                    break;
+                case "latest":
+                default:
+                    wrapper.orderByDesc(Novel::getLatestUpdateTime);
+                    break;
+            }
+        } else {
+            wrapper.orderByDesc(Novel::getLatestUpdateTime);
+        }
         return this.page(page, wrapper);
     }
 

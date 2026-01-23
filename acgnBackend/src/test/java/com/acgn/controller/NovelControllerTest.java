@@ -74,7 +74,7 @@ class NovelControllerTest {
         sample.setStatus(1);
         page.setRecords(Collections.singletonList(sample));
 
-        when(novelService.pageQuery(any(Page.class), isNull(), eq("Title"), eq("Author"), eq(1), eq("Fantasy")))
+        when(novelService.pageQuery(any(Page.class), isNull(), eq("Title"), eq("Author"), eq("Fantasy"), eq(1), isNull()))
                 .thenReturn(page);
 
         MvcResult result = mockMvc.perform(get("/novel/page")

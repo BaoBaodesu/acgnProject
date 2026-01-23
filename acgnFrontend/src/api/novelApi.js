@@ -20,6 +20,8 @@ export async function getNovelPage(params = {}) {
         page = 1,
         pageSize = 10,
         keyword,
+        title,
+        author,
         category,
         sort,
         status,
@@ -29,6 +31,8 @@ export async function getNovelPage(params = {}) {
             pageNum: page,
             pageSize,
             keyword,
+            title,
+            author,
             category,
             sort,
             status,
@@ -74,16 +78,23 @@ export async function getNovelPageAdmin(params = {}) {
         author,
         status,
         category,
+        sort,
     } = params
+    const trimmedTitle = typeof title === "string" ? title.trim() : title
+    const trimmedAuthor = typeof author === "string" ? author.trim() : author
+    const titleValue = trimmedTitle ? trimmedTitle : undefined
+    const authorValue = trimmedAuthor ? trimmedAuthor : undefined
+    const shouldUseKeyword = !(titleValue || authorValue)
     const res = await request.get("/novel/page", {
         params: {
             pageNum: page,
             pageSize,
-            keyword,
-            title,
-            author,
+            keyword: shouldUseKeyword ? keyword : undefined,
+            title: titleValue,
+            author: authorValue,
             status,
             category,
+            sort,
         },
     })
     const body = unwrap(res)

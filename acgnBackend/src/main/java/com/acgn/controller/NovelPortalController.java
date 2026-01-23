@@ -46,10 +46,13 @@ public class NovelPortalController {
     public CustomResponse<IPage<NovelSummaryResponse>> page(@RequestParam(defaultValue = "1") long pageNum,
                                                             @RequestParam(defaultValue = "10") long pageSize,
                                                             @RequestParam(required = false) String keyword,
+                                                            @RequestParam(required = false) String title,
+                                                            @RequestParam(required = false) String author,
                                                             @RequestParam(required = false) String category,
                                                             @RequestParam(required = false) String sort,
                                                             @RequestParam(required = false) Integer status) {
-        Page<Novel> page = novelService.pageQuery(new Page<>(pageNum, pageSize), keyword, null, null, status, category);
+        Integer statusValue = status == null ? 1 : status;
+        Page<Novel> page = novelService.pageQuery(new Page<>(pageNum, pageSize), keyword, title, author, category, statusValue, sort);
         List<Long> contentIds = page.getRecords().stream()
                 .map(Novel::getId)
                 .collect(Collectors.toList());
