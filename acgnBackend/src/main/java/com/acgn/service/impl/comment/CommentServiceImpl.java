@@ -3,21 +3,36 @@ package com.acgn.service.impl.comment;
 import com.acgn.dto.comment.CommentPageVO;
 import com.acgn.dto.comment.CommentPostRequest;
 import com.acgn.dto.comment.CommentVO;
+import com.acgn.common.ContentType;
+import com.acgn.entity.Anime;
+import com.acgn.entity.Comic;
+import com.acgn.entity.ComicChapter;
 import com.acgn.entity.Comment;
 import com.acgn.entity.CommentReport;
 import com.acgn.entity.CommentStats;
 import com.acgn.entity.Content;
 import com.acgn.entity.ContentStats;
+import com.acgn.entity.Game;
+import com.acgn.entity.Novel;
+import com.acgn.entity.NovelChapter;
 import com.acgn.entity.User;
 import com.acgn.entity.UserAction;
+import com.acgn.entity.VideoEpisode;
 import com.acgn.entity.enums.CommentTargetType;
+import com.acgn.mapper.AnimeMapper;
 import com.acgn.mapper.CommentMapper;
 import com.acgn.mapper.CommentReportMapper;
 import com.acgn.mapper.CommentStatsMapper;
+import com.acgn.mapper.ComicChapterMapper;
+import com.acgn.mapper.ComicMapper;
 import com.acgn.mapper.ContentMapper;
 import com.acgn.mapper.ContentStatsMapper;
+import com.acgn.mapper.GameMapper;
+import com.acgn.mapper.NovelChapterMapper;
+import com.acgn.mapper.NovelMapper;
 import com.acgn.mapper.UserActionMapper;
 import com.acgn.mapper.UserMapper;
+import com.acgn.mapper.VideoEpisodeMapper;
 import com.acgn.service.comment.CommentService;
 import com.baomidou.mybatisplus.core.conditions.query.LambdaQueryWrapper;
 import com.baomidou.mybatisplus.core.conditions.update.UpdateWrapper;
@@ -56,17 +71,23 @@ public class CommentServiceImpl implements CommentService {
     private final ContentMapper contentMapper;
     private final ContentStatsMapper contentStatsMapper;
     private final UserMapper userMapper;
+    private final AnimeMapper animeMapper;
+    private final ComicMapper comicMapper;
+    private final NovelMapper novelMapper;
+    private final GameMapper gameMapper;
+    private final VideoEpisodeMapper videoEpisodeMapper;
+    private final ComicChapterMapper comicChapterMapper;
+    private final NovelChapterMapper novelChapterMapper;
 
     @Override
     public CommentVO postComment(Long userId, CommentPostRequest req) {
         validatePostRequest(req);
-        Content targetContent = contentMapper.selectById(req.getTargetId());
-        if (targetContent == null) {
-            throw new IllegalArgumentException("目标内容不存在");
-        }
-
         if (!CommentTargetType.isValid(req.getTargetType())) {
             throw new IllegalArgumentException("评论目标类型不合法");
+        }
+        TargetInfo targetInfo = resolveTargetInfo(req.getTargetType(), req.getTargetId());
+        if (targetInfo == null) {
+            throw new IllegalArgumentException("目标内容不存在");
         }
 
         Comment comment = new Comment();
@@ -82,7 +103,7 @@ public class CommentServiceImpl implements CommentService {
         comment.setIsDeleted(0);
         commentMapper.insert(comment);
 
-        incrementContentCommentCount(targetContent, 1);
+        incrementContentCommentCount(targetInfo, 1);
 
         return buildCommentVO(comment, Collections.singletonMap(userId, fetchUser(userId)),
                 Collections.emptySet(), Collections.emptySet(), 0);
@@ -195,10 +216,9 @@ public class CommentServiceImpl implements CommentService {
         update.setStatus(2);
         update.setUpdateTime(LocalDateTime.now());
         commentMapper.updateById(update);
-
-        Content targetContent = contentMapper.selectById(comment.getTargetId());
-        if (targetContent != null) {
-            incrementContentCommentCount(targetContent, -1);
+        TargetInfo targetInfo = resolveTargetInfo(comment.getTargetType(), comment.getTargetId());
+        if (targetInfo != null) {
+            incrementContentCommentCount(targetInfo, -1);
         }
     }
 
@@ -443,20 +463,98 @@ public class CommentServiceImpl implements CommentService {
         }
     }
 
-    private void incrementContentCommentCount(Content content, int delta) {
-        if (content == null || content.getId() == null || delta == 0) {
+    private void incrementContentCommentCount(TargetInfo targetInfo, int delta) {
+        if (targetInfo == null || targetInfo.getContentId() == null || delta == 0) {
             return;
         }
         UpdateWrapper<ContentStats> update = new UpdateWrapper<>();
-        update.eq("content_id", content.getId());
+        update.eq("content_id", targetInfo.getContentId());
         update.setSql("comment_count = GREATEST(IFNULL(comment_count,0)+" + delta + ",0)");
         int rows = contentStatsMapper.update(null, update);
         if (rows == 0 && delta > 0) {
             ContentStats stats = new ContentStats();
-            stats.setContentId(content.getId());
-            stats.setContentType(content.getContentType());
+            stats.setContentId(targetInfo.getContentId());
+            stats.setContentType(targetInfo.getContentType());
             stats.setCommentCount((long) delta);
             contentStatsMapper.insert(stats);
+        }
+    }
+
+    private TargetInfo resolveTargetInfo(Integer targetType, Long targetId) {
+        if (targetType == null || targetId == null) {
+            return null;
+        }
+        if (Objects.equals(targetType, CommentTargetType.EPISODE.getCode())) {
+            VideoEpisode episode = videoEpisodeMapper.selectById(targetId);
+            if (episode == null || episode.getContentId() == null) {
+                return null;
+            }
+            return new TargetInfo(episode.getContentId(), ContentType.ANIME.getCode());
+        }
+        if (Objects.equals(targetType, CommentTargetType.COMIC_CHAPTER.getCode())) {
+            ComicChapter chapter = comicChapterMapper.selectById(targetId);
+            if (chapter == null || chapter.getContentId() == null) {
+                return null;
+            }
+            return new TargetInfo(chapter.getContentId(), ContentType.COMIC.getCode());
+        }
+        if (Objects.equals(targetType, CommentTargetType.NOVEL_CHAPTER.getCode())) {
+            NovelChapter chapter = novelChapterMapper.selectById(targetId);
+            if (chapter == null || chapter.getNovelId() == null) {
+                return null;
+            }
+            return new TargetInfo(chapter.getNovelId(), ContentType.NOVEL.getCode());
+        }
+        if (Objects.equals(targetType, CommentTargetType.ANIME.getCode())) {
+            Content content = contentMapper.selectById(targetId);
+            if (content != null && Objects.equals(content.getContentType(), ContentType.ANIME.getCode())) {
+                return new TargetInfo(content.getId(), ContentType.ANIME.getCode());
+            }
+            Anime anime = animeMapper.selectById(targetId);
+            return anime == null ? null : new TargetInfo(targetId, ContentType.ANIME.getCode());
+        }
+        if (Objects.equals(targetType, CommentTargetType.COMIC.getCode())) {
+            Content content = contentMapper.selectById(targetId);
+            if (content != null && Objects.equals(content.getContentType(), ContentType.COMIC.getCode())) {
+                return new TargetInfo(content.getId(), ContentType.COMIC.getCode());
+            }
+            Comic comic = comicMapper.selectById(targetId);
+            return comic == null ? null : new TargetInfo(targetId, ContentType.COMIC.getCode());
+        }
+        if (Objects.equals(targetType, CommentTargetType.NOVEL.getCode())) {
+            Content content = contentMapper.selectById(targetId);
+            if (content != null && Objects.equals(content.getContentType(), ContentType.NOVEL.getCode())) {
+                return new TargetInfo(content.getId(), ContentType.NOVEL.getCode());
+            }
+            Novel novel = novelMapper.selectById(targetId);
+            return novel == null ? null : new TargetInfo(targetId, ContentType.NOVEL.getCode());
+        }
+        if (Objects.equals(targetType, CommentTargetType.GAME.getCode())) {
+            Content content = contentMapper.selectById(targetId);
+            if (content != null && Objects.equals(content.getContentType(), ContentType.GAME.getCode())) {
+                return new TargetInfo(content.getId(), ContentType.GAME.getCode());
+            }
+            Game game = gameMapper.selectById(targetId);
+            return game == null ? null : new TargetInfo(targetId, ContentType.GAME.getCode());
+        }
+        return null;
+    }
+
+    private static final class TargetInfo {
+        private final Long contentId;
+        private final Integer contentType;
+
+        private TargetInfo(Long contentId, Integer contentType) {
+            this.contentId = contentId;
+            this.contentType = contentType;
+        }
+
+        private Long getContentId() {
+            return contentId;
+        }
+
+        private Integer getContentType() {
+            return contentType;
         }
     }
 }

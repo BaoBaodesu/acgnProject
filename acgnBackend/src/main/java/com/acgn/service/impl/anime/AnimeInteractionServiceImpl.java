@@ -53,6 +53,7 @@ public class AnimeInteractionServiceImpl implements AnimeInteractionService {
     public boolean toggleLike(long uid, long contentId) {
         boolean liked = toggleAction(uid, contentId, ANIME_TYPE, UserActionType.LIKE);
         if (liked) {
+            ensureContentStatsExists(contentId);
             removeAction(uid, contentId, UserActionType.DISLIKE);
             contentStatsMapper.increaseLikeCount(contentId, 1);
         } else {
@@ -79,6 +80,7 @@ public class AnimeInteractionServiceImpl implements AnimeInteractionService {
     public boolean toggleFavoriteSeries(long uid, long contentId) {
         boolean favorited = toggleAction(uid, contentId, ANIME_TYPE, UserActionType.FAVORITE);
         if (favorited) {
+            ensureContentStatsExists(contentId);
             contentStatsMapper.increaseCollectCount(contentId, 1);
         } else {
             contentStatsMapper.increaseCollectCount(contentId, -1);
@@ -297,6 +299,22 @@ public class AnimeInteractionServiceImpl implements AnimeInteractionService {
                 userActionMapper.updateById(follow);
             }
         }
+    }
+
+    private void ensureContentStatsExists(long contentId) {
+        ContentStats existing = contentStatsMapper.selectById(contentId);
+        if (existing != null) {
+            return;
+        }
+        ContentStats stats = new ContentStats();
+        stats.setContentId(contentId);
+        stats.setContentType(ANIME_TYPE);
+        stats.setViewCount(0L);
+        stats.setLikeCount(0L);
+        stats.setCollectCount(0L);
+        stats.setShareCount(0L);
+        stats.setCommentCount(0L);
+        contentStatsMapper.insert(stats);
     }
 
     private String buildEpisodeExtra(long episodeId, int epNo) {
