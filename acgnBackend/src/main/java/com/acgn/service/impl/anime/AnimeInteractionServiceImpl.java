@@ -14,6 +14,7 @@ import com.acgn.mapper.ContentStatsMapper;
 import com.acgn.mapper.UserActionMapper;
 import com.acgn.mapper.VideoEpisodeMapper;
 import com.acgn.service.anime.AnimeInteractionService;
+import com.acgn.service.history.HistoryService;
 import com.baomidou.mybatisplus.core.conditions.query.LambdaQueryWrapper;
 import com.baomidou.mybatisplus.extension.plugins.pagination.Page;
 import com.fasterxml.jackson.core.JsonProcessingException;
@@ -48,6 +49,7 @@ public class AnimeInteractionServiceImpl implements AnimeInteractionService {
     private final VideoEpisodeMapper videoEpisodeMapper;
     private final ContentMapper contentMapper;
     private final ObjectMapper objectMapper;
+    private final HistoryService historyService;
 
     @Override
     public boolean toggleLike(long uid, long contentId) {
@@ -131,6 +133,9 @@ public class AnimeInteractionServiceImpl implements AnimeInteractionService {
 
     @Override
     public void saveEpisodeProgress(long uid, long contentId, long episodeId, int epNo, long positionSeconds) {
+        if (historyService.isPaused(uid)) {
+            return;
+        }
         validateAnimeContent(contentId);
         validateEpisodeBelongsToContent(episodeId, contentId, epNo);
 

@@ -33,6 +33,7 @@ import com.acgn.mapper.PersonMapper;
 import com.acgn.mapper.PlaylistMapper;
 import com.acgn.mapper.PlaylistTrackMapper;
 import com.acgn.mapper.UserActionMapper;
+import com.acgn.service.history.HistoryService;
 import com.acgn.service.music.MusicService;
 import com.baomidou.mybatisplus.core.conditions.query.LambdaQueryWrapper;
 import com.baomidou.mybatisplus.core.conditions.query.QueryWrapper;
@@ -62,6 +63,7 @@ public class MusicServiceImpl implements MusicService {
     private final ContentStatsMapper contentStatsMapper;
     private final UserActionMapper userActionMapper;
     private final FavoriteItemMapper favoriteItemMapper;
+    private final HistoryService historyService;
 
     @Override
     public MusicHomeDto getHome(Long currentUserId) {
@@ -199,14 +201,16 @@ public class MusicServiceImpl implements MusicService {
         if (currentUserId == null || contentId == null) {
             return;
         }
-        UserAction action = new UserAction();
-        action.setUid(currentUserId);
-        action.setContentId(contentId);
-        action.setContentType(6);
-        action.setAction(1);
-        action.setValue(positionSeconds);
-        action.setCreatedAt(LocalDateTime.now());
-        userActionMapper.insert(action);
+        if (!historyService.isPaused(currentUserId)) {
+            UserAction action = new UserAction();
+            action.setUid(currentUserId);
+            action.setContentId(contentId);
+            action.setContentType(6);
+            action.setAction(1);
+            action.setValue(positionSeconds);
+            action.setCreatedAt(LocalDateTime.now());
+            userActionMapper.insert(action);
+        }
         incrementView(contentId);
     }
 
