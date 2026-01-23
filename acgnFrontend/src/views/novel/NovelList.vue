@@ -143,19 +143,42 @@
         </span>
       </div>
 
+      <!-- 加载中 -->
+      <div
+          v-if="loading"
+          class="flex h-40 items-center justify-center rounded-2xl border border-dashed border-gray-300 bg-white/70"
+      >
+        <p class="text-sm text-gray-500">正在加载小说列表…</p>
+      </div>
+
+      <!-- 加载失败 -->
+      <div
+          v-else-if="errorMessage"
+          class="flex h-40 flex-col items-center justify-center gap-2 rounded-2xl border border-dashed border-red-200 bg-white/70"
+      >
+        <p class="text-sm text-red-500">{{ errorMessage }}</p>
+        <button
+            type="button"
+            class="rounded-lg border border-red-200 px-3 py-1.5 text-xs text-red-500 hover:bg-red-50"
+            @click="fetchNovels"
+        >
+          点击重试
+        </button>
+      </div>
+
       <!-- 小说网格 -->
       <div
-          v-if="filteredList.length"
+          v-else-if="filteredList.length"
           class="grid grid-cols-2 sm:grid-cols-3 md:grid-cols-4 xl:grid-cols-5 gap-4"
       >
         <NovelCard
             v-for="novel in filteredList"
             :key="novel.id"
-            :cover="novel.cover"
+            :cover="novel.coverUrl"
             :title="novel.title"
             :author="novel.author"
             :status="novel.statusLabel"
-            :latest-chapter="novel.latestChapter"
+            :latest-chapter="novel.latestChapterTitle"
             :last-read="novel.lastRead"
             :updated-at="novel.updatedAtDisplay"
             :word-count="novel.wordCount"
@@ -211,7 +234,7 @@
 import { ref, computed, onMounted } from 'vue'
 import { useRouter } from 'vue-router'
 import NovelCard from '@/components/novel/NovelCard.vue'
-import { getNovelPagePublic } from '@/api/novelApi'
+import { getNovelPage, resolveCoverUrl } from '@/api/novelApi'
 
 const router = useRouter()
 
@@ -220,6 +243,7 @@ const router = useRouter()
 const allNovels = ref([])
 const totalCount = ref(0)
 const loading = ref(false)
+const errorMessage = ref('')
 
 /* -------------------------- 筛选条件 -------------------------- */
 
@@ -286,31 +310,21 @@ const normalizeNovel = (record) => ({
   author: record.author ?? '',
   status: record.status ?? null,
   statusLabel: record.status != null ? statusLabelMap[record.status] || '未知' : '',
-  latestChapter: record.latestChapter ?? '',
+  latestChapterTitle: record.latestChapterTitle ?? '',
+  latestChapterId: record.latestChapterId ?? null,
   lastRead: record.lastRead ?? '',
   updatedAt: record.latestUpdateTime ?? '',
   updatedAtDisplay: formatDateTime(record.latestUpdateTime),
   category: record.category ?? '',
-  wordCount: record.totalWords ?? record.wordCount ?? 0,
-  popularity: record.popularity ?? 0,
+  wordCount: record.wordCount ?? 0,
+  viewCount: record.viewCount ?? 0,
   favoriteCount: record.favoriteCount ?? 0,
   tags: record.tags ?? [],
-  cover: record.cover ?? record.coverUrl ?? ''
+  coverUrl: resolveCoverUrl(record.coverUrl ?? record.cover ?? '')
 })
 
 const filteredList = computed(() => {
   let list = [...allNovels.value]
-
-  // 搜索
-  if (keyword.value) {
-    const kw = keyword.value.toLowerCase()
-    list = list.filter((item) => item.title.toLowerCase().includes(kw))
-  }
-
-  // 分类
-  if (activeCategory.value !== 'all') {
-    list = list.filter((item) => item.category === activeCategory.value)
-  }
 
   // 字数段
   if (activeWordRange.value !== 'all') {
@@ -329,18 +343,13 @@ const filteredList = computed(() => {
     })
   }
 
-  // 状态
-  if (activeStatus.value !== 'all') {
-    list = list.filter((item) => item.status === activeStatus.value)
-  }
-
   // 排序
   list.sort((a, b) => {
     if (sortBy.value === 'latest') {
       return new Date(b.updatedAt) - new Date(a.updatedAt)
     }
     if (sortBy.value === 'popular') {
-      return (b.popularity || 0) - (a.popularity || 0)
+      return (b.viewCount || 0) - (a.viewCount || 0)
     }
     if (sortBy.value === 'favorite') {
       return (b.favoriteCount || 0) - (a.favoriteCount || 0)
@@ -407,19 +416,23 @@ const goDetail = (id) => {
 const fetchNovels = async () => {
   if (loading.value) return
   loading.value = true
+  errorMessage.value = ''
   try {
-    const { items, total } = await getNovelPagePublic({
+    const statusValue = activeStatus.value === 'all' ? undefined : statusValueMap[activeStatus.value]
+    const { items, total } = await getNovelPage({
       page: currentPage.value,
       pageSize: pageSize.value,
       keyword: keyword.value || undefined,
-      status: activeStatus.value === 'all' ? undefined : statusValueMap[activeStatus.value],
-      category: activeCategory.value === 'all' ? undefined : activeCategory.value
+      status: statusValue,
+      category: activeCategory.value === 'all' ? undefined : activeCategory.value,
+      sort: sortBy.value
     })
     allNovels.value = items.map(normalizeNovel)
     totalCount.value = total ?? items.length
   } catch {
     allNovels.value = []
     totalCount.value = 0
+    errorMessage.value = '小说列表加载失败，请稍后重试。'
   } finally {
     loading.value = false
   }

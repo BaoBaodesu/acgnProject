@@ -14,6 +14,7 @@ import com.acgn.service.novel.NovelChapterContentService;
 import com.acgn.service.novel.NovelChapterService;
 import com.acgn.service.novel.NovelService;
 import com.acgn.service.tag.ContentTagService;
+import com.baomidou.mybatisplus.core.metadata.IPage;
 import com.baomidou.mybatisplus.extension.plugins.pagination.Page;
 import lombok.Data;
 import lombok.RequiredArgsConstructor;
@@ -30,7 +31,7 @@ import java.util.Optional;
 import java.util.stream.Collectors;
 
 @RestController
-@RequestMapping("/novel/public")
+@RequestMapping("/portal/novels")
 @RequiredArgsConstructor
 public class NovelPublicController {
 
@@ -41,19 +42,20 @@ public class NovelPublicController {
     private final ContentStatsService contentStatsService;
     private final ContentTagService contentTagService;
 
-    @GetMapping("/page")
-    public CustomResponse<Page<NovelSummaryResponse>> page(@RequestParam(defaultValue = "1") long pageNum,
-                                                          @RequestParam(defaultValue = "10") long pageSize,
-                                                          @RequestParam(required = false) String title,
-                                                          @RequestParam(required = false) String author,
-                                                          @RequestParam(required = false) Integer status,
-                                                          @RequestParam(required = false) String category) {
-        Page<Novel> page = novelService.pageQuery(new Page<>(pageNum, pageSize), title, author, status, category);
+    @GetMapping
+    public CustomResponse<IPage<NovelSummaryResponse>> page(@RequestParam(defaultValue = "1") long pageNum,
+                                                            @RequestParam(defaultValue = "10") long pageSize,
+                                                            @RequestParam(required = false) String keyword,
+                                                            @RequestParam(required = false) String category,
+                                                            @RequestParam(required = false) String sort,
+                                                            @RequestParam(required = false) Integer status) {
+        Page<Novel> page = novelService.pageQuery(new Page<>(pageNum, pageSize), keyword, null, status, category);
         List<Long> contentIds = page.getRecords().stream()
                 .map(Novel::getId)
                 .collect(Collectors.toList());
         List<Content> contents = contentIds.isEmpty() ? Collections.emptyList() : contentService.listByIds(contentIds);
-        Page<NovelSummaryResponse> result = page.convert(novel -> toSummary(novel, contents));
+        List<ContentStats> statsList = contentIds.isEmpty() ? Collections.emptyList() : contentStatsService.listByIds(contentIds);
+        IPage<NovelSummaryResponse> result = page.convert(novel -> toSummary(novel, contents, statsList));
         return CustomResponse.success(result);
     }
 
@@ -80,15 +82,10 @@ public class NovelPublicController {
         return CustomResponse.success(chapterService.listByNovel(id));
     }
 
-    @GetMapping("/{id}/chapters/{chapterId}")
-    public CustomResponse<NovelChapterContentResponse> chapterContent(@PathVariable Long id,
-                                                                      @PathVariable Long chapterId) {
-        if (id == null || chapterId == null) {
+    @GetMapping("/chapters/{chapterId}/content")
+    public CustomResponse<NovelChapterContentResponse> chapterContent(@PathVariable Long chapterId) {
+        if (chapterId == null) {
             return CustomResponse.error("缺少章节信息");
-        }
-        NovelChapter chapter = chapterService.getById(chapterId);
-        if (chapter == null || !id.equals(chapter.getNovelId())) {
-            return CustomResponse.error("章节不存在");
         }
         Optional<NovelChapterContent> content = chapterContentService.findByChapterId(chapterId);
         NovelChapterContentResponse response = new NovelChapterContentResponse();
@@ -97,7 +94,7 @@ public class NovelPublicController {
         return CustomResponse.success(response);
     }
 
-    private NovelSummaryResponse toSummary(Novel novel, List<Content> contents) {
+    private NovelSummaryResponse toSummary(Novel novel, List<Content> contents, List<ContentStats> statsList) {
         NovelSummaryResponse summary = new NovelSummaryResponse();
         summary.setId(novel.getId());
         summary.setTitle(novel.getTitle());
@@ -105,7 +102,8 @@ public class NovelPublicController {
         summary.setStatus(novel.getStatus());
         summary.setWordCount(novel.getWordCount());
         summary.setTotalChapters(novel.getTotalChapters());
-        summary.setLatestChapter(novel.getLatestChapterTitle());
+        summary.setLatestChapterTitle(novel.getLatestChapterTitle());
+        summary.setLatestChapterId(novel.getLatestChapterId());
         summary.setLatestUpdateTime(novel.getLatestUpdateTime());
         summary.setCategory(novel.getCategory());
         if (!CollectionUtils.isEmpty(contents)) {
@@ -119,6 +117,16 @@ public class NovelPublicController {
                         }
                     });
         }
+        if (!CollectionUtils.isEmpty(statsList)) {
+            statsList.stream()
+                    .filter(stats -> stats.getContentId().equals(novel.getId()))
+                    .findFirst()
+                    .ifPresent(stats -> {
+                        summary.setViewCount(stats.getViewCount());
+                        summary.setLikeCount(stats.getLikeCount());
+                        summary.setFavoriteCount(stats.getCollectCount());
+                    });
+        }
         return summary;
     }
 
@@ -130,7 +138,7 @@ public class NovelPublicController {
         detail.setStatus(novel.getStatus());
         detail.setWordCount(novel.getWordCount());
         detail.setTotalChapters(novel.getTotalChapters());
-        detail.setLatestChapter(novel.getLatestChapterTitle());
+        detail.setLatestChapterTitle(novel.getLatestChapterTitle());
         detail.setLatestChapterId(novel.getLatestChapterId());
         detail.setLatestUpdateTime(novel.getLatestUpdateTime());
         detail.setCategory(novel.getCategory());
@@ -143,7 +151,8 @@ public class NovelPublicController {
             }
         }
         if (stats != null) {
-            detail.setPopularity(stats.getViewCount());
+            detail.setViewCount(stats.getViewCount());
+            detail.setLikeCount(stats.getLikeCount());
             detail.setFavoriteCount(stats.getCollectCount());
         }
         if (tags == null) {
@@ -163,9 +172,13 @@ public class NovelPublicController {
         private Integer status;
         private Long wordCount;
         private Integer totalChapters;
-        private String latestChapter;
+        private String latestChapterTitle;
+        private Long latestChapterId;
         private java.time.LocalDateTime latestUpdateTime;
         private String category;
+        private Long viewCount;
+        private Long likeCount;
+        private Long favoriteCount;
     }
 
     @Data
@@ -177,11 +190,12 @@ public class NovelPublicController {
         private Integer status;
         private Long wordCount;
         private Integer totalChapters;
-        private String latestChapter;
+        private String latestChapterTitle;
         private Long latestChapterId;
         private java.time.LocalDateTime latestUpdateTime;
         private String category;
-        private Long popularity;
+        private Long viewCount;
+        private Long likeCount;
         private Long favoriteCount;
         private java.time.LocalDateTime createTime;
         private java.time.LocalDateTime updateTime;

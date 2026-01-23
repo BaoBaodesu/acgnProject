@@ -22,7 +22,7 @@
                    rounded-xl overflow-hidden bg-gray-100 border border-gray-200"
           >
             <img
-                :src="novel.cover"
+                :src="novel.coverUrl"
                 :alt="novel.title"
                 class="w-full h-full object-cover"
             />
@@ -65,7 +65,7 @@
             <span v-if="novel.statusLabel">状态：{{ novel.statusLabel }}</span>
             <span v-if="novel.wordCountDisplay">字数：{{ novel.wordCountDisplay }}</span>
             <span v-if="novel.updatedAtDisplay">最近更新：{{ novel.updatedAtDisplay }}</span>
-            <span v-if="novel.popularity">人气：{{ novel.popularity }}</span>
+            <span v-if="novel.viewCount">人气：{{ novel.viewCount }}</span>
             <span v-if="novel.favoriteCount">收藏：{{ novel.favoriteCount }}</span>
           </div>
 
@@ -178,7 +178,13 @@
           <div
               class="max-h-[520px] overflow-y-auto rounded-xl border border-gray-200 bg-gray-50/80"
           >
-            <ul class="divide-y divide-gray-200">
+            <div
+                v-if="!orderedChapters.length"
+                class="flex h-40 items-center justify-center text-xs text-gray-500"
+            >
+              暂无章节
+            </div>
+            <ul v-else class="divide-y divide-gray-200">
               <li
                   v-for="chapter in orderedChapters"
                   :key="chapter.id"
@@ -239,8 +245,8 @@
             </div>
             <div class="flex">
               <dt class="w-20 text-gray-500 shrink-0">最新章节</dt>
-              <dd class="flex-1 truncate" :title="novel.latestChapter">
-                {{ novel.latestChapter }}
+              <dd class="flex-1 truncate" :title="novel.latestChapterTitle">
+                {{ novel.latestChapterTitle }}
               </dd>
             </div>
             <div class="flex">
@@ -275,7 +281,7 @@
 </template>
 
 <script setup>
-import { computed, onMounted, ref } from 'vue'
+import { computed, onMounted, ref, watch } from 'vue'
 import { useRoute, useRouter } from 'vue-router'
 import {
   HandThumbUpIcon,
@@ -289,7 +295,7 @@ import {
   HeartIcon as HeartOutline,
   BookmarkIcon as BookmarkOutline,
 } from '@heroicons/vue/24/outline'
-import { getNovelChaptersPublic, getNovelDetail } from '@/api/novelApi'
+import { getNovelChapters, getNovelDetail, resolveCoverUrl } from '@/api/novelApi'
 import {
   fetchNovelInteraction,
   toggleNovelDislike,
@@ -301,7 +307,7 @@ import {
 const route = useRoute()
 const router = useRouter()
 
-const novelId = Number(route.params.id || 0)
+const novelId = ref(Number(route.params.id || 0))
 const contentId = computed(() => Number(route.params.id || 0))
 const interactionLoading = ref(false)
 const interaction = ref({
@@ -314,19 +320,22 @@ const interaction = ref({
 })
 
 const novel = ref({
-  id: novelId,
+  id: novelId.value,
   title: '',
   author: '',
-  cover: '',
+  coverUrl: '',
   status: null,
   statusLabel: '',
   wordCount: 0,
   updatedAt: '',
+  latestUpdateTime: '',
   updatedAtDisplay: '',
   firstPublishAt: '',
-  popularity: 0,
+  viewCount: 0,
+  likeCount: 0,
   favoriteCount: 0,
-  latestChapter: '',
+  latestChapterTitle: '',
+  latestChapterId: null,
   lastReadChapterId: null,
   lastReadChapterTitle: '',
   category: '',
@@ -448,7 +457,7 @@ const applyNovelDisplayFields = () => {
   const categoryLabel = categoryLabelMap[novel.value.category] || novel.value.category || ''
   novel.value.statusLabel = statusLabelMap[novel.value.status] || ''
   novel.value.wordCountDisplay = novelWordCountDisplay.value
-  novel.value.updatedAtDisplay = formatDateTime(novel.value.updatedAt)
+  novel.value.updatedAtDisplay = formatDateTime(novel.value.latestUpdateTime ?? novel.value.updatedAt)
   novel.value.firstPublishAt = formatDate(novel.value.firstPublishAt)
   novel.value.categoryLabel = categoryLabel
 }
@@ -468,22 +477,24 @@ const normalizeChapter = (chapter) => {
 }
 
 const loadNovelDetail = async () => {
-  if (!novelId) return
-  const detail = await getNovelDetail(novelId)
+  if (!novelId.value) return
+  const detail = await getNovelDetail(novelId.value)
   if (!detail) return
   novel.value = {
     ...novel.value,
     id: detail.id,
     title: detail.title,
     author: detail.author,
-    cover: detail.cover,
+    coverUrl: resolveCoverUrl(detail.coverUrl),
     status: detail.status,
     wordCount: detail.wordCount,
-    updatedAt: detail.latestUpdateTime ?? detail.updateTime,
+    latestUpdateTime: detail.latestUpdateTime ?? detail.updateTime,
     firstPublishAt: detail.createTime,
-    popularity: detail.popularity,
+    viewCount: detail.viewCount,
+    likeCount: detail.likeCount,
     favoriteCount: detail.favoriteCount,
-    latestChapter: detail.latestChapter,
+    latestChapterTitle: detail.latestChapterTitle,
+    latestChapterId: detail.latestChapterId,
     category: detail.category,
     tags: detail.tags ?? [],
     intro: detail.intro ?? detail.description ?? ''
@@ -492,9 +503,11 @@ const loadNovelDetail = async () => {
 }
 
 const loadChapters = async () => {
-  if (!novelId) return
-  const { items } = await getNovelChaptersPublic(novelId)
-  chapters.value = items.map(normalizeChapter)
+  if (!novelId.value) return
+  const { items } = await getNovelChapters(novelId.value)
+  chapters.value = items
+      .map(normalizeChapter)
+      .sort((a, b) => (a.index || 0) - (b.index || 0))
 }
 
 const ascOrder = ref(true)
@@ -547,4 +560,14 @@ onMounted(() => {
   loadChapters()
   loadInteraction()
 })
+
+watch(
+    () => route.params.id,
+    (next) => {
+      novelId.value = Number(next || 0)
+      loadNovelDetail()
+      loadChapters()
+      loadInteraction()
+    }
+)
 </script>

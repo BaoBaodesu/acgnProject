@@ -96,23 +96,24 @@ import { saveNovelChapterProgress, toggleNovelChapterFavorite } from '@/api/nove
 import { recordHistory } from '@/api/historyApi'
 import {
   getNovelChapterContent,
-  getNovelChaptersPublic,
-  getNovelDetail
+  getNovelChapters,
+  getNovelDetail,
+  resolveCoverUrl
 } from '@/api/novelApi'
 
 const route = useRoute()
 const router = useRouter()
 
 // 路由里的小说 id（实际项目中可用于请求后端）
-const novelId = Number(route.params.id || 0)
-const contentId = ref(novelId)
+const novelId = ref(Number(route.params.id || 0))
+const contentId = ref(novelId.value)
 const chapterFavoriteLoading = ref(false)
 
 // 静态测试用小说信息，接接口后替换为接口数据即可
 const novel = ref({
-  id: novelId,
+  id: novelId.value,
   title: '',
-  cover: ''
+  coverUrl: ''
 })
 
 // 用户信息（先用静态数据）
@@ -145,19 +146,19 @@ const formatChapterContent = (text) => {
 }
 
 const loadNovelDetail = async () => {
-  if (!novelId) return
-  const detail = await getNovelDetail(novelId)
+  if (!novelId.value) return
+  const detail = await getNovelDetail(novelId.value)
   if (!detail) return
   novel.value = {
-    id: detail.id ?? novelId,
+    id: detail.id ?? novelId.value,
     title: detail.title ?? '',
-    cover: detail.cover ?? ''
+    coverUrl: resolveCoverUrl(detail.coverUrl)
   }
 }
 
 const loadChapters = async () => {
-  if (!novelId) return
-  const { items } = await getNovelChaptersPublic(novelId)
+  if (!novelId.value) return
+  const { items } = await getNovelChapters(novelId.value)
   chapters.value = items.map((item) => ({
     id: item.id ?? item.chapterId,
     index: item.chapterIndex ?? item.orderNo ?? 0,
@@ -172,12 +173,19 @@ const loadChapters = async () => {
       ? chapters.value.findIndex((c) => c.id === targetId)
       : 0
   currentIndex.value = initialIndex >= 0 ? initialIndex : 0
+  const activeChapter = chapters.value[currentIndex.value]
+  if (activeChapter && (!route.query.chapterId || Number(route.query.chapterId) !== activeChapter.id)) {
+    router.replace({
+      path: route.path,
+      query: { ...route.query, chapterId: String(activeChapter.id) }
+    })
+  }
 }
 
 const loadChapterContent = async (chapter) => {
   if (!chapter || !chapter.id) return
   if (chapter.content && chapter.content.length) return
-  const res = await getNovelChapterContent(novelId, chapter.id)
+  const res = await getNovelChapterContent(chapter.id)
   chapter.content = formatChapterContent(res?.contentText)
 }
 
@@ -249,23 +257,24 @@ const updateSettings = (partial) => {
 const goPrevChapter = async () => {
   if (currentIndex.value <= 0) return
   await saveProgress(currentChapter.value, 0)
-  currentIndex.value -= 1
-  scrollToTop()
+  const prev = chapters.value[currentIndex.value - 1]
+  if (!prev) return
+  router.replace({ path: route.path, query: { ...route.query, chapterId: String(prev.id) } })
 }
 
 const goNextChapter = async () => {
   if (currentIndex.value >= chapters.value.length - 1) return
   await saveProgress(currentChapter.value, 0)
-  currentIndex.value += 1
-  scrollToTop()
+  const next = chapters.value[currentIndex.value + 1]
+  if (!next) return
+  router.replace({ path: route.path, query: { ...route.query, chapterId: String(next.id) } })
 }
 
 const handleChapterSelect = async (id) => {
   const idx = chapters.value.findIndex((c) => c.id === id)
   if (idx !== -1) {
     await saveProgress(currentChapter.value, 0)
-    currentIndex.value = idx
-    scrollToTop()
+    router.replace({ path: route.path, query: { ...route.query, chapterId: String(id) } })
   }
 }
 
@@ -297,12 +306,42 @@ onMounted(() => {
   })
 })
 
-watch(currentChapter, (next) => {
-  if (next) {
-    loadChapterContent(next)
-    recordNovelHistory(next)
-  }
-})
+watch(
+    () => route.query.chapterId,
+    (next) => {
+      const targetId = Number(next || 0)
+      const idx = targetId ? chapters.value.findIndex((c) => c.id === targetId) : -1
+      if (idx >= 0) {
+        currentIndex.value = idx
+        scrollToTop()
+      }
+    }
+)
+
+watch(
+    currentChapter,
+    (next) => {
+      if (next && next.id) {
+        loadChapterContent(next)
+        recordNovelHistory(next)
+      }
+    },
+    { immediate: true }
+)
+
+watch(
+    () => route.params.id,
+    (next) => {
+      novelId.value = Number(next || 0)
+      contentId.value = novelId.value
+      loadNovelDetail()
+      loadChapters().then(() => {
+        if (currentChapter.value) {
+          loadChapterContent(currentChapter.value)
+        }
+      })
+    }
+)
 
 onBeforeUnmount(() => {
   if (hideTimer) clearTimeout(hideTimer)
