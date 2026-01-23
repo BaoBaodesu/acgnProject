@@ -46,8 +46,8 @@
 
       <!-- 功能按钮 -->
       <div class="user-actions">
+        <span class="action" @click="goRanking">排行榜</span>
         <span v-if="isLoggedIn" class="action" @click="goHistory">历史</span>
-        <span class="action">收藏</span>
         <NotifyBell v-if="isLoggedIn" />
 
         <!-- 用户未登录 -->
@@ -231,6 +231,7 @@ const goHistory = () => {
   }
   router.push({ name: "History" })
 }
+const goRanking = () => router.push("/ranking")
 const goFavorites = () => console.log("进入收藏夹")
 const goSettings = () => console.log("进入设置")
 const goVipPage = () => console.log("查看会员福利")
