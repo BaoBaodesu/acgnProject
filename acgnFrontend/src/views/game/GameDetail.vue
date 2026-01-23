@@ -265,6 +265,7 @@ import {
   HeartIcon,
   PlayCircleIcon,
 } from '@heroicons/vue/24/solid'
+import { toIdString } from '@/js/id'
 
 const route = useRoute()
 const router = useRouter()
@@ -281,7 +282,7 @@ const interaction = ref({
 })
 const interactionLoading = ref(false)
 
-const contentId = computed(() => Number(route.params.id))
+const contentId = computed(() => toIdString(route.params.id))
 
 const infoList = computed(() => ({
   开发商: detail.value?.game?.developer || '未知',
@@ -317,7 +318,7 @@ const fetchNews = async () => {
 const loadInteraction = async () => {
   if (!contentId.value) return
   try {
-    const res = await fetchGameInteraction(contentId.value)
+    const res = await fetchGameInteraction(toIdString(contentId.value))
     if (res.code === 200 && res.data) {
       interaction.value = res.data
     }
@@ -330,7 +331,7 @@ const onToggleGameLike = async () => {
   if (!contentId.value || interactionLoading.value) return
   interactionLoading.value = true
   try {
-    const res = await toggleGameLike(contentId.value)
+    const res = await toggleGameLike(toIdString(contentId.value))
     if (res.code === 200) {
       interaction.value.liked = res.data
       if (res.data) interaction.value.disliked = false
@@ -344,7 +345,7 @@ const onToggleGameDislike = async () => {
   if (!contentId.value || interactionLoading.value) return
   interactionLoading.value = true
   try {
-    const res = await toggleGameDislike(contentId.value)
+    const res = await toggleGameDislike(toIdString(contentId.value))
     if (res.code === 200) {
       interaction.value.disliked = res.data
       if (res.data) interaction.value.liked = false
@@ -358,7 +359,7 @@ const onToggleGameLibrary = async () => {
   if (!contentId.value || interactionLoading.value) return
   interactionLoading.value = true
   try {
-    const res = await toggleGameLibrary(contentId.value)
+    const res = await toggleGameLibrary(toIdString(contentId.value))
     if (res.code === 200) {
       interaction.value.inLibrary = res.data
     }
@@ -371,7 +372,7 @@ const onToggleGameWishlist = async () => {
   if (!contentId.value || interactionLoading.value) return
   interactionLoading.value = true
   try {
-    const res = await toggleGameWishlist(contentId.value)
+    const res = await toggleGameWishlist(toIdString(contentId.value))
     if (res.code === 200) {
       interaction.value.inWishlist = res.data
     }

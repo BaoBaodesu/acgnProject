@@ -1,4 +1,5 @@
 import request from "@/api/request";
+import { toIdString } from "@/js/id";
 
 export const CommentTargetType = {
   EPISODE: 1,
@@ -12,38 +13,42 @@ export const CommentTargetType = {
 
 export function fetchComments(params: {
   targetType: number;
-  targetId: number;
+  targetId: string;
   page?: number;
   size?: number;
   order?: string;
 }) {
   const { targetType, targetId, page = 1, size = 20, order = "hot" } = params;
   return request.get("/comments", {
-    params: { targetType, targetId, page, size, order },
+    params: { targetType, targetId: toIdString(targetId), page, size, order },
   });
 }
 
 export function postComment(payload: {
   targetType: number;
-  targetId: number;
+  targetId: string;
   content: string;
-  parentId?: number | null;
+  parentId?: string | null;
 }) {
-  return request.post("/comments", payload);
+  return request.post("/comments", {
+    ...payload,
+    targetId: toIdString(payload.targetId),
+    parentId: payload.parentId ? toIdString(payload.parentId) : null,
+  });
 }
 
-export function likeComment(commentId: number) {
-  return request.post(`/comments/${commentId}/like`);
+export function likeComment(commentId: string) {
+  return request.post(`/comments/${toIdString(commentId)}/like`);
 }
 
-export function cancelLikeComment(commentId: number) {
-  return request.delete(`/comments/${commentId}/like`);
+export function cancelLikeComment(commentId: string) {
+  return request.delete(`/comments/${toIdString(commentId)}/like`);
 }
 
-export function dislikeComment(commentId: number) {
-  return request.post(`/comments/${commentId}/dislike`);
+export function dislikeComment(commentId: string) {
+  return request.post(`/comments/${toIdString(commentId)}/dislike`);
 }
 
-export function cancelDislikeComment(commentId: number) {
-  return request.delete(`/comments/${commentId}/dislike`);
+export function cancelDislikeComment(commentId: string) {
+  return request.delete(`/comments/${toIdString(commentId)}/dislike`);
 }

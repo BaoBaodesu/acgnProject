@@ -1,45 +1,46 @@
 import request from "@/api/request";
+import { toIdString } from "@/js/id";
 
-export function fetchNovelInteraction(contentId: number) {
-  return request.get(`/novel/${contentId}/interaction`);
+export function fetchNovelInteraction(contentId: string) {
+  return request.get(`/novel/${toIdString(contentId)}/interaction`);
 }
 
-export function toggleNovelLike(contentId: number) {
-  return request.post(`/novel/${contentId}/like`);
+export function toggleNovelLike(contentId: string) {
+  return request.post(`/novel/${toIdString(contentId)}/like`);
 }
 
-export function toggleNovelDislike(contentId: number) {
-  return request.post(`/novel/${contentId}/dislike`);
+export function toggleNovelDislike(contentId: string) {
+  return request.post(`/novel/${toIdString(contentId)}/dislike`);
 }
 
-export function toggleNovelFavorite(contentId: number) {
-  return request.post(`/novel/${contentId}/favorite`);
+export function toggleNovelFavorite(contentId: string) {
+  return request.post(`/novel/${toIdString(contentId)}/favorite`);
 }
 
-export function toggleNovelSubscribe(contentId: number) {
-  return request.post(`/novel/${contentId}/subscribe`);
+export function toggleNovelSubscribe(contentId: string) {
+  return request.post(`/novel/${toIdString(contentId)}/subscribe`);
 }
 
 export function toggleNovelChapterFavorite(
-  contentId: number,
-  chapterId: number,
+  contentId: string,
+  chapterId: string,
   chapterIndex: number
 ) {
   return request.post(
-    `/novel/${contentId}/chapters/${chapterId}/favorite`,
+    `/novel/${toIdString(contentId)}/chapters/${toIdString(chapterId)}/favorite`,
     null,
     { params: { index: chapterIndex } }
   );
 }
 
 export function saveNovelChapterProgress(
-  contentId: number,
-  chapterId: number,
+  contentId: string,
+  chapterId: string,
   chapterIndex: number,
   percent: number
 ) {
   return request.post(
-    `/novel/${contentId}/chapters/${chapterId}/progress`,
+    `/novel/${toIdString(contentId)}/chapters/${toIdString(chapterId)}/progress`,
     null,
     { params: { index: chapterIndex, percent } }
   );

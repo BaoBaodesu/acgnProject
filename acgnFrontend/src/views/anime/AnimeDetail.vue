@@ -154,13 +154,14 @@ import {
 import EpisodeList from '@/components/anime/EpisodeList.vue'
 import AnimeCard from '@/components/anime/AnimeCard.vue'
 import ContentState from '@/components/ContentState.vue'
+import { toIdString } from '@/js/id'
 
 const route = useRoute()
 const router = useRouter()
 
 // 1) 从路由获取 id，并做健壮性处理
-const id = ref(route.params.id ? String(route.params.id) : "")
-const contentId = computed(() => Number(route.params.id || 0))
+const id = ref(toIdString(route.params.id))
+const contentId = computed(() => toIdString(route.params.id))
 
 
 // 2) 页面状态
@@ -212,16 +213,17 @@ const detailTags = computed(() => {
 // 4) 方法：播放、进入详情
 function goPlay() {
   if (!detail.value?.id) return
-  const query = firstEpId.value ? { episodeId: firstEpId.value } : {}
+  const query = firstEpId.value ? { episodeId: toIdString(firstEpId.value) } : {}
   router.push({ name: 'Player', params: { id: detail.value.id }, query })
 }
 function goDetail(animeId) {
-  if (animeId != null) router.push(`/anime/${animeId}`)
+  const normalizedId = toIdString(animeId)
+  if (normalizedId) router.push(`/anime/${normalizedId}`)
 }
 
 async function loadInteraction() {
   if (!contentId.value) return
-  const res = await fetchAnimeInteraction(contentId.value)
+  const res = await fetchAnimeInteraction(toIdString(contentId.value))
   if (res.code === 200 && res.data) {
     interaction.value = res.data
   }
@@ -231,7 +233,7 @@ async function onToggleLike() {
   if (!contentId.value || interactionLoading.value) return
   interactionLoading.value = true
   try {
-    const res = await toggleAnimeLike(contentId.value)
+    const res = await toggleAnimeLike(toIdString(contentId.value))
     if (res.code === 200) {
       interaction.value.liked = res.data
       if (res.data) interaction.value.disliked = false
@@ -245,7 +247,7 @@ async function onToggleDislike() {
   if (!contentId.value || interactionLoading.value) return
   interactionLoading.value = true
   try {
-    const res = await toggleAnimeDislike(contentId.value)
+    const res = await toggleAnimeDislike(toIdString(contentId.value))
     if (res.code === 200) {
       interaction.value.disliked = res.data
       if (res.data) interaction.value.liked = false
@@ -259,7 +261,7 @@ async function onToggleFavorite() {
   if (!contentId.value || interactionLoading.value) return
   interactionLoading.value = true
   try {
-    const res = await toggleAnimeFavorite(contentId.value)
+    const res = await toggleAnimeFavorite(toIdString(contentId.value))
     if (res.code === 200) {
       interaction.value.favorited = res.data
     }
@@ -272,7 +274,7 @@ async function onToggleFollow() {
   if (!contentId.value || interactionLoading.value) return
   interactionLoading.value = true
   try {
-    const res = await toggleAnimeFollow(contentId.value)
+    const res = await toggleAnimeFollow(toIdString(contentId.value))
     if (res.code === 200) {
       interaction.value.followed = res.data
     }
@@ -325,7 +327,7 @@ onMounted(() => {
 // 6) 若该组件会在同一路由复用（仅 params 变化），监听 id 变化重新拉取
 watch(() => route.params.id, (next) => {
   if (next != null) {
-      id.value = String(next)
+      id.value = toIdString(next)
       loadDetail()
       loadInteraction()
     }
@@ -487,4 +489,3 @@ h1 {
   .grid { grid-template-columns: repeat(2, 1fr); }
 }
 </style>
-

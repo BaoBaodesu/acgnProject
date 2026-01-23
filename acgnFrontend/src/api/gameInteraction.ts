@@ -1,23 +1,24 @@
 import request from "@/api/request";
+import { toIdString } from "@/js/id";
 
-export function fetchGameInteraction(contentId: number) {
-  return request.get(`/game/${contentId}/interaction`);
+export function fetchGameInteraction(contentId: string) {
+  return request.get(`/game/${toIdString(contentId)}/interaction`);
 }
 
-export function toggleGameLike(contentId: number) {
-  return request.post(`/game/${contentId}/like`);
+export function toggleGameLike(contentId: string) {
+  return request.post(`/game/${toIdString(contentId)}/like`);
 }
 
-export function toggleGameDislike(contentId: number) {
-  return request.post(`/game/${contentId}/dislike`);
+export function toggleGameDislike(contentId: string) {
+  return request.post(`/game/${toIdString(contentId)}/dislike`);
 }
 
-export function toggleGameLibrary(contentId: number) {
-  return request.post(`/game/${contentId}/library`);
+export function toggleGameLibrary(contentId: string) {
+  return request.post(`/game/${toIdString(contentId)}/library`);
 }
 
-export function toggleGameWishlist(contentId: number) {
-  return request.post(`/game/${contentId}/wishlist`);
+export function toggleGameWishlist(contentId: string) {
+  return request.post(`/game/${toIdString(contentId)}/wishlist`);
 }
 
 export function fetchMyGameLibrary(pageNo = 1, pageSize = 20) {

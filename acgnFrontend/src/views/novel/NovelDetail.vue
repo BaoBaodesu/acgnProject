@@ -303,12 +303,13 @@ import {
   toggleNovelLike,
   toggleNovelSubscribe,
 } from '@/api/novelInteraction'
+import { toIdString } from '@/js/id'
 
 const route = useRoute()
 const router = useRouter()
 
-const novelId = ref(Number(route.params.id || 0))
-const contentId = computed(() => Number(route.params.id || 0))
+const novelId = ref(toIdString(route.params.id))
+const contentId = computed(() => toIdString(route.params.id))
 const interactionLoading = ref(false)
 const interaction = ref({
   liked: false,
@@ -346,7 +347,7 @@ const novel = ref({
 
 async function loadInteraction() {
   if (!contentId.value) return
-  const res = await fetchNovelInteraction(contentId.value)
+  const res = await fetchNovelInteraction(toIdString(contentId.value))
   if (res.code === 200 && res.data) {
     interaction.value = res.data
   }
@@ -356,7 +357,7 @@ async function onToggleLike() {
   if (!contentId.value || interactionLoading.value) return
   interactionLoading.value = true
   try {
-    const res = await toggleNovelLike(contentId.value)
+    const res = await toggleNovelLike(toIdString(contentId.value))
     if (res.code === 200) {
       interaction.value.liked = res.data
       if (res.data) interaction.value.disliked = false
@@ -370,7 +371,7 @@ async function onToggleDislike() {
   if (!contentId.value || interactionLoading.value) return
   interactionLoading.value = true
   try {
-    const res = await toggleNovelDislike(contentId.value)
+    const res = await toggleNovelDislike(toIdString(contentId.value))
     if (res.code === 200) {
       interaction.value.disliked = res.data
       if (res.data) interaction.value.liked = false
@@ -384,7 +385,7 @@ async function onToggleFavorite() {
   if (!contentId.value || interactionLoading.value) return
   interactionLoading.value = true
   try {
-    const res = await toggleNovelFavorite(contentId.value)
+    const res = await toggleNovelFavorite(toIdString(contentId.value))
     if (res.code === 200) {
       interaction.value.favorited = res.data
     }
@@ -397,7 +398,7 @@ async function onToggleSubscribe() {
   if (!contentId.value || interactionLoading.value) return
   interactionLoading.value = true
   try {
-    const res = await toggleNovelSubscribe(contentId.value)
+    const res = await toggleNovelSubscribe(toIdString(contentId.value))
     if (res.code === 200) {
       interaction.value.subscribed = res.data
     }
@@ -543,7 +544,7 @@ const readChapter = (chapterId) => {
   if (!chapterId) return
   router.push({
     path: `/novel/${novel.value.id}/read`,
-    query: { chapterId }
+    query: { chapterId: toIdString(chapterId) }
   })
 }
 
@@ -564,7 +565,7 @@ onMounted(() => {
 watch(
     () => route.params.id,
     (next) => {
-      novelId.value = Number(next || 0)
+      novelId.value = toIdString(next)
       loadNovelDetail()
       loadChapters()
       loadInteraction()
