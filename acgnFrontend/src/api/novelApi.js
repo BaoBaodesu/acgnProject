@@ -64,6 +64,117 @@ export async function getNovelPage(params = {}) {
     }
 }
 
+export async function getNovelPagePublic(params = {}) {
+    const {
+        page = 1,
+        pageSize = 10,
+        keyword,
+        title,
+        author,
+        status,
+        category,
+    } = params
+    const res = await request.get("/novel/public/page", {
+        params: {
+            pageNum: page,
+            pageSize,
+            title: title ?? keyword,
+            author,
+            status,
+            category,
+        },
+    })
+    const body = unwrap(res)
+    const records = Array.isArray(body?.records) ? body.records
+        : Array.isArray(body?.items) ? body.items
+            : Array.isArray(body) ? body
+                : []
+    const items = records.map(record => ({
+        id: record.id ?? record.novelId,
+        novelId: record.id ?? record.novelId,
+        title: record.title ?? record.name ?? "",
+        author: record.author ?? "",
+        coverUrl: record.coverUrl ?? "",
+        cover: toAbsoluteUrl(record.coverUrl),
+        status: record.status ?? null,
+        categories: record.categories || record.categoryList || [],
+        tags: record.tags || record.tagList || [],
+        totalChapters: record.totalChapters ?? record.chapterCount ?? 0,
+        totalWords: record.totalWords ?? record.wordCount ?? 0,
+        latestChapter: record.latestChapter ?? record.latestChapterTitle ?? record.lastChapterTitle ?? "",
+        latestUpdateTime: record.latestUpdateTime ?? record.updateTime ?? record.lastUpdateTime ?? null,
+        raw: record,
+    }))
+    return {
+        items,
+        total: body?.total ?? res?.total ?? items.length,
+        page: body?.current ?? res?.current ?? page,
+        pageSize: body?.size ?? res?.size ?? pageSize,
+    }
+}
+
+export async function getNovelDetail(novelId) {
+    if (!novelId) throw new Error("缺少小说ID")
+    const res = await request.get(`/novel/public/${novelId}`)
+    const body = unwrap(res)
+    if (!body) return null
+    return {
+        id: body.id ?? novelId,
+        novelId: body.id ?? novelId,
+        title: body.title ?? "",
+        author: body.author ?? "",
+        coverUrl: body.coverUrl ?? "",
+        cover: toAbsoluteUrl(body.coverUrl),
+        status: body.status ?? null,
+        wordCount: body.wordCount ?? 0,
+        totalChapters: body.totalChapters ?? 0,
+        latestChapter: body.latestChapter ?? body.latestChapterTitle ?? "",
+        latestChapterId: body.latestChapterId ?? null,
+        latestUpdateTime: body.latestUpdateTime ?? null,
+        category: body.category ?? "",
+        popularity: body.popularity ?? 0,
+        favoriteCount: body.favoriteCount ?? 0,
+        createTime: body.createTime ?? null,
+        updateTime: body.updateTime ?? null,
+        tags: body.tags ?? [],
+        raw: body,
+    }
+}
+
+export async function getNovelChaptersPublic(novelId) {
+    if (!novelId) throw new Error("缺少小说ID")
+    const res = await request.get(`/novel/public/${novelId}/chapters`)
+    const body = unwrap(res)
+    const records = Array.isArray(body?.records) ? body.records
+        : Array.isArray(body?.items) ? body.items
+            : Array.isArray(body) ? body
+                : []
+    const items = records.map((item, idx) => ({
+        id: item.id ?? item.chapterId ?? idx,
+        chapterId: item.id ?? item.chapterId ?? idx,
+        title: item.title ?? item.name ?? `第${idx + 1}章`,
+        orderNo: item.orderNo ?? item.chapterNo ?? item.chapterIndex ?? idx + 1,
+        chapterIndex: item.chapterIndex ?? item.orderNo ?? item.chapterNo ?? idx + 1,
+        isVip: item.isVip ?? item.vip ?? false,
+        wordCount: item.wordCount ?? item.words ?? 0,
+        publishTime: item.publishTime ?? item.releaseTime ?? item.createTime ?? null,
+        raw: item,
+    }))
+    return { items }
+}
+
+export async function getNovelChapterContent(novelId, chapterId) {
+    if (!novelId) throw new Error("缺少小说ID")
+    if (!chapterId) throw new Error("缺少章节ID")
+    const res = await request.get(`/novel/public/${novelId}/chapters/${chapterId}`)
+    const body = unwrap(res)
+    return {
+        chapterId: body?.chapterId ?? chapterId,
+        contentText: body?.contentText ?? "",
+        raw: body,
+    }
+}
+
 export function saveNovel(payload) {
     return request.post("/novel/save", payload)
 }
@@ -159,10 +270,14 @@ export async function importNovelChapters(novelId, payload = {}) {
 
 export default {
     getNovelPage,
+    getNovelPagePublic,
     saveNovel,
     updateNovel,
     deleteNovel,
     getNovelChapters,
+    getNovelChaptersPublic,
+    getNovelDetail,
+    getNovelChapterContent,
     updateChapter,
     reorderChapters,
     importNovelChapters,
