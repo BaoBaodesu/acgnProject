@@ -105,6 +105,7 @@ import "cropperjs/dist/cropper.css"
 import { useAvatarCropper } from "@/js/useAvatarCropper.js"
 import { useUserStore } from "@/js/user.js"
 import PasswordResetCore from "@/components/auth/PasswordResetCore.vue"
+import { toIdString } from "@/js/id"
 
 const pwdVisible = ref(false)
 const userStore = useUserStore()
@@ -144,7 +145,7 @@ const displayAvatarUrl = computed(() => {
 
 // 加载用户原始数据
 onMounted(async () => {
-  const uid = Number(route.params.uid)
+  const uid = toIdString(route.params.uid)
   form.uid = uid
   try {
     const res = await request.get(`/user/${uid}`)
@@ -189,13 +190,13 @@ const submitForm = () => {
   formRef.value.validate(async (valid) => {
     if (!valid) return
     try {
-      const uid = route.params.uid
+      const uid = toIdString(route.params.uid)
       const res = await request.put(`/user/${uid}`, form)
       if (res.code === 200) {
         ElMessage.success("用户信息更新成功")
         router.push(`/user/${uid}`)
         userStore.setUser({
-          uid: form.uid,
+          uid: toIdString(form.uid),
           nickname: form.nickname,
           email: form.email,
           phone: form.phone,
@@ -214,7 +215,7 @@ const submitForm = () => {
 
 /* 返回 */
 const goBack = () => {
-  const uid = route.params.uid
+  const uid = toIdString(route.params.uid)
   router.push(`/user/${uid}`)
 }
 </script>

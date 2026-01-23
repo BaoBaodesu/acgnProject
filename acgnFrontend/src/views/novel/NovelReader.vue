@@ -100,12 +100,13 @@ import {
   getNovelDetail,
   resolveCoverUrl
 } from '@/api/novelApi'
+import { toIdString } from '@/js/id'
 
 const route = useRoute()
 const router = useRouter()
 
 // 路由里的小说 id（实际项目中可用于请求后端）
-const novelId = ref(Number(route.params.id || 0))
+const novelId = ref(toIdString(route.params.id))
 const contentId = ref(novelId.value)
 const chapterFavoriteLoading = ref(false)
 
@@ -150,7 +151,7 @@ const loadNovelDetail = async () => {
   const detail = await getNovelDetail(novelId.value)
   if (!detail) return
   novel.value = {
-    id: detail.id ?? novelId.value,
+    id: toIdString(detail.id ?? novelId.value),
     title: detail.title ?? '',
     coverUrl: resolveCoverUrl(detail.coverUrl)
   }
@@ -160,7 +161,7 @@ const loadChapters = async () => {
   if (!novelId.value) return
   const { items } = await getNovelChapters(novelId.value)
   chapters.value = items.map((item) => ({
-    id: item.id ?? item.chapterId,
+    id: toIdString(item.id ?? item.chapterId),
     index: item.chapterIndex ?? item.orderNo ?? 0,
     title: item.title ?? '',
     publishTime: item.publishTime ?? '',
@@ -168,16 +169,16 @@ const loadChapters = async () => {
     isVip: Boolean(item.isVip),
     content: []
   }))
-  const targetId = Number(route.query.chapterId || 0)
+  const targetId = route.query.chapterId ? toIdString(route.query.chapterId) : ''
   const initialIndex = targetId
-      ? chapters.value.findIndex((c) => c.id === targetId)
+      ? chapters.value.findIndex((c) => toIdString(c.id) === targetId)
       : 0
   currentIndex.value = initialIndex >= 0 ? initialIndex : 0
   const activeChapter = chapters.value[currentIndex.value]
-  if (activeChapter && (!route.query.chapterId || Number(route.query.chapterId) !== activeChapter.id)) {
+  if (activeChapter && (!route.query.chapterId || toIdString(route.query.chapterId) !== toIdString(activeChapter.id))) {
     router.replace({
       path: route.path,
-      query: { ...route.query, chapterId: String(activeChapter.id) }
+      query: { ...route.query, chapterId: toIdString(activeChapter.id) }
     })
   }
 }
@@ -215,11 +216,11 @@ const recordNovelHistory = async (chapter) => {
   const idx = resolveChapterIndex(chapter)
   try {
     await recordHistory({
-      contentId: Number(contentId.value),
+      contentId: toIdString(contentId.value),
       contentType: 4,
       progressValue: idx,
       extra: {
-        chapterId: Number(chapter.id),
+        chapterId: toIdString(chapter.id),
         chapterIndex: idx,
         chapterTitle: chapter.title
       }
@@ -259,7 +260,7 @@ const goPrevChapter = async () => {
   await saveProgress(currentChapter.value, 0)
   const prev = chapters.value[currentIndex.value - 1]
   if (!prev) return
-  router.replace({ path: route.path, query: { ...route.query, chapterId: String(prev.id) } })
+  router.replace({ path: route.path, query: { ...route.query, chapterId: toIdString(prev.id) } })
 }
 
 const goNextChapter = async () => {
@@ -267,14 +268,15 @@ const goNextChapter = async () => {
   await saveProgress(currentChapter.value, 0)
   const next = chapters.value[currentIndex.value + 1]
   if (!next) return
-  router.replace({ path: route.path, query: { ...route.query, chapterId: String(next.id) } })
+  router.replace({ path: route.path, query: { ...route.query, chapterId: toIdString(next.id) } })
 }
 
 const handleChapterSelect = async (id) => {
-  const idx = chapters.value.findIndex((c) => c.id === id)
+  const normalizedId = toIdString(id)
+  const idx = chapters.value.findIndex((c) => toIdString(c.id) === normalizedId)
   if (idx !== -1) {
     await saveProgress(currentChapter.value, 0)
-    router.replace({ path: route.path, query: { ...route.query, chapterId: String(id) } })
+    router.replace({ path: route.path, query: { ...route.query, chapterId: normalizedId } })
   }
 }
 
@@ -285,7 +287,7 @@ const toggleDirectory = () => {
 
 // 返回小说详情页
 const goDetail = () => {
-  router.push(`/novel/${novel.value.id}`)
+  router.push(`/novel/${toIdString(novel.value.id)}`)
 }
 
 // 回到正文顶部
@@ -309,8 +311,8 @@ onMounted(() => {
 watch(
     () => route.query.chapterId,
     (next) => {
-      const targetId = Number(next || 0)
-      const idx = targetId ? chapters.value.findIndex((c) => c.id === targetId) : -1
+      const targetId = next ? toIdString(next) : ''
+      const idx = targetId ? chapters.value.findIndex((c) => toIdString(c.id) === targetId) : -1
       if (idx >= 0) {
         currentIndex.value = idx
         scrollToTop()
@@ -332,7 +334,7 @@ watch(
 watch(
     () => route.params.id,
     (next) => {
-      novelId.value = Number(next || 0)
+      novelId.value = toIdString(next)
       contentId.value = novelId.value
       loadNovelDetail()
       loadChapters().then(() => {

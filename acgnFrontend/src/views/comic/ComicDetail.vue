@@ -142,12 +142,13 @@ import {
 import ChapterList from '@/components/comic/ChapterList.vue'
 import ComicCard from '@/components/comic/ComicCard.vue'
 import ContentState from '@/components/ContentState.vue'
+import { toIdString } from '@/js/id'
 
 const route = useRoute()
 const router = useRouter()
 
-const id = ref(route.params.id ? String(route.params.id) : "")
-const contentId = computed(() => Number(route.params.id || 0))
+const id = ref(toIdString(route.params.id))
+const contentId = computed(() => toIdString(route.params.id))
 const detail = ref(null)
 const chapters = ref([])
 const related = ref([])
@@ -171,18 +172,19 @@ const firstChapterId = computed(() =>
 // 阅读逻辑
 function goRead() {
   if (!detail.value?.id) return
-  const query = firstChapterId.value ? { chapterId: firstChapterId.value } : {}
+  const query = firstChapterId.value ? { chapterId: toIdString(firstChapterId.value) } : {}
   router.push({ name: 'ReaderModule', params: { id: detail.value.id }, query })
 }
 
 // 跳转到详情（相关漫画点击）
 function goDetail(comicId) {
-  if (comicId != null) router.push(`/comic/${comicId}`)
+  const normalizedId = toIdString(comicId)
+  if (normalizedId) router.push(`/comic/${normalizedId}`)
 }
 
 async function loadInteraction() {
   if (!contentId.value) return
-  const res = await fetchComicInteraction(contentId.value)
+  const res = await fetchComicInteraction(toIdString(contentId.value))
   if (res.code === 200 && res.data) {
     interaction.value = res.data
   }
@@ -192,7 +194,7 @@ async function onToggleLike() {
   if (!contentId.value || interactionLoading.value) return
   interactionLoading.value = true
   try {
-    const res = await toggleComicLike(contentId.value)
+    const res = await toggleComicLike(toIdString(contentId.value))
     if (res.code === 200) {
       interaction.value.liked = res.data
       if (res.data) interaction.value.disliked = false
@@ -206,7 +208,7 @@ async function onToggleDislike() {
   if (!contentId.value || interactionLoading.value) return
   interactionLoading.value = true
   try {
-    const res = await toggleComicDislike(contentId.value)
+    const res = await toggleComicDislike(toIdString(contentId.value))
     if (res.code === 200) {
       interaction.value.disliked = res.data
       if (res.data) interaction.value.liked = false
@@ -220,7 +222,7 @@ async function onToggleFavorite() {
   if (!contentId.value || interactionLoading.value) return
   interactionLoading.value = true
   try {
-    const res = await toggleComicFavorite(contentId.value)
+    const res = await toggleComicFavorite(toIdString(contentId.value))
     if (res.code === 200) {
       interaction.value.favorited = res.data
     }
@@ -233,7 +235,7 @@ async function onToggleFollow() {
   if (!contentId.value || interactionLoading.value) return
   interactionLoading.value = true
   try {
-    const res = await toggleComicFollow(contentId.value)
+    const res = await toggleComicFollow(toIdString(contentId.value))
     if (res.code === 200) {
       interaction.value.followed = res.data
     }
@@ -273,7 +275,7 @@ onMounted(() => {
 
 watch(() => route.params.id, (next) => {
   if (next != null) {
-    id.value = String(next)
+    id.value = toIdString(next)
     loadDetail()
     loadInteraction()
   }

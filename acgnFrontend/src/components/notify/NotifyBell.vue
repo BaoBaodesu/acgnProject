@@ -75,6 +75,7 @@ import {
   markNotifyRead,
   type NotifyItem,
 } from "@/api/notify";
+import { toIdString } from "@/js/id";
 
 const router = useRouter();
 const open = ref(false);
@@ -140,11 +141,11 @@ function handleClick(item: NotifyItem) {
     if (payload.contentType && payload.contentId) {
       router.push({
         name: payload.routeName || "AnimePlay",
-        params: { id: payload.contentId },
+        params: { id: toIdString(payload.contentId) },
         query: payload.epNo ? { ep: payload.epNo } : undefined,
       });
     } else if (payload.commentId) {
-      router.push({ name: "CommentDetail", query: { id: payload.commentId } });
+      router.push({ name: "CommentDetail", query: { id: toIdString(payload.commentId) } });
     } else if (payload.jumpUrl) {
       router.push(payload.jumpUrl);
     }

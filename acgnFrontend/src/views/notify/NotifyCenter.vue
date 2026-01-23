@@ -67,6 +67,7 @@
 import { ref, watchEffect } from "vue";
 import { useRoute, useRouter } from "vue-router";
 import { fetchNotifyList, markNotifyRead, type NotifyItem } from "@/api/notify";
+import { toIdString } from "@/js/id";
 
 const route = useRoute();
 const router = useRouter();
@@ -110,9 +111,13 @@ function handleClick(item: NotifyItem) {
   try {
     const payload = item.payload ? JSON.parse(item.payload) : {};
     if (payload.contentType === 6 && payload.contentId) {
-      router.push({ name: "AnimePlay", params: { id: payload.contentId }, query: payload.epNo ? { ep: payload.epNo } : undefined });
+      router.push({
+        name: "AnimePlay",
+        params: { id: toIdString(payload.contentId) },
+        query: payload.epNo ? { ep: payload.epNo } : undefined
+      });
     } else if (payload.commentId) {
-      router.push({ name: "CommentDetail", query: { id: payload.commentId } });
+      router.push({ name: "CommentDetail", query: { id: toIdString(payload.commentId) } });
     } else if (payload.jumpUrl) {
       router.push(payload.jumpUrl);
     }

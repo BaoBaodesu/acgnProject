@@ -88,19 +88,23 @@ import AnimeRankList from "@/components/anime/AnimeRankList.vue"
 import NewSeasonAnime from "@/components/anime/NewSeasonAnime.vue"
 import AnimeList from "@/views/anime/AnimeList.vue"
 import { getAnimeList, getAnimeEpisodes, getSeasonAnimeConfig } from "@/api/animeApi.js"
+import { toIdString } from "@/js/id"
 
 // ========== 路由 ==========
 const router = useRouter()
-const goDetail = (id) => router.push(`/anime/${id}`)
+const goDetail = (id) => {
+  const normalizedId = toIdString(id)
+  if (normalizedId) router.push(`/anime/${normalizedId}`)
+}
 const goScheduleMore = () => router.push("/anime-list")
 const goNewAnimeView = () => router.push("/new-anime")
 const goNewRank = () => router.push("/new-rank")
 const goHotRank = () => router.push("/hot-rank")
 const goEpisode = (animeId, episode) => {
   if (!animeId) return
-  const episodeId = episode?.id
+  const episodeId = episode?.id ? toIdString(episode.id) : ""
   const query = episodeId ? { episodeId } : {}
-  router.push({ name: "Player", params: { id: animeId }, query })
+  router.push({ name: "Player", params: { id: toIdString(animeId) }, query })
 }
 
 // ========== 基础常量 ==========
@@ -891,4 +895,3 @@ defineExpose({
   }
 }
 </style>
-

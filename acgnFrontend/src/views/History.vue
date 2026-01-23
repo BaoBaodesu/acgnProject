@@ -100,6 +100,7 @@ import HistoryFilterTabs from '@/components/history/HistoryFilterTabs.vue'
 import HistoryToolbar from '@/components/history/HistoryToolbar.vue'
 import HistoryDateGroup from '@/components/history/HistoryDateGroup.vue'
 import type { HistoryGroup, HistoryRecord } from '@/types/history'
+import { toIdString } from '@/js/id'
 
 type HistoryType = 'all' | 'anime' | 'comic' | 'novel' | 'music' | 'game'
 
@@ -280,16 +281,16 @@ const handleItemClick = (record: HistoryRecord) => {
   const basePath = preferPlayerRoute ? '/player' : CONTENT_TYPE_ROUTE[record.contentType] || '/player'
   if (!basePath) return
   const query: Record<string, string | number> = {}
-  if (record.episodeId !== undefined) query.episodeId = record.episodeId
+  if (record.episodeId !== undefined) query.episodeId = toIdString(record.episodeId)
   if (record.chapterTitle) query.chapter = record.chapterTitle
   if (record.pageNo !== undefined) query.page = record.pageNo
 
-  router.push({ path: `${basePath}/${record.contentId}`, query })
+  router.push({ path: `${basePath}/${toIdString(record.contentId)}`, query })
 }
 
-const handleRemoveItem = async (historyId: number) => {
+const handleRemoveItem = async (historyId: string) => {
   try {
-    await deleteHistoryItem(historyId)
+    await deleteHistoryItem(toIdString(historyId))
     const updated: HistoryGroup[] = []
     groups.value.forEach((group) => {
       const filteredItems = group.items.filter((item) => item.historyId !== historyId)

@@ -194,6 +194,7 @@ import { recordHistory } from '@/api/historyApi'
 import ComicReaderHeader from '@/components/comic/ComicReaderHeader.vue'
 import ComicReaderMain from '@/components/comic/ComicReaderMain.vue'
 import ComicReaderToolbar from '@/components/comic/ComicReaderToolbar.vue'
+import { toIdString } from '@/js/id'
 
 // 初始化 Pinia 状态
 const store = useReaderStore()
@@ -352,11 +353,11 @@ const recordComicHistory = async (chapter) => {
   if (!chapterIdentifier) return
   try {
     await recordHistory({
-      contentId: Number(comicId.value),
+      contentId: toIdString(comicId.value),
       contentType: 3,
       progressValue: idx,
       extra: {
-        chapterId: Number(chapterIdentifier),
+        chapterId: toIdString(chapterIdentifier),
         chapterIndex: idx,
         chapterTitle: chapter.title
       }

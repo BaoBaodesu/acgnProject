@@ -40,9 +40,10 @@ import { ref, computed } from 'vue'
 import { toggleEpisodeFavorite } from '@/api/animeInteraction'
 import { BookmarkIcon as BookmarkSolid } from '@heroicons/vue/24/solid'
 import { BookmarkIcon as BookmarkOutline } from '@heroicons/vue/24/outline'
+import { toIdString } from '@/js/id'
 const props = defineProps({
   episodes: { type:Array, default:()=>[] },
-  contentId: { type:[Number,String], default:null }
+  contentId: { type:[String, Number], default:null }
 });
 const segs = ['1-12','13-24','全部'];
 const seg = ref('全部');
@@ -54,9 +55,9 @@ const view = computed(() => {
 });
 
 const buildLink = (ep) => {
-  const episodeId = ep?.id;
+  const episodeId = ep?.id ? toIdString(ep.id) : '';
   const hasContent = props.contentId !== null && props.contentId !== undefined;
-  const targetId = hasContent ? props.contentId : (episodeId ?? props.contentId ?? 0);
+  const targetId = hasContent ? toIdString(props.contentId) : (episodeId || toIdString(props.contentId || ''));
   const query = hasContent && episodeId ? { episodeId } : {};
   return { name: 'Player', params: { id: targetId }, query };
 };
@@ -71,7 +72,11 @@ const onToggleEpisodeFavorite = async (ep) => {
   if (!props.contentId || episodeLoading.value) return
   episodeLoading.value = true
   try {
-    const res = await toggleEpisodeFavorite(Number(props.contentId), ep.id, ep.epNo)
+    const res = await toggleEpisodeFavorite(
+      toIdString(props.contentId),
+      toIdString(ep.id),
+      ep.epNo
+    )
     if (res.code === 200) {
       ep.favorited = res.data
     }
