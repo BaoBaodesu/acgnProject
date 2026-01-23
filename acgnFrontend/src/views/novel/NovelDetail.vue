@@ -22,7 +22,7 @@
                    rounded-xl overflow-hidden bg-gray-100 border border-gray-200"
           >
             <img
-                :src="novel.cover"
+                :src="novel.coverUrl"
                 :alt="novel.title"
                 class="w-full h-full object-cover"
             />
@@ -65,7 +65,7 @@
             <span v-if="novel.statusLabel">状态：{{ novel.statusLabel }}</span>
             <span v-if="novel.wordCountDisplay">字数：{{ novel.wordCountDisplay }}</span>
             <span v-if="novel.updatedAtDisplay">最近更新：{{ novel.updatedAtDisplay }}</span>
-            <span v-if="novel.popularity">人气：{{ novel.popularity }}</span>
+            <span v-if="novel.viewCount">人气：{{ novel.viewCount }}</span>
             <span v-if="novel.favoriteCount">收藏：{{ novel.favoriteCount }}</span>
           </div>
 
@@ -178,7 +178,13 @@
           <div
               class="max-h-[520px] overflow-y-auto rounded-xl border border-gray-200 bg-gray-50/80"
           >
-            <ul class="divide-y divide-gray-200">
+            <div
+                v-if="!orderedChapters.length"
+                class="flex h-40 items-center justify-center text-xs text-gray-500"
+            >
+              暂无章节
+            </div>
+            <ul v-else class="divide-y divide-gray-200">
               <li
                   v-for="chapter in orderedChapters"
                   :key="chapter.id"
@@ -239,8 +245,8 @@
             </div>
             <div class="flex">
               <dt class="w-20 text-gray-500 shrink-0">最新章节</dt>
-              <dd class="flex-1 truncate" :title="novel.latestChapter">
-                {{ novel.latestChapter }}
+              <dd class="flex-1 truncate" :title="novel.latestChapterTitle">
+                {{ novel.latestChapterTitle }}
               </dd>
             </div>
             <div class="flex">
@@ -266,8 +272,7 @@
           </dl>
 
           <div class="pt-2 border-t border-gray-200 text-xs text-gray-500 leading-relaxed">
-            本页为小说详情与章节目录展示页面。后续接入后端时，只需要用实际接口数据替换
-            novel 与 chapters 的静态数据即可，无需调整整体结构。
+            本页为小说详情与章节目录展示页面，内容已通过后端接口加载。
           </div>
         </aside>
       </section>
@@ -276,7 +281,7 @@
 </template>
 
 <script setup>
-import { computed, onMounted, ref } from 'vue'
+import { computed, onMounted, ref, watch } from 'vue'
 import { useRoute, useRouter } from 'vue-router'
 import {
   HandThumbUpIcon,
@@ -290,7 +295,7 @@ import {
   HeartIcon as HeartOutline,
   BookmarkIcon as BookmarkOutline,
 } from '@heroicons/vue/24/outline'
-import testCover from '@/assets/images/AveMujica123.png'
+import { getNovelChapters, getNovelDetail, resolveCoverUrl } from '@/api/novelApi'
 import {
   fetchNovelInteraction,
   toggleNovelDislike,
@@ -302,7 +307,7 @@ import {
 const route = useRoute()
 const router = useRouter()
 
-const novelId = route.params.id
+const novelId = ref(Number(route.params.id || 0))
 const contentId = computed(() => Number(route.params.id || 0))
 const interactionLoading = ref(false)
 const interaction = ref({
@@ -315,26 +320,28 @@ const interaction = ref({
 })
 
 const novel = ref({
-  id: Number(novelId) || 1,
-  title: '葬送的芙莉莲：旅途的起点',
-  author: '原作·山田太郎',
-  cover: testCover,
-  status: 'ongoing',
-  statusLabel: '连载',
-  wordCount: 320000,
-  updatedAt: '2025-11-18T18:32:00',
-  updatedAtDisplay: '2025-11-18 18:32',
-  firstPublishAt: '2025-09-01',
-  popularity: 9500,
-  favoriteCount: 4300,
-  latestChapter: '第 12 章 北境的雪',
-  lastReadChapterId: 3,
-  lastReadChapterTitle: '第 3 章 出发',
-  category: 'fantasy',
-  categoryLabel: '奇幻 · 轻小说',
-  tags: ['奇幻', '冒险', '旅途', '治愈'],
-  intro:
-      '在与魔王决战后的漫长岁月里，精灵魔法使芙莉莲开始回望与勇者一行的旅途——那些在她漫长生命中仿佛稍纵即逝的人类记忆，渐渐凝结成无法忽视的重量。为了理解「告别」与「牵挂」的意义，她踏上了一段新的旅程。'
+  id: novelId.value,
+  title: '',
+  author: '',
+  coverUrl: '',
+  status: null,
+  statusLabel: '',
+  wordCount: 0,
+  updatedAt: '',
+  latestUpdateTime: '',
+  updatedAtDisplay: '',
+  firstPublishAt: '',
+  viewCount: 0,
+  likeCount: 0,
+  favoriteCount: 0,
+  latestChapterTitle: '',
+  latestChapterId: null,
+  lastReadChapterId: null,
+  lastReadChapterTitle: '',
+  category: '',
+  categoryLabel: '',
+  tags: [],
+  intro: ''
 })
 
 async function loadInteraction() {
@@ -399,106 +406,43 @@ async function onToggleSubscribe() {
   }
 }
 
-const chapters = ref([
-  {
-    id: 1,
-    index: 1,
-    title: '第 1 章 冒险的终点',
-    publishTime: '2025-09-01',
-    wordCount: 9500,
-    isVip: false
-  },
-  {
-    id: 2,
-    index: 2,
-    title: '第 2 章 魔法师与勇者',
-    publishTime: '2025-09-05',
-    wordCount: 9800,
-    isVip: false
-  },
-  {
-    id: 3,
-    index: 3,
-    title: '第 3 章 出发',
-    publishTime: '2025-09-10',
-    wordCount: 10200,
-    isVip: false
-  },
-  {
-    id: 4,
-    index: 4,
-    title: '第 4 章 北境的寒风',
-    publishTime: '2025-09-18',
-    wordCount: 11000,
-    isVip: true
-  },
-  {
-    id: 5,
-    index: 5,
-    title: '第 5 章 再会',
-    publishTime: '2025-09-25',
-    wordCount: 11500,
-    isVip: true
-  },
-  {
-    id: 6,
-    index: 6,
-    title: '第 6 章 千年的约定',
-    publishTime: '2025-10-01',
-    wordCount: 12000,
-    isVip: true
-  },
-  {
-    id: 7,
-    index: 7,
-    title: '第 7 章 魔法都市',
-    publishTime: '2025-10-10',
-    wordCount: 11800,
-    isVip: true
-  },
-  {
-    id: 8,
-    index: 8,
-    title: '第 8 章 少女的憧憬',
-    publishTime: '2025-10-18',
-    wordCount: 10900,
-    isVip: true
-  },
-  {
-    id: 9,
-    index: 9,
-    title: '第 9 章 被遗忘的祈祷',
-    publishTime: '2025-10-26',
-    wordCount: 12300,
-    isVip: true
-  },
-  {
-    id: 10,
-    index: 10,
-    title: '第 10 章 雪原的尽头',
-    publishTime: '2025-11-02',
-    wordCount: 13000,
-    isVip: true
-  },
-  {
-    id: 11,
-    index: 11,
-    title: '第 11 章 静谧之夜',
-    publishTime: '2025-11-10',
-    wordCount: 12700,
-    isVip: true
-  },
-  {
-    id: 12,
-    index: 12,
-    title: '第 12 章 北境的雪',
-    publishTime: '2025-11-18',
-    wordCount: 13500,
-    isVip: true
-  }
-])
+const chapters = ref([])
 
 const inShelf = ref(false)
+
+const statusLabelMap = {
+  0: '连载',
+  1: '完结',
+  2: '下架'
+}
+
+const categoryLabelMap = {
+  fantasy: '奇幻',
+  scifi: '科幻',
+  romance: '恋爱',
+  campus: '校园',
+  suspense: '悬疑',
+  light_novel: '轻小说'
+}
+
+const formatDate = (value) => {
+  if (!value) return ''
+  const date = new Date(value)
+  if (Number.isNaN(date.getTime())) return ''
+  return `${date.getFullYear()}-${String(date.getMonth() + 1).padStart(2, '0')}-${String(
+      date.getDate()
+  ).padStart(2, '0')}`
+}
+
+const formatDateTime = (value) => {
+  if (!value) return ''
+  const date = new Date(value)
+  if (Number.isNaN(date.getTime())) return ''
+  const pad = (n) => String(n).padStart(2, '0')
+  return `${date.getFullYear()}-${pad(date.getMonth() + 1)}-${pad(date.getDate())} ${pad(
+      date.getHours()
+  )}:${pad(date.getMinutes())}`
+}
 
 const novelWordCountDisplay = computed(() => {
   const n = novel.value.wordCount || 0
@@ -509,15 +453,62 @@ const novelWordCountDisplay = computed(() => {
   return `${n} 字`
 })
 
-novel.value.wordCountDisplay = novelWordCountDisplay.value
+const applyNovelDisplayFields = () => {
+  const categoryLabel = categoryLabelMap[novel.value.category] || novel.value.category || ''
+  novel.value.statusLabel = statusLabelMap[novel.value.status] || ''
+  novel.value.wordCountDisplay = novelWordCountDisplay.value
+  novel.value.updatedAtDisplay = formatDateTime(novel.value.latestUpdateTime ?? novel.value.updatedAt)
+  novel.value.firstPublishAt = formatDate(novel.value.firstPublishAt)
+  novel.value.categoryLabel = categoryLabel
+}
 
-chapters.value = chapters.value.map((c) => ({
-  ...c,
-  wordCountDisplay:
-      c.wordCount >= 10000
-          ? `${(c.wordCount / 10000).toFixed(1)} 万字`
-          : `${c.wordCount} 字`
-}))
+const normalizeChapter = (chapter) => {
+  const wordCount = chapter.wordCount ?? 0
+  return {
+    id: chapter.id ?? chapter.chapterId,
+    index: chapter.chapterIndex ?? chapter.orderNo ?? 0,
+    title: chapter.title ?? '',
+    publishTime: formatDate(chapter.publishTime),
+    wordCount,
+    wordCountDisplay:
+        wordCount >= 10000 ? `${(wordCount / 10000).toFixed(1)} 万字` : `${wordCount} 字`,
+    isVip: Boolean(chapter.isVip)
+  }
+}
+
+const loadNovelDetail = async () => {
+  if (!novelId.value) return
+  const detail = await getNovelDetail(novelId.value)
+  if (!detail) return
+  novel.value = {
+    ...novel.value,
+    id: detail.id,
+    title: detail.title,
+    author: detail.author,
+    coverUrl: resolveCoverUrl(detail.coverUrl),
+    status: detail.status,
+    wordCount: detail.wordCount,
+    latestUpdateTime: detail.latestUpdateTime ?? detail.updateTime,
+    firstPublishAt: detail.createTime,
+    viewCount: detail.viewCount,
+    likeCount: detail.likeCount,
+    favoriteCount: detail.favoriteCount,
+    latestChapterTitle: detail.latestChapterTitle,
+    latestChapterId: detail.latestChapterId,
+    category: detail.category,
+    tags: detail.tags ?? [],
+    intro: detail.intro ?? detail.description ?? ''
+  }
+  applyNovelDisplayFields()
+}
+
+const loadChapters = async () => {
+  if (!novelId.value) return
+  const { items } = await getNovelChapters(novelId.value)
+  chapters.value = items
+      .map(normalizeChapter)
+      .sort((a, b) => (a.index || 0) - (b.index || 0))
+}
 
 const ascOrder = ref(true)
 
@@ -565,6 +556,18 @@ const toggleOrder = () => {
 }
 
 onMounted(() => {
+  loadNovelDetail()
+  loadChapters()
   loadInteraction()
 })
+
+watch(
+    () => route.params.id,
+    (next) => {
+      novelId.value = Number(next || 0)
+      loadNovelDetail()
+      loadChapters()
+      loadInteraction()
+    }
+)
 </script>

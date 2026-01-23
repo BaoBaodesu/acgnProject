@@ -92,23 +92,28 @@ import NovelReaderHeader from '@/components/novel/NovelReaderHeader.vue'
 import NovelReaderMain from '@/components/novel/NovelReaderMain.vue'
 import NovelReaderToolbar from '@/components/novel/NovelReaderToolbar.vue'
 import ChapterList from '@/components/novel/ChapterList.vue'
-import testCover from '@/assets/images/AveMujica123.png'
 import { saveNovelChapterProgress, toggleNovelChapterFavorite } from '@/api/novelInteraction'
 import { recordHistory } from '@/api/historyApi'
+import {
+  getNovelChapterContent,
+  getNovelChapters,
+  getNovelDetail,
+  resolveCoverUrl
+} from '@/api/novelApi'
 
 const route = useRoute()
 const router = useRouter()
 
 // 路由里的小说 id（实际项目中可用于请求后端）
-const novelId = Number(route.params.id || 1)
-const contentId = ref(novelId)
+const novelId = ref(Number(route.params.id || 0))
+const contentId = ref(novelId.value)
 const chapterFavoriteLoading = ref(false)
 
 // 静态测试用小说信息，接接口后替换为接口数据即可
 const novel = ref({
-  id: novelId,
-  title: '葬送的芙莉莲：旅途的起点',
-  cover: testCover
+  id: novelId.value,
+  title: '',
+  coverUrl: ''
 })
 
 // 用户信息（先用静态数据）
@@ -119,61 +124,74 @@ const user = ref({
 })
 
 // 章节列表（实际使用时从 /novel/:id/chapters 接口获取）
-const chapters = ref([
-  {
-    id: 1,
-    index: 1,
-    title: '第 1 章 冒险的终点',
-    publishTime: '2025-09-01',
-    wordCount: 9500,
-    isVip: false,
-    content: [
-      '勇者一行与魔王的决战已经结束，王都的天空重新恢复了澄澈。',
-      '人们在庆典与烟火中欢呼，而精灵魔法使芙莉莲却只是仰望星空——对她而言，这十年的旅途在漫长的寿命里仿佛只是短暂一瞬。',
-      '当其他人沉浸在胜利的余温中时，她却在思考一个问题：分别之后，这些记忆还会在自己心中停留多久。'
-    ]
-  },
-  {
-    id: 2,
-    index: 2,
-    title: '第 2 章 魔法师与勇者',
-    publishTime: '2025-09-05',
-    wordCount: 9800,
-    isVip: false,
-    content: [
-      '庆典散去之后，勇者邀请芙莉莲一同观赏流星雨。',
-      '在人类看来珍贵的奇景，在精灵漫长的岁月里其实并不罕见。',
-      '然而这一次，芙莉莲忽然意识到，也许自己真正该珍惜的，并不是天空中划过的光迹，而是身边这些终有一日会离去的同伴。'
-    ]
-  },
-  {
-    id: 3,
-    index: 3,
-    title: '第 3 章 出发',
-    publishTime: '2025-09-10',
-    wordCount: 10200,
-    isVip: false,
-    content: [
-      '十年后，芙莉莲再次来到王都，发现当年的同伴皆已不再年轻。',
-      '在人类的时间尺度里，这十年承载了太多改变，而对她来说却像是前几日刚刚道别。',
-      '在告别勇者之后，她终于决定踏上一段真正属于自己的旅途——去理解所谓「告别」的意义。'
-    ]
-  }
-])
+const chapters = ref([])
 
 // 当前章节 index（在 chapters 中的下标）
 const currentIndex = ref(0)
 
-const currentChapter = computed(() => chapters.value[currentIndex.value] || chapters.value[0])
+const currentChapter = computed(() => chapters.value[currentIndex.value] || chapters.value[0] || {})
 
 const resolveChapterIndex = (chapter) => {
   if (!chapter) return 0
   return chapter.index ?? chapter.chapterIndex ?? 0
 }
 
+const formatChapterContent = (text) => {
+  if (!text) return []
+  if (Array.isArray(text)) return text
+  return String(text)
+      .split(/\n{2,}|\r?\n/)
+      .map((s) => s.trim())
+      .filter(Boolean)
+}
+
+const loadNovelDetail = async () => {
+  if (!novelId.value) return
+  const detail = await getNovelDetail(novelId.value)
+  if (!detail) return
+  novel.value = {
+    id: detail.id ?? novelId.value,
+    title: detail.title ?? '',
+    coverUrl: resolveCoverUrl(detail.coverUrl)
+  }
+}
+
+const loadChapters = async () => {
+  if (!novelId.value) return
+  const { items } = await getNovelChapters(novelId.value)
+  chapters.value = items.map((item) => ({
+    id: item.id ?? item.chapterId,
+    index: item.chapterIndex ?? item.orderNo ?? 0,
+    title: item.title ?? '',
+    publishTime: item.publishTime ?? '',
+    wordCount: item.wordCount ?? 0,
+    isVip: Boolean(item.isVip),
+    content: []
+  }))
+  const targetId = Number(route.query.chapterId || 0)
+  const initialIndex = targetId
+      ? chapters.value.findIndex((c) => c.id === targetId)
+      : 0
+  currentIndex.value = initialIndex >= 0 ? initialIndex : 0
+  const activeChapter = chapters.value[currentIndex.value]
+  if (activeChapter && (!route.query.chapterId || Number(route.query.chapterId) !== activeChapter.id)) {
+    router.replace({
+      path: route.path,
+      query: { ...route.query, chapterId: String(activeChapter.id) }
+    })
+  }
+}
+
+const loadChapterContent = async (chapter) => {
+  if (!chapter || !chapter.id) return
+  if (chapter.content && chapter.content.length) return
+  const res = await getNovelChapterContent(chapter.id)
+  chapter.content = formatChapterContent(res?.contentText)
+}
+
 const toggleChapterFavorite = async () => {
   const chapter = currentChapter.value
-  if (!chapter || chapterFavoriteLoading.value) return
+  if (!chapter || !chapter.id || chapterFavoriteLoading.value) return
   chapterFavoriteLoading.value = true
   try {
     const res = await toggleNovelChapterFavorite(contentId.value, chapter.id, resolveChapterIndex(chapter))
@@ -186,14 +204,14 @@ const toggleChapterFavorite = async () => {
 }
 
 const saveProgress = async (chapter, percent = 0) => {
-  if (!chapter) return
+  if (!chapter || !chapter.id) return
   const idx = resolveChapterIndex(chapter)
   if (!idx) return
   await saveNovelChapterProgress(contentId.value, chapter.id, idx, percent)
 }
 
 const recordNovelHistory = async (chapter) => {
-  if (!chapter || !contentId.value) return
+  if (!chapter || !chapter.id || !contentId.value) return
   const idx = resolveChapterIndex(chapter)
   try {
     await recordHistory({
@@ -239,23 +257,24 @@ const updateSettings = (partial) => {
 const goPrevChapter = async () => {
   if (currentIndex.value <= 0) return
   await saveProgress(currentChapter.value, 0)
-  currentIndex.value -= 1
-  scrollToTop()
+  const prev = chapters.value[currentIndex.value - 1]
+  if (!prev) return
+  router.replace({ path: route.path, query: { ...route.query, chapterId: String(prev.id) } })
 }
 
 const goNextChapter = async () => {
   if (currentIndex.value >= chapters.value.length - 1) return
   await saveProgress(currentChapter.value, 0)
-  currentIndex.value += 1
-  scrollToTop()
+  const next = chapters.value[currentIndex.value + 1]
+  if (!next) return
+  router.replace({ path: route.path, query: { ...route.query, chapterId: String(next.id) } })
 }
 
 const handleChapterSelect = async (id) => {
   const idx = chapters.value.findIndex((c) => c.id === id)
   if (idx !== -1) {
     await saveProgress(currentChapter.value, 0)
-    currentIndex.value = idx
-    scrollToTop()
+    router.replace({ path: route.path, query: { ...route.query, chapterId: String(id) } })
   }
 }
 
@@ -279,13 +298,50 @@ const scrollToTop = () => {
 
 onMounted(() => {
   handleUserActivity()
+  loadNovelDetail()
+  loadChapters().then(() => {
+    if (currentChapter.value) {
+      loadChapterContent(currentChapter.value)
+    }
+  })
 })
 
-watch(currentChapter, (next) => {
-  if (next) {
-    recordNovelHistory(next)
-  }
-})
+watch(
+    () => route.query.chapterId,
+    (next) => {
+      const targetId = Number(next || 0)
+      const idx = targetId ? chapters.value.findIndex((c) => c.id === targetId) : -1
+      if (idx >= 0) {
+        currentIndex.value = idx
+        scrollToTop()
+      }
+    }
+)
+
+watch(
+    currentChapter,
+    (next) => {
+      if (next && next.id) {
+        loadChapterContent(next)
+        recordNovelHistory(next)
+      }
+    },
+    { immediate: true }
+)
+
+watch(
+    () => route.params.id,
+    (next) => {
+      novelId.value = Number(next || 0)
+      contentId.value = novelId.value
+      loadNovelDetail()
+      loadChapters().then(() => {
+        if (currentChapter.value) {
+          loadChapterContent(currentChapter.value)
+        }
+      })
+    }
+)
 
 onBeforeUnmount(() => {
   if (hideTimer) clearTimeout(hideTimer)

@@ -323,8 +323,8 @@ import { useAvatarCropper } from '@/js/useAvatarCropper.js'
 import { uploadCover } from '@/api/animeApi.js'
 import {
   deleteNovel,
-  getNovelChapters,
-  getNovelPage,
+  getNovelChaptersAdmin,
+  getNovelPageAdmin,
   importNovelChapters,
   reorderChapters,
   saveNovel,
@@ -419,7 +419,7 @@ function formatDate(val) {
 async function fetchNovelList() {
   isLoading.value = true
   try {
-    const { items, total: totalCount } = await getNovelPage({
+    const { items, total: totalCount } = await getNovelPageAdmin({
       page: currentPage.value,
       pageSize: pageSize.value,
       keyword: keyword.value?.trim() || undefined,
@@ -628,7 +628,7 @@ async function fetchChapters() {
   if (!currentNovel.value?.id) return
   chapterLoading.value = true
   try {
-    const { items } = await getNovelChapters(currentNovel.value.id)
+    const { items } = await getNovelChaptersAdmin(currentNovel.value.id)
     const sorted = items.slice().sort((a, b) => (a.orderNo || 0) - (b.orderNo || 0))
     chapterList.value = sortOrder.value === 'asc' ? sorted : sorted.reverse()
     await nextTick()
