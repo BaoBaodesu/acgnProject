@@ -14,6 +14,8 @@ export const pauseHistory = async () => request.post('/history/pause')
 
 export const resumeHistory = async () => request.post('/history/resume')
 
+export const recordHistory = async (payload) => request.post('/history/record', payload)
+
 export default {
     fetchHistory,
     getHistoryStatus,
@@ -21,4 +23,5 @@ export default {
     deleteHistoryItem,
     pauseHistory,
     resumeHistory,
+    recordHistory,
 }

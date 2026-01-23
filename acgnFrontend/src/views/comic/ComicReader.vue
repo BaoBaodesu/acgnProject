@@ -190,6 +190,7 @@ import { useUserStore } from '@/js/user.js'
 import { BASE_URL } from '@/api/request.js'
 import { getComicDetail, getComicChapters, getChapterPages, toAbsoluteUrl } from '@/api/comicApi.js'
 import { saveComicChapterProgress, toggleComicChapterFavorite } from '@/api/comicInteraction'
+import { recordHistory } from '@/api/historyApi'
 import ComicReaderHeader from '@/components/comic/ComicReaderHeader.vue'
 import ComicReaderMain from '@/components/comic/ComicReaderMain.vue'
 import ComicReaderToolbar from '@/components/comic/ComicReaderToolbar.vue'
@@ -342,6 +343,25 @@ const reportProgress = async (chapter) => {
   const idx = resolveChapterIndex(chapter)
   if (!idx || !chapterIdentifier) return
   await saveComicChapterProgress(comicId.value, chapterIdentifier, idx)
+}
+
+const recordComicHistory = async (chapter) => {
+  if (!chapter || !comicId.value) return
+  const chapterIdentifier = getChapterKey(chapter)
+  const idx = resolveChapterIndex(chapter)
+  if (!chapterIdentifier) return
+  try {
+    await recordHistory({
+      contentId: Number(comicId.value),
+      contentType: 3,
+      progressValue: idx,
+      extra: {
+        chapterId: Number(chapterIdentifier),
+        chapterIndex: idx,
+        chapterTitle: chapter.title
+      }
+    })
+  } catch {}
 }
 
 const onToggleChapterFavorite = async () => {
@@ -660,6 +680,12 @@ watch(() => route.query.chapterId, (next) => {
   const normalized = normalizeChapterId(next)
   if (normalized && normalized !== currentChapterId.value) {
     loadChapterPages(normalized)
+  }
+})
+
+watch(currentChapter, (next) => {
+  if (next) {
+    recordComicHistory(next)
   }
 })
 

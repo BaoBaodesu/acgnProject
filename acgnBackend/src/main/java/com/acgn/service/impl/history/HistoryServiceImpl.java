@@ -8,7 +8,6 @@ import com.acgn.entity.UserAction;
 import com.acgn.mapper.UserActionMapper;
 import com.acgn.service.history.HistoryService;
 import com.baomidou.mybatisplus.core.conditions.query.LambdaQueryWrapper;
-import com.fasterxml.jackson.core.JsonProcessingException;
 import com.fasterxml.jackson.databind.JsonNode;
 import com.fasterxml.jackson.databind.ObjectMapper;
 import lombok.RequiredArgsConstructor;
@@ -19,6 +18,7 @@ import org.springframework.util.StringUtils;
 
 import java.io.IOException;
 import java.time.LocalDate;
+import java.time.LocalDateTime;
 import java.util.ArrayList;
 import java.util.Arrays;
 import java.util.LinkedHashMap;
@@ -60,7 +60,11 @@ public class HistoryServiceImpl implements HistoryService {
                     JsonNode extra = objectMapper.readTree(raw.getExtra());
                     dto.setMedia(asText(extra, "media"));
                     dto.setEpisodeId(asLong(extra, "episodeId"));
-                    dto.setEpisodeNo(asInteger(extra, "episodeNo"));
+                    Integer episodeNo = asInteger(extra, "episodeNo");
+                    if (episodeNo == null) {
+                        episodeNo = asInteger(extra, "epNo");
+                    }
+                    dto.setEpisodeNo(episodeNo);
                     dto.setEpisodeTitle(asText(extra, "episodeTitle"));
 
                     dto.setChapterId(asLong(extra, "chapterId"));
@@ -147,11 +151,21 @@ public class HistoryServiceImpl implements HistoryService {
         if (isPaused(userId)) {
             return;
         }
-        UserAction userAction = new UserAction();
-        userAction.setUid(userId);
-        userAction.setContentId(contentId);
-        userAction.setContentType(contentType);
-        userAction.setAction(7);
+        UserAction userAction = userActionMapper.selectOne(new LambdaQueryWrapper<UserAction>()
+                .eq(UserAction::getUid, userId)
+                .eq(UserAction::getContentId, contentId)
+                .eq(UserAction::getContentType, contentType)
+                .in(UserAction::getAction, Arrays.asList(1, 7))
+                .orderByDesc(UserAction::getId)
+                .last("LIMIT 1"));
+        if (userAction == null) {
+            userAction = new UserAction();
+            userAction.setUid(userId);
+            userAction.setContentId(contentId);
+            userAction.setContentType(contentType);
+            userAction.setAction(1);
+        }
+        userAction.setCreatedAt(LocalDateTime.now());
         userAction.setValue(progressValue);
 
         if (!CollectionUtils.isEmpty(extra)) {
@@ -161,7 +175,11 @@ public class HistoryServiceImpl implements HistoryService {
             }
         }
 
-        userActionMapper.insert(userAction);
+        if (userAction.getId() == null) {
+            userActionMapper.insert(userAction);
+        } else {
+            userActionMapper.updateById(userAction);
+        }
     }
 
     private Integer mapTypeToContentType(String type) {

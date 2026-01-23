@@ -86,7 +86,7 @@
 </template>
 
 <script setup>
-import { ref, computed, onMounted, onBeforeUnmount } from 'vue'
+import { ref, computed, onMounted, onBeforeUnmount, watch } from 'vue'
 import { useRoute, useRouter } from 'vue-router'
 import NovelReaderHeader from '@/components/novel/NovelReaderHeader.vue'
 import NovelReaderMain from '@/components/novel/NovelReaderMain.vue'
@@ -94,6 +94,7 @@ import NovelReaderToolbar from '@/components/novel/NovelReaderToolbar.vue'
 import ChapterList from '@/components/novel/ChapterList.vue'
 import testCover from '@/assets/images/AveMujica123.png'
 import { saveNovelChapterProgress, toggleNovelChapterFavorite } from '@/api/novelInteraction'
+import { recordHistory } from '@/api/historyApi'
 
 const route = useRoute()
 const router = useRouter()
@@ -191,6 +192,23 @@ const saveProgress = async (chapter, percent = 0) => {
   await saveNovelChapterProgress(contentId.value, chapter.id, idx, percent)
 }
 
+const recordNovelHistory = async (chapter) => {
+  if (!chapter || !contentId.value) return
+  const idx = resolveChapterIndex(chapter)
+  try {
+    await recordHistory({
+      contentId: Number(contentId.value),
+      contentType: 4,
+      progressValue: idx,
+      extra: {
+        chapterId: Number(chapter.id),
+        chapterIndex: idx,
+        chapterTitle: chapter.title
+      }
+    })
+  } catch {}
+}
+
 // 阅读设置（字体大小、行距、主题、版面宽度）
 const settings = ref({
   fontSize: 18, // px
@@ -261,6 +279,12 @@ const scrollToTop = () => {
 
 onMounted(() => {
   handleUserActivity()
+})
+
+watch(currentChapter, (next) => {
+  if (next) {
+    recordNovelHistory(next)
+  }
 })
 
 onBeforeUnmount(() => {
