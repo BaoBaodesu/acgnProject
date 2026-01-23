@@ -139,6 +139,7 @@ import {
   toggleComicFollow,
   toggleComicLike,
 } from '@/api/comicInteraction'
+import { toIdString } from '@/js/id'
 import ChapterList from '@/components/comic/ChapterList.vue'
 import ComicCard from '@/components/comic/ComicCard.vue'
 import ContentState from '@/components/ContentState.vue'
@@ -147,7 +148,7 @@ const route = useRoute()
 const router = useRouter()
 
 const id = ref(route.params.id ? String(route.params.id) : "")
-const contentId = computed(() => Number(route.params.id || 0))
+const contentId = computed(() => toIdString(route.params.id))
 const detail = ref(null)
 const chapters = ref([])
 const related = ref([])
@@ -171,7 +172,7 @@ const firstChapterId = computed(() =>
 // 阅读逻辑
 function goRead() {
   if (!detail.value?.id) return
-  const query = firstChapterId.value ? { chapterId: firstChapterId.value } : {}
+  const query = firstChapterId.value ? { chapterId: toIdString(firstChapterId.value) } : {}
   router.push({ name: 'ReaderModule', params: { id: detail.value.id }, query })
 }
 

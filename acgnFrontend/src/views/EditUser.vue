@@ -105,6 +105,7 @@ import "cropperjs/dist/cropper.css"
 import { useAvatarCropper } from "@/js/useAvatarCropper.js"
 import { useUserStore } from "@/js/user.js"
 import PasswordResetCore from "@/components/auth/PasswordResetCore.vue"
+import { toIdString } from "@/js/id.js"
 
 const pwdVisible = ref(false)
 const userStore = useUserStore()
@@ -144,7 +145,7 @@ const displayAvatarUrl = computed(() => {
 
 // 加载用户原始数据
 onMounted(async () => {
-  const uid = Number(route.params.uid)
+  const uid = toIdString(route.params.uid)
   form.uid = uid
   try {
     const res = await request.get(`/user/${uid}`)

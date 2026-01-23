@@ -1,16 +1,16 @@
 export interface HistoryRecord {
-    historyId: number
-    contentId: number
+    historyId: string
+    contentId: string
     contentType: number // 1番剧 2视频 3漫画 4小说 5游戏 6音乐
     title: string
     coverUrl?: string
     lastViewedAt: string
     progressValue?: number
     media?: string
-    episodeId?: number
+    episodeId?: string
     episodeNo?: number
     episodeTitle?: string
-    chapterId?: number
+    chapterId?: string
     chapterIndex?: number
     chapterTitle?: string
     pageNo?: number

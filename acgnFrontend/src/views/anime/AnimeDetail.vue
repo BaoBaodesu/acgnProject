@@ -151,6 +151,7 @@ import {
   toggleAnimeFavorite,
   toggleAnimeFollow,
 } from '@/api/animeInteraction'
+import { toIdString } from '@/js/id.js'
 import EpisodeList from '@/components/anime/EpisodeList.vue'
 import AnimeCard from '@/components/anime/AnimeCard.vue'
 import ContentState from '@/components/ContentState.vue'
@@ -160,7 +161,7 @@ const router = useRouter()
 
 // 1) 从路由获取 id，并做健壮性处理
 const id = ref(route.params.id ? String(route.params.id) : "")
-const contentId = computed(() => Number(route.params.id || 0))
+const contentId = computed(() => toIdString(route.params.id))
 
 
 // 2) 页面状态
@@ -212,7 +213,7 @@ const detailTags = computed(() => {
 // 4) 方法：播放、进入详情
 function goPlay() {
   if (!detail.value?.id) return
-  const query = firstEpId.value ? { episodeId: firstEpId.value } : {}
+  const query = firstEpId.value ? { episodeId: toIdString(firstEpId.value) } : {}
   router.push({ name: 'Player', params: { id: detail.value.id }, query })
 }
 function goDetail(animeId) {
@@ -487,4 +488,3 @@ h1 {
   .grid { grid-template-columns: repeat(2, 1fr); }
 }
 </style>
-

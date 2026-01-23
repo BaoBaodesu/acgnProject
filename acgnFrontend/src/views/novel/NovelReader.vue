@@ -95,12 +95,13 @@ import ChapterList from '@/components/novel/ChapterList.vue'
 import testCover from '@/assets/images/AveMujica123.png'
 import { saveNovelChapterProgress, toggleNovelChapterFavorite } from '@/api/novelInteraction'
 import { recordHistory } from '@/api/historyApi'
+import { toIdString } from '@/js/id'
 
 const route = useRoute()
 const router = useRouter()
 
 // 路由里的小说 id（实际项目中可用于请求后端）
-const novelId = Number(route.params.id || 1)
+const novelId = toIdString(route.params.id || 1)
 const contentId = ref(novelId)
 const chapterFavoriteLoading = ref(false)
 
@@ -176,7 +177,7 @@ const toggleChapterFavorite = async () => {
   if (!chapter || chapterFavoriteLoading.value) return
   chapterFavoriteLoading.value = true
   try {
-    const res = await toggleNovelChapterFavorite(contentId.value, chapter.id, resolveChapterIndex(chapter))
+    const res = await toggleNovelChapterFavorite(contentId.value, toIdString(chapter.id), resolveChapterIndex(chapter))
     if (res.code === 200) {
       chapter.favorited = res.data
     }
@@ -189,7 +190,7 @@ const saveProgress = async (chapter, percent = 0) => {
   if (!chapter) return
   const idx = resolveChapterIndex(chapter)
   if (!idx) return
-  await saveNovelChapterProgress(contentId.value, chapter.id, idx, percent)
+  await saveNovelChapterProgress(contentId.value, toIdString(chapter.id), idx, percent)
 }
 
 const recordNovelHistory = async (chapter) => {
@@ -197,11 +198,11 @@ const recordNovelHistory = async (chapter) => {
   const idx = resolveChapterIndex(chapter)
   try {
     await recordHistory({
-      contentId: Number(contentId.value),
+      contentId: contentId.value,
       contentType: 4,
       progressValue: idx,
       extra: {
-        chapterId: Number(chapter.id),
+        chapterId: toIdString(chapter.id),
         chapterIndex: idx,
         chapterTitle: chapter.title
       }

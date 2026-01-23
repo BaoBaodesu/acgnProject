@@ -257,6 +257,7 @@ import {
   toggleGameWishlist,
 } from '@/api/gameInteraction'
 import type { GameNewsItem, GameStatus } from '@/types/game'
+import { toIdString } from '@/js/id'
 import {
   ArrowTopRightOnSquareIcon,
   ChatBubbleLeftEllipsisIcon,
@@ -281,7 +282,7 @@ const interaction = ref({
 })
 const interactionLoading = ref(false)
 
-const contentId = computed(() => Number(route.params.id))
+const contentId = computed(() => toIdString(route.params.id))
 
 const infoList = computed(() => ({
   开发商: detail.value?.game?.developer || '未知',

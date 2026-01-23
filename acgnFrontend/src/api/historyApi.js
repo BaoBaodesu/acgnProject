@@ -1,4 +1,5 @@
 import request from '@/api/request'
+import { toIdString } from '@/js/id'
 
 const unwrap = (resp) => resp?.data ?? resp
 
@@ -8,7 +9,7 @@ export const getHistoryStatus = async () => unwrap(await request.get('/history/s
 
 export const clearHistory = async () => request.delete('/history/clear')
 
-export const deleteHistoryItem = async (historyId) => request.delete(`/history/${historyId}`)
+export const deleteHistoryItem = async (historyId) => request.delete(`/history/${toIdString(historyId)}`)
 
 export const pauseHistory = async () => request.post('/history/pause')
 

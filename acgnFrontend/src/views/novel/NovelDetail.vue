@@ -298,12 +298,13 @@ import {
   toggleNovelLike,
   toggleNovelSubscribe,
 } from '@/api/novelInteraction'
+import { toIdString } from '@/js/id'
 
 const route = useRoute()
 const router = useRouter()
 
 const novelId = route.params.id
-const contentId = computed(() => Number(route.params.id || 0))
+const contentId = computed(() => toIdString(route.params.id))
 const interactionLoading = ref(false)
 const interaction = ref({
   liked: false,
@@ -315,7 +316,7 @@ const interaction = ref({
 })
 
 const novel = ref({
-  id: Number(novelId) || 1,
+  id: toIdString(novelId || 1),
   title: '葬送的芙莉莲：旅途的起点',
   author: '原作·山田太郎',
   cover: testCover,
@@ -552,7 +553,7 @@ const readChapter = (chapterId) => {
   if (!chapterId) return
   router.push({
     path: `/novel/${novel.value.id}/read`,
-    query: { chapterId }
+    query: { chapterId: toIdString(chapterId) }
   })
 }
 

@@ -134,6 +134,7 @@ import { ref, computed, onMounted, watch } from 'vue'
 import { useRoute, useRouter } from 'vue-router'
 import { ElMessage } from 'element-plus'
 import { useUserStore } from '@/js/user.js'
+import { toIdString } from '@/js/id.js'
 import ContentState from '@/components/ContentState.vue'
 import ArtNicoPlayer from '@/components/ArtNicoPlayer.vue'
 
@@ -168,8 +169,8 @@ const route = useRoute()
 const router = useRouter()
 const userStore = useUserStore()
 
-const contentId = ref(route.params.id ? String(route.params.id) : "")
-const pendingEpisodeId = ref(route.query.episodeId != null ? String(route.query.episodeId) : null)
+const contentId = ref(toIdString(route.params.id))
+const pendingEpisodeId = ref(route.query.episodeId != null ? toIdString(route.query.episodeId) : null)
 
 const isLoading = ref(true)
 const loadError = ref(null)
@@ -191,6 +192,7 @@ const commentLoading = ref(false)
 const commentOrder = ref('hot')
 const commentPage = ref(1)
 const commentPageSize = ref(COMMENT_PAGE_SIZE)
+const commentEpisodeId = ref(null)
 let commentFetchId = 0
 let lastHistoryEpisodeId = null
 
@@ -251,7 +253,7 @@ const mapComment = (item = {}) => {
   const like = Number(item.likeCount ?? item.like ?? 0)
   const dislike = Number(item.unlikeCount ?? item.dislikeCount ?? 0)
   return {
-    id: item.id,
+    id: toIdString(item.id),
     username: item.username || '匿名用户',
     avatar: item.avatar ? toAbsoluteUrl(item.avatar) : defaultAvatar,
     content: item.content || '',
@@ -278,7 +280,7 @@ const recommends = ref([])
 async function loadInteraction() {
   if (!contentId.value) return
   try {
-    const res = await fetchAnimeInteraction(Number(contentId.value))
+    const res = await fetchAnimeInteraction(contentId.value)
     if (res?.code === 200 && res.data) {
       const data = res.data
       state.value.liked = !!data.liked
@@ -295,7 +297,8 @@ async function loadInteraction() {
 }
 
 async function loadComments(reset = false) {
-  if (!contentId.value) return
+  const targetEpisodeId = commentEpisodeId.value || pendingEpisodeId.value
+  if (!contentId.value || !targetEpisodeId) return
   if (commentLoading.value && !reset) return
   if (reset) {
     commentPage.value = 1
@@ -305,8 +308,8 @@ async function loadComments(reset = false) {
   const fetchId = ++commentFetchId
   try {
     const res = await fetchComments({
-      targetType: CommentTargetType.ANIME,
-      targetId: Number(contentId.value),
+      targetType: CommentTargetType.EPISODE,
+      targetId: targetEpisodeId,
       page: commentPage.value,
       size: commentPageSize.value,
       order: commentOrder.value
@@ -326,8 +329,9 @@ async function loadComments(reset = false) {
       const seen = new Set()
       commentList.value = merged.filter(item => {
         if (!item?.id) return false
-        if (seen.has(item.id)) return false
-        seen.add(item.id)
+        const key = toIdString(item.id)
+        if (seen.has(key)) return false
+        seen.add(key)
         return true
       })
     }
@@ -365,7 +369,7 @@ async function loadEpisode() {
     episodeList.value = Array.isArray(episodesData)
         ? episodesData.map(item => ({
           ...item,
-          id: String(item.id),
+          id: toIdString(item.id),
           cover: item.cover || detailData?.cover || '/covers/demo.jpg'
         }))
         : []
@@ -393,8 +397,8 @@ async function loadEpisode() {
 }
 
 function updateCurrentEpisode(rawId) {
-  let targetId = rawId != null ? String(rawId) : null
-  let target = targetId ? episodeList.value.find(item => String(item.id) === targetId) : null
+  let targetId = rawId != null ? toIdString(rawId) : null
+  let target = targetId ? episodeList.value.find(item => toIdString(item.id) === targetId) : null
 
   if (!target) {
     target = episodeList.value[0] || null
@@ -402,7 +406,7 @@ function updateCurrentEpisode(rawId) {
   }
   if (targetId) {
     pendingEpisodeId.value = targetId
-    const current = route.query.episodeId != null ? String(route.query.episodeId) : null
+    const current = route.query.episodeId != null ? toIdString(route.query.episodeId) : null
     if (current !== targetId) {
       router.replace({ name: 'Player', params: { id: contentId.value }, query: { episodeId: targetId } })
     }
@@ -415,6 +419,10 @@ function updateCurrentEpisode(rawId) {
   ep.value = target
   if (target) {
     recordHistoryView(target)
+  }
+  if (targetId && targetId !== commentEpisodeId.value) {
+    commentEpisodeId.value = targetId
+    loadComments(true)
   }
   if (target) {
     const sources = Array.isArray(target.sources) ? target.sources : []
@@ -446,16 +454,16 @@ function updateCurrentEpisode(rawId) {
 
 async function recordHistoryView(targetEpisode) {
   if (!targetEpisode || !contentId.value) return
-  const episodeId = String(targetEpisode.id)
+  const episodeId = toIdString(targetEpisode.id)
   if (lastHistoryEpisodeId === episodeId) return
   lastHistoryEpisodeId = episodeId
   try {
     await recordHistory({
-      contentId: Number(contentId.value),
+      contentId: contentId.value,
       contentType: 1,
       progressValue: 0,
       extra: {
-        episodeId: Number(targetEpisode.id),
+        episodeId: toIdString(targetEpisode.id),
         episodeNo: targetEpisode.epNo,
         episodeTitle: targetEpisode.title
       }
@@ -464,10 +472,10 @@ async function recordHistoryView(targetEpisode) {
 }
 
 watch(() => route.params.id, (val) => {
-  const next = val != null ? String(val) : ""
+  const next = toIdString(val)
   if (next && next !== contentId.value) {
     contentId.value = next
-    pendingEpisodeId.value = route.query.episodeId != null ? String(route.query.episodeId) : null
+    pendingEpisodeId.value = route.query.episodeId != null ? toIdString(route.query.episodeId) : null
     loadEpisode()
     loadInteraction()
     loadComments(true)
@@ -475,7 +483,7 @@ watch(() => route.params.id, (val) => {
 })
 
 watch(() => route.query.episodeId, (val) => {
-  const next = val != null ? String(val) : null
+  const next = val != null ? toIdString(val) : null
   if (pendingEpisodeId.value !== next) {
     pendingEpisodeId.value = next
     if (!isLoading.value) updateCurrentEpisode(next)
@@ -546,8 +554,8 @@ async function onTime(e){
   if (tick % 30 === 0 && ep.value) {
     try {
       await saveEpisodeProgress(
-        Number(contentId.value),
-        ep.value.id,
+        contentId.value,
+        toIdString(ep.value.id),
         ep.value.epNo,
         e?.target?.currentTime | 0
       )
@@ -557,7 +565,7 @@ async function onTime(e){
 async function onEnded(){
   if (ep.value) {
     try {
-      await saveEpisodeProgress(Number(contentId.value), ep.value.id, ep.value.epNo, 0)
+      await saveEpisodeProgress(contentId.value, toIdString(ep.value.id), ep.value.epNo, 0)
     } catch {}
   }
 }
@@ -580,7 +588,7 @@ async function onToggleLikeAction(nextLiked){
 
   interactionLoading.value = true
   try {
-    const res = await toggleAnimeLike(Number(contentId.value))
+    const res = await toggleAnimeLike(contentId.value)
     if (res.code === 200) {
       const liked = !!res.data
       if (liked !== state.value.liked) {
@@ -627,7 +635,7 @@ async function onToggleDislikeAction(nextDisliked){
 
   interactionLoading.value = true
   try {
-    const res = await toggleAnimeDislike(Number(contentId.value))
+    const res = await toggleAnimeDislike(contentId.value)
     if (res.code === 200) {
       const disliked = !!res.data
       if (disliked !== state.value.disliked) {
@@ -660,7 +668,7 @@ async function toggleCollect(){
   if (!contentId.value || interactionLoading.value) return
   interactionLoading.value = true
   try {
-    const res = await toggleAnimeFavorite(Number(contentId.value))
+    const res = await toggleAnimeFavorite(contentId.value)
     if (res.code === 200) {
       state.value.collected = !!res.data
     }
@@ -675,7 +683,7 @@ async function toggleSubscribe(){
   if (!contentId.value || interactionLoading.value) return
   interactionLoading.value = true
   try {
-    const res = await toggleAnimeFollow(Number(contentId.value))
+    const res = await toggleAnimeFollow(contentId.value)
     if (res.code === 200) {
       state.value.subscribed = !!res.data
     }
@@ -705,11 +713,11 @@ function share(){
 
 async function handlePostComment(text){
   const content = typeof text === 'string' ? text.trim() : ''
-  if (!content || !contentId.value) return
+  if (!content || !contentId.value || !pendingEpisodeId.value) return
   try {
     const res = await postComment({
-      targetType: CommentTargetType.ANIME,
-      targetId: Number(contentId.value),
+      targetType: CommentTargetType.EPISODE,
+      targetId: pendingEpisodeId.value,
       content
     })
     if (res?.code === 200 && res.data) {
@@ -724,7 +732,8 @@ async function handlePostComment(text){
 }
 
 async function handleCommentLike(id) {
-  const target = commentList.value.find(item => item.id === id)
+  const targetId = toIdString(id)
+  const target = commentList.value.find(item => toIdString(item.id) === targetId)
   if (!target) return
   try {
     if (target.likedByCurrentUser) {
@@ -747,7 +756,8 @@ async function handleCommentLike(id) {
 }
 
 async function handleCommentDislike(id) {
-  const target = commentList.value.find(item => item.id === id)
+  const targetId = toIdString(id)
+  const target = commentList.value.find(item => toIdString(item.id) === targetId)
   if (!target) return
   try {
     if (target.dislikedByCurrentUser) {
@@ -779,7 +789,7 @@ async function reloadPage() {
 
 function goEpisode(item){
   if (!item?.id) return
-  router.push({ name: 'Player', params: { id: contentId.value }, query: { episodeId: String(item.id) } })
+  router.push({ name: 'Player', params: { id: contentId.value }, query: { episodeId: toIdString(item.id) } })
 }
 
 

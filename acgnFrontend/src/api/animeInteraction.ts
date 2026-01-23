@@ -1,40 +1,43 @@
 import request from "@/api/request";
+import { toIdString } from "@/js/id";
 
-export function toggleAnimeLike(contentId: number) {
-  return request.post(`/anime/${contentId}/like`);
+type IdLike = string | number | bigint | null | undefined;
+
+export function toggleAnimeLike(contentId: IdLike) {
+  return request.post(`/anime/${toIdString(contentId)}/like`);
 }
 
-export function toggleAnimeDislike(contentId: number) {
-  return request.post(`/anime/${contentId}/dislike`);
+export function toggleAnimeDislike(contentId: IdLike) {
+  return request.post(`/anime/${toIdString(contentId)}/dislike`);
 }
 
-export function toggleAnimeFavorite(contentId: number) {
-  return request.post(`/anime/${contentId}/favorite`);
+export function toggleAnimeFavorite(contentId: IdLike) {
+  return request.post(`/anime/${toIdString(contentId)}/favorite`);
 }
 
-export function toggleAnimeFollow(contentId: number) {
-  return request.post(`/anime/${contentId}/follow`);
+export function toggleAnimeFollow(contentId: IdLike) {
+  return request.post(`/anime/${toIdString(contentId)}/follow`);
 }
 
-export function toggleEpisodeFavorite(contentId: number, episodeId: number, epNo: number) {
-  return request.post(`/anime/${contentId}/episodes/${episodeId}/favorite`, null, {
+export function toggleEpisodeFavorite(contentId: IdLike, episodeId: IdLike, epNo: number) {
+  return request.post(`/anime/${toIdString(contentId)}/episodes/${toIdString(episodeId)}/favorite`, null, {
     params: { epNo }
   });
 }
 
 export function saveEpisodeProgress(
-  contentId: number,
-  episodeId: number,
+  contentId: IdLike,
+  episodeId: IdLike,
   epNo: number,
   position: number
 ) {
-  return request.post(`/anime/${contentId}/episodes/${episodeId}/progress`, null, {
+  return request.post(`/anime/${toIdString(contentId)}/episodes/${toIdString(episodeId)}/progress`, null, {
     params: { epNo, position }
   });
 }
 
-export function fetchAnimeInteraction(contentId: number) {
-  return request.get(`/anime/${contentId}/interaction`);
+export function fetchAnimeInteraction(contentId: IdLike) {
+  return request.get(`/anime/${toIdString(contentId)}/interaction`);
 }
 
 export function fetchMyFollowAnime(pageNo = 1, pageSize = 20) {

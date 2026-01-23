@@ -191,6 +191,7 @@ import { BASE_URL } from '@/api/request.js'
 import { getComicDetail, getComicChapters, getChapterPages, toAbsoluteUrl } from '@/api/comicApi.js'
 import { saveComicChapterProgress, toggleComicChapterFavorite } from '@/api/comicInteraction'
 import { recordHistory } from '@/api/historyApi'
+import { toIdString } from '@/js/id'
 import ComicReaderHeader from '@/components/comic/ComicReaderHeader.vue'
 import ComicReaderMain from '@/components/comic/ComicReaderMain.vue'
 import ComicReaderToolbar from '@/components/comic/ComicReaderToolbar.vue'
@@ -352,11 +353,11 @@ const recordComicHistory = async (chapter) => {
   if (!chapterIdentifier) return
   try {
     await recordHistory({
-      contentId: Number(comicId.value),
+      contentId: comicId.value,
       contentType: 3,
       progressValue: idx,
       extra: {
-        chapterId: Number(chapterIdentifier),
+        chapterId: toIdString(chapterIdentifier),
         chapterIndex: idx,
         chapterTitle: chapter.title
       }
