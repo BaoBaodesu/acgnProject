@@ -9,12 +9,15 @@ import com.acgn.service.novel.NovelService;
 import com.acgn.service.novel.dto.NovelImportOptions;
 import com.acgn.service.novel.dto.NovelImportResult;
 import com.baomidou.mybatisplus.extension.plugins.pagination.Page;
+import com.fasterxml.jackson.databind.ObjectMapper;
 import lombok.Data;
 import lombok.RequiredArgsConstructor;
 import org.springframework.security.access.prepost.PreAuthorize;
+import org.springframework.util.StringUtils;
 import org.springframework.web.bind.annotation.*;
 import org.springframework.web.multipart.MultipartFile;
 
+import java.io.IOException;
 import java.util.List;
 
 @RestController
@@ -26,6 +29,7 @@ public class NovelController {
     private final NovelService novelService;
     private final NovelChapterService chapterService;
     private final NovelImportService importService;
+    private final ObjectMapper objectMapper;
 
     @GetMapping("/page")
     public CustomResponse<Page<Novel>> page(@RequestParam(defaultValue = "1") long pageNum,
@@ -83,11 +87,22 @@ public class NovelController {
     @PostMapping("/{id}/import")
     public CustomResponse<NovelImportResult> importNovel(@PathVariable Long id,
                                                          @RequestPart("file") MultipartFile file,
-                                                         @RequestPart(value = "options", required = false) NovelImportOptions options) {
-        NovelImportOptions opts = options != null ? options : new NovelImportOptions();
+                                                         @RequestPart(value = "options", required = false) String options) {
+        NovelImportOptions opts = resolveImportOptions(options);
         opts.setNovelId(id);
         NovelImportResult result = importService.importFromFile(file, opts);
         return CustomResponse.success("导入完成", result);
+    }
+
+    private NovelImportOptions resolveImportOptions(String options) {
+        if (!StringUtils.hasText(options)) {
+            return new NovelImportOptions();
+        }
+        try {
+            return objectMapper.readValue(options, NovelImportOptions.class);
+        } catch (IOException e) {
+            throw new IllegalArgumentException("导入参数解析失败", e);
+        }
     }
 
     @Data

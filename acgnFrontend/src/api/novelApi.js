@@ -126,21 +126,32 @@ export async function importNovelChapters(novelId, payload = {}) {
     if (!novelId) throw new Error("缺少小说ID")
     const {
         file,
-        encoding,
         strategy,
         regex,
         mode,
         startIndex,
-        isVip,
+        continueIndex,
     } = payload
+    const importModeMap = {
+        append: "APPEND",
+        overwrite: "REPLACE_SAME_INDEX",
+        reset: "CLEAR_AND_IMPORT",
+    }
+    const splitStrategy = strategy === "regex" ? "REGEX" : "AUTO"
+    const resolvedContinueIndex = typeof continueIndex === "boolean"
+        ? continueIndex
+        : startIndex == null
+            ? true
+            : Number(startIndex) > 1
+    const options = {
+        importMode: importModeMap[mode] || "APPEND",
+        splitStrategy,
+        chapterPattern: regex || "",
+        continueIndex: resolvedContinueIndex,
+    }
     const formData = new FormData()
     if (file) formData.append("file", file)
-    if (encoding) formData.append("encoding", encoding)
-    if (strategy) formData.append("strategy", strategy)
-    if (regex) formData.append("regex", regex)
-    if (mode) formData.append("mode", mode)
-    if (startIndex != null) formData.append("startIndex", startIndex)
-    if (typeof isVip === "boolean") formData.append("isVip", isVip)
+    formData.append("options", new Blob([JSON.stringify(options)], { type: "application/json" }))
     return request.post(`/novel/${novelId}/import`, formData, {
         headers: { "Content-Type": "multipart/form-data" },
     })
