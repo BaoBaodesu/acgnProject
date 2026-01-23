@@ -10,6 +10,8 @@ import org.springframework.stereotype.Service;
 
 import java.io.InputStream;
 import java.net.URL;
+import java.net.URLEncoder;
+import java.nio.charset.StandardCharsets;
 import java.util.Date;
 
 @Service
@@ -52,8 +54,17 @@ public class OssStorageServiceImpl implements OssStorageService {
         GeneratePresignedUrlRequest req =
                 new GeneratePresignedUrlRequest(props.getBucketName(), objectKey, HttpMethod.GET);
         req.setExpiration(expiration);
-        req.addQueryParameter("response-content-disposition",
-                "attachment; filename=\"" + downloadFilename + "\"");
+        String safeFilename = downloadFilename == null || downloadFilename.trim().isEmpty()
+                ? "video.mp4"
+                : downloadFilename.trim();
+        String asciiFallback = safeFilename.replaceAll("[^\\x20-\\x7E]", "_");
+        if (asciiFallback.isEmpty()) {
+            asciiFallback = "video.mp4";
+        }
+        String encoded = URLEncoder.encode(safeFilename, StandardCharsets.UTF_8)
+                .replace("+", "%20");
+        String disposition = "attachment; filename=\"" + asciiFallback + "\"; filename*=UTF-8''" + encoded;
+        req.addQueryParameter("response-content-disposition", disposition);
         URL url = oss.generatePresignedUrl(req);
         return url.toString();
     }
