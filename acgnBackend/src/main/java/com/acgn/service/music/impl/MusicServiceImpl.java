@@ -3,7 +3,9 @@ package com.acgn.service.music.impl;
 import com.acgn.common.ContentType;
 import com.acgn.dto.PageResult;
 import com.acgn.dto.music.AlbumDetailDto;
+import com.acgn.dto.music.AlbumCardDto;
 import com.acgn.dto.music.ArtistDetailDto;
+import com.acgn.dto.music.ArtistDto;
 import com.acgn.dto.music.MusicHomeDto;
 import com.acgn.dto.music.MusicSearchQuery;
 import com.acgn.dto.music.MusicSearchResultDto;
@@ -18,7 +20,6 @@ import com.acgn.entity.ContentStats;
 import com.acgn.entity.FavoriteItem;
 import com.acgn.entity.Music;
 import com.acgn.entity.MusicSource;
-import com.acgn.entity.Person;
 import com.acgn.entity.Playlist;
 import com.acgn.entity.PlaylistTrack;
 import com.acgn.entity.UserAction;
@@ -167,12 +168,16 @@ public class MusicServiceImpl implements MusicService {
 
     @Override
     public ArtistDetailDto getArtistDetail(Long artistId, Long currentUserId) {
-        Person artist = personMapper.selectById(artistId);
+        ArtistDto artist = personMapper.selectArtistDetail(artistId);
+        if (artist == null) {
+            throw new RuntimeException("Artist not found");
+        }
+        List<AlbumCardDto> albums = albumMapper.selectAlbumsByArtist(artistId);
         List<TrackDto> tracks = buildTracksByContentIds(fetchContentIdsOrdered("create_time desc", 20));
         return ArtistDetailDto.builder()
-                .artist(null)
+                .artist(artist)
                 .hotTracks(defaultList(tracks))
-                .albums(Collections.emptyList())
+                .albums(defaultList(albums))
                 .build();
     }
 
@@ -180,6 +185,9 @@ public class MusicServiceImpl implements MusicService {
     public MusicSearchResultDto search(MusicSearchQuery query, Long currentUserId) {
         String keyword = query == null ? null : query.getKeyword();
         List<TrackDto> tracks = Collections.emptyList();
+        List<PlaylistCardDto> playlists = Collections.emptyList();
+        List<AlbumCardDto> albums = Collections.emptyList();
+        List<ArtistDto> artists = Collections.emptyList();
         if (keyword != null && !keyword.isEmpty()) {
             List<Long> ids = contentMapper.selectList(new QueryWrapper<Content>()
                             .eq("content_type", 6)
@@ -187,12 +195,15 @@ public class MusicServiceImpl implements MusicService {
                             .last("limit 20"))
                     .stream().map(Content::getId).collect(Collectors.toList());
             tracks = buildTracksByContentIds(ids);
+            playlists = playlistMapper.selectPlaylistsByKeyword(keyword);
+            albums = albumMapper.selectAlbumsByKeyword(keyword);
+            artists = personMapper.selectArtistsByKeyword(keyword);
         }
         return MusicSearchResultDto.builder()
                 .tracks(defaultList(tracks))
-                .playlists(Collections.emptyList())
-                .albums(Collections.emptyList())
-                .artists(Collections.emptyList())
+                .playlists(defaultList(playlists))
+                .albums(defaultList(albums))
+                .artists(defaultList(artists))
                 .build();
     }
 
