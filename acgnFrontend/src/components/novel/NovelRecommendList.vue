@@ -66,7 +66,6 @@
 <script setup>
 import { computed, ref } from 'vue'
 import NovelCard from '@/components/novel/NovelCard.vue'
-import testCover from '@/assets/images/AveMujica123.png'
 
 const props = defineProps({
   // 推荐列表数据：
@@ -97,73 +96,9 @@ const props = defineProps({
 
 const emit = defineEmits(['enter', 'more', 'refresh-page'])
 
-// 静态测试数据：示例推荐小说
-const fallbackList = [
-  {
-    id: 301,
-    cover: testCover,
-    title: '葬送的芙莉莲：旅途的起点',
-    author: '原作·山田太郎',
-    statusLabel: '连载',
-    latestChapter: '第 12 章 北境的雪',
-    lastRead: '',
-    updatedAtDisplay: '2025-11-18',
-    wordCount: 320000,
-    tags: ['奇幻', '冒险', '旅途']
-  },
-  {
-    id: 302,
-    cover: testCover,
-    title: '葬送的芙莉莲：千年之后',
-    author: '原作·山田太郎',
-    statusLabel: '连载',
-    latestChapter: '第 5 章 再会',
-    lastRead: '',
-    updatedAtDisplay: '2025-11-16',
-    wordCount: 180000,
-    tags: ['轻小说', '治愈']
-  },
-  {
-    id: 303,
-    cover: testCover,
-    title: '葬送的芙莉莲：勇者的回忆录',
-    author: '原作·山田太郎',
-    statusLabel: '完结',
-    latestChapter: '最终章 勇者',
-    lastRead: '',
-    updatedAtDisplay: '2025-09-30',
-    wordCount: 450000,
-    tags: ['奇幻', '成长']
-  },
-  {
-    id: 304,
-    cover: testCover,
-    title: '葬送的芙莉莲：魔法都市物语',
-    author: '原作·山田太郎',
-    statusLabel: '连载',
-    latestChapter: '第 3 章 古书店',
-    lastRead: '',
-    updatedAtDisplay: '2025-11-10',
-    wordCount: 90000,
-    tags: ['城市奇幻']
-  },
-  {
-    id: 305,
-    cover: testCover,
-    title: '葬送的芙莉莲：校园余响',
-    author: '原作·山田太郎',
-    statusLabel: '连载',
-    latestChapter: '第 8 章 文化祭',
-    lastRead: '',
-    updatedAtDisplay: '2025-11-15',
-    wordCount: 220000,
-    tags: ['校园', '日常', '恋爱']
-  }
-]
-
-// 源数据：优先用外部传入
+// 源数据：由外部传入
 const sourceList = computed(() =>
-    props.list && props.list.length ? props.list : fallbackList
+    props.list && props.list.length ? props.list : []
 )
 
 // 当前页索引（用于“换一批”）

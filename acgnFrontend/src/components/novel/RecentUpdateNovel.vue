@@ -25,6 +25,12 @@
 
     <!-- 按日期分组的更新列表 -->
     <div class="space-y-4">
+      <p
+          v-if="!groupedList.length"
+          class="py-8 text-center text-xs text-gray-500"
+      >
+        暂无更新记录，稍后再来看看吧。
+      </p>
       <div
           v-for="group in groupedList"
           :key="group.label"
@@ -120,53 +126,9 @@ const rangeOptions = [
 ]
 const range = ref('7d')
 
-// 静态测试数据（开发阶段使用）
-const fallbackList = [
-  {
-    id: 201,
-    title: '葬送的芙莉莲：旅途的起点',
-    latestChapter: '第 12 章 北境的雪',
-    updatedAt: '今天 18:32',
-    status: '连载',
-    updateType: '多章连更',
-    groupLabel: '今天',
-    groupDate: '2025-11-18'
-  },
-  {
-    id: 202,
-    title: '葬送的芙莉莲：千年之后',
-    latestChapter: '第 5 章 再会',
-    updatedAt: '今天 10:12',
-    status: '连载',
-    updateType: '单章更新',
-    groupLabel: '今天',
-    groupDate: '2025-11-18'
-  },
-  {
-    id: 203,
-    title: '葬送的芙莉莲：勇者的回忆录',
-    latestChapter: '最终章 勇者',
-    updatedAt: '昨天 21:05',
-    status: '完结',
-    updateType: '完结卷',
-    groupLabel: '昨天',
-    groupDate: '2025-11-17'
-  },
-  {
-    id: 204,
-    title: '葬送的芙莉莲：魔法都市物语',
-    latestChapter: '第 3 章 古书店',
-    updatedAt: '前天 15:40',
-    status: '连载',
-    updateType: '单章更新',
-    groupLabel: '更早',
-    groupDate: '2025-11-16'
-  }
-]
-
-// 数据源：优先使用父组件传入
+// 数据源：由父组件传入
 const sourceList = computed(() =>
-    props.list && props.list.length ? props.list : fallbackList
+    props.list && props.list.length ? props.list : []
 )
 
 // 根据 groupLabel 分组：今天 / 昨天 / 更早

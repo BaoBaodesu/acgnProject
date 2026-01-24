@@ -22,20 +22,23 @@
       <!-- 季度选择 -->
       <div class="flex items-center gap-2">
         <span class="text-gray-500">季度：</span>
-        <button
-            v-for="season in seasons"
-            :key="season.value"
-            class="px-3 py-1 rounded-full border transition
+        <template v-if="seasons.length">
+          <button
+              v-for="season in seasons"
+              :key="season.value"
+              class="px-3 py-1 rounded-full border transition
                  hover:border-blue-400 hover:text-blue-600"
-            :class="
-            selectedSeason === season.value
-              ? 'bg-blue-500 text-white border-blue-500'
-              : 'bg-gray-50 text-gray-700 border-gray-200'
-          "
-            @click="selectSeason(season.value)"
-        >
-          {{ season.label }}
-        </button>
+              :class="
+              selectedSeason === season.value
+                ? 'bg-blue-500 text-white border-blue-500'
+                : 'bg-gray-50 text-gray-700 border-gray-200'
+            "
+              @click="selectSeason(season.value)"
+          >
+            {{ season.label }}
+          </button>
+        </template>
+        <span v-else class="text-gray-400">暂无季度信息</span>
       </div>
 
       <!-- 新作 / 续作 -->
@@ -77,13 +80,18 @@
           @click="handleEnter(novel.id)"
       />
     </div>
+    <p
+        v-if="!displayList.length"
+        class="mt-4 text-center text-xs text-gray-500"
+    >
+      暂无新作小说数据。
+    </p>
   </section>
 </template>
 
 <script setup>
-import { ref, computed } from 'vue'
+import { ref, computed, watch } from 'vue'
 import NovelCard from '@/components/novel/NovelCard.vue'
-import testCover from '@/assets/images/AveMujica123.png'
 
 const props = defineProps({
   // 当前季度的新作小说列表（不传时使用本地静态数据）
@@ -107,13 +115,19 @@ const emit = defineEmits([
   'series-type-change' // 切换新作/续作
 ])
 
-// 季度选项，可以和后端 season 字段对齐
-const seasons = ref([
-  { label: '2025 年春', value: '2025Q1' },
-  { label: '2025 年夏', value: '2025Q2' },
-  { label: '2025 年秋', value: '2025Q3' },
-  { label: '2025 年冬', value: '2025Q4' }
-])
+const seasonLabelMap = {
+  Q1: '春',
+  Q2: '夏',
+  Q3: '秋',
+  Q4: '冬'
+}
+
+const buildSeasonLabel = (value) => {
+  if (!value) return ''
+  const [year, quarter] = value.split('Q')
+  const label = seasonLabelMap[`Q${quarter}`] || ''
+  return label ? `${year} 年${label}` : value
+}
 
 const seriesTypeOptions = [
   { label: '全部', value: 'all' },
@@ -121,83 +135,49 @@ const seriesTypeOptions = [
   { label: '续作', value: 'continue' }
 ]
 
-const selectedSeason = ref(seasons.value[0].value)
+const selectedSeason = ref('')
 const seriesType = ref('all')
 
-// 静态测试数据（使用同一张 A5 封面）
-const fallbackList = [
-  {
-    id: 101,
-    cover: testCover,
-    title: '葬送的芙莉莲：旅途的起点',
-    author: '原作·山田太郎',
-    status: '连载',
-    latestChapter: '第 3 章 初次的告别',
-    lastRead: '',
-    updatedAt: '2025-11-18',
-    wordCount: 220000,
-    tags: ['奇幻', '冒险'],
-    season: '2025Q4',
-    seriesType: 'new'
-  },
-  {
-    id: 102,
-    cover: testCover,
-    title: '葬送的芙莉莲：千年之后',
-    author: '原作·山田太郎',
-    status: '连载',
-    latestChapter: '第 5 章 北境的雪原',
-    lastRead: '',
-    updatedAt: '2025-11-16',
-    wordCount: 160000,
-    tags: ['轻小说', '治愈'],
-    season: '2025Q4',
-    seriesType: 'new'
-  },
-  {
-    id: 103,
-    cover: testCover,
-    title: '葬送的芙莉莲：勇者的回忆录',
-    author: '原作·山田太郎',
-    status: '完结',
-    latestChapter: '最终章 勇者与魔法师',
-    lastRead: '',
-    updatedAt: '2025-09-30',
-    wordCount: 480000,
-    tags: ['奇幻', '成长'],
-    season: '2025Q3',
-    seriesType: 'continue'
-  },
-  {
-    id: 104,
-    cover: testCover,
-    title: '葬送的芙莉莲：魔法都市物语',
-    author: '原作·山田太郎',
-    status: '连载',
-    latestChapter: '第 2 章 古书店',
-    lastRead: '',
-    updatedAt: '2025-11-10',
-    wordCount: 90000,
-    tags: ['城市奇幻'],
-    season: '2025Q4',
-    seriesType: 'new'
-  }
-]
-
-// 数据源：优先用父组件传入
+// 数据源：由父组件传入
 const sourceList = computed(() =>
-    props.list && props.list.length ? props.list : fallbackList
+    props.list && props.list.length ? props.list : []
+)
+
+const seasons = computed(() => {
+  const seasonValues = new Set()
+  for (const item of sourceList.value) {
+    if (item.season) {
+      seasonValues.add(item.season)
+    }
+  }
+  return Array.from(seasonValues)
+      .sort()
+      .map((value) => ({ value, label: buildSeasonLabel(value) }))
+})
+
+watch(
+    seasons,
+    (next) => {
+      if (!next.length) {
+        selectedSeason.value = ''
+        return
+      }
+      if (!next.find((item) => item.value === selectedSeason.value)) {
+        selectedSeason.value = next[0].value
+      }
+    },
+    { immediate: true }
 )
 
 // 根据季度 + 新作/续作过滤
-const displayList = computed(() =>
-    sourceList.value.filter((item) => {
-      const matchSeason = item.season === selectedSeason.value
-      const matchSeriesType =
-          seriesType.value === 'all' || item.seriesType === seriesType.value
-      return matchSeason && matchSeriesType
-    })
-)
+const displayList = computed(() => {
+  return sourceList.value.filter((item) => {
+    const matchSeason = !selectedSeason.value || item.season === selectedSeason.value
+    const matchSeriesType =
+        seriesType.value === 'all' || item.seriesType === seriesType.value
+    return matchSeason && matchSeriesType
+  })
+})
 
 function selectSeason(value) {
   if (selectedSeason.value === value) return

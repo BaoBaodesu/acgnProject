@@ -54,6 +54,12 @@
             全部小说
           </button>
         </nav>
+        <p v-if="isLoading" class="text-xs text-gray-400">
+          正在加载小说数据...
+        </p>
+        <p v-else-if="loadError" class="text-xs text-red-500">
+          {{ loadError }}
+        </p>
       </header>
 
       <!-- 内容区：三块模块 -->
@@ -62,7 +68,7 @@
       <section
           class="rounded-2xl bg-white p-4 shadow-sm border border-gray-200"
       >
-        <FollowNovel @enter="goNovelDetail" />
+        <FollowNovel :list="followList" @enter="goNovelDetail" />
       </section>
 
       <!-- 2. 最近更新小说 -->
@@ -70,6 +76,7 @@
           class="rounded-2xl bg-white p-4 shadow-sm border border-gray-200"
       >
         <RecentUpdateNovel
+            :list="recentUpdates"
             @enter="goNovelDetail"
             @range-change="handleRecentRangeChange"
         />
@@ -80,6 +87,7 @@
           class="rounded-2xl bg-white p-4 shadow-sm border border-gray-200"
       >
         <NewSeasonNovel
+            :list="newSeasonList"
             @enter="goNovelDetail"
             @more="goNewNovelPage"
             @season-change="handleSeasonChange"
@@ -103,12 +111,148 @@
 </template>
 
 <script setup>
+import { onMounted, ref } from 'vue'
 import { useRouter } from 'vue-router'
 import FollowNovel from '@/components/novel/FollowNovel.vue'
 import RecentUpdateNovel from '@/components/novel/RecentUpdateNovel.vue'
 import NewSeasonNovel from '@/components/novel/NewSeasonNovel.vue'
+import { getNovelPage, resolveCoverUrl } from '@/api/novelApi'
+import { fetchMyFollowNovel } from '@/api/novelInteraction'
 
 const router = useRouter()
+const followList = ref([])
+const recentUpdates = ref([])
+const newSeasonList = ref([])
+const isLoading = ref(false)
+const loadError = ref('')
+
+const statusLabelMap = {
+  0: '连载',
+  1: '完结',
+  2: '下架'
+}
+
+const unwrap = (res) => {
+  if (res && typeof res === 'object' && 'code' in res) {
+    if (res.code !== 200) throw new Error(res.message || '请求失败')
+    return res.data
+  }
+  return res
+}
+
+const formatDateTime = (value) => {
+  if (!value) return ''
+  const date = new Date(value)
+  if (Number.isNaN(date.getTime())) return ''
+  const pad = (n) => String(n).padStart(2, '0')
+  return `${date.getFullYear()}-${pad(date.getMonth() + 1)}-${pad(date.getDate())} ${pad(
+      date.getHours()
+  )}:${pad(date.getMinutes())}`
+}
+
+const formatDate = (value) => {
+  if (!value) return ''
+  const date = new Date(value)
+  if (Number.isNaN(date.getTime())) return ''
+  const pad = (n) => String(n).padStart(2, '0')
+  return `${date.getFullYear()}-${pad(date.getMonth() + 1)}-${pad(date.getDate())}`
+}
+
+const buildChapterLabel = (index) => {
+  if (index == null) return ''
+  return `第 ${index} 章`
+}
+
+const resolveSeason = (value) => {
+  if (!value) return ''
+  const date = new Date(value)
+  if (Number.isNaN(date.getTime())) return ''
+  const year = date.getFullYear()
+  const month = date.getMonth() + 1
+  const quarter = Math.ceil(month / 3)
+  return `${year}Q${quarter}`
+}
+
+const mapNovelCard = (record) => ({
+  id: record.id ?? record.novelId,
+  cover: resolveCoverUrl(record.coverUrl ?? record.cover ?? ''),
+  title: record.title ?? '',
+  author: record.author ?? '',
+  status: record.status != null ? statusLabelMap[record.status] || '' : '',
+  latestChapter: record.latestChapterTitle ?? record.latestChapter ?? '',
+  lastRead: record.lastRead ?? '',
+  updatedAt: formatDateTime(record.latestUpdateTime ?? record.updateTime),
+  wordCount: record.wordCount ?? 0,
+  tags: record.tags ?? []
+})
+
+const buildGroupLabel = (value) => {
+  if (!value) return '更早'
+  const date = new Date(value)
+  if (Number.isNaN(date.getTime())) return '更早'
+  const today = new Date()
+  const startOfToday = new Date(today.getFullYear(), today.getMonth(), today.getDate())
+  const startOfYesterday = new Date(startOfToday)
+  startOfYesterday.setDate(startOfToday.getDate() - 1)
+  if (date >= startOfToday) return '今天'
+  if (date >= startOfYesterday) return '昨天'
+  return '更早'
+}
+
+const loadFollowList = async () => {
+  const res = await fetchMyFollowNovel()
+  const data = unwrap(res)
+  const items = Array.isArray(data?.items) ? data.items : []
+  followList.value = items.map((item) => ({
+    id: item.contentId || item.novelId,
+    cover: resolveCoverUrl(item.coverUrl ?? ''),
+    title: item.title ?? '',
+    latestChapter: item.latestChapterIndex ? buildChapterLabel(item.latestChapterIndex) : '',
+    lastRead: item.lastReadChapterIndex ? buildChapterLabel(item.lastReadChapterIndex) : '',
+    updatedAt: formatDateTime(item.lastUpdateTime)
+  }))
+}
+
+const loadRecentUpdates = async (range = '7d') => {
+  const pageSize = range === '30d' ? 30 : 12
+  const { items } = await getNovelPage({ page: 1, pageSize, sort: 'latest' })
+  recentUpdates.value = items.map((item) => {
+    const updateTime = item.latestUpdateTime ?? item.updateTime
+    return {
+      id: item.id ?? item.novelId,
+      title: item.title ?? '',
+      latestChapter: item.latestChapterTitle ?? '',
+      updatedAt: formatDateTime(updateTime),
+      status: item.status != null ? statusLabelMap[item.status] || '' : '',
+      updateType: '',
+      groupLabel: buildGroupLabel(updateTime),
+      groupDate: formatDate(updateTime)
+    }
+  })
+}
+
+const loadNewSeason = async () => {
+  const { items } = await getNovelPage({ page: 1, pageSize: 20, sort: 'new' })
+  newSeasonList.value = items.map((item) => ({
+    ...mapNovelCard(item),
+    season: resolveSeason(item.latestUpdateTime ?? item.updateTime),
+    seriesType: 'new'
+  }))
+}
+
+const loadAll = async () => {
+  isLoading.value = true
+  loadError.value = ''
+  try {
+    await Promise.all([loadFollowList(), loadRecentUpdates(), loadNewSeason()])
+  } catch (error) {
+    loadError.value = error?.message || '轻小说数据加载失败'
+  } finally {
+    isLoading.value = false
+  }
+}
+
+onMounted(loadAll)
 
 // 跳转小说详情 / 阅读页面
 const goNovelDetail = (id) => {
@@ -131,17 +275,15 @@ const goNewNovelPage = (payload) => {
   router.push({ path: '/novel/all', query })
 }
 
-// 下面这些回调先预留，后面接后端接口可以在这里触发请求
-
 const handleRecentRangeChange = (range) => {
-  // TODO: 根据 range 请求最近更新接口
+  loadRecentUpdates(range)
 }
 
-const handleSeasonChange = (season) => {
-  // TODO: 根据季节请求新作小说接口
+const handleSeasonChange = () => {
+  // 目前季节由前端基于更新时间推导
 }
 
-const handleSeriesTypeChange = (type) => {
-  // TODO: 根据新作 / 续作刷新新作列表
+const handleSeriesTypeChange = () => {
+  // 目前新作/续作由前端字段控制
 }
 </script>
