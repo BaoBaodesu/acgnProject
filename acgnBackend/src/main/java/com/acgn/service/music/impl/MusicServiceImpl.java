@@ -173,7 +173,7 @@ public class MusicServiceImpl implements MusicService {
             throw new RuntimeException("Artist not found");
         }
         List<AlbumCardDto> albums = albumMapper.selectAlbumsByArtist(artistId);
-        List<TrackDto> tracks = buildTracksByContentIds(fetchContentIdsOrdered("create_time desc", 20));
+        List<TrackDto> tracks = musicMapper.selectHotTracksByArtist(artistId, 20);
         return ArtistDetailDto.builder()
                 .artist(artist)
                 .hotTracks(defaultList(tracks))
@@ -189,12 +189,10 @@ public class MusicServiceImpl implements MusicService {
         List<AlbumCardDto> albums = Collections.emptyList();
         List<ArtistDto> artists = Collections.emptyList();
         if (keyword != null && !keyword.isEmpty()) {
-            List<Long> ids = contentMapper.selectList(new QueryWrapper<Content>()
-                            .eq("content_type", 6)
-                            .like("title", keyword)
-                            .last("limit 20"))
-                    .stream().map(Content::getId).collect(Collectors.toList());
-            tracks = buildTracksByContentIds(ids);
+            tracks = musicMapper.searchTracks(keyword);
+            if (tracks.size() > 20) {
+                tracks = tracks.subList(0, 20);
+            }
             playlists = playlistMapper.selectPlaylistsByKeyword(keyword);
             albums = albumMapper.selectAlbumsByKeyword(keyword);
             artists = personMapper.selectArtistsByKeyword(keyword);

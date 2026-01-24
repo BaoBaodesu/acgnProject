@@ -25,6 +25,16 @@
           AND m.is_deleted = 0
     </sql>
 
+    <sql id="trackJoinsWithPerson">
+        FROM content c
+                 JOIN music m ON c.id = m.id
+                 LEFT JOIN content_stats s ON s.content_id = c.id AND s.content_type = 6
+                 LEFT JOIN content_person cp ON cp.content_id = c.id AND cp.content_type = 6
+        WHERE c.content_type = 6
+          AND c.is_deleted = 0
+          AND m.is_deleted = 0
+    </sql>
+
     <select id="selectNewReleases" resultType="com.acgn.dto.music.TrackDto">
         SELECT
         <include refid="trackDtoColumns"/>
@@ -105,11 +115,12 @@
     </select>
 
     <select id="selectHotTracksByArtist" resultType="com.acgn.dto.music.TrackDto">
-        SELECT
+        SELECT DISTINCT
         <include refid="trackDtoColumns"/>
-        <include refid="trackJoins"/>
+        <include refid="trackJoinsWithPerson"/>
         <if test="artistId != null">
-            AND m.artist LIKE CONCAT('%', #{artistId}, '%')
+            AND (cp.person_id = #{artistId}
+            OR m.artist LIKE CONCAT('%', (SELECT p.name FROM person p WHERE p.id = #{artistId}), '%'))
         </if>
         ORDER BY s.view_count DESC, s.like_count DESC, c.update_time DESC
         LIMIT #{limit}
