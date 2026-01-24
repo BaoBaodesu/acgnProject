@@ -61,7 +61,7 @@
 
           <div class="module-box">
             <CommentSection
-                :total="commentTotal"
+                :total="commentDisplayTotal"
                 :comments="commentList"
                 v-model:order="commentOrder"
                 :loading="commentLoading"
@@ -273,8 +273,9 @@ const stats = ref({ like: 0, dislike: 0 })
 const interactionLoading = ref(false)
 const defaultAvatar = '/avatar/default.png'
 const userAvatar = computed(() => userStore.avatarUrl || defaultAvatar)
-const commentTotal = ref(0)
-const commentHasMore = computed(() => commentList.value.length < commentTotal.value)
+const commentDisplayTotal = ref(0)
+const commentPageTotal = ref(0)
+const commentHasMore = computed(() => commentList.value.length < commentPageTotal.value)
 
 const recommends = ref([])
 
@@ -290,7 +291,7 @@ async function loadInteraction() {
       state.value.subscribed = !!data.followed
       stats.value.like = Number(data.likeCount ?? 0) || 0
       stats.value.dislike = Number(data.dislikeCount ?? 0) || 0
-      commentTotal.value = Number(data.commentCount ?? commentTotal.value ?? 0) || 0
+      commentDisplayTotal.value = Number(data.commentCount ?? commentDisplayTotal.value ?? 0) || 0
     }
   } catch (error) {
     console.error('加载互动状态失败', error)
@@ -317,7 +318,11 @@ async function loadComments(reset = false) {
     const data = res?.data ?? res
     if (fetchId !== commentFetchId) return
     const list = Array.isArray(data?.list) ? data.list.map(mapComment) : []
-    commentTotal.value = Number(data?.total ?? commentTotal.value ?? 0) || 0
+    const nextPageTotal = Number(data?.total ?? commentPageTotal.value ?? 0) || 0
+    commentPageTotal.value = nextPageTotal
+    if (!commentDisplayTotal.value || commentDisplayTotal.value < nextPageTotal) {
+      commentDisplayTotal.value = nextPageTotal
+    }
     const nextPage = Number(data?.page ?? commentPage.value) || commentPage.value
     const nextSize = Number(data?.size ?? commentPageSize.value) || commentPageSize.value
     commentPageSize.value = nextSize
@@ -729,7 +734,8 @@ async function handlePostComment(text){
     })
     if (res?.code === 200 && res.data) {
       commentList.value = [mapComment(res.data), ...commentList.value]
-      commentTotal.value += 1
+      commentDisplayTotal.value += 1
+      commentPageTotal.value += 1
       ElMessage.success('评论已发布')
     }
   } catch (error) {
