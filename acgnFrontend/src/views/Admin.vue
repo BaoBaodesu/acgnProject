@@ -105,6 +105,15 @@
           <el-menu-item index="/admin/games/home-config">首页游戏配置</el-menu-item>
         </el-sub-menu>
 
+        <!-- 音乐管理 -->
+        <el-sub-menu index="music">
+          <template #title>
+            <i class="el-icon-headset"></i>
+            <span>音乐管理</span>
+          </template>
+          <el-menu-item index="/admin/music">曲目/歌单/专辑</el-menu-item>
+        </el-sub-menu>
+
         <!-- 小说管理 -->
         <el-sub-menu index="novel">
           <template #title>
@@ -162,6 +171,7 @@ const openMenus = computed(() => {
   if (route.path.startsWith('/admin/anime')) return ['anime']
   if (route.path.startsWith('/admin/comics')) return ['comic']
   if (route.path.startsWith('/admin/games')) return ['game']
+  if (route.path.startsWith('/admin/music')) return ['music']
   if (route.path.startsWith('/admin/novels')) return ['novel']
   if (route.path.startsWith('/admin/tags')) return ['tag']
   if (route.path.startsWith('/admin/settings')) return ['setting']
