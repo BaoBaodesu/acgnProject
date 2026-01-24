@@ -477,7 +477,9 @@ async function recordHistoryView(targetEpisode) {
         episodeTitle: targetEpisode.title
       }
     })
-  } catch {}
+  } catch (err) {
+    console.error(err?.response?.status, err?.response?.data || err)
+  }
 }
 
 watch(() => route.params.id, (val) => {
@@ -568,7 +570,9 @@ async function onTime(e){
         ep.value.epNo,
         e?.target?.currentTime | 0
       )
-    } catch {}
+    } catch (err) {
+      console.error(err?.response?.status, err?.response?.data || err)
+    }
   }
 }
 async function onEnded(){
@@ -580,7 +584,9 @@ async function onEnded(){
         ep.value.epNo,
         0
       )
-    } catch {}
+    } catch (err) {
+      console.error(err?.response?.status, err?.response?.data || err)
+    }
   }
 }
 
@@ -744,7 +750,8 @@ function share(){
       navigator.clipboard.writeText(shareData.url)
       ElMessage.success('已复制播放链接')
     }
-  } catch {
+  } catch (err) {
+    console.error(err?.response?.status, err?.response?.data || err)
     ElMessage.info('分享功能不可用')
   }
 }
