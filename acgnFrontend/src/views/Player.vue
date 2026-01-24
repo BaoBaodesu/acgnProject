@@ -35,6 +35,8 @@
                 :disliked="state.disliked"
                 :collected="state.collected"
                 :subscribed="state.subscribed"
+                @update:collected="state.collected = $event"
+                @update:subscribed="state.subscribed = $event"
                 @like="onToggleLikeAction"
                 @dislike="onToggleDislikeAction"
                 @collect="toggleCollect"
@@ -676,30 +678,54 @@ async function onToggleDislikeAction(nextDisliked){
   }
 }
 
-async function toggleCollect(){
+async function toggleCollect(next){
   if (!contentId.value || interactionLoading.value) return
+  if (!isTokenValid()) {
+    ElMessage.info('登录后才能收藏')
+    return
+  }
+
+  const prev = state.value.collected
+  const intended = typeof next === 'boolean' ? next : !prev
+  state.value.collected = intended
+
   interactionLoading.value = true
   try {
     const res = await toggleAnimeFavorite(toIdString(contentId.value))
     if (res.code === 200) {
       state.value.collected = !!res.data
+    } else {
+      state.value.collected = prev
     }
   } catch (error) {
+    state.value.collected = prev
     console.error('收藏失败', error)
     ElMessage.error(error?.message || '收藏失败')
   } finally {
     interactionLoading.value = false
   }
 }
-async function toggleSubscribe(){
+async function toggleSubscribe(next){
   if (!contentId.value || interactionLoading.value) return
+  if (!isTokenValid()) {
+    ElMessage.info('登录后才能订阅')
+    return
+  }
+
+  const prev = state.value.subscribed
+  const intended = typeof next === 'boolean' ? next : !prev
+  state.value.subscribed = intended
+
   interactionLoading.value = true
   try {
     const res = await toggleAnimeFollow(toIdString(contentId.value))
     if (res.code === 200) {
       state.value.subscribed = !!res.data
+    } else {
+      state.value.subscribed = prev
     }
   } catch (error) {
+    state.value.subscribed = prev
     console.error('订阅失败', error)
     ElMessage.error(error?.message || '订阅失败')
   } finally {
