@@ -11,6 +11,25 @@ const normalizeHistoryResponse = (resp) => {
     return resp?.data ?? resp
 }
 
+const HISTORY_CONTENT_TYPE_MAP = {
+    anime: 1,
+    comic: 2,
+    novel: 3,
+    music: 4,
+    game: 5,
+}
+
+const normalizeContentType = (v) => {
+    if (v == null) return v
+    if (typeof v === 'number') return v
+    const s = String(v).trim()
+    if (!s) return v
+    const key = s.toLowerCase()
+    if (HISTORY_CONTENT_TYPE_MAP[key] != null) return HISTORY_CONTENT_TYPE_MAP[key]
+    const n = Number.parseInt(s, 10)
+    return Number.isFinite(n) ? n : v
+}
+
 export const fetchHistory = async (params) => normalizeHistoryResponse(await request.get('/history', { params }))
 
 export const getHistoryStatus = async () => normalizeHistoryResponse(await request.get('/history/status'))
@@ -23,7 +42,11 @@ export const pauseHistory = async () => normalizeHistoryResponse(await request.p
 
 export const resumeHistory = async () => normalizeHistoryResponse(await request.post('/history/resume'))
 
-export const recordHistory = async (payload) => normalizeHistoryResponse(await request.post('/history/record', payload))
+export const recordHistory = async (payload) => {
+    const safe = payload ? { ...payload } : {}
+    safe.contentType = normalizeContentType(safe.contentType)
+    return normalizeHistoryResponse(await request.post('/history/record', safe))
+}
 
 export default {
     fetchHistory,
