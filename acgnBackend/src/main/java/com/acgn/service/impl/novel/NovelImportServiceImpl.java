@@ -1,8 +1,13 @@
 package com.acgn.service.impl.novel;
 
+import com.acgn.common.ContentType;
+import com.acgn.entity.Content;
+import com.acgn.entity.ContentStats;
 import com.acgn.entity.Novel;
 import com.acgn.entity.NovelChapter;
 import com.acgn.entity.NovelChapterContent;
+import com.acgn.service.content.ContentService;
+import com.acgn.service.content.ContentStatsService;
 import com.acgn.service.novel.NovelChapterContentService;
 import com.acgn.service.novel.NovelChapterService;
 import com.acgn.service.novel.NovelImportService;
@@ -38,6 +43,8 @@ public class NovelImportServiceImpl implements NovelImportService {
 
     private final StorageService storageService;
     private final NovelService novelService;
+    private final ContentService contentService;
+    private final ContentStatsService statsService;
     private final NovelChapterService chapterService;
     private final NovelChapterContentService chapterContentService;
 
@@ -54,6 +61,7 @@ public class NovelImportServiceImpl implements NovelImportService {
         if (novel == null) {
             throw new IllegalArgumentException("小说不存在");
         }
+        ensureNovelContentConsistency(novel);
 
         String rawPath;
         try {
@@ -145,6 +153,33 @@ public class NovelImportServiceImpl implements NovelImportService {
                 .cleared(cleared)
                 .rawPath(rawPath)
                 .build();
+    }
+
+    private void ensureNovelContentConsistency(Novel novel) {
+        if (novel == null || novel.getId() == null) {
+            return;
+        }
+        Content content = contentService.getById(novel.getId());
+        if (content == null) {
+            Content created = new Content();
+            created.setId(novel.getId());
+            created.setTitle(novel.getTitle());
+            created.setContentType(ContentType.NOVEL.getCode());
+            created.setStatus(novel.getStatus());
+            contentService.save(created);
+        }
+        ContentStats stats = statsService.getById(novel.getId());
+        if (stats == null) {
+            ContentStats createdStats = new ContentStats();
+            createdStats.setContentId(novel.getId());
+            createdStats.setContentType(ContentType.NOVEL.getCode());
+            createdStats.setViewCount(0L);
+            createdStats.setLikeCount(0L);
+            createdStats.setCollectCount(0L);
+            createdStats.setShareCount(0L);
+            createdStats.setCommentCount(0L);
+            statsService.save(createdStats);
+        }
     }
 
     private void refreshNovelStats(Long novelId) {
