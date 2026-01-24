@@ -1,45 +1,45 @@
 <template>
   <div class="interaction-bar">
     <!-- 点赞 -->
-    <button class="btn" :class="{ active: liked }" @click="toggleLike">
+    <button type="button" class="btn" :class="{ active: liked }" @click="toggleLike">
       <img :src="liked ? icons.likeActive : icons.like" alt="like" class="icon" />
       <span class="txt">点赞</span>
       <span class="num">{{ likeCount }}</span>
     </button>
 
     <!-- 点踩 -->
-    <button class="btn" :class="{ active: disliked }" @click="toggleDislike">
+    <button type="button" class="btn" :class="{ active: disliked }" @click="toggleDislike">
       <img :src="disliked ? icons.dislikeActive : icons.dislike" alt="dislike" class="icon" />
       <span class="txt">点踩</span>
       <span class="num">{{ dislikeCount }}</span>
     </button>
 
     <!-- 收藏 -->
-    <button class="btn" :class="{ active: collected }" @click="toggleCollect">
+    <button type="button" class="btn" :class="{ active: collected }" @click="toggleCollect">
       <img :src="collected ? icons.starActive : icons.star" alt="star" class="icon" />
       <span class="txt">收藏</span>
     </button>
 
     <!-- 订阅 -->
-    <button class="btn" :class="{ active: subscribed }" @click="toggleSubscribe">
+    <button type="button" class="btn" :class="{ active: subscribed }" @click="toggleSubscribe">
       <img :src="subscribed ? icons.bellActive : icons.bell" alt="bell" class="icon" />
       <span class="txt">订阅</span>
     </button>
 
     <!-- 分享 -->
-    <button class="btn" @click="$emit('share')">
+    <button type="button" class="btn" @click="$emit('share')">
       <img :src="icons.share" alt="share" class="icon" />
       <span class="txt">分享</span>
     </button>
 
     <!-- 下载 -->
-    <button class="btn" @click="$emit('download')">
+    <button type="button" class="btn" @click="$emit('download')">
       <img :src="icons.download" alt="download" class="icon" />
       <span class="txt">下载</span>
     </button>
 
     <!-- 更多 -->
-    <button class="btn">
+    <button type="button" class="btn">
       <img :src="icons.more" alt="more" class="icon" />
     </button>
   </div>
@@ -75,6 +75,8 @@ const props = defineProps({
 const emit = defineEmits([
   'update:liked',
   'update:disliked',
+  'update:collected',
+  'update:subscribed',
   'like',
   'dislike',
   'collect',
@@ -87,6 +89,8 @@ const likeCount = ref(props.like)
 const dislikeCount = ref(props.dislike)
 const liked = ref(props.liked)
 const disliked = ref(props.disliked)
+const collected = ref(props.collected)
+const subscribed = ref(props.subscribed)
 
 watch(
   () => props.like,
@@ -119,6 +123,22 @@ watch(
   { immediate: true }
 )
 
+watch(
+  () => props.collected,
+  (val) => {
+    collected.value = !!val
+  },
+  { immediate: true }
+)
+
+watch(
+  () => props.subscribed,
+  (val) => {
+    subscribed.value = !!val
+  },
+  { immediate: true }
+)
+
 function toggleLike() {
   const next = !liked.value
   liked.value = next
@@ -137,6 +157,20 @@ function toggleDislike() {
   }
   emit('update:disliked', next)
   emit('dislike', next)
+}
+
+function toggleCollect() {
+  const next = !collected.value
+  collected.value = next
+  emit('update:collected', next)
+  emit('collect', next)
+}
+
+function toggleSubscribe() {
+  const next = !subscribed.value
+  subscribed.value = next
+  emit('update:subscribed', next)
+  emit('subscribe', next)
 }
 </script>
 
