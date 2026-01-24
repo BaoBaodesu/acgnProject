@@ -94,6 +94,7 @@ import NovelReaderToolbar from '@/components/novel/NovelReaderToolbar.vue'
 import ChapterList from '@/components/novel/ChapterList.vue'
 import { saveNovelChapterProgress, toggleNovelChapterFavorite } from '@/api/novelInteraction'
 import { recordHistory } from '@/api/historyApi'
+import { isTokenValid } from '@/js/auth'
 import {
   getNovelChapterContent,
   getNovelChapters,
@@ -213,6 +214,10 @@ const saveProgress = async (chapter, percent = 0) => {
 
 const recordNovelHistory = async (chapter) => {
   if (!chapter || !chapter.id || !contentId.value) return
+  if (!isTokenValid()) {
+    console.info('Skipping novel history record: user is not logged in.')
+    return
+  }
   const idx = resolveChapterIndex(chapter)
   try {
     await recordHistory({
