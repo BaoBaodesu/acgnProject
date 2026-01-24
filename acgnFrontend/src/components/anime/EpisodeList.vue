@@ -16,20 +16,6 @@
         <div class="num">#{{ ep.epNo }}</div>
         <div class="title">{{ ep.title }}</div>
         <div class="meta">{{ formatDuration(ep.duration) }}</div>
-        <div class="mt-2 flex items-center justify-between text-xs text-slate-600">
-          <span>第 {{ ep.epNo }} 话</span>
-          <button
-            class="inline-flex items-center gap-1 rounded-full border px-2 py-0.5 text-xs hover:bg-slate-100 disabled:opacity-60"
-            @click.stop="onToggleEpisodeFavorite(ep)"
-            :disabled="episodeLoading"
-          >
-            <component
-              :is="ep.favorited ? BookmarkSolid : BookmarkOutline"
-              class="h-4 w-4"
-            />
-            <span>{{ ep.favorited ? '已收藏' : '收藏本集' }}</span>
-          </button>
-        </div>
       </router-link>
     </div>
   </div>

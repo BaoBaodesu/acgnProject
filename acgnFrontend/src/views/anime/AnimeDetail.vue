@@ -24,48 +24,6 @@
             </div>
 
             <div class="mt-4 flex flex-wrap items-center gap-3 text-sm">
-              <!-- 点赞 -->
-              <button
-                class="inline-flex items-center gap-1 rounded-full border px-3 py-1 transition hover:bg-slate-100 disabled:opacity-60"
-                :class="interaction.liked ? 'border-blue-500 text-blue-600 bg-blue-50' : 'border-slate-300 text-slate-700'"
-                @click="onToggleLike"
-                :disabled="interactionLoading"
-              >
-                <component
-                  :is="interaction.liked ? HandThumbUpIcon : HandThumbUpOutline"
-                  class="h-5 w-5"
-                />
-                <span>点赞</span>
-              </button>
-
-              <!-- 不喜欢 -->
-              <button
-                class="inline-flex items-center gap-1 rounded-full border px-3 py-1 transition hover:bg-slate-100 disabled:opacity-60"
-                :class="interaction.disliked ? 'border-slate-500 text-slate-700 bg-slate-100' : 'border-slate-300 text-slate-700'"
-                @click="onToggleDislike"
-                :disabled="interactionLoading"
-              >
-                <component
-                  :is="interaction.disliked ? HandThumbDownIcon : HandThumbDownOutline"
-                  class="h-5 w-5"
-                />
-                <span>不喜欢</span>
-              </button>
-
-              <!-- 收藏整部番剧 -->
-              <button
-                class="inline-flex items-center gap-1 rounded-full border px-3 py-1 transition hover:bg-slate-100 disabled:opacity-60"
-                :class="interaction.favorited ? 'border-pink-500 text-pink-600 bg-pink-50' : 'border-slate-300 text-slate-700'"
-                @click="onToggleFavorite"
-                :disabled="interactionLoading"
-              >
-                <component
-                  :is="interaction.favorited ? HeartIcon : HeartOutline"
-                  class="h-5 w-5"
-                />
-                <span>收藏</span>
-              </button>
-
               <!-- 追番 -->
               <button
                 class="inline-flex items-center gap-1 rounded-full border px-3 py-1 transition hover:bg-slate-100 disabled:opacity-60"
