@@ -50,14 +50,13 @@ public class HistoryServiceImpl implements HistoryService {
             dto.setHistoryId(raw.getId());
             dto.setContentId(raw.getContentId());
             dto.setContentType(raw.getContentType());
-            dto.setTitle(raw.getTitle());
-            dto.setCoverUrl(raw.getCoverUrl());
             dto.setLastViewedAt(raw.getCreatedAt());
             dto.setProgressValue(raw.getProgressValue());
 
+            JsonNode extra = null;
             if (StringUtils.hasText(raw.getExtra())) {
                 try {
-                    JsonNode extra = objectMapper.readTree(raw.getExtra());
+                    extra = objectMapper.readTree(raw.getExtra());
                     dto.setMedia(asText(extra, "media"));
                     dto.setEpisodeId(asLong(extra, "episodeId"));
                     Integer episodeNo = asInteger(extra, "episodeNo");
@@ -76,6 +75,22 @@ public class HistoryServiceImpl implements HistoryService {
                 } catch (IOException ignored) {
                 }
             }
+
+            String title = raw.getTitle();
+            if (!StringUtils.hasText(title)) {
+                title = firstText(extra, "title", "contentTitle", "snapshotTitle", "name");
+            }
+            if (!StringUtils.hasText(title)) {
+                title = "内容已下架";
+            }
+            dto.setTitle(title);
+
+            String coverUrl = raw.getCoverUrl();
+            if (!StringUtils.hasText(coverUrl)) {
+                coverUrl = firstText(extra, "coverUrl", "cover", "contentCover", "snapshotCoverUrl");
+            }
+            dto.setCoverUrl(coverUrl);
+
             records.add(dto);
         }
 
@@ -224,5 +239,18 @@ public class HistoryServiceImpl implements HistoryService {
         }
         JsonNode value = node.get(field);
         return value.isNumber() ? value.asInt() : null;
+    }
+
+    private String firstText(JsonNode node, String... fields) {
+        if (node == null || fields == null) {
+            return null;
+        }
+        for (String field : fields) {
+            String value = asText(node, field);
+            if (StringUtils.hasText(value)) {
+                return value;
+            }
+        }
+        return null;
     }
 }
