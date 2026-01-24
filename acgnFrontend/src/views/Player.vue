@@ -134,6 +134,7 @@ import { ref, computed, onMounted, watch } from 'vue'
 import { useRoute, useRouter } from 'vue-router'
 import { ElMessage } from 'element-plus'
 import { useUserStore } from '@/js/user.js'
+import { isTokenValid } from '@/js/auth'
 import ContentState from '@/components/ContentState.vue'
 import ArtNicoPlayer from '@/components/ArtNicoPlayer.vue'
 
@@ -447,6 +448,10 @@ function updateCurrentEpisode(rawId) {
 
 async function recordHistoryView(targetEpisode) {
   if (!targetEpisode || !contentId.value) return
+  if (!isTokenValid()) {
+    console.info('Skipping history record: user is not logged in.')
+    return
+  }
   const episodeId = toIdString(targetEpisode.id)
   if (lastHistoryEpisodeId === episodeId) return
   lastHistoryEpisodeId = episodeId

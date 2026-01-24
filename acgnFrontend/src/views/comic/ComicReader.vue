@@ -187,6 +187,7 @@ import { HelpCircle, X, Eye, EyeOff } from 'lucide-vue-next'
 import { BookmarkIcon, BookmarkIcon as BookmarkOutline } from '@heroicons/vue/24/solid'
 import { useReaderStore } from '@/stores/useReaderStore.js'
 import { useUserStore } from '@/js/user.js'
+import { isTokenValid } from '@/js/auth'
 import { BASE_URL } from '@/api/request.js'
 import { getComicDetail, getComicChapters, getChapterPages, toAbsoluteUrl } from '@/api/comicApi.js'
 import { saveComicChapterProgress, toggleComicChapterFavorite } from '@/api/comicInteraction'
@@ -348,6 +349,10 @@ const reportProgress = async (chapter) => {
 
 const recordComicHistory = async (chapter) => {
   if (!chapter || !comicId.value) return
+  if (!isTokenValid()) {
+    console.info('Skipping comic history record: user is not logged in.')
+    return
+  }
   const chapterIdentifier = getChapterKey(chapter)
   const idx = resolveChapterIndex(chapter)
   if (!chapterIdentifier) return

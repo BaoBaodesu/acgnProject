@@ -126,6 +126,7 @@ const page = ref<number>(1)
 const size = ref<number>(20)
 const paused = ref<boolean>(false)
 const initialized = ref<boolean>(false)
+const fetchError = ref<boolean>(false)
 
 const activeTypeLabel = computed(() => {
   const map: Record<HistoryType, string> = {
@@ -139,7 +140,7 @@ const activeTypeLabel = computed(() => {
   return map[activeType.value]
 })
 
-const isEmpty = computed(() => !loading.value && groups.value.length === 0)
+const isEmpty = computed(() => !loading.value && !fetchError.value && groups.value.length === 0)
 
 onMounted(() => {
   const typeFromQuery = (route.query.type as HistoryType) || 'all'
@@ -184,6 +185,7 @@ const fetchHistory = async (reset = false) => {
   }
 
   try {
+    fetchError.value = false
     const resp = await fetchHistoryApi({
       type: activeType.value,
       keyword: keyword.value || undefined,
@@ -191,7 +193,17 @@ const fetchHistory = async (reset = false) => {
       size: size.value,
     })
 
-    const incoming = resp?.groups ?? []
+    if (resp?.code != null && resp.code !== 200) {
+      fetchError.value = true
+      ElMessage.error(resp?.message || '获取历史记录失败')
+      if (!reset) {
+        page.value = Math.max(1, page.value - 1)
+      }
+      return
+    }
+
+    const payload = resp?.data ?? resp
+    const incoming = payload?.groups ?? []
 
     if (reset) {
       groups.value = incoming
@@ -213,8 +225,9 @@ const fetchHistory = async (reset = false) => {
       groups.value = merged
     }
 
-    hasMore.value = !!resp?.hasMore
+    hasMore.value = !!payload?.hasMore
   } catch (error) {
+    fetchError.value = true
     ElMessage.error('获取历史记录失败')
     if (!reset) {
       page.value = Math.max(1, page.value - 1)
