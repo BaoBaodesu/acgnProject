@@ -461,7 +461,7 @@ const routes = [
             {
                 path: "album/:id",
                 name: "album-detail",
-                component: () => import("@/views/music/PlaylistDetail.vue"),
+                component: () => import("@/views/music/AlbumDetail.vue"),
                 props: true,
                 meta: {
                     breadcrumb: (route) => route.params?.title || `专辑 ${route.params.id || ""}` || "专辑详情",
