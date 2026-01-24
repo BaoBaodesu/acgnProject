@@ -486,23 +486,22 @@ const router = createRouter({
 
 // 全局路由守卫：仅对 requiresAuth 的页面拦截
 router.beforeEach((to, from, next) => {
-    // const authed = isTokenValid();
-    //
-    // // 已登录时，防止再进登录页
-    // if (authed && (to.name === "LoginRegister" || to.name === "AdminLogin")) {
-    //     return next({ path: isAdminRole() ? "/admin" : "/home" });
-    // }
-    //
-    // // 需要登录的页面
-    // if (to.meta?.requiresAuth) {
-    //     if (authed) return next();
-    //     // 未登录，跳转登录并带回跳地址
-    //     if (from.name) ElMessage.warning("请先登录");
-    //     return next({ name: "LoginRegister", query: { redirect: to.fullPath } });
-    // }
-    //
-    // // 其他页面放行
-    // 路由守卫临时关闭，所有页面直接放行
+    const authed = isTokenValid();
+
+    // 已登录时，防止再进登录页
+    if (authed && (to.name === "LoginRegister" || to.name === "AdminLogin")) {
+        return next({ path: isAdminRole() ? "/admin" : "/home" });
+    }
+
+    // 需要登录的页面
+    if (to.meta?.requiresAuth) {
+        if (authed) return next();
+        // 未登录，跳转登录并带回跳地址
+        if (from.name) ElMessage.warning("请先登录");
+        return next({ name: "LoginRegister", query: { redirect: to.fullPath } });
+    }
+
+    // 其他页面放行
     next();
 });
 

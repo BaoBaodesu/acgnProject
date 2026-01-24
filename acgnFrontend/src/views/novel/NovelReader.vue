@@ -88,6 +88,7 @@
 <script setup>
 import { ref, computed, onMounted, onBeforeUnmount, watch } from 'vue'
 import { useRoute, useRouter } from 'vue-router'
+import { ElMessage } from 'element-plus'
 import NovelReaderHeader from '@/components/novel/NovelReaderHeader.vue'
 import NovelReaderMain from '@/components/novel/NovelReaderMain.vue'
 import NovelReaderToolbar from '@/components/novel/NovelReaderToolbar.vue'
@@ -110,6 +111,7 @@ const router = useRouter()
 const novelId = ref(toIdString(route.params.id))
 const contentId = ref(novelId.value)
 const chapterFavoriteLoading = ref(false)
+let historyLoginPrompted = false
 
 // 静态测试用小说信息，接接口后替换为接口数据即可
 const novel = ref({
@@ -215,7 +217,10 @@ const saveProgress = async (chapter, percent = 0) => {
 const recordNovelHistory = async (chapter) => {
   if (!chapter || !chapter.id || !contentId.value) return
   if (!isTokenValid()) {
-    console.info('Skipping novel history record: user is not logged in.')
+    if (!historyLoginPrompted) {
+      ElMessage.info('登录后才能记录阅读历史')
+      historyLoginPrompted = true
+    }
     return
   }
   const idx = resolveChapterIndex(chapter)
