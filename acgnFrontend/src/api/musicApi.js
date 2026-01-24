@@ -11,3 +11,31 @@ export function togglePlaylistFavorite(playlistId, favorite) {
 export function fetchTrackDetail(trackId) {
   return request.get(`/music/tracks/${trackId}`);
 }
+
+export function fetchMusicHome() {
+  return request.get('/music');
+}
+
+export function fetchPlaylistDetail(id) {
+  return request.get(`/music/playlists/${id}`);
+}
+
+export function fetchAlbumDetail(id) {
+  return request.get(`/music/albums/${id}`);
+}
+
+export function fetchArtistDetail(id) {
+  return request.get(`/music/artists/${id}`);
+}
+
+export function searchMusic(params) {
+  return request.get('/music/search', { params });
+}
+
+export function recordPlay(id, pos) {
+  return request.post(`/music/play/${id}`, null, { params: { pos } });
+}
+
+export function recordPlayProgress(contentId, pos) {
+  return request.post('/music/play/progress', null, { params: { contentId, pos } });
+}

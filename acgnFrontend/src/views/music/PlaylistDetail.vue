@@ -56,8 +56,8 @@
                 <Clock class="w-4 h-4 mr-1.5" />
                 {{ playlistData.playlist.totalDurationText }}
               </span>
-              <span class="w-1 h-1 bg-gray-300 rounded-full hidden sm:block"></span>
-              <span class="hidden sm:inline">更新于 {{ playlistData.playlist.updatedAt }}</span>
+              <span v-if="playlistData.playlist.updatedAt" class="w-1 h-1 bg-gray-300 rounded-full hidden sm:block"></span>
+              <span v-if="playlistData.playlist.updatedAt" class="hidden sm:inline">更新于 {{ playlistData.playlist.updatedAt }}</span>
             </div>
 
             <!-- 标签 Chips -->
@@ -126,7 +126,7 @@
 </template>
 
 <script setup>
-import { ref, onMounted, computed, watch } from 'vue';
+import { ref, watch } from 'vue';
 import { useRoute } from 'vue-router';
 import { useMusicPlayerStore } from '@/stores/useMusicPlayerStore';
 import {
@@ -137,6 +137,7 @@ import {
   Clock,
   Music2
 } from 'lucide-vue-next';
+import { fetchPlaylistDetail } from '@/api/musicApi';
 
 // 引入子组件
 import TrackList from '@/components/music/TrackList.vue';
@@ -149,40 +150,50 @@ const loading = ref(true);
 const playlistData = ref(null); // { playlist, tracks }
 const isFavorite = ref(false);
 
-// ----------------------------------------------------------------
-// Mock Data Fetching
-// ----------------------------------------------------------------
+const formatDurationText = (seconds) => {
+  if (!seconds || Number.isNaN(Number(seconds))) return '-:-';
+  const totalMinutes = Math.round(seconds / 60);
+  const hours = Math.floor(totalMinutes / 60);
+  const minutes = totalMinutes % 60;
+  if (hours > 0) {
+    return `${hours} 小时 ${minutes} 分钟`;
+  }
+  return `${minutes} 分钟`;
+};
+
+const mapTrack = (track) => ({
+  id: track.contentId ?? track.id,
+  contentId: track.contentId ?? track.id,
+  title: track.title,
+  artistName: track.primaryArtistName ?? track.artistName,
+  albumName: track.albumTitle ?? track.albumName,
+  duration: track.durationSeconds ?? track.duration,
+  coverUrl: track.coverUrl
+});
 
 const getPlaylistDetail = async (id) => {
   loading.value = true;
-  // 模拟网络延迟
-  await new Promise(resolve => setTimeout(resolve, 600));
-
-  // 模拟根据 ID 返回不同数据 (这里只写死一份做演示)
-  playlistData.value = {
-    playlist: {
-      id: id,
-      title: '二次元燃曲精选：燃烧你的中二魂',
-      description: '精选近年来最热门的 ACG 燃向歌曲，涵盖热血战斗、运动番、机甲番等多种题材。戴上耳机，此刻就是觉醒之时！',
-      coverUrl: 'https://images.unsplash.com/photo-1532012197267-da84d127e765?w=600&h=600&fit=crop',
-      tags: ['ACG', 'J-Pop', 'Rock', '热血'],
-      trackCount: 32,
-      totalDurationText: '2 小时 15 分钟',
-      updatedAt: '2023-11-15'
-    },
-    tracks: [
-      { id: 'p-101', title: 'Idol (アイドル)', artistName: 'YOASOBI', albumName: 'Oshi no Ko', duration: 213, coverUrl: 'https://images.unsplash.com/photo-1470225620780-dba8ba36b745?w=100&h=100&fit=crop' },
-      { id: 'p-102', title: 'Kick Back', artistName: 'Kenshi Yonezu', albumName: 'Chainsaw Man', duration: 193, coverUrl: 'https://images.unsplash.com/photo-1511379938547-c1f69419868d?w=100&h=100&fit=crop' },
-      { id: 'p-103', title: 'Gurenge (紅蓮華)', artistName: 'LiSA', albumName: 'Demon Slayer', duration: 238, coverUrl: 'https://images.unsplash.com/photo-1519834785169-98be25ec3f84?w=100&h=100&fit=crop' },
-      { id: 'p-104', title: 'Mixed Nuts', artistName: 'Official HIGE DANdism', albumName: 'Spy x Family', duration: 213, coverUrl: 'https://images.unsplash.com/photo-1614613535308-eb5fbd3d2c17?w=100&h=100&fit=crop' },
-      { id: 'p-105', title: 'Seishun Complex', artistName: 'Kessoku Band', albumName: 'Bocchi the Rock!', duration: 203, coverUrl: 'https://images.unsplash.com/photo-1493225255756-d9584f8606e9?w=100&h=100&fit=crop' },
-      { id: 'p-106', title: 'Kaikai Kitan', artistName: 'Eve', albumName: 'Jujutsu Kaisen', duration: 221, coverUrl: 'https://images.unsplash.com/photo-1621360841012-3f6f252b06a7?w=100&h=100&fit=crop' },
-      { id: 'p-107', title: 'Inferno', artistName: 'Mrs. GREEN APPLE', albumName: 'Fire Force', duration: 214, coverUrl: 'https://images.unsplash.com/photo-1511671782779-c97d3d27a1d4?w=100&h=100&fit=crop' },
-      { id: 'p-108', title: 'The Rumbling', artistName: 'SiM', albumName: 'Attack on Titan', duration: 220, coverUrl: 'https://images.unsplash.com/photo-1505740420928-5e560c06d30e?w=100&h=100&fit=crop' },
-    ]
-  };
-
-  loading.value = false;
+  try {
+    const response = await fetchPlaylistDetail(id);
+    const data = response?.data ?? response;
+    playlistData.value = {
+      playlist: {
+        id: data?.id,
+        title: data?.title,
+        description: data?.description,
+        coverUrl: data?.coverUrl,
+        tags: data?.tags || [],
+        trackCount: data?.trackCount,
+        totalDurationText: formatDurationText(data?.totalDurationSeconds),
+        updatedAt: data?.updatedAt
+      },
+      tracks: (data?.tracks || []).map(mapTrack)
+    };
+  } catch (error) {
+    playlistData.value = null;
+  } finally {
+    loading.value = false;
+  }
 };
 
 // 监听路由参数变化

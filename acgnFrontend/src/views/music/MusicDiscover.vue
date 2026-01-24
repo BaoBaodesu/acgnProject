@@ -14,7 +14,7 @@
 
       <!-- 区块 1: 新歌速递 (Track Cards) -->
       <!-- 由于 MusicSectionRow 主要适配 MusicCard，这里手动实现横向滚动以适配歌曲展示 -->
-      <section class="flex flex-col py-6 border-b border-gray-100/50">
+      <section v-if="discoverData.newTracks.length" class="flex flex-col py-6 border-b border-gray-100/50">
         <div class="flex items-end justify-between px-8 mb-5">
           <h2 class="text-xl font-bold text-gray-900 tracking-tight">新歌速递</h2>
           <button @click="handleViewMore('新歌速递')" class="group flex items-center text-sm font-medium text-red-500 hover:text-red-600 transition-colors">
@@ -48,6 +48,7 @@
 
       <!-- 区块 2: 排行榜 (使用 MusicSectionRow) -->
       <MusicSectionRow
+          v-if="discoverData.topCharts.length"
           title="排行榜"
           subtitle="全球热榜实时更新"
           :items="discoverData.topCharts"
@@ -57,6 +58,7 @@
 
       <!-- 区块 3: 热门歌单 (使用 MusicSectionRow) -->
       <MusicSectionRow
+          v-if="discoverData.hotPlaylists.length"
           title="热门歌单"
           subtitle="编辑精选 mood playlist"
           :items="discoverData.hotPlaylists"
@@ -66,7 +68,7 @@
 
       <!-- 区块 4: 推荐艺人 (Artist Cards) -->
       <!-- 手动实现横向滚动以适配 ArtistCard -->
-      <section class="flex flex-col py-6">
+      <section v-if="discoverData.recommendArtists.length" class="flex flex-col py-6">
         <div class="flex items-end justify-between px-8 mb-5">
           <h2 class="text-xl font-bold text-gray-900 tracking-tight">推荐艺人</h2>
           <button @click="handleViewMore('推荐艺人')" class="group flex items-center text-sm font-medium text-red-500 hover:text-red-600 transition-colors">
@@ -94,6 +96,7 @@ import { ref, onMounted } from 'vue';
 import { useRouter } from 'vue-router';
 import { useMusicPlayerStore } from '@/stores/useMusicPlayerStore';
 import { ChevronRight, Play } from 'lucide-vue-next';
+import { fetchMusicHome, fetchPlaylistDetail } from '@/api/musicApi';
 
 // 引入组件
 import MusicSectionRow from '@/components/music/MusicSectionRow.vue';
@@ -107,48 +110,48 @@ const loading = ref(true);
 const discoverData = ref(null);
 
 // ----------------------------------------------------------------
-// Mock Data
-// ----------------------------------------------------------------
+const mapTrack = (track) => ({
+  id: track.contentId ?? track.id,
+  contentId: track.contentId ?? track.id,
+  title: track.title,
+  artistName: track.primaryArtistName ?? track.artistName,
+  albumName: track.albumTitle ?? track.albumName,
+  duration: track.durationSeconds ?? track.duration,
+  coverUrl: track.coverUrl
+});
+
+const mapPlaylistCard = (playlist, badge = '') => ({
+  id: playlist.id,
+  title: playlist.title,
+  description: playlist.description || playlist.tagText || (playlist.trackCount ? `${playlist.trackCount} 首歌` : ''),
+  coverUrl: playlist.coverUrl,
+  type: 'playlist',
+  badge,
+  ratio: '4:5'
+});
 
 const getDiscoverData = async () => {
   loading.value = true;
-  await new Promise(resolve => setTimeout(resolve, 800)); // 模拟延迟
-
-  discoverData.value = {
-    // 1. 新歌速递 (Tracks)
-    newTracks: [
-      { id: 101, title: 'Ditto', artistName: 'NewJeans', albumName: 'OMG', duration: 186, coverUrl: 'https://images.unsplash.com/photo-1621360841012-3f6f252b06a7?w=300&h=300&fit=crop' },
-      { id: 102, title: 'Flower', artistName: 'Jisoo', albumName: 'ME', duration: 173, coverUrl: 'https://images.unsplash.com/photo-1516450360452-9312f5e86fc7?w=300&h=300&fit=crop' },
-      { id: 103, title: 'Seven', artistName: 'Jung Kook', albumName: 'Seven', duration: 184, coverUrl: 'https://images.unsplash.com/photo-1614613535308-eb5fbd3d2c17?w=300&h=300&fit=crop' },
-      { id: 104, title: 'Super Shy', artistName: 'NewJeans', albumName: 'Get Up', duration: 154, coverUrl: 'https://images.unsplash.com/photo-1493225255756-d9584f8606e9?w=300&h=300&fit=crop' },
-      { id: 105, title: 'Cupid', artistName: 'Fifty Fifty', albumName: 'The Beginning', duration: 174, coverUrl: 'https://images.unsplash.com/photo-1470225620780-dba8ba36b745?w=300&h=300&fit=crop' },
-      { id: 106, title: 'I AM', artistName: 'IVE', albumName: 'I\'ve IVE', duration: 183, coverUrl: 'https://images.unsplash.com/photo-1496293455970-f8581aae0e3c?w=300&h=300&fit=crop' },
-    ],
-    // 2. 排行榜 (Playlists)
-    topCharts: [
-      { id: 'c1', title: '全球 Top 100', description: '每日更新', coverUrl: 'https://images.unsplash.com/photo-1459749411177-287ce3276916?w=300&h=300&fit=crop', type: 'playlist', badge: 'Hot' },
-      { id: 'c2', title: 'ACG 热门榜', description: '最燃二次元', coverUrl: 'https://images.unsplash.com/photo-1532012197267-da84d127e765?w=300&h=300&fit=crop', type: 'playlist', badge: 'ACG' },
-      { id: 'c3', title: 'Viral 50', description: '社交网络热歌', coverUrl: 'https://images.unsplash.com/photo-1519834785169-98be25ec3f84?w=300&h=300&fit=crop', type: 'playlist' },
-      { id: 'c4', title: 'Billboard Hot 100', description: '权威榜单', coverUrl: 'https://images.unsplash.com/photo-1511671782779-c97d3d27a1d4?w=300&h=300&fit=crop', type: 'playlist' },
-    ],
-    // 3. 热门歌单 (Playlists)
-    hotPlaylists: [
-      { id: 'p1', title: '咖啡厅氛围', description: '轻松爵士', coverUrl: 'https://images.unsplash.com/photo-1507838153414-b4b713384ebd?w=300&h=300&fit=crop', type: 'playlist' },
-      { id: 'p2', title: '程序员必备', description: '无歌词 Coding', coverUrl: 'https://images.unsplash.com/photo-1516280440614-6697288d5d38?w=300&h=300&fit=crop', type: 'playlist' },
-      { id: 'p3', title: '健身动力', description: '高BPM', coverUrl: 'https://images.unsplash.com/photo-1511379938547-c1f69419868d?w=300&h=300&fit=crop', type: 'playlist' },
-      { id: 'p4', title: '深夜电台', description: 'Emo 时刻', coverUrl: 'https://images.unsplash.com/photo-1505740420928-5e560c06d30e?w=300&h=300&fit=crop', type: 'playlist' },
-    ],
-    // 4. 推荐艺人 (Artists)
-    recommendArtists: [
-      { id: 301, name: 'YOASOBI', description: '将小说音乐化的组合', avatarUrl: 'https://images.unsplash.com/photo-1619983081563-430f63602796?w=300&h=300&fit=crop' },
-      { id: 302, name: 'Taylor Swift', description: '全球流行天后', avatarUrl: 'https://images.unsplash.com/photo-1534528741775-53994a69daeb?w=300&h=300&fit=crop' },
-      { id: 303, name: '周杰伦', description: '华语流行天王', avatarUrl: 'https://images.unsplash.com/photo-1516450360452-9312f5e86fc7?w=300&h=300&fit=crop' }, // 复用一下图片
-      { id: 304, name: 'Eminem', description: 'Rap God', avatarUrl: 'https://images.unsplash.com/photo-1520333789090-1afc82db536a?w=300&h=300&fit=crop' },
-      { id: 305, name: 'Radwimps', description: '新海诚御用', avatarUrl: null }, // 测试无头像
-    ]
-  };
-
-  loading.value = false;
+  try {
+    const response = await fetchMusicHome();
+    const data = response?.data ?? response;
+    const recommendPlaylists = data?.recommendPlaylists || [];
+    discoverData.value = {
+      newTracks: (data?.newTracks || []).map(mapTrack),
+      topCharts: recommendPlaylists.map((item) => mapPlaylistCard(item, 'Top')),
+      hotPlaylists: recommendPlaylists.map((item) => mapPlaylistCard(item, 'Hot')),
+      recommendArtists: []
+    };
+  } catch (error) {
+    discoverData.value = {
+      newTracks: [],
+      topCharts: [],
+      hotPlaylists: [],
+      recommendArtists: []
+    };
+  } finally {
+    loading.value = false;
+  }
 };
 
 onMounted(() => {
@@ -166,7 +169,6 @@ const handleViewMore = (title) => {
 
 // 1. 新歌点击播放
 const handlePlayNewTrack = (track) => {
-  // 播放当前点击歌曲，并将“新歌速递”列表设为队列
   playerStore.play(track, discoverData.value.newTracks);
 };
 
@@ -176,17 +178,17 @@ const handlePlaylistClick = (item) => {
 };
 
 // 2/3. 歌单快速播放
-const handlePlaylistPlay = (item) => {
-  console.log('Quick play playlist:', item.title);
-  // Mock Play
-  playerStore.play({
-    id: `mock-pl-${item.id}`,
-    title: `Intro: ${item.title}`,
-    artistName: 'Various Artists',
-    albumName: item.title,
-    coverUrl: item.coverUrl,
-    duration: 180
-  });
+const handlePlaylistPlay = async (item) => {
+  try {
+    const response = await fetchPlaylistDetail(item.id);
+    const data = response?.data ?? response;
+    const tracks = (data?.tracks || []).map(mapTrack);
+    if (tracks.length) {
+      playerStore.play(tracks[0], tracks);
+    }
+  } catch (error) {
+    // ignore
+  }
 };
 
 // 4. 艺人点击跳转
