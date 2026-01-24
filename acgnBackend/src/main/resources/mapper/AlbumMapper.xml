@@ -51,4 +51,23 @@
         WHERE a.is_deleted = 0
         ORDER BY a.release_date DESC, a.create_time DESC
     </select>
+
+    <select id="selectAlbumsByKeyword" resultType="com.acgn.dto.music.AlbumCardDto">
+        SELECT
+            a.id,
+            a.title,
+            a.cover_url              AS coverUrl,
+            a.artist_name            AS artistName,
+            a.total_tracks           AS trackCount,
+            a.total_duration         AS totalDurationSeconds,
+            a.region,
+            DATE_FORMAT(a.release_date, '%Y-%m-%d') AS releaseDate
+        FROM album a
+        WHERE a.is_deleted = 0
+          <if test="keyword != null and keyword != ''">
+              AND (a.title LIKE CONCAT('%', #{keyword}, '%')
+              OR a.artist_name LIKE CONCAT('%', #{keyword}, '%'))
+          </if>
+        ORDER BY a.release_date DESC, a.create_time DESC
+    </select>
 </mapper>
