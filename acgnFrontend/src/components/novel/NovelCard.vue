@@ -7,11 +7,18 @@
     <!-- 封面 A5 比例 -->
     <div class="relative w-full aspect-[148/210] overflow-hidden bg-gray-100">
       <img
+          v-if="cover"
           :src="cover"
           :alt="title"
           loading="lazy"
           class="h-full w-full object-cover group-hover:scale-105 transition-transform duration-300"
       />
+      <div
+          v-else
+          class="flex h-full w-full items-center justify-center text-xs text-gray-400"
+      >
+        暂无封面
+      </div>
       <!-- 状态角标：连载 / 完结 -->
       <div
           v-if="status"
@@ -126,4 +133,3 @@ const wordDisplay = computed(() => {
   return `${n} 字`
 })
 </script>
-

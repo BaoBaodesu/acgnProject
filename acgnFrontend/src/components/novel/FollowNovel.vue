@@ -47,6 +47,12 @@
             @click="handleEnter(item.id)"
         />
       </div>
+      <p
+          v-if="!displayList.length"
+          class="py-6 text-center text-xs text-gray-500"
+      >
+        书架暂无内容，先去发现喜欢的小说吧。
+      </p>
 
       <!-- 右箭头（大屏显示） -->
       <button
@@ -65,7 +71,6 @@
 <script setup>
 import { ref, computed } from 'vue'
 import NovelCard from '@/components/novel/NovelCard.vue'
-import testCover from '@/assets/images/AveMujica123.png'
 
 // 父组件传入书架列表
 const props = defineProps({
@@ -85,49 +90,9 @@ const emit = defineEmits(['enter', 'view-all'])
 
 const listRef = ref(null)
 
-// 本地静态测试数据（当 props.list 为空时使用）
-const fallbackList = [
-  {
-    id: 1,
-    cover: testCover,
-    title: '葬送的芙莉莲：旅途的起点',
-    author: '原作·山田太郎',
-    status: '连载',
-    latestChapter: '第 12 章 北境的雪',
-    lastRead: '第 3 章 出发',
-    updatedAt: '2025-11-18',
-    wordCount: 320000,
-    tags: ['奇幻', '冒险', '旅途']
-  },
-  {
-    id: 2,
-    cover: testCover,
-    title: '葬送的芙莉莲：千年之后',
-    author: '原作·山田太郎',
-    status: '连载',
-    latestChapter: '第 5 章 再会',
-    lastRead: '第 2 章 魔法师',
-    updatedAt: '2025-11-16',
-    wordCount: 180000,
-    tags: ['轻小说', '治愈']
-  },
-  {
-    id: 3,
-    cover: testCover,
-    title: '葬送的芙莉莲：勇者的记忆',
-    author: '原作·山田太郎',
-    status: '完结',
-    latestChapter: '最终章 勇者',
-    lastRead: '序章 芙莉莲',
-    updatedAt: '2025-10-01',
-    wordCount: 450000,
-    tags: ['奇幻', '成长']
-  }
-]
-
-// 实际展示的数据：优先使用父组件传入
+// 实际展示的数据：由父组件传入
 const displayList = computed(() => {
-  return props.list && props.list.length ? props.list : fallbackList
+  return props.list && props.list.length ? props.list : []
 })
 
 // 点击卡片，通知父组件进入小说详情/阅读页
