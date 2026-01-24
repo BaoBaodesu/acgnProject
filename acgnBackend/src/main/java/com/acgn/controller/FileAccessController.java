@@ -10,6 +10,8 @@ import com.acgn.service.storage.oss.OssStorageService;
 import com.acgn.service.storage.support.OssKeyResolver;
 import com.acgn.service.storage.support.StorageFileUtils;
 import com.acgn.service.video.VideoMediaService;
+import org.slf4j.Logger;
+import org.slf4j.LoggerFactory;
 import org.springframework.http.ResponseEntity;
 import org.springframework.util.AntPathMatcher;
 import org.springframework.util.StringUtils;
@@ -19,10 +21,12 @@ import org.springframework.web.servlet.HandlerMapping;
 
 import javax.servlet.http.HttpServletRequest;
 import java.net.URI;
+import java.util.List;
 import java.util.Locale;
 
 @RestController
 public class FileAccessController {
+    private static final Logger log = LoggerFactory.getLogger(FileAccessController.class);
 
     private final FileUploadProperties fileProps;
     private final OssStorageService oss;
@@ -85,9 +89,19 @@ public class FileAccessController {
     }
 
     private String resolveVideoDownloadFilename(String requestPath, String filename) {
-        VideoMedia media = videoMediaService.lambdaQuery()
+        List<VideoMedia> mediaList = videoMediaService.lambdaQuery()
                 .eq(VideoMedia::getUrl, requestPath)
-                .one();
+                .orderByDesc(VideoMedia::getId)
+                .list();
+        VideoMedia media = mediaList.isEmpty() ? null : mediaList.get(0);
+
+        log.warn("resolveVideoDownloadFilename hit={}, requestPath={}, filename={}, contentId={}, episodeId={}, quality={}",
+                mediaList.size(),
+                requestPath,
+                filename,
+                media != null ? media.getContentId() : null,
+                media != null ? media.getEpisodeId() : null,
+                media != null ? media.getQuality() : null);
 
         Long contentId = media != null ? media.getContentId() : parseContentId(filename);
         String title = null;
