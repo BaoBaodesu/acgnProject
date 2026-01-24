@@ -184,6 +184,7 @@
 import { ref, onMounted, onUnmounted, computed, watch } from 'vue'
 import { useRoute, useRouter } from 'vue-router'
 import { HelpCircle, X, Eye, EyeOff } from 'lucide-vue-next'
+import { ElMessage } from 'element-plus'
 import { BookmarkIcon, BookmarkIcon as BookmarkOutline } from '@heroicons/vue/24/solid'
 import { useReaderStore } from '@/stores/useReaderStore.js'
 import { useUserStore } from '@/js/user.js'
@@ -211,6 +212,7 @@ const currentChapterId = ref(route.query.chapterId ? String(route.query.chapterI
 const isLoading = ref(false)
 const loadError = ref(null)
 const chapterFavoriteLoading = ref(false)
+let historyLoginPrompted = false
 
 // 本组件自身的 UI 状态
 const showToolbar = ref(true)
@@ -350,7 +352,10 @@ const reportProgress = async (chapter) => {
 const recordComicHistory = async (chapter) => {
   if (!chapter || !comicId.value) return
   if (!isTokenValid()) {
-    console.info('Skipping comic history record: user is not logged in.')
+    if (!historyLoginPrompted) {
+      ElMessage.info('登录后才能记录阅读历史')
+      historyLoginPrompted = true
+    }
     return
   }
   const chapterIdentifier = getChapterKey(chapter)

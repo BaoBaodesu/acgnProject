@@ -195,6 +195,7 @@ const commentPage = ref(1)
 const commentPageSize = ref(COMMENT_PAGE_SIZE)
 let commentFetchId = 0
 let lastHistoryEpisodeId = null
+let historyLoginPrompted = false
 
 function formatQuality(value) {
   const raw = (value ?? '默认').toString().trim()
@@ -449,7 +450,10 @@ function updateCurrentEpisode(rawId) {
 async function recordHistoryView(targetEpisode) {
   if (!targetEpisode || !contentId.value) return
   if (!isTokenValid()) {
-    console.info('Skipping history record: user is not logged in.')
+    if (!historyLoginPrompted) {
+      ElMessage.info('登录后才能记录观看历史')
+      historyLoginPrompted = true
+    }
     return
   }
   const episodeId = toIdString(targetEpisode.id)
