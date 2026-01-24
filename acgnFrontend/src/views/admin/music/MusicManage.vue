@@ -1,0 +1,839 @@
+<template>
+  <div class="music-manage">
+    <h3 class="music-title">音乐管理</h3>
+
+    <el-tabs v-model="activeTab" class="music-tabs">
+      <el-tab-pane label="曲目管理" name="tracks">
+        <div class="toolbar">
+          <el-input
+            v-model="trackKeyword"
+            placeholder="搜索曲目标题/艺人"
+            clearable
+            class="toolbar-input"
+            @keyup.enter="fetchTracks"
+          />
+          <el-button type="primary" @click="fetchTracks">查询</el-button>
+          <el-button @click="resetTrackFilters">重置</el-button>
+          <el-button type="success" @click="openTrackDialog()">新增曲目</el-button>
+        </div>
+
+        <el-table
+          :data="trackList"
+          border
+          stripe
+          v-loading="trackLoading"
+        >
+          <el-table-column prop="id" label="ID" width="90" />
+          <el-table-column label="标题" min-width="180">
+            <template #default="{ row }">
+              {{ row.title || row.name || '-' }}
+            </template>
+          </el-table-column>
+          <el-table-column label="艺人" min-width="140">
+            <template #default="{ row }">
+              {{ row.artistName || row.artist || '-' }}
+            </template>
+          </el-table-column>
+          <el-table-column label="专辑" min-width="140">
+            <template #default="{ row }">
+              {{ row.albumName || row.album || '-' }}
+            </template>
+          </el-table-column>
+          <el-table-column label="时长" width="110">
+            <template #default="{ row }">
+              {{ formatDuration(row.durationSeconds || row.duration) }}
+            </template>
+          </el-table-column>
+          <el-table-column label="操作" width="260" fixed="right">
+            <template #default="{ row }">
+              <el-button type="primary" size="small" @click="openTrackDialog(row)">编辑</el-button>
+              <el-button type="info" size="small" @click="openUploadDialog(row)">上传音源</el-button>
+              <el-button type="danger" size="small" @click="handleTrackDelete(row)">删除</el-button>
+            </template>
+          </el-table-column>
+        </el-table>
+
+        <div class="pagination">
+          <el-pagination
+            v-model:current-page="trackPage"
+            v-model:page-size="trackPageSize"
+            layout="prev, pager, next, jumper"
+            :total="trackTotal"
+            @current-change="fetchTracks"
+          />
+        </div>
+      </el-tab-pane>
+
+      <el-tab-pane label="歌单管理" name="playlists">
+        <div class="toolbar">
+          <el-input
+            v-model="playlistKeyword"
+            placeholder="搜索歌单名称"
+            clearable
+            class="toolbar-input"
+            @keyup.enter="fetchPlaylists"
+          />
+          <el-button type="primary" @click="fetchPlaylists">查询</el-button>
+          <el-button @click="resetPlaylistFilters">重置</el-button>
+          <el-button type="success" @click="openPlaylistDialog()">新增歌单</el-button>
+        </div>
+
+        <el-table
+          :data="playlistList"
+          border
+          stripe
+          v-loading="playlistLoading"
+        >
+          <el-table-column prop="id" label="ID" width="90" />
+          <el-table-column label="名称" min-width="180">
+            <template #default="{ row }">
+              {{ row.name || row.title || '-' }}
+            </template>
+          </el-table-column>
+          <el-table-column label="曲目数" width="120">
+            <template #default="{ row }">
+              {{ resolveTrackCount(row) }}
+            </template>
+          </el-table-column>
+          <el-table-column label="描述" min-width="220">
+            <template #default="{ row }">
+              {{ row.description || row.summary || '-' }}
+            </template>
+          </el-table-column>
+          <el-table-column label="操作" width="200" fixed="right">
+            <template #default="{ row }">
+              <el-button type="primary" size="small" @click="openPlaylistDialog(row)">编辑</el-button>
+              <el-button type="danger" size="small" @click="handlePlaylistDelete(row)">删除</el-button>
+            </template>
+          </el-table-column>
+        </el-table>
+
+        <div class="pagination">
+          <el-pagination
+            v-model:current-page="playlistPage"
+            v-model:page-size="playlistPageSize"
+            layout="prev, pager, next, jumper"
+            :total="playlistTotal"
+            @current-change="fetchPlaylists"
+          />
+        </div>
+      </el-tab-pane>
+
+      <el-tab-pane label="专辑管理" name="albums">
+        <div class="toolbar">
+          <el-input
+            v-model="albumKeyword"
+            placeholder="搜索专辑名称"
+            clearable
+            class="toolbar-input"
+            @keyup.enter="fetchAlbums"
+          />
+          <el-button type="primary" @click="fetchAlbums">查询</el-button>
+          <el-button @click="resetAlbumFilters">重置</el-button>
+          <el-button type="success" @click="openAlbumDialog()">新增专辑</el-button>
+        </div>
+
+        <el-table
+          :data="albumList"
+          border
+          stripe
+          v-loading="albumLoading"
+        >
+          <el-table-column prop="id" label="ID" width="90" />
+          <el-table-column label="名称" min-width="180">
+            <template #default="{ row }">
+              {{ row.name || row.title || '-' }}
+            </template>
+          </el-table-column>
+          <el-table-column label="艺人" min-width="140">
+            <template #default="{ row }">
+              {{ row.artistName || row.artist || '-' }}
+            </template>
+          </el-table-column>
+          <el-table-column label="曲目数" width="120">
+            <template #default="{ row }">
+              {{ resolveTrackCount(row) }}
+            </template>
+          </el-table-column>
+          <el-table-column label="描述" min-width="220">
+            <template #default="{ row }">
+              {{ row.description || row.summary || '-' }}
+            </template>
+          </el-table-column>
+          <el-table-column label="操作" width="200" fixed="right">
+            <template #default="{ row }">
+              <el-button type="primary" size="small" @click="openAlbumDialog(row)">编辑</el-button>
+              <el-button type="danger" size="small" @click="handleAlbumDelete(row)">删除</el-button>
+            </template>
+          </el-table-column>
+        </el-table>
+
+        <div class="pagination">
+          <el-pagination
+            v-model:current-page="albumPage"
+            v-model:page-size="albumPageSize"
+            layout="prev, pager, next, jumper"
+            :total="albumTotal"
+            @current-change="fetchAlbums"
+          />
+        </div>
+      </el-tab-pane>
+    </el-tabs>
+
+    <el-dialog
+      v-model="trackDialogVisible"
+      :title="trackDialogMode === 'create' ? '新增曲目' : '编辑曲目'"
+      width="720px"
+      destroy-on-close
+    >
+      <el-form :model="trackForm" label-width="100px" class="music-form">
+        <el-form-item label="标题">
+          <el-input v-model="trackForm.title" />
+        </el-form-item>
+        <el-form-item label="艺人">
+          <el-input v-model="trackForm.artistName" />
+        </el-form-item>
+        <el-form-item label="专辑">
+          <el-input v-model="trackForm.albumName" />
+        </el-form-item>
+        <el-form-item label="时长(秒)">
+          <el-input-number v-model="trackForm.durationSeconds" :min="0" />
+        </el-form-item>
+        <el-form-item label="封面链接">
+          <el-input v-model="trackForm.coverUrl" />
+        </el-form-item>
+        <el-form-item label="描述">
+          <el-input v-model="trackForm.description" type="textarea" rows="3" />
+        </el-form-item>
+      </el-form>
+      <template #footer>
+        <el-button @click="trackDialogVisible = false">取消</el-button>
+        <el-button type="primary" @click="saveTrack">保存</el-button>
+      </template>
+    </el-dialog>
+
+    <el-dialog
+      v-model="uploadDialogVisible"
+      title="上传曲目音源"
+      width="520px"
+      destroy-on-close
+    >
+      <div class="upload-hint">
+        <div>曲目：{{ uploadTarget?.title || uploadTarget?.name || '-' }}</div>
+        <div class="upload-hint-text">建议先创建曲目，再上传音源文件生成 music_source 记录。</div>
+      </div>
+      <el-form label-width="110px" class="music-form">
+        <el-form-item label="Master Level">
+          <el-input v-model="masterLevel" placeholder="可选，例：-14" />
+        </el-form-item>
+        <el-form-item label="音频文件">
+          <el-upload
+            ref="uploadRef"
+            drag
+            :auto-upload="false"
+            :file-list="uploadFileList"
+            :http-request="performUploadRequest"
+            :on-change="handleUploadChange"
+            :on-remove="handleUploadRemove"
+            accept="audio/*"
+          >
+            <el-icon><UploadFilled /></el-icon>
+            <div class="el-upload__text">拖拽或点击上传</div>
+          </el-upload>
+        </el-form-item>
+      </el-form>
+      <template #footer>
+        <el-button @click="uploadDialogVisible = false">取消</el-button>
+        <el-button type="primary" :loading="uploadLoading" @click="submitUpload">开始上传</el-button>
+      </template>
+    </el-dialog>
+
+    <el-dialog
+      v-model="playlistDialogVisible"
+      :title="playlistDialogMode === 'create' ? '新增歌单' : '编辑歌单'"
+      width="760px"
+      destroy-on-close
+    >
+      <el-form :model="playlistForm" label-width="110px" class="music-form">
+        <el-form-item label="名称">
+          <el-input v-model="playlistForm.name" />
+        </el-form-item>
+        <el-form-item label="描述">
+          <el-input v-model="playlistForm.description" type="textarea" rows="3" />
+        </el-form-item>
+        <el-form-item label="封面链接">
+          <el-input v-model="playlistForm.coverUrl" />
+        </el-form-item>
+        <el-form-item label="绑定曲目">
+          <el-select
+            v-model="playlistForm.trackIds"
+            multiple
+            filterable
+            collapse-tags
+            :max-collapse-tags="3"
+            placeholder="选择曲目"
+          >
+            <el-option
+              v-for="track in trackOptions"
+              :key="track.id"
+              :label="track.label"
+              :value="track.id"
+            />
+          </el-select>
+          <el-button class="inline-button" @click="refreshTrackOptions">刷新曲目列表</el-button>
+        </el-form-item>
+      </el-form>
+      <template #footer>
+        <el-button @click="playlistDialogVisible = false">取消</el-button>
+        <el-button type="primary" @click="savePlaylist">保存</el-button>
+      </template>
+    </el-dialog>
+
+    <el-dialog
+      v-model="albumDialogVisible"
+      :title="albumDialogMode === 'create' ? '新增专辑' : '编辑专辑'"
+      width="760px"
+      destroy-on-close
+    >
+      <el-form :model="albumForm" label-width="110px" class="music-form">
+        <el-form-item label="名称">
+          <el-input v-model="albumForm.name" />
+        </el-form-item>
+        <el-form-item label="艺人">
+          <el-input v-model="albumForm.artistName" />
+        </el-form-item>
+        <el-form-item label="描述">
+          <el-input v-model="albumForm.description" type="textarea" rows="3" />
+        </el-form-item>
+        <el-form-item label="封面链接">
+          <el-input v-model="albumForm.coverUrl" />
+        </el-form-item>
+        <el-form-item label="绑定曲目">
+          <el-select
+            v-model="albumForm.trackIds"
+            multiple
+            filterable
+            collapse-tags
+            :max-collapse-tags="3"
+            placeholder="选择曲目"
+          >
+            <el-option
+              v-for="track in trackOptions"
+              :key="track.id"
+              :label="track.label"
+              :value="track.id"
+            />
+          </el-select>
+          <el-button class="inline-button" @click="refreshTrackOptions">刷新曲目列表</el-button>
+        </el-form-item>
+      </el-form>
+      <template #footer>
+        <el-button @click="albumDialogVisible = false">取消</el-button>
+        <el-button type="primary" @click="saveAlbum">保存</el-button>
+      </template>
+    </el-dialog>
+  </div>
+</template>
+
+<script setup>
+import { onMounted, reactive, ref } from 'vue'
+import { ElMessage, ElMessageBox } from 'element-plus'
+import { UploadFilled } from '@element-plus/icons-vue'
+import {
+  createAdminAlbum,
+  createAdminPlaylist,
+  createAdminTrack,
+  deleteAdminAlbum,
+  deleteAdminPlaylist,
+  deleteAdminTrack,
+  fetchAdminAlbums,
+  fetchAdminPlaylists,
+  fetchAdminTracks,
+  updateAdminAlbum,
+  updateAdminPlaylist,
+  updateAdminTrack,
+  uploadTrackSource,
+} from '@/api/adminMusicApi'
+
+const activeTab = ref('tracks')
+
+const trackKeyword = ref('')
+const trackList = ref([])
+const trackTotal = ref(0)
+const trackPage = ref(1)
+const trackPageSize = ref(10)
+const trackLoading = ref(false)
+const trackDialogVisible = ref(false)
+const trackDialogMode = ref('create')
+const trackForm = reactive({
+  id: null,
+  title: '',
+  artistName: '',
+  albumName: '',
+  durationSeconds: 0,
+  coverUrl: '',
+  description: '',
+})
+
+const uploadDialogVisible = ref(false)
+const uploadTarget = ref(null)
+const masterLevel = ref('')
+const uploadLoading = ref(false)
+const uploadFileList = ref([])
+const uploadRef = ref(null)
+
+const playlistKeyword = ref('')
+const playlistList = ref([])
+const playlistTotal = ref(0)
+const playlistPage = ref(1)
+const playlistPageSize = ref(10)
+const playlistLoading = ref(false)
+const playlistDialogVisible = ref(false)
+const playlistDialogMode = ref('create')
+const playlistForm = reactive({
+  id: null,
+  name: '',
+  description: '',
+  coverUrl: '',
+  trackIds: [],
+})
+
+const albumKeyword = ref('')
+const albumList = ref([])
+const albumTotal = ref(0)
+const albumPage = ref(1)
+const albumPageSize = ref(10)
+const albumLoading = ref(false)
+const albumDialogVisible = ref(false)
+const albumDialogMode = ref('create')
+const albumForm = reactive({
+  id: null,
+  name: '',
+  artistName: '',
+  description: '',
+  coverUrl: '',
+  trackIds: [],
+})
+
+const trackOptions = ref([])
+
+const formatDuration = (seconds) => {
+  const value = Number(seconds || 0)
+  if (!Number.isFinite(value) || value <= 0) return '-'
+  const mins = Math.floor(value / 60)
+  const secs = Math.floor(value % 60)
+  return `${String(mins).padStart(2, '0')}:${String(secs).padStart(2, '0')}`
+}
+
+const resolveTrackCount = (row) => {
+  if (typeof row.trackCount === 'number') return row.trackCount
+  if (Array.isArray(row.trackIds)) return row.trackIds.length
+  if (Array.isArray(row.tracks)) return row.tracks.length
+  if (Array.isArray(row.items)) return row.items.length
+  return 0
+}
+
+const resolveTrackIds = (row) => {
+  if (Array.isArray(row.trackIds)) return row.trackIds.slice()
+  if (Array.isArray(row.tracks)) return row.tracks.map(item => item.id).filter(Boolean)
+  if (Array.isArray(row.items)) return row.items.map(item => item.id).filter(Boolean)
+  return []
+}
+
+const buildTrackParams = () => ({
+  page: trackPage.value,
+  pageNo: trackPage.value,
+  pageNum: trackPage.value,
+  pageSize: trackPageSize.value,
+  keyword: trackKeyword.value || undefined,
+})
+
+const buildPlaylistParams = () => ({
+  page: playlistPage.value,
+  pageNo: playlistPage.value,
+  pageNum: playlistPage.value,
+  pageSize: playlistPageSize.value,
+  keyword: playlistKeyword.value || undefined,
+})
+
+const buildAlbumParams = () => ({
+  page: albumPage.value,
+  pageNo: albumPage.value,
+  pageNum: albumPage.value,
+  pageSize: albumPageSize.value,
+  keyword: albumKeyword.value || undefined,
+})
+
+const refreshTrackOptions = async () => {
+  try {
+    const { items } = await fetchAdminTracks({ page: 1, pageNo: 1, pageNum: 1, pageSize: 200 })
+    trackOptions.value = items.map(item => ({
+      id: item.id,
+      label: `${item.title || item.name || '未命名'}${item.artistName || item.artist ? ` - ${item.artistName || item.artist}` : ''}`,
+    }))
+  } catch (error) {
+    console.error('加载曲目选项失败', error)
+  }
+}
+
+const fetchTracks = async () => {
+  trackLoading.value = true
+  try {
+    const { items, total } = await fetchAdminTracks(buildTrackParams())
+    trackList.value = items
+    trackTotal.value = total
+  } catch (error) {
+    console.error('获取曲目列表失败', error)
+    ElMessage.error(error?.message || '获取曲目列表失败')
+  } finally {
+    trackLoading.value = false
+  }
+}
+
+const resetTrackFilters = () => {
+  trackKeyword.value = ''
+  trackPage.value = 1
+  fetchTracks()
+}
+
+const openTrackDialog = (row) => {
+  if (row) {
+    trackDialogMode.value = 'edit'
+    Object.assign(trackForm, {
+      id: row.id,
+      title: row.title || row.name || '',
+      artistName: row.artistName || row.artist || '',
+      albumName: row.albumName || row.album || '',
+      durationSeconds: row.durationSeconds ?? row.duration ?? 0,
+      coverUrl: row.coverUrl || row.cover || '',
+      description: row.description || row.summary || '',
+    })
+  } else {
+    trackDialogMode.value = 'create'
+    Object.assign(trackForm, {
+      id: null,
+      title: '',
+      artistName: '',
+      albumName: '',
+      durationSeconds: 0,
+      coverUrl: '',
+      description: '',
+    })
+  }
+  trackDialogVisible.value = true
+}
+
+const saveTrack = async () => {
+  const payload = {
+    title: trackForm.title,
+    artistName: trackForm.artistName,
+    albumName: trackForm.albumName,
+    durationSeconds: trackForm.durationSeconds,
+    coverUrl: trackForm.coverUrl,
+    description: trackForm.description,
+  }
+  try {
+    if (trackDialogMode.value === 'create') {
+      await createAdminTrack(payload)
+      ElMessage.success('曲目已创建')
+    } else {
+      await updateAdminTrack(trackForm.id, payload)
+      ElMessage.success('曲目已更新')
+    }
+    trackDialogVisible.value = false
+    fetchTracks()
+    refreshTrackOptions()
+  } catch (error) {
+    console.error('保存曲目失败', error)
+    ElMessage.error(error?.message || '保存曲目失败')
+  }
+}
+
+const handleTrackDelete = async (row) => {
+  try {
+    await ElMessageBox.confirm(`确认删除曲目「${row.title || row.name || row.id}」吗？`, '提示', {
+      type: 'warning',
+    })
+    await deleteAdminTrack(row.id)
+    ElMessage.success('曲目已删除')
+    fetchTracks()
+    refreshTrackOptions()
+  } catch (error) {
+    if (error !== 'cancel') {
+      console.error('删除曲目失败', error)
+      ElMessage.error(error?.message || '删除曲目失败')
+    }
+  }
+}
+
+const openUploadDialog = (row) => {
+  uploadTarget.value = row
+  masterLevel.value = ''
+  uploadFileList.value = []
+  uploadDialogVisible.value = true
+}
+
+const handleUploadChange = (file, fileList) => {
+  uploadFileList.value = fileList.slice(-1)
+}
+
+const handleUploadRemove = () => {
+  uploadFileList.value = []
+}
+
+const performUploadRequest = async (options) => {
+  if (!uploadTarget.value?.id) {
+    ElMessage.error('缺少曲目 ID')
+    return
+  }
+  uploadLoading.value = true
+  try {
+    await uploadTrackSource(uploadTarget.value.id, options.file, masterLevel.value)
+    ElMessage.success('音源上传成功')
+    uploadDialogVisible.value = false
+  } catch (error) {
+    console.error('上传失败', error)
+    ElMessage.error(error?.message || '音源上传失败')
+  } finally {
+    uploadLoading.value = false
+  }
+}
+
+const submitUpload = () => {
+  if (!uploadFileList.value.length) {
+    ElMessage.warning('请先选择文件')
+    return
+  }
+  uploadRef.value?.submit()
+}
+
+const fetchPlaylists = async () => {
+  playlistLoading.value = true
+  try {
+    const { items, total } = await fetchAdminPlaylists(buildPlaylistParams())
+    playlistList.value = items
+    playlistTotal.value = total
+  } catch (error) {
+    console.error('获取歌单列表失败', error)
+    ElMessage.error(error?.message || '获取歌单列表失败')
+  } finally {
+    playlistLoading.value = false
+  }
+}
+
+const resetPlaylistFilters = () => {
+  playlistKeyword.value = ''
+  playlistPage.value = 1
+  fetchPlaylists()
+}
+
+const openPlaylistDialog = (row) => {
+  if (row) {
+    playlistDialogMode.value = 'edit'
+    Object.assign(playlistForm, {
+      id: row.id,
+      name: row.name || row.title || '',
+      description: row.description || row.summary || '',
+      coverUrl: row.coverUrl || row.cover || '',
+      trackIds: resolveTrackIds(row),
+    })
+  } else {
+    playlistDialogMode.value = 'create'
+    Object.assign(playlistForm, {
+      id: null,
+      name: '',
+      description: '',
+      coverUrl: '',
+      trackIds: [],
+    })
+  }
+  playlistDialogVisible.value = true
+  refreshTrackOptions()
+}
+
+const savePlaylist = async () => {
+  const payload = {
+    name: playlistForm.name,
+    description: playlistForm.description,
+    coverUrl: playlistForm.coverUrl,
+    trackIds: playlistForm.trackIds,
+  }
+  try {
+    if (playlistDialogMode.value === 'create') {
+      await createAdminPlaylist(payload)
+      ElMessage.success('歌单已创建')
+    } else {
+      await updateAdminPlaylist(playlistForm.id, payload)
+      ElMessage.success('歌单已更新')
+    }
+    playlistDialogVisible.value = false
+    fetchPlaylists()
+  } catch (error) {
+    console.error('保存歌单失败', error)
+    ElMessage.error(error?.message || '保存歌单失败')
+  }
+}
+
+const handlePlaylistDelete = async (row) => {
+  try {
+    await ElMessageBox.confirm(`确认删除歌单「${row.name || row.title || row.id}」吗？`, '提示', {
+      type: 'warning',
+    })
+    await deleteAdminPlaylist(row.id)
+    ElMessage.success('歌单已删除')
+    fetchPlaylists()
+  } catch (error) {
+    if (error !== 'cancel') {
+      console.error('删除歌单失败', error)
+      ElMessage.error(error?.message || '删除歌单失败')
+    }
+  }
+}
+
+const fetchAlbums = async () => {
+  albumLoading.value = true
+  try {
+    const { items, total } = await fetchAdminAlbums(buildAlbumParams())
+    albumList.value = items
+    albumTotal.value = total
+  } catch (error) {
+    console.error('获取专辑列表失败', error)
+    ElMessage.error(error?.message || '获取专辑列表失败')
+  } finally {
+    albumLoading.value = false
+  }
+}
+
+const resetAlbumFilters = () => {
+  albumKeyword.value = ''
+  albumPage.value = 1
+  fetchAlbums()
+}
+
+const openAlbumDialog = (row) => {
+  if (row) {
+    albumDialogMode.value = 'edit'
+    Object.assign(albumForm, {
+      id: row.id,
+      name: row.name || row.title || '',
+      artistName: row.artistName || row.artist || '',
+      description: row.description || row.summary || '',
+      coverUrl: row.coverUrl || row.cover || '',
+      trackIds: resolveTrackIds(row),
+    })
+  } else {
+    albumDialogMode.value = 'create'
+    Object.assign(albumForm, {
+      id: null,
+      name: '',
+      artistName: '',
+      description: '',
+      coverUrl: '',
+      trackIds: [],
+    })
+  }
+  albumDialogVisible.value = true
+  refreshTrackOptions()
+}
+
+const saveAlbum = async () => {
+  const payload = {
+    name: albumForm.name,
+    artistName: albumForm.artistName,
+    description: albumForm.description,
+    coverUrl: albumForm.coverUrl,
+    trackIds: albumForm.trackIds,
+  }
+  try {
+    if (albumDialogMode.value === 'create') {
+      await createAdminAlbum(payload)
+      ElMessage.success('专辑已创建')
+    } else {
+      await updateAdminAlbum(albumForm.id, payload)
+      ElMessage.success('专辑已更新')
+    }
+    albumDialogVisible.value = false
+    fetchAlbums()
+  } catch (error) {
+    console.error('保存专辑失败', error)
+    ElMessage.error(error?.message || '保存专辑失败')
+  }
+}
+
+const handleAlbumDelete = async (row) => {
+  try {
+    await ElMessageBox.confirm(`确认删除专辑「${row.name || row.title || row.id}」吗？`, '提示', {
+      type: 'warning',
+    })
+    await deleteAdminAlbum(row.id)
+    ElMessage.success('专辑已删除')
+    fetchAlbums()
+  } catch (error) {
+    if (error !== 'cancel') {
+      console.error('删除专辑失败', error)
+      ElMessage.error(error?.message || '删除专辑失败')
+    }
+  }
+}
+
+onMounted(() => {
+  fetchTracks()
+  fetchPlaylists()
+  fetchAlbums()
+  refreshTrackOptions()
+})
+</script>
+
+<style scoped>
+.music-manage {
+  padding: 16px 12px;
+}
+
+.music-title {
+  font-size: 20px;
+  font-weight: 600;
+  margin-bottom: 12px;
+}
+
+.music-tabs {
+  background: #fff;
+}
+
+.toolbar {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 12px;
+  margin-bottom: 16px;
+  align-items: center;
+}
+
+.toolbar-input {
+  width: 220px;
+}
+
+.pagination {
+  margin-top: 16px;
+  display: flex;
+  justify-content: flex-end;
+}
+
+.music-form {
+  padding-right: 12px;
+}
+
+.upload-hint {
+  margin-bottom: 12px;
+  color: #606266;
+  font-size: 14px;
+}
+
+.upload-hint-text {
+  margin-top: 4px;
+  color: #909399;
+  font-size: 12px;
+}
+
+.inline-button {
+  margin-left: 12px;
+}
+</style>

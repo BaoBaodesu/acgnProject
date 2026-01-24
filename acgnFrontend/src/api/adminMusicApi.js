@@ -1,0 +1,73 @@
+import request from '@/api/request'
+
+const unwrap = (res) => {
+  if (res && typeof res === 'object' && 'code' in res) {
+    if (res.code !== 200) {
+      throw new Error(res.message || '服务器返回异常')
+    }
+    return res.data
+  }
+  return res
+}
+
+const normalizeList = (res) => {
+  const data = unwrap(res)
+  if (Array.isArray(data)) {
+    return { items: data, total: data.length }
+  }
+  if (!data || typeof data !== 'object') {
+    return { items: [], total: 0 }
+  }
+  const items = data.records || data.list || data.items || []
+  return {
+    items: Array.isArray(items) ? items : [],
+    total: data.total ?? data.count ?? data.totalCount ?? items?.length ?? 0,
+  }
+}
+
+export const fetchAdminTracks = (params = {}) =>
+  request.get('/admin/music/tracks', { params }).then(normalizeList)
+
+export const createAdminTrack = (payload) =>
+  request.post('/admin/music/tracks', payload)
+
+export const updateAdminTrack = (id, payload) =>
+  request.put(`/admin/music/tracks/${id}`, payload)
+
+export const deleteAdminTrack = (id) =>
+  request.delete(`/admin/music/tracks/${id}`)
+
+export const uploadTrackSource = (id, file, masterLevel) => {
+  const formData = new FormData()
+  formData.append('file', file)
+  if (masterLevel !== undefined && masterLevel !== null && masterLevel !== '') {
+    formData.append('masterLevel', masterLevel)
+  }
+  return request.post(`/admin/music/tracks/${id}/sources`, formData, {
+    headers: { 'Content-Type': 'multipart/form-data' },
+  })
+}
+
+export const fetchAdminPlaylists = (params = {}) =>
+  request.get('/admin/music/playlists', { params }).then(normalizeList)
+
+export const createAdminPlaylist = (payload) =>
+  request.post('/admin/music/playlists', payload)
+
+export const updateAdminPlaylist = (id, payload) =>
+  request.put(`/admin/music/playlists/${id}`, payload)
+
+export const deleteAdminPlaylist = (id) =>
+  request.delete(`/admin/music/playlists/${id}`)
+
+export const fetchAdminAlbums = (params = {}) =>
+  request.get('/admin/music/albums', { params }).then(normalizeList)
+
+export const createAdminAlbum = (payload) =>
+  request.post('/admin/music/albums', payload)
+
+export const updateAdminAlbum = (id, payload) =>
+  request.put(`/admin/music/albums/${id}`, payload)
+
+export const deleteAdminAlbum = (id) =>
+  request.delete(`/admin/music/albums/${id}`)
