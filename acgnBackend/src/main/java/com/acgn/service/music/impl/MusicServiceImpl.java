@@ -7,6 +7,7 @@ import com.acgn.dto.music.AlbumCardDto;
 import com.acgn.dto.music.ArtistDetailDto;
 import com.acgn.dto.music.ArtistDto;
 import com.acgn.dto.music.MusicHomeDto;
+import com.acgn.dto.music.MusicLibraryDto;
 import com.acgn.dto.music.MusicSearchQuery;
 import com.acgn.dto.music.MusicSearchResultDto;
 import com.acgn.dto.music.MusicSourceDto;
@@ -83,6 +84,30 @@ public class MusicServiceImpl implements MusicService {
                 .newTracks(defaultList(newTracks))
                 .hotTracks(defaultList(hotTracks))
                 .recentPlayed(defaultList(recent))
+                .build();
+    }
+
+    @Override
+    public MusicLibraryDto getLibrary(Long currentUserId) {
+        int recentLimit = 6;
+        int trackLimit = 50;
+        int artistLimit = 12;
+
+        List<PlaylistCardDto> recentPlaylists = defaultList(playlistMapper.selectLibraryPlaylists(recentLimit));
+        List<AlbumCardDto> recentAlbums = defaultList(albumMapper.selectLibraryAlbums(currentUserId));
+        if (recentAlbums.size() > recentLimit) {
+            recentAlbums = recentAlbums.subList(0, recentLimit);
+        }
+        List<ArtistDto> artists = defaultList(personMapper.selectLibraryArtists(artistLimit));
+        List<AlbumCardDto> albums = defaultList(albumMapper.selectLibraryAlbums(currentUserId));
+        List<TrackDto> tracks = defaultList(musicMapper.selectNewReleases(trackLimit));
+
+        return MusicLibraryDto.builder()
+                .recentPlaylists(recentPlaylists)
+                .recentAlbums(recentAlbums)
+                .artists(artists)
+                .albums(albums)
+                .tracks(tracks)
                 .build();
     }
 
