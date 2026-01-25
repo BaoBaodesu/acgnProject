@@ -6,7 +6,7 @@ import java.util.Map;
 
 public interface HistoryService {
 
-    HistoryPageDTO getUserHistory(Long userId, String type, String keyword, int page, int size);
+    HistoryPageDTO getUserHistory(Long userId, String type, String keyword, int page, int size, boolean includeSubscribe);
 
     void clearHistory(Long userId);
 

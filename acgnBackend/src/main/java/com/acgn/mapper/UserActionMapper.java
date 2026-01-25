@@ -15,6 +15,7 @@ public interface UserActionMapper extends BaseMapper<UserAction> {
             @Param("userId") Long userId,
             @Param("contentType") Integer contentType,
             @Param("keyword") String keyword,
+            @Param("actions") List<Integer> actions,
             @Param("offset") int offset,
             @Param("size") int size
     );
@@ -22,7 +23,8 @@ public interface UserActionMapper extends BaseMapper<UserAction> {
     long countHistory(
             @Param("userId") Long userId,
             @Param("contentType") Integer contentType,
-            @Param("keyword") String keyword
+            @Param("keyword") String keyword,
+            @Param("actions") List<Integer> actions
     );
 
     List<Long> selectRecentContentIds(@Param("userId") Long userId, @Param("limit") int limit);

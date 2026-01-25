@@ -5,6 +5,7 @@ import com.acgn.dto.history.HistoryPageDTO;
 import com.acgn.dto.history.HistoryRecordDTO;
 import com.acgn.dto.history.HistoryRecordRaw;
 import com.acgn.entity.UserAction;
+import com.acgn.entity.enums.UserActionType;
 import com.acgn.mapper.UserActionMapper;
 import com.acgn.service.history.HistoryService;
 import com.baomidou.mybatisplus.core.conditions.query.LambdaQueryWrapper;
@@ -37,12 +38,16 @@ public class HistoryServiceImpl implements HistoryService {
     private final ObjectMapper objectMapper;
 
     @Override
-    public HistoryPageDTO getUserHistory(Long userId, String type, String keyword, int page, int size) {
+    public HistoryPageDTO getUserHistory(Long userId, String type, String keyword, int page, int size, boolean includeSubscribe) {
         Integer contentType = mapTypeToContentType(type);
         int offset = (page - 1) * size;
+        List<Integer> actions = new ArrayList<>(Arrays.asList(1, 7));
+        if (includeSubscribe) {
+            actions.add(UserActionType.SUBSCRIBE.getCode());
+        }
 
-        List<HistoryRecordRaw> rawList = userActionMapper.selectHistoryPage(userId, contentType, keyword, offset, size);
-        long total = userActionMapper.countHistory(userId, contentType, keyword);
+        List<HistoryRecordRaw> rawList = userActionMapper.selectHistoryPage(userId, contentType, keyword, actions, offset, size);
+        long total = userActionMapper.countHistory(userId, contentType, keyword, actions);
 
         List<HistoryRecordDTO> records = new ArrayList<>();
         for (HistoryRecordRaw raw : rawList) {

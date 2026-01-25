@@ -30,9 +30,10 @@ public class HistoryController {
     public CustomResponse<HistoryPageDTO> list(@RequestParam(defaultValue = "all") String type,
                                                @RequestParam(required = false) String keyword,
                                                @RequestParam(defaultValue = "1") int page,
-                                               @RequestParam(defaultValue = "20") int size) {
+                                               @RequestParam(defaultValue = "20") int size,
+                                               @RequestParam(defaultValue = "false") boolean includeSubscribe) {
         Long userId = loginUserProvider.getCurrentUserId();
-        HistoryPageDTO dto = historyService.getUserHistory(userId, type, keyword, page, size);
+        HistoryPageDTO dto = historyService.getUserHistory(userId, type, keyword, page, size, includeSubscribe);
         return CustomResponse.success(dto);
     }
 

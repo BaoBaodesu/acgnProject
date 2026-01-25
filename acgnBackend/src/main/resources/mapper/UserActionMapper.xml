@@ -19,7 +19,12 @@
                 MAX(id) AS id
             FROM user_action
             WHERE uid = #{userId}
-              AND action IN (1, 7)
+              <if test="actions != null and actions.size() > 0">
+                AND action IN
+                <foreach collection="actions" item="act" open="(" separator="," close=")">
+                    #{act}
+                </foreach>
+              </if>
               <if test="contentType != null">
                 AND content_type = #{contentType}
               </if>
@@ -41,7 +46,12 @@
                  SELECT 1
                  FROM user_action
                  WHERE uid = #{userId}
-                   AND action IN (1, 7)
+                   <if test="actions != null and actions.size() > 0">
+                     AND action IN
+                     <foreach collection="actions" item="act" open="(" separator="," close=")">
+                         #{act}
+                     </foreach>
+                   </if>
                    <if test="contentType != null">
                      AND content_type = #{contentType}
                    </if>
