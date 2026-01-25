@@ -223,6 +223,7 @@ export const useUserProfileStore = defineStore('userProfile', () => {
                     type: historyTypeParam[activeSubTab.value] || 'all',
                     page: 1,
                     size: 20,
+                    includeSubscribe: activeTab.value === 'dynamic',
                 });
                 if (historyRes?.code && historyRes.code !== 200) {
                     throw new Error(historyRes.message || '历史记录加载失败');
