@@ -47,11 +47,6 @@ const routes = [
         name: "History",
         component: () => import("@/views/History.vue"),
         meta: { requiresAuth: true, breadcrumb: "历史记录", breadcrumbParent: "Home", breadcrumbLevel: 1 },
-        beforeEnter: (to, from, next) => {
-            if (isTokenValid()) return next();
-            ElMessage.warning("请先登录后再查看观看历史");
-            next({ name: "LoginRegister", query: { redirect: to.fullPath } });
-        },
     },
     {
         path: "/notify",
@@ -484,17 +479,28 @@ const router = createRouter({
     routes,
 });
 
-// 全局路由守卫：仅对 requiresAuth 的页面拦截
+const contentAuthRoutes = new Set(["Player", "ReaderModule", "NovelReader"]);
+
+// 全局路由守卫：仅在观看具体内容或后台管理时拦截
 router.beforeEach((to, from, next) => {
     const authed = isTokenValid();
+    const isAdminRoute = to.path.startsWith("/admin") && to.name !== "AdminLogin";
+    const needsContentAuth = contentAuthRoutes.has(to.name);
 
     // 已登录时，防止再进登录页
     if (authed && (to.name === "LoginRegister" || to.name === "AdminLogin")) {
         return next({ path: isAdminRole() ? "/admin" : "/home" });
     }
 
-    // 需要登录的页面
-    if (to.meta?.requiresAuth) {
+    // 需要登录的后台页面
+    if (isAdminRoute) {
+        if (authed) return next();
+        if (from.name) ElMessage.warning("请先登录");
+        return next({ name: "AdminLogin", query: { redirect: to.fullPath } });
+    }
+
+    // 观看具体内容时需要登录
+    if (needsContentAuth) {
         if (authed) return next();
         // 未登录，跳转登录并带回跳地址
         if (from.name) ElMessage.warning("请先登录");
