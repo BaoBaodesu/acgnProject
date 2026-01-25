@@ -186,30 +186,33 @@ const fallbackSchedule = (items) =>
 
 async function buildSchedule(items) {
   const tasks = items.map(async (item) => {
-    let episodes = []
+    let chapters = []
     try {
-      const list = await getAnimeEpisodes(item.id)
-      episodes = Array.isArray(list) ? list : []
+      const { items: list } = await getComicChapters(item.id)
+      chapters = Array.isArray(list) ? list : []
     } catch (error) {
-      console.warn(`获取番剧 ${item.id} 分集失败`, error)
-      episodes = []
+      console.warn(`获取漫画 ${item.id} 章节失败`, error)
     }
-    const sorted = episodes.slice().sort((a, b) => (b.epNo ?? 0) - (a.epNo ?? 0))
+
+    const sorted = chapters.slice().sort((a, b) => (b.chapterNo ?? 0) - (a.chapterNo ?? 0))
+    const top = sorted[0] || null
+
     return {
       id: item.id,
       title: item.title,
       cover: item.cover,
       day: inferScheduleDay(item),
-      episodes: sorted.slice(0, 6).map(ep => ({
-        id: ep.id,
-        epNo: ep.epNo,
-        title: ep.title,
-      })),
+      latestChapter: top
+          ? {
+            id: top.id,
+            chapterNo: top.chapterNo,
+            title: top.title,
+          }
+          : null,
     }
   })
   return Promise.all(tasks)
 }
-
 // ========== 加载数据 ==========
 async function loadData() {
   isLoading.value = true
@@ -752,6 +755,51 @@ defineExpose({
   border-color: #1f2933;
 }
 
+/* 连载漫画更新表：卡片信息区更整齐（只作用于 schedule-card） */
+.schedule-card .card-info {
+  padding: 10px;
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+  min-height: 62px;
+}
+
+.schedule-card .card-title {
+  font-size: 14px;
+  font-weight: 700;
+  color: #111827;
+  line-height: 1.25;
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+
+.schedule-card .card-meta {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 6px;
+  align-items: center;
+}
+
+.schedule-card .meta-pill {
+  font-size: 12px;
+  line-height: 1;
+  padding: 6px 10px;
+  border-radius: 999px;
+  border: 1px solid rgba(15, 23, 42, 0.12);
+  background: rgba(15, 23, 42, 0.04);
+  color: #334155;
+}
+
+.schedule-card .meta-week {
+  background: rgba(16, 185, 129, 0.08);
+  border-color: rgba(16, 185, 129, 0.18);
+  color: #047857;
+}
+
+.schedule-card .meta-muted {
+  color: #64748b;
+}
 
 /* 标签 / 类型选择器 */
 .tag-selector,

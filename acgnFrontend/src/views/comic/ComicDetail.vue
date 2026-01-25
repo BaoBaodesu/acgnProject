@@ -11,7 +11,15 @@
       <!-- 顶部信息 -->
       <div class="page" v-if="detail">
         <div class="top module-box">
-          <img class="cover" :src="detail.cover" :alt="detail.title" />
+          <div class="cover-wrap">
+            <img
+                class="cover-img"
+                :src="detail.cover"
+                :alt="detail.title"
+                loading="lazy"
+                decoding="async"
+            />
+          </div>
           <div class="info">
             <h1>{{ detail.title }}</h1>
             <div class="sub">
@@ -25,36 +33,6 @@
             </div>
 
             <div class="mt-4 flex flex-wrap items-center gap-3 text-sm">
-              <button
-                  class="inline-flex items-center gap-1 rounded-full border px-3 py-1 transition hover:bg-slate-100 disabled:opacity-60"
-                  :class="interaction.liked ? 'border-blue-500 text-blue-600 bg-blue-50' : 'border-slate-300 text-slate-700'"
-                  @click="onToggleLike"
-                  :disabled="interactionLoading"
-              >
-                <component :is="interaction.liked ? HandThumbUpIcon : HandThumbUpOutline" class="h-5 w-5" />
-                <span>点赞</span>
-              </button>
-
-              <button
-                  class="inline-flex items-center gap-1 rounded-full border px-3 py-1 transition hover:bg-slate-100 disabled:opacity-60"
-                  :class="interaction.disliked ? 'border-slate-500 text-slate-700 bg-slate-100' : 'border-slate-300 text-slate-700'"
-                  @click="onToggleDislike"
-                  :disabled="interactionLoading"
-              >
-                <component :is="interaction.disliked ? HandThumbDownIcon : HandThumbDownOutline" class="h-5 w-5" />
-                <span>不喜欢</span>
-              </button>
-
-              <button
-                  class="inline-flex items-center gap-1 rounded-full border px-3 py-1 transition hover:bg-slate-100 disabled:opacity-60"
-                  :class="interaction.favorited ? 'border-pink-500 text-pink-600 bg-pink-50' : 'border-slate-300 text-slate-700'"
-                  @click="onToggleFavorite"
-                  :disabled="interactionLoading"
-              >
-                <component :is="interaction.favorited ? HeartIcon : HeartOutline" class="h-5 w-5" />
-                <span>收藏</span>
-              </button>
-
               <button
                   class="inline-flex items-center gap-1 rounded-full border px-3 py-1 transition hover:bg-slate-100 disabled:opacity-60"
                   :class="interaction.followed ? 'border-emerald-500 text-emerald-600 bg-emerald-50' : 'border-slate-300 text-slate-700'"
@@ -98,10 +76,11 @@
       <!-- 相关漫画 -->
       <div class="module-box" v-if="Array.isArray(related) && related.length">
         <h3 class="module-title">相关漫画</h3>
-        <div class="grid">
+        <div class="related-grid">
           <ComicCard
               v-for="c in related"
               :key="c.id"
+              class="related-card"
               :cover="c.cover"
               :title="c.title"
               :date="c.publishDate"
@@ -310,20 +289,66 @@ watch(() => route.params.id, (next) => {
   align-items: center;
   gap: 14px;
 }
-.cover {
+/* 顶部信息 */
+.top {
+  display: flex;
+  align-items: flex-start; /* 原来是 center，改为顶对齐更像详情页 */
+  gap: 14px;
+}
+
+/* 封面容器：控制“占比”和“比例” */
+.cover-wrap {
+  flex: 0 0 clamp(210px, 22vw, 320px); /* 封面不要再占到 450px 那么大 */
+  width: clamp(210px, 22vw, 320px);
+  aspect-ratio: 3 / 4; /* 更常见的封面比例（比 7/10 更耐看） */
+  border-radius: 12px;
+  border: 1px solid #eaeaea;
+  overflow: hidden;
+  background: #f3f4f6;
+}
+
+/* 图片填充容器 */
+.cover-img {
   width: 100%;
-  max-width: 450px;
-  aspect-ratio: 7 / 10; /* B5竖版比例 */
+  height: 100%;
+  object-fit: cover;
+  display: block;
+}
+
+/* 信息区：避免 flex 下文字被挤压溢出 */
+.info {
+  width: 100%;
+  max-width: 1100px;
+  min-width: 0; /* 关键：允许文字换行，不会把布局顶坏 */
+}
+/* 相关漫画：尺寸/比例向顶部封面统一 */
+.related-grid {
+  display: grid;
+  grid-template-columns: repeat(4, minmax(210px, 320px));
+  gap: 16px;
+  align-items: start;
+  justify-content: start;
+}
+
+
+/* 让卡片别被拉得太宽，统一上限 */
+.related-grid :deep(.related-card) {
+  width: 100%;
+  max-width: 320px;
+}
+
+
+/* 统一封面图视觉：比例、圆角、边框、裁切 */
+.related-grid :deep(.related-card img) {
+  width: 100%;
+  aspect-ratio: 3 / 4; /* 和顶部封面一致 */
   object-fit: cover;
   display: block;
   border-radius: 12px;
   border: 1px solid #eaeaea;
-  overflow: hidden;
+  background: #f3f4f6;
 }
-.info {
-  width: 100%;
-  max-width: 1100px;
-}
+
 h1 {
   margin: .2em 0 .1em;
   font-size: clamp(22px, 2.4vw, 34px);
@@ -409,7 +434,16 @@ h1 {
 }
 @media (max-width: 1024px) {
   .top { flex-direction: column; }
-  .grid { grid-template-columns: repeat(2, 1fr); }
+
+  .cover-wrap {
+    width: min(100%, 380px);  /* 小屏封面别太大 */
+    flex-basis: auto;
+    margin: 0 auto;          /* 居中 */
+  }
+  .related-grid {
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+  }
+  .info { max-width: 100%; }
 }
 
 /* 响应式优化 */

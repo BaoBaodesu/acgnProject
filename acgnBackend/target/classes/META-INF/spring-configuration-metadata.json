@@ -1,9 +1,9 @@
 {
   "groups": [
     {
-      "name": "aliyun.oss",
-      "type": "com.acgn.config.OssProperties",
-      "sourceType": "com.acgn.config.OssProperties"
+      "name": "acgn.storage",
+      "type": "com.acgn.config.StorageProperties",
+      "sourceType": "com.acgn.config.StorageProperties"
     },
     {
       "name": "file.upload",
@@ -13,34 +13,22 @@
   ],
   "properties": [
     {
-      "name": "aliyun.oss.access-key-id",
+      "name": "acgn.storage.local-root",
       "type": "java.lang.String",
-      "sourceType": "com.acgn.config.OssProperties"
+      "description": "Local filesystem root directory",
+      "sourceType": "com.acgn.config.StorageProperties"
     },
     {
-      "name": "aliyun.oss.access-key-secret",
+      "name": "acgn.storage.public-prefix",
       "type": "java.lang.String",
-      "sourceType": "com.acgn.config.OssProperties"
+      "description": "Public URL prefix for static resources",
+      "sourceType": "com.acgn.config.StorageProperties"
     },
     {
-      "name": "aliyun.oss.base-url",
+      "name": "acgn.storage.type",
       "type": "java.lang.String",
-      "sourceType": "com.acgn.config.OssProperties"
-    },
-    {
-      "name": "aliyun.oss.bucket-name",
-      "type": "java.lang.String",
-      "sourceType": "com.acgn.config.OssProperties"
-    },
-    {
-      "name": "aliyun.oss.endpoint",
-      "type": "java.lang.String",
-      "sourceType": "com.acgn.config.OssProperties"
-    },
-    {
-      "name": "aliyun.oss.prefix",
-      "type": "java.lang.String",
-      "sourceType": "com.acgn.config.OssProperties"
+      "description": "storage type (e.g. local)",
+      "sourceType": "com.acgn.config.StorageProperties"
     },
     {
       "name": "file.upload.access-path",

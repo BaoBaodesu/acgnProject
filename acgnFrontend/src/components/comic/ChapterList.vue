@@ -3,14 +3,6 @@
     <div class="chapter-list__header">
       <h3 class="chapter-list__title">章节 ({{ chapters.length }})</h3>
       <div class="chapter-list__actions">
-        <button
-            v-if="canReadAll"
-            type="button"
-            class="chapter-list__btn"
-            @click="readChapter(chapters[0])"
-        >
-          开始阅读
-        </button>
       </div>
     </div>
     <ul class="chapter-list__items">

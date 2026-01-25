@@ -41,24 +41,23 @@
                     decoding="async"
                 />
                 <div class="card-info">
-                  <span class="card-type">{{ item.day }}</span>
-                  <span class="card-title">{{ item.title }}</span>
+                  <span class="card-title" :title="item.title">{{ item.title }}</span>
+
+                  <div class="card-meta">
+                    <span class="meta-pill meta-week">{{ formatDayLabel(item.day) }}</span>
+
+                    <button
+                        v-if="item.latestChapter"
+                        type="button"
+                        class="meta-pill"
+                        @click.stop="goChapter(item.id, item.latestChapter)"
+                    >
+                      第{{ item.latestChapter.chapterNo }}话
+                    </button>
+
+                    <span v-else class="meta-pill meta-muted">暂无章节</span>
+                  </div>
                 </div>
-                <div
-                    v-if="item.chapters && item.chapters.length"
-                    class="episode-chips"
-                >
-                  <button
-                      v-for="ch in item.chapters"
-                      :key="ch.id ?? ch.chapterNo"
-                      type="button"
-                      class="episode-chip"
-                      @click.stop="goChapter(item.id, ch)"
-                  >
-                    第{{ ch.chapterNo }}话
-                  </button>
-                </div>
-                <div v-else class="episode-empty">暂无章节</div>
               </div>
             </div>
           </section>
@@ -111,8 +110,11 @@ const goChapter = (comicId, chapter) => {
 }
 
 const WEEK_MAP = ["周日", "周一", "周二", "周三", "周四", "周五", "周六"]
-const FALLBACK_DAY = "最新更新"
+const FILTER_ALL = "全部"   // 筛选用
+const UNKNOWN_DAY = "待定"  // 显示用（推断不出周几）
 
+const weekFilters = [FILTER_ALL, ...WEEK_MAP]
+const currentDay = ref(FILTER_ALL)
 const comicList = ref([])
 const scheduleList = ref([])
 const myFollowList = ref([])
@@ -121,14 +123,15 @@ const hotRank = ref([])
 
 const isLoading = ref(false)
 const loadError = ref("")
-
-const weekFilters = [FALLBACK_DAY, ...WEEK_MAP]
-const currentDay = ref(FALLBACK_DAY)
 const filteredSchedule = computed(() =>
-    currentDay.value === FALLBACK_DAY
+    currentDay.value === FILTER_ALL
         ? scheduleList.value
         : scheduleList.value.filter(item => item.day === currentDay.value)
 )
+
+function formatDayLabel(day) {
+  return WEEK_MAP.includes(day) ? `${day}更新` : "更新待定"
+}
 
 function getSeasonTitleByMonth(d = new Date()) {
   const y = d.getFullYear()
@@ -138,12 +141,16 @@ function getSeasonTitleByMonth(d = new Date()) {
 const seasonTitle = ref(getSeasonTitleByMonth())
 
 function inferScheduleDay(item) {
-  if (item?.day) return item.day
+  if (item?.day) {
+    const s = String(item.day).trim()
+    if (!s || s === "最新更新") return UNKNOWN_DAY
+    return s
+  }
   const rawDate = item?.publishTime || item?.releaseDate
-  if (!rawDate) return FALLBACK_DAY
+  if (!rawDate) return UNKNOWN_DAY
   const date = new Date(rawDate)
-  if (!Number.isFinite(date.getTime())) return FALLBACK_DAY
-  return WEEK_MAP[date.getDay()] ?? FALLBACK_DAY
+  if (!Number.isFinite(date.getTime())) return UNKNOWN_DAY
+  return WEEK_MAP[date.getDay()] ?? UNKNOWN_DAY
 }
 
 const buildFollowList = (items) =>
@@ -157,11 +164,31 @@ const buildRankList = (items) =>
       cover: i.cover,
     }))
 
+const COMIC_STATUS_TEXT = {
+  1: "连载中",
+  2: "已完结",
+}
+
+function getComicStatusText(i) {
+  // 如果后端已经给了中文字符串，优先用
+  if (typeof i?.status === "string" && i.status.trim()) return i.status.trim()
+
+  // 否则把数字/字符串数字统一转成 number
+  const code = Number(i?.statusCode ?? i?.status)
+  return COMIC_STATUS_TEXT[code] || "连载中"
+}
+
+function getComicStatusClass(i) {
+  const code = Number(i?.statusCode ?? i?.status)
+  // 已完结用灰色，其余按连载中处理
+  return code === 2 ? "tag-finished" : "tag-continue"
+}
+
 const buildSeasonCards = (items) =>
     items.slice(0, 8).map(i => ({
       id: i.id,
-      tag: i.status || "连载中",
-      tagClass: i.statusCode === 2 ? "tag-continue" : "tag-new",
+      tag: getComicStatusText(i),
+      tagClass: getComicStatusClass(i),
       title: i.title,
       date: i.publishTime || "待定",
       cover: i.cover,
@@ -378,5 +405,8 @@ onMounted(loadData)
 
 .tag-continue {
   background: #3498db;
+}
+.tag-finished {
+  background: #64748b; /* 灰色：已完结 */
 }
 </style>

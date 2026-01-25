@@ -19,13 +19,18 @@
                 MAX(id) AS id
             FROM user_action
             WHERE uid = #{userId}
-              AND action IN (1, 7)
+              <if test="actions != null and actions.size() > 0">
+                AND action IN
+                <foreach collection="actions" item="act" open="(" separator="," close=")">
+                    #{act}
+                </foreach>
+              </if>
               <if test="contentType != null">
                 AND content_type = #{contentType}
               </if>
             GROUP BY content_id, content_type
         ) last ON ua.id = last.id
-                 JOIN content c ON c.id = ua.content_id
+                 LEFT JOIN content c ON c.id = ua.content_id
         <where>
             <if test="keyword != null and keyword != ''">
                 AND c.title LIKE CONCAT('%', #{keyword}, '%')
@@ -41,7 +46,12 @@
                  SELECT 1
                  FROM user_action
                  WHERE uid = #{userId}
-                   AND action IN (1, 7)
+                   <if test="actions != null and actions.size() > 0">
+                     AND action IN
+                     <foreach collection="actions" item="act" open="(" separator="," close=")">
+                         #{act}
+                     </foreach>
+                   </if>
                    <if test="contentType != null">
                      AND content_type = #{contentType}
                    </if>

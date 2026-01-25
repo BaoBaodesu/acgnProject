@@ -48,6 +48,28 @@
         LIMIT #{limit}
     </select>
 
+    <select id="selectLibraryPlaylists" resultType="com.acgn.dto.music.PlaylistCardDto">
+        SELECT
+            p.id,
+            p.title,
+            p.cover_url   AS coverUrl,
+            p.description,
+            COUNT(pt.id)  AS trackCount,
+            p.play_count  AS viewCount,
+            p.tag_text    AS tagText,
+            p.is_public   AS isPublic,
+            u.nickname    AS ownerName
+        FROM playlist p
+                 LEFT JOIN playlist_track pt ON p.id = pt.playlist_id
+                 LEFT JOIN user u ON p.owner_id = u.uid
+        WHERE p.is_public = 1
+          AND p.status = 0
+          AND p.is_deleted = 0
+        GROUP BY p.id, p.title, p.cover_url, p.description, p.play_count, p.tag_text, p.is_public, u.nickname
+        ORDER BY p.update_time DESC
+        LIMIT #{limit}
+    </select>
+
     <select id="selectPlaylistsByKeyword" resultType="com.acgn.dto.music.PlaylistCardDto">
         SELECT
             p.id,
