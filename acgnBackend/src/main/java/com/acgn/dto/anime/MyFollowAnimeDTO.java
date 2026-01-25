@@ -12,6 +12,7 @@ public class MyFollowAnimeDTO {
     private String coverUrl;
     private int latestEpNo;
     private int watchedEpNo;
+    private Long watchedEpisodeId;
     private boolean hasUpdate;
     private Date lastUpdateTime;
 }

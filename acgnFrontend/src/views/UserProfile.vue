@@ -113,7 +113,10 @@
                   :key="card.id"
                   class="bg-white rounded-xl p-4 shadow-sm hover:shadow-md transition-shadow duration-300 flex gap-4 group border border-transparent hover:border-blue-100"
               >
-                <div class="relative w-32 h-20 sm:w-48 sm:h-28 flex-shrink-0 overflow-hidden rounded-lg bg-gray-200">
+                <div
+                    class="relative w-32 h-20 sm:w-48 sm:h-28 flex-shrink-0 overflow-hidden rounded-lg bg-gray-200 cursor-pointer"
+                    @click="handleCardClick(card)"
+                >
                   <span class="absolute top-1 left-1 bg-black/60 backdrop-blur-sm text-white text-[10px] px-2 py-0.5 rounded z-10">
                     {{ card.type }}
                   </span>
@@ -127,7 +130,10 @@
                 <div class="flex-1 min-w-0 flex flex-col justify-between py-0.5">
                   <div>
                     <div class="flex justify-between items-start">
-                      <h3 class="text-base sm:text-lg font-bold text-gray-800 truncate pr-4 cursor-pointer hover:text-blue-600 transition-colors">
+                      <h3
+                          class="text-base sm:text-lg font-bold text-gray-800 truncate pr-4 cursor-pointer hover:text-blue-600 transition-colors"
+                          @click="handleCardClick(card)"
+                      >
                         {{ card.title }}
                       </h3>
 
@@ -137,9 +143,8 @@
                         </button>
                         <template #dropdown>
                           <el-dropdown-menu>
-                            <el-dropdown-item><HeartIcon class="w-4 h-4 mr-2" />收藏</el-dropdown-item>
+                            <el-dropdown-item class="text-red-500"><HeartIcon class="w-4 h-4 mr-2" />取消收藏</el-dropdown-item>
                             <el-dropdown-item><ShareIcon class="w-4 h-4 mr-2" />分享</el-dropdown-item>
-                            <el-dropdown-item divided class="text-red-500"><FlagIcon class="w-4 h-4 mr-2" />举报</el-dropdown-item>
                           </el-dropdown-menu>
                         </template>
                       </el-dropdown>
@@ -192,8 +197,7 @@ import {
   ChevronRightIcon,
   EllipsisVerticalIcon,
   CalendarIcon,
-  ShareIcon,
-  FlagIcon
+  ShareIcon
 } from '@heroicons/vue/24/outline';
 
 const route = useRoute();
@@ -210,6 +214,15 @@ const editUser = () => {
   if (store.user) {
     router.push(`/user/${store.user.uid}/edit`);
   }
+};
+
+const handleCardClick = (card) => {
+  if (!card?.routeName) return;
+  router.push({
+    name: card.routeName,
+    params: card.routeParams || {},
+    query: card.routeQuery || {},
+  });
 };
 
 const avatarUrl = computed(() => {

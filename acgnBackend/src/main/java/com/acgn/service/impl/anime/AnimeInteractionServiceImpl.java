@@ -377,12 +377,16 @@ public class AnimeInteractionServiceImpl implements AnimeInteractionService {
                     .last("LIMIT 1"));
 
             int watchedEpNo = Optional.ofNullable(record.getValue()).map(Long::intValue).orElse(0);
+            Long watchedEpisodeId = null;
             UserAction progress = userActionMapper.selectOneByUidAndContent(
                     uid, contentId, ANIME_TYPE, UserActionType.PROGRESS.getCode());
             if (progress != null) {
                 EpisodeInfo info = parseEpisodeInfo(progress);
                 if (info.getEpNo() != null) {
                     watchedEpNo = Math.max(watchedEpNo, info.getEpNo());
+                }
+                if (info.getEpisodeId() != null) {
+                    watchedEpisodeId = info.getEpisodeId();
                 }
             }
 
@@ -398,6 +402,7 @@ public class AnimeInteractionServiceImpl implements AnimeInteractionService {
             }
             dto.setLatestEpNo(latestEpNo);
             dto.setWatchedEpNo(watchedEpNo);
+            dto.setWatchedEpisodeId(watchedEpisodeId);
             dto.setHasUpdate(hasUpdate);
             if (latestEpisode != null && latestEpisode.getPublishTime() != null) {
                 dto.setLastUpdateTime(Date.from(latestEpisode.getPublishTime().atZone(DEFAULT_ZONE_ID).toInstant()));
