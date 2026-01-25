@@ -4,8 +4,6 @@ import com.baomidou.mybatisplus.core.conditions.query.LambdaQueryWrapper;
 import com.acgn.config.FileUploadProperties;
 import com.acgn.entity.VideoEpisode;
 import com.acgn.entity.VideoMedia;
-import com.acgn.service.storage.oss.OssStorageService;
-import com.acgn.service.storage.support.OssKeyResolver;
 import com.acgn.service.storage.support.StorageFileUtils;
 import com.acgn.service.storage.support.StoragePathUtils;
 import com.acgn.service.storage.support.VideoFileNamingStrategy;
@@ -21,7 +19,6 @@ import org.springframework.util.StringUtils;
 import org.springframework.web.multipart.MultipartFile;
 
 import java.io.IOException;
-import java.io.InputStream;
 import java.nio.file.Files;
 import java.nio.file.Path;
 import java.nio.file.Paths;
@@ -39,8 +36,6 @@ public class VideoStorageServiceImpl implements VideoStorageService {
     private final VideoMediaService videoMediaService;
     private final VideoEpisodeService episodeService;
     private final VideoTranscodeService videoTranscodeService;
-    private final OssStorageService oss;
-    private final OssKeyResolver keyResolver;
 
     @Override
     public String saveVideo(MultipartFile file, Long contentId, String contentTitle,
@@ -89,12 +84,6 @@ public class VideoStorageServiceImpl implements VideoStorageService {
         Path target = dir.resolve(safe);
         if (!tempTarget.equals(target)) {
             Files.move(tempTarget, target, StandardCopyOption.REPLACE_EXISTING);
-        }
-
-        String objectDir = props.getVideoPath() + "/" + contentId + "/ep" + episodeNo;
-        String objectKey = keyResolver.join(objectDir, safe);
-        try (InputStream in = Files.newInputStream(target)) {
-            oss.upload(in, Files.size(target), safe, "video/mp4", objectKey);
         }
 
         String url = StoragePathUtils.normalizeUrl(props.getVideoAccessPath(), contentId, "ep" + episodeNo, safe);
@@ -168,10 +157,6 @@ public class VideoStorageServiceImpl implements VideoStorageService {
         videoMediaService.remove(new LambdaQueryWrapper<VideoMedia>()
                 .eq(VideoMedia::getContentId, contentId));
 
-        // ============================
-        // 已迁移到 OSS：本地删除逻辑禁用（保留作回滚）
-        // ============================
-        /*
         Path base = Paths.get(props.getVideoPath()).toAbsolutePath().normalize();
         Path dir = base.resolve(String.valueOf(contentId)).normalize();
 
@@ -194,7 +179,6 @@ public class VideoStorageServiceImpl implements VideoStorageService {
         } catch (IOException e) {
             return false;
         }
-        */
         return true;
     }
 
@@ -241,8 +225,14 @@ public class VideoStorageServiceImpl implements VideoStorageService {
         int slash = rel.lastIndexOf('/');
         String dir = slash > 0 ? rel.substring(0, slash) : "";
         String name = slash > 0 ? rel.substring(slash + 1) : rel;
-        String objectDir = props.getVideoPath() + (StringUtils.hasText(dir) ? "/" + dir : "");
-        String objectKey = keyResolver.join(objectDir, name);
-        oss.delete(objectKey);
+        Path base = Paths.get(props.getVideoPath()).toAbsolutePath().normalize();
+        Path target = base.resolve(rel).normalize();
+        if (!target.startsWith(base)) {
+            return;
+        }
+        try {
+            Files.deleteIfExists(target);
+        } catch (IOException ignored) {
+        }
     }
 }

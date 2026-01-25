@@ -77,13 +77,3 @@ file:
 mybatis-plus:
   mapper-locations: classpath:mapper/*.xml
   type-aliases-package: com.acgn.entity
-
-
-aliyun:
-  oss:
-    endpoint: oss-cn-guangzhou.aliyuncs.com
-    bucketName: kirakira
-    accessKeyId: LTAI5tS4V1BT4f9SpV8TFYqy
-    accessKeySecret: MORU3EZo5La5jHTHpBmxcrfGy22BGJ
-    baseUrl: kirakira.oss-cn-guangzhou.aliyuncs.com
-    prefix: ""

@@ -3,8 +3,6 @@ package com.acgn.service.storage.video.impl;
 import com.acgn.config.FileUploadProperties;
 import com.acgn.entity.VideoEpisode;
 import com.acgn.entity.VideoMedia;
-import com.acgn.service.storage.oss.OssStorageService;
-import com.acgn.service.storage.support.OssKeyResolver;
 import com.acgn.service.storage.support.StoragePathUtils;
 import com.acgn.service.storage.video.VideoTranscodeService;
 import com.acgn.service.video.VideoEpisodeService;
@@ -20,7 +18,6 @@ import javax.annotation.PostConstruct;
 import javax.annotation.PreDestroy;
 import java.io.BufferedReader;
 import java.io.IOException;
-import java.io.InputStream;
 import java.io.InputStreamReader;
 import java.nio.charset.StandardCharsets;
 import java.nio.file.Files;
@@ -48,8 +45,6 @@ public class VideoTranscodeServiceImpl implements VideoTranscodeService {
     private final FileUploadProperties props;
     private final VideoMediaService videoMediaService;
     private final VideoEpisodeService episodeService;
-    private final OssStorageService oss;
-    private final OssKeyResolver keyResolver;
 
     private ExecutorService transcodeExecutor;
     private final ConcurrentHashMap<String, ProgressEntry> progressMap = new ConcurrentHashMap<>();
@@ -228,12 +223,6 @@ public class VideoTranscodeServiceImpl implements VideoTranscodeService {
                 log.error("FFmpeg 转码成功但输出不存在: {}", output);
                 markProgress(contentId, episodeId, target.getQuality(), 0, "failed", "输出文件缺失");
                 return;
-            }
-
-            String objectDir = props.getVideoPath() + "/" + contentId + "/ep" + episodeNo;
-            String objectKey = keyResolver.join(objectDir, output.getFileName().toString());
-            try (InputStream in = Files.newInputStream(output)) {
-                oss.upload(in, Files.size(output), output.getFileName().toString(), "video/mp4", objectKey);
             }
 
             Long sizeBytes = Files.size(output);

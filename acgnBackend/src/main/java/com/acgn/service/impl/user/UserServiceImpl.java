@@ -2,8 +2,6 @@ package com.acgn.service.impl.user;
 
 import com.acgn.config.FileUploadProperties;
 import com.acgn.entity.User;
-import com.acgn.service.storage.oss.OssStorageService;
-import com.acgn.service.storage.support.OssKeyResolver;
 import com.acgn.service.storage.support.StoragePathUtils;
 import com.acgn.service.user.UserService;
 import com.acgn.mapper.UserMapper;
@@ -15,7 +13,11 @@ import lombok.RequiredArgsConstructor;
 import org.springframework.stereotype.Service;
 import org.springframework.web.multipart.MultipartFile;
 
+import java.io.File;
 import java.io.IOException;
+import java.nio.file.Files;
+import java.nio.file.Path;
+import java.nio.file.Paths;
 import java.util.UUID;
 
 @RequiredArgsConstructor
@@ -23,8 +25,6 @@ import java.util.UUID;
 public class UserServiceImpl extends ServiceImpl<UserMapper, User> implements UserService {
 
     private final FileUploadProperties fileProps;
-    private final OssStorageService oss;
-    private final OssKeyResolver keyResolver;
 
     @Override
     public IPage<User> getUserList(int page, int size, String keyword, Integer role) {
@@ -70,23 +70,15 @@ public class UserServiceImpl extends ServiceImpl<UserMapper, User> implements Us
             if (avatarUrl.startsWith(accessPrefix)) {
                 String rel = avatarUrl.substring(accessPrefix.length());
                 rel = rel.replaceFirst("^/+", "");
-                String objectKey = keyResolver.join(fileProps.getAvatarPath(), rel);
-                oss.delete(objectKey);
+                Path base = Paths.get(fileProps.getAvatarPath()).toAbsolutePath().normalize();
+                Path target = base.resolve(rel).normalize();
+                if (target.startsWith(base)) {
+                    try {
+                        Files.deleteIfExists(target);
+                    } catch (IOException ignored) {
+                    }
+                }
             }
-
-            // ============================
-            // 已迁移到 OSS：本地删除逻辑禁用（保留作回滚）
-            // ============================
-            /*
-            // 头像路径可能是 /avatars/xxx.png 形式，需要拼接实际路径
-            String fileName = user.getAvatar().replace("/avatars/", "");
-            File avatarFile = new File(System.getProperty("user.dir")
-                    + "/" + avatarPath, fileName);
-
-            if (avatarFile.exists()) {
-                avatarFile.delete(); // 删除本地文件
-            }
-            */
         }
 
         // 删除数据库记录
@@ -107,28 +99,14 @@ public class UserServiceImpl extends ServiceImpl<UserMapper, User> implements Us
 
     @Override
     public String saveUserAvatar(Integer uid, MultipartFile file) throws IOException {
-        // 生成唯一文件名
         String originalFilename = file.getOriginalFilename();
         String suffix = originalFilename.substring(originalFilename.lastIndexOf("."));
         String fileName = UUID.randomUUID().toString() + suffix;
 
-        String objectKey = keyResolver.join(fileProps.getAvatarPath(), fileName);
-        oss.upload(file.getInputStream(), file.getSize(), file.getOriginalFilename(), file.getContentType(), objectKey);
-
-        // ============================
-        // 已迁移到 OSS：本地落盘逻辑禁用（保留作回滚）
-        // ============================
-        /*
-        // 本地存储路径（项目相对路径）
-        String uploadDir = System.getProperty("user.dir") + "/" + avatarPath;
-        File dir = new File(uploadDir);
-        if (!dir.exists()) {
-            dir.mkdirs();
-        }
-
-        File dest = new File(uploadDir, fileName);
+        Path uploadDir = Paths.get(fileProps.getAvatarPath()).toAbsolutePath().normalize();
+        Files.createDirectories(uploadDir);
+        File dest = uploadDir.resolve(fileName).toFile();
         file.transferTo(dest);
-        */
 
         // 构造访问 URL
         String url = fileProps.getAccessPath().replace("**", "") + fileName;
@@ -146,23 +124,15 @@ public class UserServiceImpl extends ServiceImpl<UserMapper, User> implements Us
                 if (avatarUrl.startsWith(accessPrefix)) {
                     String rel = avatarUrl.substring(accessPrefix.length());
                     rel = rel.replaceFirst("^/+", "");
-                    String oldObjectKey = keyResolver.join(fileProps.getAvatarPath(), rel);
-                    oss.delete(oldObjectKey);
-                }
-
-                // ============================
-                // 已迁移到 OSS：本地删除逻辑禁用（保留作回滚）
-                // ============================
-                /*
-                String oldFileName = oldAvatar.substring(oldAvatar.lastIndexOf("/") + 1);
-                File oldFile = new File(uploadDir, oldFileName);
-                if (oldFile.exists() && oldFile.isFile()) {
-                    boolean deleted = oldFile.delete();
-                    if (!deleted) {
-                        System.out.println("旧头像文件删除失败: " + oldFile.getAbsolutePath());
+                    Path base = Paths.get(fileProps.getAvatarPath()).toAbsolutePath().normalize();
+                    Path target = base.resolve(rel).normalize();
+                    if (target.startsWith(base)) {
+                        try {
+                            Files.deleteIfExists(target);
+                        } catch (IOException ignored) {
+                        }
                     }
                 }
-                */
             }
 
             user.setAvatar(url);
