@@ -166,6 +166,7 @@ import {
 } from '@/api/comment'
 import { recordHistory } from '@/api/historyApi'
 import { BASE_URL } from '@/api/request'
+import defaultAvatar from '@/assets/avatar.png'
 import { toIdString } from '@/js/id'
 
 const route = useRoute()
@@ -273,8 +274,7 @@ const mapComment = (item = {}) => {
 const state = ref({ liked:false, disliked:false, collected:false, subscribed:false })
 const stats = ref({ like: 0, dislike: 0 })
 const interactionLoading = ref(false)
-const defaultAvatar = '/avatar/default.png'
-const userAvatar = computed(() => userStore.avatarUrl || defaultAvatar)
+const userAvatar = computed(() => toAbsoluteUrl(userStore.avatarUrl) || defaultAvatar)
 const commentDisplayTotal = ref(0)
 const commentPageTotal = ref(0)
 const commentHasMore = computed(() => commentList.value.length < commentPageTotal.value)

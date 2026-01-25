@@ -115,7 +115,7 @@ public class CommentServiceImpl implements CommentService {
         LambdaQueryWrapper<Comment> query = new LambdaQueryWrapper<Comment>()
                 .eq(Comment::getTargetType, targetType)
                 .eq(Comment::getTargetId, targetId)
-                .isNull(Comment::getParentId)
+                .and(wrapper -> wrapper.isNull(Comment::getParentId).or().eq(Comment::getParentId, 0L))
                 .eq(Comment::getStatus, 0)
                 .eq(Comment::getIsDeleted, 0);
         applyOrder(query, order);
@@ -130,7 +130,7 @@ public class CommentServiceImpl implements CommentService {
         LambdaQueryWrapper<Comment> query = new LambdaQueryWrapper<Comment>()
                 .eq(Comment::getTargetType, targetType)
                 .eq(Comment::getTargetId, targetId)
-                .isNull(Comment::getParentId)
+                .and(wrapper -> wrapper.isNull(Comment::getParentId).or().eq(Comment::getParentId, 0L))
                 .eq(Comment::getStatus, 0)
                 .eq(Comment::getIsDeleted, 0);
         applyOrder(query, order);

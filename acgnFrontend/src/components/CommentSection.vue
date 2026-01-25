@@ -18,7 +18,7 @@
 
     <!-- 编辑区 -->
     <div v-if="enableInput" class="editor">
-      <el-avatar :size="40" :src="userAvatar || defaultAvatar" />
+      <el-avatar :size="40" :src="resolveAvatar(userAvatar)" />
       <el-input
         v-model="content"
         type="textarea"
@@ -47,7 +47,7 @@
         :key="item.id"
         class="item"
       >
-        <el-avatar :size="36" :src="item.avatar || defaultAvatar" />
+        <el-avatar :size="36" :src="resolveAvatar(item.avatar)" />
         <div class="body">
           <div class="meta">
             <span class="name">{{ item.username }}</span>
@@ -122,6 +122,8 @@
 
 <script setup>
 import { computed, nextTick, onBeforeUnmount, onMounted, ref, watch } from 'vue'
+import { BASE_URL } from '@/api/request'
+import defaultAvatar from '@/assets/avatar.png'
 
 const props = defineProps({
   total: { type: Number, default: 0 },
@@ -162,7 +164,12 @@ const emit = defineEmits([
   'load-more'
 ])
 
-const defaultAvatar = '/avatar/default.png'
+const resolveAvatar = (avatar) => {
+  if (!avatar) return defaultAvatar
+  if (/^https?:\/\//i.test(avatar)) return avatar
+  if (avatar.startsWith('/')) return `${BASE_URL}${avatar}`
+  return `${BASE_URL}/${avatar}`
+}
 const content = ref('')
 const orderValue = computed({
   get: () => props.order,
