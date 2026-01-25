@@ -99,6 +99,55 @@ const buildMusicFavoriteCard = (item) => ({
     descr: item.description || '',
 });
 
+const appendAnimeFollowTask = (tasks) => {
+    tasks.push(fetchMyFollowAnime().then(res => {
+        const data = unwrap(res);
+        return (data?.items || []).map(item => {
+            const episodeId = item.watchedEpisodeId ? String(item.watchedEpisodeId) : null;
+            const routeName = episodeId ? 'Player' : 'AnimeDetail';
+            return buildFollowCard(item, '番剧', {
+                contentType: 'anime',
+                routeName,
+                routeParams: { id: String(item.contentId || item.animeId) },
+                routeQuery: episodeId ? { episodeId } : {},
+            });
+        });
+    }));
+};
+
+const appendComicFollowTask = (tasks) => {
+    tasks.push(fetchMyFollowComic().then(res => {
+        const data = unwrap(res);
+        return (data?.items || []).map(item => buildFollowCard(item, '漫画', {
+            contentType: 'comic',
+            routeName: 'ComicDetail',
+            routeParams: { id: String(item.contentId || item.comicId) },
+        }));
+    }));
+};
+
+const appendNovelFollowTask = (tasks) => {
+    tasks.push(fetchMyFollowNovel().then(res => {
+        const data = unwrap(res);
+        return (data?.items || []).map(item => buildFollowCard(item, '轻小说', {
+            contentType: 'novel',
+            routeName: 'NovelDetail',
+            routeParams: { id: String(item.contentId || item.novelId) },
+        }));
+    }));
+};
+
+const appendGameLibraryTask = (tasks) => {
+    tasks.push(fetchMyGameLibrary().then(res => {
+        const data = unwrap(res);
+        return (data?.items || []).map(item => buildFollowCard({ ...item, inLibrary: true }, '游戏', {
+            contentType: 'game',
+            routeName: 'GameDetail',
+            routeParams: { id: String(item.contentId || item.gameId || item.id) },
+        }));
+    }));
+};
+
 export const useUserProfileStore = defineStore('userProfile', () => {
     // --- State ---
     const user = ref(null);
@@ -169,7 +218,7 @@ export const useUserProfileStore = defineStore('userProfile', () => {
         contentList.value = [];
 
         try {
-            if (activeTab.value === 'dynamic' || activeTab.value === 'history') {
+            if (activeTab.value === 'history') {
                 const historyRes = await fetchHistoryApi({
                     type: historyTypeParam[activeSubTab.value] || 'all',
                     page: 1,
@@ -184,42 +233,43 @@ export const useUserProfileStore = defineStore('userProfile', () => {
                 return;
             }
 
+            if (activeTab.value === 'dynamic') {
+                const tasks = [];
+                if (['all', 'anime'].includes(activeSubTab.value)) {
+                    appendAnimeFollowTask(tasks);
+                }
+                if (['all', 'comic'].includes(activeSubTab.value)) {
+                    appendComicFollowTask(tasks);
+                }
+                if (['all', 'novel'].includes(activeSubTab.value)) {
+                    appendNovelFollowTask(tasks);
+                }
+                if (['all', 'game'].includes(activeSubTab.value)) {
+                    appendGameLibraryTask(tasks);
+                }
+
+                const results = await Promise.allSettled(tasks);
+                const fulfilled = results
+                    .filter(result => result.status === 'fulfilled')
+                    .flatMap(result => result.value);
+                const hasError = results.some(result => result.status === 'rejected');
+                if (!fulfilled.length && hasError) {
+                    throw new Error('动态加载失败');
+                }
+                contentList.value = fulfilled;
+                return;
+            }
+
             if (activeTab.value === 'favorite') {
                 const tasks = [];
                 if (['all', 'anime'].includes(activeSubTab.value)) {
-                    tasks.push(fetchMyFollowAnime().then(res => {
-                        const data = unwrap(res);
-                        return (data?.items || []).map(item => {
-                            const episodeId = item.watchedEpisodeId ? String(item.watchedEpisodeId) : null;
-                            const routeName = episodeId ? 'Player' : 'AnimeDetail';
-                            return buildFollowCard(item, '番剧', {
-                                contentType: 'anime',
-                                routeName,
-                                routeParams: { id: String(item.contentId || item.animeId) },
-                                routeQuery: episodeId ? { episodeId } : {},
-                            });
-                        });
-                    }));
+                    appendAnimeFollowTask(tasks);
                 }
                 if (['all', 'comic'].includes(activeSubTab.value)) {
-                    tasks.push(fetchMyFollowComic().then(res => {
-                        const data = unwrap(res);
-                        return (data?.items || []).map(item => buildFollowCard(item, '漫画', {
-                            contentType: 'comic',
-                            routeName: 'ComicDetail',
-                            routeParams: { id: String(item.contentId || item.comicId) },
-                        }));
-                    }));
+                    appendComicFollowTask(tasks);
                 }
                 if (['all', 'novel'].includes(activeSubTab.value)) {
-                    tasks.push(fetchMyFollowNovel().then(res => {
-                        const data = unwrap(res);
-                        return (data?.items || []).map(item => buildFollowCard(item, '轻小说', {
-                            contentType: 'novel',
-                            routeName: 'NovelDetail',
-                            routeParams: { id: String(item.contentId || item.novelId) },
-                        }));
-                    }));
+                    appendNovelFollowTask(tasks);
                 }
                 if (['all', 'music'].includes(activeSubTab.value)) {
                     tasks.push(fetchMyFavoritePlaylists().then(res => {
@@ -228,14 +278,7 @@ export const useUserProfileStore = defineStore('userProfile', () => {
                     }));
                 }
                 if (['all', 'game-library'].includes(activeSubTab.value)) {
-                    tasks.push(fetchMyGameLibrary().then(res => {
-                        const data = unwrap(res);
-                        return (data?.items || []).map(item => buildFollowCard({ ...item, inLibrary: true }, '游戏', {
-                            contentType: 'game',
-                            routeName: 'GameDetail',
-                            routeParams: { id: String(item.contentId || item.gameId || item.id) },
-                        }));
-                    }));
+                    appendGameLibraryTask(tasks);
                 }
 
                 const results = await Promise.allSettled(tasks);
