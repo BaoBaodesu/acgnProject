@@ -91,7 +91,7 @@ const buildMusicFavoriteCard = (item) => ({
     title: item.title || '未命名专辑',
     cover: toAbsoluteUrl(item.coverUrl) || defaultAvatar,
     type: '音乐专辑',
-    contentType: 'music',
+    contentType: 6,
     routeName: 'playlist-detail',
     routeParams: { id: item.id },
     updateTime: '',
@@ -106,7 +106,7 @@ const appendAnimeFollowTask = (tasks) => {
             const episodeId = item.watchedEpisodeId ? String(item.watchedEpisodeId) : null;
             const routeName = episodeId ? 'Player' : 'AnimeDetail';
             return buildFollowCard(item, '番剧', {
-                contentType: 'anime',
+                contentType: 1,
                 routeName,
                 routeParams: { id: String(item.contentId || item.animeId) },
                 routeQuery: episodeId ? { episodeId } : {},
@@ -119,7 +119,7 @@ const appendComicFollowTask = (tasks) => {
     tasks.push(fetchMyFollowComic().then(res => {
         const data = unwrap(res);
         return (data?.items || []).map(item => buildFollowCard(item, '漫画', {
-            contentType: 'comic',
+            contentType: 3,
             routeName: 'ComicDetail',
             routeParams: { id: String(item.contentId || item.comicId) },
         }));
@@ -130,7 +130,7 @@ const appendNovelFollowTask = (tasks) => {
     tasks.push(fetchMyFollowNovel().then(res => {
         const data = unwrap(res);
         return (data?.items || []).map(item => buildFollowCard(item, '轻小说', {
-            contentType: 'novel',
+            contentType: 4,
             routeName: 'NovelDetail',
             routeParams: { id: String(item.contentId || item.novelId) },
         }));
@@ -141,7 +141,7 @@ const appendGameLibraryTask = (tasks) => {
     tasks.push(fetchMyGameLibrary().then(res => {
         const data = unwrap(res);
         return (data?.items || []).map(item => buildFollowCard({ ...item, inLibrary: true }, '游戏', {
-            contentType: 'game',
+            contentType: 5,
             routeName: 'GameDetail',
             routeParams: { id: String(item.contentId || item.gameId || item.id) },
         }));

@@ -13,10 +13,11 @@ const normalizeHistoryResponse = (resp) => {
 
 const HISTORY_CONTENT_TYPE_MAP = {
     anime: 1,
-    comic: 2,
-    novel: 3,
-    music: 4,
+    video: 2,
+    comic: 3,
+    novel: 4,
     game: 5,
+    music: 6,
 }
 
 const normalizeContentType = (v) => {
@@ -27,7 +28,7 @@ const normalizeContentType = (v) => {
     const key = s.toLowerCase()
     if (HISTORY_CONTENT_TYPE_MAP[key] != null) return HISTORY_CONTENT_TYPE_MAP[key]
     const n = Number.parseInt(s, 10)
-    return Number.isFinite(n) ? n : v
+    return Number.isFinite(n) ? n : null
 }
 
 export const fetchHistory = async (params) => normalizeHistoryResponse(await request.get('/history', { params }))
