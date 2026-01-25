@@ -1,6 +1,7 @@
 package com.acgn.service.storage.novel.impl;
 
-import com.acgn.config.FileUploadProperties;
+import com.acgn.config.StorageProperties;
+import com.acgn.service.storage.local.LocalStorageService;
 import com.acgn.service.storage.novel.NovelStorageService;
 import com.acgn.service.storage.support.StorageFileUtils;
 import com.acgn.service.storage.support.StoragePathUtils;
@@ -10,10 +11,6 @@ import org.springframework.util.StringUtils;
 import org.springframework.web.multipart.MultipartFile;
 
 import java.io.IOException;
-import java.nio.file.Files;
-import java.nio.file.Path;
-import java.nio.file.Paths;
-import java.nio.file.StandardCopyOption;
 import java.time.LocalDateTime;
 import java.time.format.DateTimeFormatter;
 
@@ -21,7 +18,8 @@ import java.time.format.DateTimeFormatter;
 @RequiredArgsConstructor
 public class NovelStorageServiceImpl implements NovelStorageService {
 
-    private final FileUploadProperties props;
+    private final StorageProperties storageProperties;
+    private final LocalStorageService localStorageService;
 
     @Override
     public String saveNovelRaw(MultipartFile file, Long novelId, String fileNameHint) throws IOException {
@@ -40,13 +38,7 @@ public class NovelStorageServiceImpl implements NovelStorageService {
         String stamp = DateTimeFormatter.ofPattern("yyyyMMddHHmmss").format(LocalDateTime.now());
         String filename = stamp + "_" + safeName + "." + ext;
 
-        Path base = Paths.get(props.getNovelRawPath()).toAbsolutePath().normalize();
-        Path dir = base.resolve(String.valueOf(novelId));
-        Files.createDirectories(dir);
-
-        Path target = dir.resolve(filename);
-        Files.copy(file.getInputStream(), target, StandardCopyOption.REPLACE_EXISTING);
-
-        return StoragePathUtils.normalizeUrl("/novel/raw", novelId, filename);
+        String relativePath = localStorageService.save(file, "novel/raw/" + novelId, filename);
+        return StoragePathUtils.normalizeUrl(storageProperties.getPublicPrefix(), relativePath);
     }
 }

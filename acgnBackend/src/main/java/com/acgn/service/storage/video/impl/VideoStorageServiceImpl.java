@@ -1,9 +1,10 @@
 package com.acgn.service.storage.video.impl;
 
 import com.baomidou.mybatisplus.core.conditions.query.LambdaQueryWrapper;
-import com.acgn.config.FileUploadProperties;
+import com.acgn.config.StorageProperties;
 import com.acgn.entity.VideoEpisode;
 import com.acgn.entity.VideoMedia;
+import com.acgn.service.storage.local.LocalStorageService;
 import com.acgn.service.storage.support.StorageFileUtils;
 import com.acgn.service.storage.support.StoragePathUtils;
 import com.acgn.service.storage.support.VideoFileNamingStrategy;
@@ -23,6 +24,8 @@ import java.nio.file.Files;
 import java.nio.file.Path;
 import java.nio.file.Paths;
 import java.nio.file.StandardCopyOption;
+import java.time.LocalDate;
+import java.time.format.DateTimeFormatter;
 import java.util.Comparator;
 import java.util.Locale;
 import java.util.stream.Stream;
@@ -32,10 +35,13 @@ import java.util.stream.Stream;
 @RequiredArgsConstructor
 public class VideoStorageServiceImpl implements VideoStorageService {
 
-    private final FileUploadProperties props;
+    private static final DateTimeFormatter DATE_FORMATTER = DateTimeFormatter.BASIC_ISO_DATE;
+
+    private final StorageProperties storageProperties;
     private final VideoMediaService videoMediaService;
     private final VideoEpisodeService episodeService;
     private final VideoTranscodeService videoTranscodeService;
+    private final LocalStorageService localStorageService;
 
     @Override
     public String saveVideo(MultipartFile file, Long contentId, String contentTitle,
@@ -51,8 +57,11 @@ public class VideoStorageServiceImpl implements VideoStorageService {
                 ? durationSeconds
                 : null;
 
-        Path base = Paths.get(props.getVideoPath()).toAbsolutePath().normalize();
-        Path dir = base.resolve(String.valueOf(contentId)).resolve("ep" + episodeNo);
+        Path base = Paths.get(storageProperties.getLocalRoot()).toAbsolutePath().normalize();
+        Path dir = base.resolve("video")
+                .resolve(String.valueOf(contentId))
+                .resolve("ep" + episodeNo)
+                .resolve(LocalDate.now().format(DATE_FORMATTER));
         Files.createDirectories(dir);
 
         String orig = StringUtils.cleanPath(file.getOriginalFilename() == null ? "video.mp4" : file.getOriginalFilename());
@@ -86,7 +95,8 @@ public class VideoStorageServiceImpl implements VideoStorageService {
             Files.move(tempTarget, target, StandardCopyOption.REPLACE_EXISTING);
         }
 
-        String url = StoragePathUtils.normalizeUrl(props.getVideoAccessPath(), contentId, "ep" + episodeNo, safe);
+        String relativePath = buildRelativePath(target);
+        String url = StoragePathUtils.normalizeUrl(storageProperties.getPublicPrefix(), relativePath);
 
         Long sizeBytes = Files.size(target);
 
@@ -157,8 +167,8 @@ public class VideoStorageServiceImpl implements VideoStorageService {
         videoMediaService.remove(new LambdaQueryWrapper<VideoMedia>()
                 .eq(VideoMedia::getContentId, contentId));
 
-        Path base = Paths.get(props.getVideoPath()).toAbsolutePath().normalize();
-        Path dir = base.resolve(String.valueOf(contentId)).normalize();
+        Path base = Paths.get(storageProperties.getLocalRoot()).toAbsolutePath().normalize();
+        Path dir = base.resolve("video").resolve(String.valueOf(contentId)).normalize();
 
         if (!dir.startsWith(base)) {
             return false;
@@ -179,7 +189,6 @@ public class VideoStorageServiceImpl implements VideoStorageService {
         } catch (IOException e) {
             return false;
         }
-        return true;
     }
 
     private String determineQuality(String requestedQuality, VideoTranscodeService.MediaInfo sourceInfo, String fallbackName) {
@@ -213,26 +222,35 @@ public class VideoStorageServiceImpl implements VideoStorageService {
     }
 
     private void deleteByUrl(String url) {
-        String accessPrefix = StoragePathUtils.normalizedAccessPrefix(props.getVideoAccessPath());
-        String u = url.trim();
-        if (u.startsWith("//")) u = u.substring(1);
-        if (!u.startsWith("/")) u = "/" + u;
-        if (!u.startsWith(accessPrefix)) {
-            return;
-        }
-        String rel = u.substring(accessPrefix.length());
-        rel = rel.replaceFirst("^/+", "");
-        int slash = rel.lastIndexOf('/');
-        String dir = slash > 0 ? rel.substring(0, slash) : "";
-        String name = slash > 0 ? rel.substring(slash + 1) : rel;
-        Path base = Paths.get(props.getVideoPath()).toAbsolutePath().normalize();
-        Path target = base.resolve(rel).normalize();
-        if (!target.startsWith(base)) {
+        String relativePath = resolveRelativePath(url);
+        if (relativePath == null) {
             return;
         }
         try {
-            Files.deleteIfExists(target);
+            localStorageService.delete(relativePath);
         } catch (IOException ignored) {
         }
+    }
+
+    private String buildRelativePath(Path file) {
+        Path base = Paths.get(storageProperties.getLocalRoot()).toAbsolutePath().normalize();
+        Path rel = base.relativize(file.toAbsolutePath().normalize());
+        return "/" + rel.toString().replace("\\", "/");
+    }
+
+    private String resolveRelativePath(String url) {
+        if (!StringUtils.hasText(url)) {
+            return null;
+        }
+        String prefix = StoragePathUtils.normalizedAccessPrefix(storageProperties.getPublicPrefix());
+        String value = url.trim();
+        if (value.startsWith("//")) value = value.substring(1);
+        if (!value.startsWith("/")) value = "/" + value;
+        if (!value.startsWith(prefix)) {
+            return null;
+        }
+        String rel = value.substring(prefix.length());
+        rel = rel.replaceFirst("^/+", "");
+        return "/" + rel;
     }
 }

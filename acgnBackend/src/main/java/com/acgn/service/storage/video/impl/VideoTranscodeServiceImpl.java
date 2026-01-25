@@ -1,6 +1,7 @@
 package com.acgn.service.storage.video.impl;
 
 import com.acgn.config.FileUploadProperties;
+import com.acgn.config.StorageProperties;
 import com.acgn.entity.VideoEpisode;
 import com.acgn.entity.VideoMedia;
 import com.acgn.service.storage.support.StoragePathUtils;
@@ -22,6 +23,7 @@ import java.io.InputStreamReader;
 import java.nio.charset.StandardCharsets;
 import java.nio.file.Files;
 import java.nio.file.Path;
+import java.nio.file.Paths;
 import java.time.Instant;
 import java.util.Arrays;
 import java.util.List;
@@ -43,6 +45,7 @@ public class VideoTranscodeServiceImpl implements VideoTranscodeService {
     private static final ObjectMapper OBJECT_MAPPER = new ObjectMapper();
 
     private final FileUploadProperties props;
+    private final StorageProperties storageProperties;
     private final VideoMediaService videoMediaService;
     private final VideoEpisodeService episodeService;
 
@@ -246,8 +249,7 @@ public class VideoTranscodeServiceImpl implements VideoTranscodeService {
             media.setQuality(target.getQuality());
             media.setCodec(codec);
             media.setBitrateKbps(bitrateKbps);
-            media.setUrl(StoragePathUtils.normalizeUrl(props.getVideoAccessPath(), contentId, "ep" + episodeNo,
-                    output.getFileName().toString()));
+            media.setUrl(buildPublicUrl(output));
             media.setSizeBytes(sizeBytes);
             media.setStatus(1);
             videoMediaService.save(media);
@@ -487,5 +489,13 @@ public class VideoTranscodeServiceImpl implements VideoTranscodeService {
         public int getHeight() {
             return height;
         }
+    }
+
+    private String buildPublicUrl(Path file) {
+        Path base = Paths.get(storageProperties.getLocalRoot()).toAbsolutePath().normalize();
+        Path rel = base.relativize(file.toAbsolutePath().normalize());
+        String relativePath = "/" + rel.toString().replace("\\", "/");
+        String prefix = storageProperties.getPublicPrefix();
+        return StoragePathUtils.normalizeUrl(prefix, relativePath);
     }
 }

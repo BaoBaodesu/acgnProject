@@ -1,7 +1,8 @@
 package com.acgn.service.impl.user;
 
-import com.acgn.config.FileUploadProperties;
+import com.acgn.config.StorageProperties;
 import com.acgn.entity.User;
+import com.acgn.service.storage.local.LocalStorageService;
 import com.acgn.service.storage.support.StoragePathUtils;
 import com.acgn.service.user.UserService;
 import com.acgn.mapper.UserMapper;
@@ -13,18 +14,15 @@ import lombok.RequiredArgsConstructor;
 import org.springframework.stereotype.Service;
 import org.springframework.web.multipart.MultipartFile;
 
-import java.io.File;
 import java.io.IOException;
-import java.nio.file.Files;
-import java.nio.file.Path;
-import java.nio.file.Paths;
 import java.util.UUID;
 
 @RequiredArgsConstructor
 @Service
 public class UserServiceImpl extends ServiceImpl<UserMapper, User> implements UserService {
 
-    private final FileUploadProperties fileProps;
+    private final StorageProperties storageProperties;
+    private final LocalStorageService localStorageService;
 
     @Override
     public IPage<User> getUserList(int page, int size, String keyword, Integer role) {
@@ -63,20 +61,11 @@ public class UserServiceImpl extends ServiceImpl<UserMapper, User> implements Us
 
         // 删除头像文件（如果存在且不是默认头像）
         if (user.getAvatar() != null && !user.getAvatar().isEmpty()) {
-            String accessPrefix = StoragePathUtils.normalizedAccessPrefix(fileProps.getAccessPath());
-            String avatarUrl = user.getAvatar().trim();
-            if (avatarUrl.startsWith("//")) avatarUrl = avatarUrl.substring(1);
-            if (!avatarUrl.startsWith("/")) avatarUrl = "/" + avatarUrl;
-            if (avatarUrl.startsWith(accessPrefix)) {
-                String rel = avatarUrl.substring(accessPrefix.length());
-                rel = rel.replaceFirst("^/+", "");
-                Path base = Paths.get(fileProps.getAvatarPath()).toAbsolutePath().normalize();
-                Path target = base.resolve(rel).normalize();
-                if (target.startsWith(base)) {
-                    try {
-                        Files.deleteIfExists(target);
-                    } catch (IOException ignored) {
-                    }
+            String relativePath = resolveRelativePath(user.getAvatar());
+            if (relativePath != null) {
+                try {
+                    localStorageService.delete(relativePath);
+                } catch (IOException ignored) {
                 }
             }
         }
@@ -103,13 +92,10 @@ public class UserServiceImpl extends ServiceImpl<UserMapper, User> implements Us
         String suffix = originalFilename.substring(originalFilename.lastIndexOf("."));
         String fileName = UUID.randomUUID().toString() + suffix;
 
-        Path uploadDir = Paths.get(fileProps.getAvatarPath()).toAbsolutePath().normalize();
-        Files.createDirectories(uploadDir);
-        File dest = uploadDir.resolve(fileName).toFile();
-        file.transferTo(dest);
+        String relativePath = localStorageService.save(file, "avatar", fileName);
 
         // 构造访问 URL
-        String url = fileProps.getAccessPath().replace("**", "") + fileName;
+        String url = StoragePathUtils.normalizeUrl(storageProperties.getPublicPrefix(), relativePath);
 
         // 更新数据库用户头像
         User user = this.getById(uid);
@@ -117,20 +103,14 @@ public class UserServiceImpl extends ServiceImpl<UserMapper, User> implements Us
             // 删除旧文件
             String oldAvatar = user.getAvatar();
             if (oldAvatar != null && !oldAvatar.isEmpty()) {
-                String accessPrefix = StoragePathUtils.normalizedAccessPrefix(fileProps.getAccessPath());
                 String avatarUrl = oldAvatar.trim();
                 if (avatarUrl.startsWith("//")) avatarUrl = avatarUrl.substring(1);
                 if (!avatarUrl.startsWith("/")) avatarUrl = "/" + avatarUrl;
-                if (avatarUrl.startsWith(accessPrefix)) {
-                    String rel = avatarUrl.substring(accessPrefix.length());
-                    rel = rel.replaceFirst("^/+", "");
-                    Path base = Paths.get(fileProps.getAvatarPath()).toAbsolutePath().normalize();
-                    Path target = base.resolve(rel).normalize();
-                    if (target.startsWith(base)) {
-                        try {
-                            Files.deleteIfExists(target);
-                        } catch (IOException ignored) {
-                        }
+                String oldRelative = resolveRelativePath(avatarUrl);
+                if (oldRelative != null) {
+                    try {
+                        localStorageService.delete(oldRelative);
+                    } catch (IOException ignored) {
                     }
                 }
             }
@@ -140,6 +120,26 @@ public class UserServiceImpl extends ServiceImpl<UserMapper, User> implements Us
         }
 
         return url;
+    }
+
+    private String resolveRelativePath(String url) {
+        if (url == null) {
+            return null;
+        }
+        String prefix = StoragePathUtils.normalizedAccessPrefix(storageProperties.getPublicPrefix());
+        String value = url.trim();
+        if (value.startsWith("//")) {
+            value = value.substring(1);
+        }
+        if (!value.startsWith("/")) {
+            value = "/" + value;
+        }
+        if (!value.startsWith(prefix)) {
+            return null;
+        }
+        String rel = value.substring(prefix.length());
+        rel = rel.replaceFirst("^/+", "");
+        return "/" + rel;
     }
 
     @Override

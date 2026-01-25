@@ -38,9 +38,11 @@ public class WebMvcConfig implements WebMvcConfigurer {
 
 
     private final ObjectMapper objectMapper;
+    private final StorageProperties storageProperties;
 
-    public WebMvcConfig(ObjectMapper objectMapper) {
+    public WebMvcConfig(ObjectMapper objectMapper, StorageProperties storageProperties) {
         this.objectMapper = objectMapper;
+        this.storageProperties = storageProperties;
     }
 
     @PostConstruct
@@ -56,6 +58,12 @@ public class WebMvcConfig implements WebMvcConfigurer {
         registerStaticResource(registry, coverAccessPath, coverPath);
         registerStaticResource(registry, accessPath,     avatarPath);
         registerStaticResource(registry, comicAccessPath, comicPath);
+
+        String publicPrefix = storageProperties.getPublicPrefix();
+        if (publicPrefix != null && !publicPrefix.trim().isEmpty()) {
+            String pattern = publicPrefix.endsWith("/**") ? publicPrefix : publicPrefix + "/**";
+            registerStaticResource(registry, pattern, storageProperties.getLocalRoot());
+        }
     }
 
     /**

@@ -74,6 +74,12 @@ file:
     transcode-thread-pool-size: 2
     comic-thread-pool-size: 2
 
+acgn:
+  storage:
+    type: local
+    local-root: ./FileData
+    public-prefix: /media
+
 mybatis-plus:
   mapper-locations: classpath:mapper/*.xml
   type-aliases-package: com.acgn.entity
