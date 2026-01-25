@@ -74,16 +74,12 @@ file:
     transcode-thread-pool-size: 2
     comic-thread-pool-size: 2
 
+acgn:
+  storage:
+    type: local
+    local-root: ./FileData
+    public-prefix: /media
+
 mybatis-plus:
   mapper-locations: classpath:mapper/*.xml
   type-aliases-package: com.acgn.entity
-
-
-aliyun:
-  oss:
-    endpoint: oss-cn-guangzhou.aliyuncs.com
-    bucketName: kirakira
-    accessKeyId: LTAI5tS4V1BT4f9SpV8TFYqy
-    accessKeySecret: MORU3EZo5La5jHTHpBmxcrfGy22BGJ
-    baseUrl: kirakira.oss-cn-guangzhou.aliyuncs.com
-    prefix: ""

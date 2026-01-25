@@ -1,6 +1,7 @@
 package com.acgn.service.storage.comic.impl;
 
 import com.acgn.config.FileUploadProperties;
+import com.acgn.config.StorageProperties;
 import com.acgn.entity.Comic;
 import com.acgn.entity.ComicChapter;
 import com.acgn.entity.ComicPage;
@@ -13,8 +14,7 @@ import com.acgn.service.storage.comic.ComicStorageService;
 import com.acgn.service.storage.dto.ComicArchiveResult;
 import com.acgn.service.storage.dto.ComicPageInfo;
 import com.acgn.service.storage.dto.UploadStatus;
-import com.acgn.service.storage.oss.OssStorageService;
-import com.acgn.service.storage.support.OssKeyResolver;
+import com.acgn.service.storage.local.LocalStorageService;
 import com.acgn.service.storage.support.StorageFileUtils;
 import com.acgn.service.storage.support.StoragePathUtils;
 import lombok.RequiredArgsConstructor;
@@ -54,19 +54,19 @@ import java.util.stream.Stream;
 @RequiredArgsConstructor
 public class ComicStorageServiceImpl implements ComicStorageService {
 
-    private final FileUploadProperties props;
+    private final FileUploadProperties fileUploadProperties;
+    private final StorageProperties storageProperties;
     private final ComicService comicService;
     private final ComicChapterService comicChapterService;
     private final ComicPageService comicPageService;
     private final ComicArchiveExtractor comicArchiveExtractor;
-    private final OssStorageService oss;
-    private final OssKeyResolver keyResolver;
+    private final LocalStorageService localStorageService;
 
     private ExecutorService comicExecutor;
 
     @PostConstruct
     public void initComicExecutor() {
-        comicExecutor = Executors.newFixedThreadPool(resolveThreadPoolSize(props.getComicThreadPoolSize()));
+        comicExecutor = Executors.newFixedThreadPool(resolveThreadPoolSize(fileUploadProperties.getComicThreadPoolSize()));
     }
 
     @PreDestroy
@@ -178,8 +178,7 @@ public class ComicStorageServiceImpl implements ComicStorageService {
             Files.move(page.getTempPath(), target, StandardCopyOption.REPLACE_EXISTING);
             long size = Files.size(target);
             totalSize += size;
-            String url = StoragePathUtils.normalizeUrl(props.getComicAccessPath(), contentId, chapterSegment, newName);
-            uploadComicPage(target, size, contentId, chapterSegment);
+            String url = StoragePathUtils.normalizeUrl(storageProperties.getPublicPrefix(), buildRelativePath(target));
             ComicPageInfo info = buildPageInfo(target, url, pageNumber, size);
             infos.add(info);
 
@@ -228,16 +227,11 @@ public class ComicStorageServiceImpl implements ComicStorageService {
             deleted = true;
         }
 
-        // ============================
-        // 已迁移到 OSS：本地删除逻辑禁用（保留作回滚）
-        // ============================
-        /*
         Path chapterDir = resolveComicChapterDir(contentId, chapterNo, chapterId);
         if (Files.exists(chapterDir)) {
             deleteDirectoryRecursively(chapterDir);
             deleted = true;
         }
-        */
         if (chapterId != null) {
             try {
                 comicPageService.removeByChapter(chapterId);
@@ -437,37 +431,22 @@ public class ComicStorageServiceImpl implements ComicStorageService {
         return "." + ext;
     }
 
-    private void uploadComicPage(Path path, long sizeBytes, Long contentId, String chapterSegment) throws IOException {
-        String objectDir = props.getComicPath() + "/" + contentId + "/" + chapterSegment;
-        String objectKey = keyResolver.join(objectDir, path.getFileName().toString());
-        try (InputStream in = Files.newInputStream(path)) {
-            oss.upload(in, sizeBytes, path.getFileName().toString(), Files.probeContentType(path), objectKey);
-        }
-    }
-
     private void deleteByUrl(String url) {
-        String accessPrefix = StoragePathUtils.normalizedAccessPrefix(props.getComicAccessPath());
-        String u = url.trim();
-        if (u.startsWith("//")) u = u.substring(1);
-        if (!u.startsWith("/")) u = "/" + u;
-        if (!u.startsWith(accessPrefix)) {
+        String relativePath = resolveRelativePath(url);
+        if (relativePath == null) {
             return;
         }
-        String rel = u.substring(accessPrefix.length());
-        rel = rel.replaceFirst("^/+", "");
-        int slash = rel.lastIndexOf('/');
-        String dir = slash > 0 ? rel.substring(0, slash) : "";
-        String name = slash > 0 ? rel.substring(slash + 1) : rel;
-        String objectDir = props.getComicPath() + (StringUtils.hasText(dir) ? "/" + dir : "");
-        String objectKey = keyResolver.join(objectDir, name);
-        oss.delete(objectKey);
+        try {
+            localStorageService.delete(relativePath);
+        } catch (IOException ignored) {
+        }
     }
 
     private ExecutorService ensureComicExecutor() {
         if (comicExecutor == null) {
             synchronized (this) {
                 if (comicExecutor == null) {
-                    comicExecutor = Executors.newFixedThreadPool(resolveThreadPoolSize(props.getComicThreadPoolSize()));
+                    comicExecutor = Executors.newFixedThreadPool(resolveThreadPoolSize(fileUploadProperties.getComicThreadPoolSize()));
                 }
             }
         }
@@ -481,11 +460,11 @@ public class ComicStorageServiceImpl implements ComicStorageService {
     }
 
     private Path resolveComicBaseDir() {
-        String root = props.getComicPath();
+        String root = storageProperties.getLocalRoot();
         if (!StringUtils.hasText(root)) {
-            throw new IllegalStateException("未配置漫画存储路径");
+            throw new IllegalStateException("未配置本地存储路径");
         }
-        return Paths.get(root).toAbsolutePath().normalize();
+        return Paths.get(root).resolve("comic").toAbsolutePath().normalize();
     }
 
     private String resolveChapterSegment(Integer chapterNo, Long chapterId) {
@@ -608,4 +587,27 @@ public class ComicStorageServiceImpl implements ComicStorageService {
             return extension;
         }
     }
+
+    private String buildRelativePath(Path file) {
+        Path base = Paths.get(storageProperties.getLocalRoot()).toAbsolutePath().normalize();
+        Path rel = base.relativize(file.toAbsolutePath().normalize());
+        return "/" + rel.toString().replace("\\", "/");
+    }
+
+    private String resolveRelativePath(String url) {
+        if (!StringUtils.hasText(url)) {
+            return null;
+        }
+        String prefix = StoragePathUtils.normalizedAccessPrefix(storageProperties.getPublicPrefix());
+        String value = url.trim();
+        if (value.startsWith("//")) value = value.substring(1);
+        if (!value.startsWith("/")) value = "/" + value;
+        if (!value.startsWith(prefix)) {
+            return null;
+        }
+        String rel = value.substring(prefix.length());
+        rel = rel.replaceFirst("^/+", "");
+        return "/" + rel;
+    }
+
 }

@@ -1,11 +1,9 @@
 package com.acgn.service.storage.comic.impl;
 
-import com.acgn.config.FileUploadProperties;
+import com.acgn.config.StorageProperties;
 import com.acgn.service.storage.comic.ArchiveExtractionResult;
 import com.acgn.service.storage.comic.ComicArchiveExtractor;
 import com.acgn.service.storage.dto.ComicPageInfo;
-import com.acgn.service.storage.oss.OssStorageService;
-import com.acgn.service.storage.support.OssKeyResolver;
 import com.acgn.service.storage.support.StorageFileUtils;
 import com.acgn.service.storage.support.StoragePathUtils;
 import lombok.RequiredArgsConstructor;
@@ -32,6 +30,7 @@ import java.nio.charset.Charset;
 import java.nio.charset.StandardCharsets;
 import java.nio.file.Files;
 import java.nio.file.Path;
+import java.nio.file.Paths;
 import java.nio.file.StandardOpenOption;
 import java.util.ArrayList;
 import java.util.Arrays;
@@ -47,9 +46,7 @@ public class ComicArchiveExtractorImpl implements ComicArchiveExtractor {
 
     private static final List<String> SUPPORTED_IMAGE_EXTENSIONS = Arrays.asList("jpg", "jpeg", "png", "webp");
 
-    private final FileUploadProperties props;
-    private final OssStorageService oss;
-    private final OssKeyResolver keyResolver;
+    private final StorageProperties storageProperties;
 
     @Override
     public ArchiveExtractionResult extract(Path archiveFile,
@@ -196,9 +193,8 @@ public class ComicArchiveExtractorImpl implements ComicArchiveExtractor {
                                                 int index) throws IOException {
         Path pagePath = resolvePagePath(chapterDir, sanitizedTitle, sanitizedChapter, index, entryName);
         long size = copyToFile(source, pagePath);
-        uploadPageToOss(pagePath, size, contentId, chapterSegment);
         ComicPageInfo pageInfo = buildPageInfo(pagePath,
-                StoragePathUtils.normalizeUrl(props.getComicAccessPath(), contentId, chapterSegment, pagePath.getFileName().toString()),
+                StoragePathUtils.normalizeUrl(storageProperties.getPublicPrefix(), buildRelativePath(pagePath)),
                 index,
                 size);
         return new ArchiveCopyResult(pageInfo, size);
@@ -242,10 +238,9 @@ public class ComicArchiveExtractorImpl implements ComicArchiveExtractor {
         }
 
         ComicPageInfo pageInfo = buildPageInfo(pagePath,
-                StoragePathUtils.normalizeUrl(props.getComicAccessPath(), contentId, chapterSegment, pagePath.getFileName().toString()),
+                StoragePathUtils.normalizeUrl(storageProperties.getPublicPrefix(), buildRelativePath(pagePath)),
                 index,
                 written[0]);
-        uploadPageToOss(pagePath, written[0], contentId, chapterSegment);
         return new ArchiveCopyResult(pageInfo, written[0]);
     }
 
@@ -272,14 +267,6 @@ public class ComicArchiveExtractorImpl implements ComicArchiveExtractor {
                 total += len;
             }
             return total;
-        }
-    }
-
-    private void uploadPageToOss(Path pagePath, long sizeBytes, Long contentId, String chapterSegment) throws IOException {
-        String objectDir = props.getComicPath() + "/" + contentId + "/" + chapterSegment;
-        String objectKey = keyResolver.join(objectDir, pagePath.getFileName().toString());
-        try (InputStream in = Files.newInputStream(pagePath)) {
-            oss.upload(in, sizeBytes, pagePath.getFileName().toString(), Files.probeContentType(pagePath), objectKey);
         }
     }
 
@@ -345,6 +332,12 @@ public class ComicArchiveExtractorImpl implements ComicArchiveExtractor {
             return path.substring(idx + 1);
         }
         return path;
+    }
+
+    private String buildRelativePath(Path file) {
+        Path base = Paths.get(storageProperties.getLocalRoot()).toAbsolutePath().normalize();
+        Path rel = base.relativize(file.toAbsolutePath().normalize());
+        return "/" + rel.toString().replace("\\", "/");
     }
 
     private String resolveChapterSegment(Integer chapterNo, Long chapterId) {

@@ -38,9 +38,11 @@ public class WebMvcConfig implements WebMvcConfigurer {
 
 
     private final ObjectMapper objectMapper;
+    private final StorageProperties storageProperties;
 
-    public WebMvcConfig(ObjectMapper objectMapper) {
+    public WebMvcConfig(ObjectMapper objectMapper, StorageProperties storageProperties) {
         this.objectMapper = objectMapper;
+        this.storageProperties = storageProperties;
     }
 
     @PostConstruct
@@ -51,21 +53,17 @@ public class WebMvcConfig implements WebMvcConfigurer {
 
     @Override
     public void addResourceHandlers(ResourceHandlerRegistry registry) {
-        // ============================
-        // 已迁移到 OSS：本地静态映射禁用（保留作回滚）
-        // 原逻辑：将 /avatars/** /covers/** 等映射到本地 FileData 目录
-        // 目前改为：FileAccessController 302 跳转 OSS 预签名 URL
-        // 如需回滚本地存储，取消下面注释即可
-        // ============================
-
-        /*
         // 使用配置值进行注册（不再硬编码）
         registerStaticResource(registry, videoAccessPath, videoPath);
         registerStaticResource(registry, coverAccessPath, coverPath);
         registerStaticResource(registry, accessPath,     avatarPath);
         registerStaticResource(registry, comicAccessPath, comicPath);
-        */
 
+        String publicPrefix = storageProperties.getPublicPrefix();
+        if (publicPrefix != null && !publicPrefix.trim().isEmpty()) {
+            String pattern = publicPrefix.endsWith("/**") ? publicPrefix : publicPrefix + "/**";
+            registerStaticResource(registry, pattern, storageProperties.getLocalRoot());
+        }
     }
 
     /**
