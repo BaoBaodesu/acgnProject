@@ -16,6 +16,10 @@ export function fetchMusicHome() {
   return request.get('/music');
 }
 
+export function fetchMusicLibrary() {
+  return request.get('/music/library');
+}
+
 export function fetchPlaylistDetail(id) {
   return request.get(`/music/playlists/${id}`);
 }

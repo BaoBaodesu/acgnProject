@@ -20,7 +20,7 @@
       </button>
     </div>
 
-    <div ref="listWrapper" class="relative group/list px-6 sm:px-8 pb-7">
+    <div v-if="slicedItems.length" ref="listWrapper" class="relative group/list px-6 sm:px-8 pb-7">
       <button
           type="button"
           class="absolute left-0 top-1/2 -translate-y-1/2 -translate-x-1/2 z-10 h-11 w-11 rounded-full bg-white shadow-lg ring-1 ring-black/5 flex items-center justify-center text-gray-700 transition-opacity duration-300 opacity-0 pointer-events-none group-hover/list:opacity-100 group-hover/list:pointer-events-auto hover:scale-105 focus:outline-none"
@@ -56,6 +56,9 @@
       >
         <ChevronRight class="w-5 h-5" />
       </button>
+    </div>
+    <div v-else class="px-6 sm:px-8 pb-7 text-gray-400 text-sm">
+      内容为空
     </div>
   </section>
 </template>

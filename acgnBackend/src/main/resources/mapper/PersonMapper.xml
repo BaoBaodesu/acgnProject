@@ -23,4 +23,13 @@
         </where>
         ORDER BY p.name ASC
     </select>
+
+    <select id="selectLibraryArtists" resultType="com.acgn.dto.music.ArtistDto">
+        SELECT
+            p.id,
+            p.name
+        FROM person p
+        ORDER BY p.id DESC
+        LIMIT #{limit}
+    </select>
 </mapper>

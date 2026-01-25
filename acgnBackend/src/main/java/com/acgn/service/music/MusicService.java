@@ -3,6 +3,7 @@ package com.acgn.service.music;
 import com.acgn.dto.music.AlbumDetailDto;
 import com.acgn.dto.music.ArtistDetailDto;
 import com.acgn.dto.music.MusicHomeDto;
+import com.acgn.dto.music.MusicLibraryDto;
 import com.acgn.dto.music.MusicSearchQuery;
 import com.acgn.dto.music.MusicSearchResultDto;
 import com.acgn.dto.PageResult;
@@ -13,6 +14,8 @@ import com.acgn.dto.music.TrackDetailDto;
 public interface MusicService {
 
     MusicHomeDto getHome(Long currentUserId);
+
+    MusicLibraryDto getLibrary(Long currentUserId);
 
     PlaylistDetailDto getPlaylistDetail(Long playlistId, Long currentUserId);
 

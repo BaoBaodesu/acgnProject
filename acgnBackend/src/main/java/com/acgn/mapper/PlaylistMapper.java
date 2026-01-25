@@ -15,5 +15,7 @@ public interface PlaylistMapper extends BaseMapper<Playlist> {
 
     List<PlaylistCardDto> selectTopPlaylists(@Param("limit") int limit);
 
+    List<PlaylistCardDto> selectLibraryPlaylists(@Param("limit") int limit);
+
     List<PlaylistCardDto> selectPlaylistsByKeyword(@Param("keyword") String keyword);
 }

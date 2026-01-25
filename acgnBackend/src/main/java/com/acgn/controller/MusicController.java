@@ -6,6 +6,7 @@ import com.acgn.dto.PageResult;
 import com.acgn.dto.music.AlbumDetailDto;
 import com.acgn.dto.music.ArtistDetailDto;
 import com.acgn.dto.music.MusicHomeDto;
+import com.acgn.dto.music.MusicLibraryDto;
 import com.acgn.dto.music.MusicSearchQuery;
 import com.acgn.dto.music.MusicSearchResultDto;
 import com.acgn.dto.music.PlaylistCardDto;
@@ -33,6 +34,12 @@ public class MusicController {
     public CustomResponse<MusicHomeDto> home() {
         Long userId = getCurrentUserIdOrNull();
         return CustomResponse.success(musicService.getHome(userId));
+    }
+
+    @GetMapping("/library")
+    public CustomResponse<MusicLibraryDto> library() {
+        Long userId = getCurrentUserIdOrNull();
+        return CustomResponse.success(musicService.getLibrary(userId));
     }
 
     @GetMapping("/playlists/{id}")
