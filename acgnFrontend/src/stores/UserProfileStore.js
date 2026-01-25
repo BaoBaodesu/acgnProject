@@ -2,7 +2,7 @@ import { defineStore } from 'pinia';
 import { ref, computed } from 'vue';
 import dayjs from 'dayjs';
 import { ElMessage } from 'element-plus';
-import request from '@/api/request';
+import request, { BASE_URL } from '@/api/request';
 import { fetchHistory as fetchHistoryApi } from '@/api/historyApi';
 import { fetchMyFollowAnime } from '@/api/animeInteraction';
 import { fetchMyFollowComic } from '@/api/comicInteraction';
@@ -40,6 +40,12 @@ const historyTypeParam = {
     game: 'game',
 };
 
+const toAbsoluteUrl = (url) => {
+    if (!url) return '';
+    if (/^https?:\/\//i.test(url)) return url;
+    return url.startsWith('/') ? `${BASE_URL}${url}` : `${BASE_URL}/${url}`;
+};
+
 const buildHistoryCard = (record) => {
     const episodeInfo = record.episodeTitle || (record.episodeNo ? `第 ${record.episodeNo} 集` : '');
     const chapterInfo = record.chapterTitle || (record.chapterIndex ? `第 ${record.chapterIndex} 话` : '');
@@ -48,7 +54,8 @@ const buildHistoryCard = (record) => {
     return {
         id: record.historyId || record.contentId,
         title: record.title || '未命名内容',
-        cover: record.coverUrl || defaultAvatar,
+        cover: toAbsoluteUrl(record.coverUrl) || defaultAvatar,
+        contentType: record.contentType,
         type: historyTypeLabel[record.contentType] || '内容',
         episodes: record.episodeNo || record.chapterIndex || '',
         updateTime: record.lastViewedAt ? formatDate(record.lastViewedAt) : '',
@@ -57,11 +64,15 @@ const buildHistoryCard = (record) => {
     };
 };
 
-const buildFollowCard = (item, type) => ({
+const buildFollowCard = (item, type, options = {}) => ({
     id: item.contentId || item.animeId || item.comicId || item.novelId || item.gameId,
     title: item.title || '未命名内容',
-    cover: item.coverUrl || defaultAvatar,
+    cover: toAbsoluteUrl(item.coverUrl) || defaultAvatar,
     type,
+    contentType: options.contentType || '',
+    routeName: options.routeName,
+    routeParams: options.routeParams || {},
+    routeQuery: options.routeQuery || {},
     updateTime: formatDate(item.lastUpdateTime || item.releaseDate),
     meta: [
         item.latestEpNo ? `最新第${item.latestEpNo}集` : '',
@@ -78,8 +89,11 @@ const buildFollowCard = (item, type) => ({
 const buildMusicFavoriteCard = (item) => ({
     id: item.id,
     title: item.title || '未命名专辑',
-    cover: item.coverUrl || defaultAvatar,
+    cover: toAbsoluteUrl(item.coverUrl) || defaultAvatar,
     type: '音乐专辑',
+    contentType: 'music',
+    routeName: 'playlist-detail',
+    routeParams: { id: item.id },
     updateTime: '',
     meta: item.trackCount ? `${item.trackCount} 首歌曲` : '',
     descr: item.description || '',
@@ -175,19 +189,36 @@ export const useUserProfileStore = defineStore('userProfile', () => {
                 if (['all', 'anime'].includes(activeSubTab.value)) {
                     tasks.push(fetchMyFollowAnime().then(res => {
                         const data = unwrap(res);
-                        return (data?.items || []).map(item => buildFollowCard(item, '番剧'));
+                        return (data?.items || []).map(item => {
+                            const episodeId = item.watchedEpisodeId ? String(item.watchedEpisodeId) : null;
+                            const routeName = episodeId ? 'Player' : 'AnimeDetail';
+                            return buildFollowCard(item, '番剧', {
+                                contentType: 'anime',
+                                routeName,
+                                routeParams: { id: String(item.contentId || item.animeId) },
+                                routeQuery: episodeId ? { episodeId } : {},
+                            });
+                        });
                     }));
                 }
                 if (['all', 'comic'].includes(activeSubTab.value)) {
                     tasks.push(fetchMyFollowComic().then(res => {
                         const data = unwrap(res);
-                        return (data?.items || []).map(item => buildFollowCard(item, '漫画'));
+                        return (data?.items || []).map(item => buildFollowCard(item, '漫画', {
+                            contentType: 'comic',
+                            routeName: 'ComicDetail',
+                            routeParams: { id: String(item.contentId || item.comicId) },
+                        }));
                     }));
                 }
                 if (['all', 'novel'].includes(activeSubTab.value)) {
                     tasks.push(fetchMyFollowNovel().then(res => {
                         const data = unwrap(res);
-                        return (data?.items || []).map(item => buildFollowCard(item, '轻小说'));
+                        return (data?.items || []).map(item => buildFollowCard(item, '轻小说', {
+                            contentType: 'novel',
+                            routeName: 'NovelDetail',
+                            routeParams: { id: String(item.contentId || item.novelId) },
+                        }));
                     }));
                 }
                 if (['all', 'music'].includes(activeSubTab.value)) {
@@ -199,12 +230,23 @@ export const useUserProfileStore = defineStore('userProfile', () => {
                 if (['all', 'game-library'].includes(activeSubTab.value)) {
                     tasks.push(fetchMyGameLibrary().then(res => {
                         const data = unwrap(res);
-                        return (data?.items || []).map(item => buildFollowCard({ ...item, inLibrary: true }, '游戏'));
+                        return (data?.items || []).map(item => buildFollowCard({ ...item, inLibrary: true }, '游戏', {
+                            contentType: 'game',
+                            routeName: 'GameDetail',
+                            routeParams: { id: String(item.contentId || item.gameId || item.id) },
+                        }));
                     }));
                 }
 
-                const results = await Promise.all(tasks);
-                contentList.value = results.flat();
+                const results = await Promise.allSettled(tasks);
+                const fulfilled = results
+                    .filter(result => result.status === 'fulfilled')
+                    .flatMap(result => result.value);
+                const hasError = results.some(result => result.status === 'rejected');
+                if (!fulfilled.length && hasError) {
+                    throw new Error('收藏加载失败');
+                }
+                contentList.value = fulfilled;
                 return;
             }
 
