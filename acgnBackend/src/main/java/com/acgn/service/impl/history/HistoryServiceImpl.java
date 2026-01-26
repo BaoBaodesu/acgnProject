@@ -6,7 +6,7 @@ import com.acgn.dto.history.HistoryRecordDTO;
 import com.acgn.dto.history.HistoryRecordRaw;
 import com.acgn.entity.UserWatchEvent;
 import com.acgn.entity.UserWatchState;
-import com.acgn.mapper.UserActionMapper;
+import com.acgn.mapper.UserWatchMapper;
 import com.acgn.service.history.HistoryService;
 import com.baomidou.mybatisplus.core.toolkit.IdWorker;
 import com.fasterxml.jackson.databind.JsonNode;
@@ -31,7 +31,7 @@ public class HistoryServiceImpl implements HistoryService {
 
     private static final String PAUSE_KEY_PREFIX = "history:paused:";
 
-    private final UserActionMapper userActionMapper;
+    private final UserWatchMapper userWatchMapper;
     private final StringRedisTemplate redisTemplate;
     private final ObjectMapper objectMapper;
 
@@ -40,8 +40,8 @@ public class HistoryServiceImpl implements HistoryService {
         Integer contentType = mapTypeToContentType(type);
         int offset = (page - 1) * size;
 
-        List<HistoryRecordRaw> rawList = userActionMapper.selectHistoryPage(userId, contentType, keyword, offset, size);
-        long total = userActionMapper.countHistory(userId, contentType, keyword);
+        List<HistoryRecordRaw> rawList = userWatchMapper.selectHistoryPage(userId, contentType, keyword, offset, size);
+        long total = userWatchMapper.countHistory(userId, contentType, keyword);
 
         List<HistoryRecordDTO> records = new ArrayList<>();
         for (HistoryRecordRaw raw : rawList) {
@@ -130,16 +130,14 @@ public class HistoryServiceImpl implements HistoryService {
 
     @Override
     public void clearHistory(Long userId) {
-        userActionMapper.clearWatchState(userId, null);
-        userActionMapper.softDeleteWatchEventAll(userId, null);
+        userWatchMapper.clearState(userId, null);
     }
 
     @Override
     public void removeHistoryItem(Long userId, Long contentId, Integer contentType) {
         int unitType = 0;
         long unitId = 0L;
-        userActionMapper.deleteWatchStateOne(userId, contentType, contentId, unitType, unitId);
-        userActionMapper.softDeleteWatchEventByState(userId, contentType, contentId, unitType, unitId);
+        userWatchMapper.deleteStateOne(userId, contentType, contentId, unitType, unitId);
     }
 
     @Override
@@ -196,7 +194,7 @@ public class HistoryServiceImpl implements HistoryService {
         event.setExtra(extraJson);
         event.setIsDeleted(0);
         event.setCreatedAt(now);
-        userActionMapper.insertWatchEvent(event);
+        userWatchMapper.insertEvent(event);
 
         UserWatchState state = new UserWatchState();
         state.setUid(userId);
@@ -208,7 +206,7 @@ public class HistoryServiceImpl implements HistoryService {
         state.setLastProgress(progress);
         state.setTotalPlayed(played);
         state.setWatchCount(1);
-        userActionMapper.upsertWatchState(state);
+        userWatchMapper.upsertState(state);
     }
 
     private Integer mapTypeToContentType(String type) {

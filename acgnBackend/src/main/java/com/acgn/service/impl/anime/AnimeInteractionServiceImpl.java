@@ -17,6 +17,7 @@ import com.acgn.mapper.VideoEpisodeMapper;
 import com.acgn.service.anime.AnimeInteractionService;
 import com.acgn.service.history.HistoryService;
 import com.baomidou.mybatisplus.core.conditions.query.LambdaQueryWrapper;
+import com.baomidou.mybatisplus.core.toolkit.IdWorker;
 import com.baomidou.mybatisplus.extension.plugins.pagination.Page;
 import com.fasterxml.jackson.core.JsonProcessingException;
 import com.fasterxml.jackson.databind.JsonNode;
@@ -116,24 +117,26 @@ public class AnimeInteractionServiceImpl implements AnimeInteractionService {
         validateAnimeContent(contentId);
         validateEpisodeBelongsToContent(episodeId, contentId, epNo);
 
-        UserAction existing = userActionMapper.selectOneByUidAndContentWithEpisode(
-                uid, contentId, ANIME_TYPE, UserActionType.FAVORITE.getCode(), episodeId);
-        if (existing != null) {
-            userActionMapper.deleteById(existing.getId());
+        int action = UserActionType.FAVORITE.getCode();
+        int deleted = userActionMapper.deleteOnce(uid, contentId, ANIME_TYPE, action);
+        if (deleted > 0) {
             contentStatsMapper.increaseCollectCount(contentId, -1);
             return false;
         }
 
         UserAction record = new UserAction();
+        record.setId(IdWorker.getId());
         record.setUid(uid);
         record.setContentId(contentId);
         record.setContentType(ANIME_TYPE);
-        record.setAction(UserActionType.FAVORITE.getCode());
+        record.setAction(action);
         record.setExtra(buildEpisodeExtra(episodeId, epNo));
         record.setCreatedAt(LocalDateTime.now());
-        userActionMapper.insert(record);
-        ensureContentStatsExists(contentId);
-        contentStatsMapper.increaseCollectCount(contentId, 1);
+        int inserted = userActionMapper.insertIgnoreOnce(record);
+        if (inserted > 0) {
+            ensureContentStatsExists(contentId);
+            contentStatsMapper.increaseCollectCount(contentId, 1);
+        }
         return true;
     }
 

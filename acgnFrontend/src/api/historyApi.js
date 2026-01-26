@@ -52,12 +52,12 @@ const syncHistoryPreference = (paused) => {
 }
 
 const CONTENT_TYPE_MAP = {
-    anime: 1,
-    video: 2,
-    comic: 3,
-    novel: 4,
-    game: 5,
-    music: 6,
+    video: 1,
+    comic: 2,
+    novel: 3,
+    game: 4,
+    music: 5,
+    anime: 6,
 }
 
 const normalizeContentType = (v) => {

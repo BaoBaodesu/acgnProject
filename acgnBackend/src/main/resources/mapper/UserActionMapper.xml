@@ -182,4 +182,29 @@
             AND content_type = #{contentType}
           </if>
     </update>
+
+    <delete id="deleteOnce">
+        DELETE FROM user_action
+        WHERE uid = #{uid}
+          AND content_id = #{contentId}
+          AND content_type = #{contentType}
+          AND action = #{action}
+    </delete>
+
+    <insert id="insertIgnoreOnce" parameterType="com.acgn.entity.UserAction">
+        INSERT IGNORE INTO user_action
+        (id, uid, content_id, content_type, action, extra, created_at)
+        VALUES
+        (#{id}, #{uid}, #{contentId}, #{contentType}, #{action}, #{extra}, #{createdAt})
+    </insert>
+
+    <insert id="upsertOnce" parameterType="com.acgn.entity.UserAction">
+        INSERT INTO user_action
+        (id, uid, content_id, content_type, action, extra, created_at)
+        VALUES
+        (#{id}, #{uid}, #{contentId}, #{contentType}, #{action}, #{extra}, #{createdAt})
+        ON DUPLICATE KEY UPDATE
+            extra = VALUES(extra),
+            created_at = VALUES(created_at)
+    </insert>
 </mapper>

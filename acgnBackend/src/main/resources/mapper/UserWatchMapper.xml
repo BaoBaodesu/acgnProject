@@ -1,0 +1,82 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<!DOCTYPE mapper PUBLIC "-//mybatis.org//DTD Mapper 3.0//EN"
+        "http://mybatis.org/dtd/mybatis-3-mapper.dtd">
+<mapper namespace="com.acgn.mapper.UserWatchMapper">
+
+    <insert id="insertEvent" parameterType="com.acgn.entity.UserWatchEvent">
+        INSERT INTO user_watch_event
+        (id, uid, content_id, content_type, unit_type, unit_id, view_at, progress, played, source, extra, is_deleted, created_at)
+        VALUES
+        (#{id}, #{uid}, #{contentId}, #{contentType}, #{unitType}, #{unitId},
+         #{viewAt}, #{progress}, #{played}, #{source}, #{extra}, #{isDeleted}, #{createdAt})
+    </insert>
+
+    <insert id="upsertState" parameterType="com.acgn.entity.UserWatchState">
+        INSERT INTO user_watch_state
+        (uid, content_id, content_type, unit_type, unit_id, last_view_at, last_progress, total_played, watch_count)
+        VALUES
+        (#{uid}, #{contentId}, #{contentType}, #{unitType}, #{unitId},
+         #{lastViewAt}, #{lastProgress}, #{totalPlayed}, #{watchCount})
+        ON DUPLICATE KEY UPDATE
+            last_view_at = VALUES(last_view_at),
+            last_progress = VALUES(last_progress),
+            total_played = total_played + VALUES(total_played),
+            watch_count = watch_count + VALUES(watch_count),
+            updated_at = CURRENT_TIMESTAMP
+    </insert>
+
+    <select id="selectHistoryPage" resultType="com.acgn.dto.history.HistoryRecordRaw">
+        SELECT
+            s.content_id AS contentId,
+            s.content_type AS contentType,
+            s.unit_type AS unitType,
+            s.unit_id AS unitId,
+            s.last_view_at AS viewAt,
+            s.last_progress AS progress,
+            c.title AS title,
+            c.cover_url AS coverUrl
+        FROM user_watch_state s
+                 JOIN content c
+                      ON c.id = s.content_id AND c.content_type = s.content_type
+        WHERE s.uid = #{uid}
+          <if test="contentType != null">
+            AND s.content_type = #{contentType}
+          </if>
+          <if test="keyword != null and keyword != ''">
+            AND c.title LIKE CONCAT('%', #{keyword}, '%')
+          </if>
+        ORDER BY s.last_view_at DESC
+        LIMIT #{offset}, #{size}
+    </select>
+
+    <select id="countHistory" resultType="long">
+        SELECT COUNT(1)
+        FROM user_watch_state s
+                 JOIN content c
+                      ON c.id = s.content_id AND c.content_type = s.content_type
+        WHERE s.uid = #{uid}
+          <if test="contentType != null">
+            AND s.content_type = #{contentType}
+          </if>
+          <if test="keyword != null and keyword != ''">
+            AND c.title LIKE CONCAT('%', #{keyword}, '%')
+          </if>
+    </select>
+
+    <delete id="deleteStateOne">
+        DELETE FROM user_watch_state
+        WHERE uid = #{uid}
+          AND content_type = #{contentType}
+          AND content_id = #{contentId}
+          AND unit_type = #{unitType}
+          AND unit_id = #{unitId}
+    </delete>
+
+    <delete id="clearState">
+        DELETE FROM user_watch_state
+        WHERE uid = #{uid}
+          <if test="contentType != null">
+            AND content_type = #{contentType}
+          </if>
+    </delete>
+</mapper>
