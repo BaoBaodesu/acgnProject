@@ -38,7 +38,6 @@ import java.util.Objects;
 import java.util.Optional;
 import java.util.stream.Collectors;
 import java.util.Set;
-import java.util.stream.Collectors;
 
 @Service
 @RequiredArgsConstructor
@@ -115,6 +114,7 @@ public class AnimeInteractionServiceImpl implements AnimeInteractionService {
     @Override
     public boolean toggleFavoriteEpisode(long uid, long contentId, long episodeId, int epNo) {
         validateAnimeContent(contentId);
+        validateEpisodeBelongsToContent(episodeId, contentId, epNo);
 
         UserAction existing = userActionMapper.selectOneByUidAndContentWithEpisode(
                 uid, contentId, ANIME_TYPE, UserActionType.FAVORITE.getCode(), episodeId);
