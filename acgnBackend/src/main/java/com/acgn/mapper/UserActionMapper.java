@@ -2,6 +2,8 @@ package com.acgn.mapper;
 
 import com.acgn.dto.history.HistoryRecordRaw;
 import com.acgn.entity.UserAction;
+import com.acgn.entity.UserWatchEvent;
+import com.acgn.entity.UserWatchState;
 import com.baomidou.mybatisplus.core.mapper.BaseMapper;
 import org.apache.ibatis.annotations.Mapper;
 import org.apache.ibatis.annotations.Param;
@@ -12,19 +14,47 @@ import java.util.List;
 public interface UserActionMapper extends BaseMapper<UserAction> {
 
     List<HistoryRecordRaw> selectHistoryPage(
-            @Param("userId") Long userId,
+            @Param("uid") Long uid,
             @Param("contentType") Integer contentType,
             @Param("keyword") String keyword,
-            @Param("actions") List<Integer> actions,
-            @Param("offset") int offset,
-            @Param("size") int size
+            @Param("offset") Integer offset,
+            @Param("size") Integer size
     );
 
     long countHistory(
-            @Param("userId") Long userId,
+            @Param("uid") Long uid,
             @Param("contentType") Integer contentType,
-            @Param("keyword") String keyword,
-            @Param("actions") List<Integer> actions
+            @Param("keyword") String keyword
+    );
+
+    int insertWatchEvent(UserWatchEvent event);
+
+    int upsertWatchState(UserWatchState state);
+
+    int deleteWatchStateOne(
+            @Param("uid") Long uid,
+            @Param("contentType") Integer contentType,
+            @Param("contentId") Long contentId,
+            @Param("unitType") Integer unitType,
+            @Param("unitId") Long unitId
+    );
+
+    int clearWatchState(
+            @Param("uid") Long uid,
+            @Param("contentType") Integer contentType
+    );
+
+    int softDeleteWatchEventByState(
+            @Param("uid") Long uid,
+            @Param("contentType") Integer contentType,
+            @Param("contentId") Long contentId,
+            @Param("unitType") Integer unitType,
+            @Param("unitId") Long unitId
+    );
+
+    int softDeleteWatchEventAll(
+            @Param("uid") Long uid,
+            @Param("contentType") Integer contentType
     );
 
     List<Long> selectRecentContentIds(@Param("userId") Long userId, @Param("limit") int limit);

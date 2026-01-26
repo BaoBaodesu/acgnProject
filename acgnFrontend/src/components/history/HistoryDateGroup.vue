@@ -33,7 +33,7 @@
           <button
               type="button"
               class="text-sm text-red-600 hover:text-red-700 px-2 py-1"
-              @click.stop="() => emitRemove(item.historyId)"
+              @click.stop="() => emitRemove(item)"
           >
             删除
           </button>
@@ -48,12 +48,12 @@ import { defineProps, defineEmits, toRefs } from 'vue'
 import type { HistoryRecord } from '@/types/history'
 
 const props = defineProps<{ date: string; displayLabel: string; items: HistoryRecord[] }>()
-const emit = defineEmits<{ (e: 'itemClick', record: HistoryRecord): void; (e: 'removeItem', historyId: number): void }>()
+const emit = defineEmits<{ (e: 'itemClick', record: HistoryRecord): void; (e: 'removeItem', record: HistoryRecord): void }>()
 
 const { date, displayLabel, items } = toRefs(props)
 
 const emitItemClick = (record: HistoryRecord) => emit('itemClick', record)
-const emitRemove = (historyId: number) => emit('removeItem', historyId)
+const emitRemove = (record: HistoryRecord) => emit('removeItem', record)
 
 const progressText = (record: HistoryRecord) => {
   if (record.totalPages && record.pageNo != null) {
