@@ -54,7 +54,7 @@
                 :publishTime="ep.publishTime"
                 :cover="animeDetail?.cover"
                 :seriesTitle="animeTitle"
-                :tags="animeDetail?.tags"
+                :tags="displayTags"
                 :region="animeDetail?.region"
                 :statusText="animeDetail?.status"
                 :summary="animeDetail?.summary"
@@ -198,6 +198,7 @@ const commentPage = ref(1)
 const commentPageSize = ref(COMMENT_PAGE_SIZE)
 let commentFetchId = 0
 let lastHistoryEpisodeId = null
+let lastCommentEpisodeId = null
 let historyLoginPrompted = false
 
 function formatQuality(value) {
@@ -278,6 +279,21 @@ const userAvatar = computed(() => toAbsoluteUrl(userStore.avatarUrl) || defaultA
 const commentDisplayTotal = ref(0)
 const commentPageTotal = ref(0)
 const commentHasMore = computed(() => commentList.value.length < commentPageTotal.value)
+const displayTags = computed(() => {
+  const rawTags = animeDetail.value?.tags ?? animeDetail.value?.tagList ?? animeDetail.value?.tagNames ?? []
+  const list = Array.isArray(rawTags) ? rawTags : rawTags ? [rawTags] : []
+  const objectTags = Array.isArray(animeDetail.value?.tagObjects)
+    ? animeDetail.value.tagObjects.map(item => item?.name).filter(Boolean)
+    : []
+  const combined = [...list, ...objectTags]
+  const seen = new Set()
+  return combined.filter(tag => {
+    const key = String(tag || '').trim().toLowerCase()
+    if (!key || seen.has(key)) return false
+    seen.add(key)
+    return true
+  })
+})
 
 const recommends = ref([])
 
@@ -425,6 +441,11 @@ function updateCurrentEpisode(rawId) {
   ep.value = target
   if (target) {
     recordHistoryView(target)
+    const currentEpisodeId = toIdString(target.id)
+    if (currentEpisodeId && currentEpisodeId !== lastCommentEpisodeId) {
+      lastCommentEpisodeId = currentEpisodeId
+      loadComments(true)
+    }
   }
   if (target) {
     const sources = Array.isArray(target.sources) ? target.sources : []

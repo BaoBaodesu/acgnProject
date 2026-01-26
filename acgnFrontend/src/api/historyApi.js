@@ -1,4 +1,4 @@
-import request from '@/api/request'
+import request, { BASE_URL } from '@/api/request'
 
 const normalizeHistoryResponse = (resp) => {
     if (resp?.code != null) {
@@ -9,6 +9,46 @@ const normalizeHistoryResponse = (resp) => {
         return { code: resp.code, message: resp.message, data }
     }
     return resp?.data ?? resp
+}
+
+const toAbsoluteUrl = (url) => {
+    if (!url) return ''
+    if (/^https?:\/\//i.test(url)) return url
+    return url.startsWith('/') ? `${BASE_URL}${url}` : `${BASE_URL}/${url}`
+}
+
+const resolveHistoryCover = (record) => {
+    if (!record || typeof record !== 'object') return ''
+    const raw =
+        record.coverUrl ||
+        record.cover ||
+        record.cover_path ||
+        record.coverPath ||
+        record.image ||
+        record.pic ||
+        record.poster ||
+        record.thumb ||
+        ''
+    return toAbsoluteUrl(raw)
+}
+
+const normalizeHistoryGroups = (groups = []) =>
+    groups.map(group => ({
+        ...group,
+        items: Array.isArray(group.items)
+            ? group.items.map(item => ({
+                ...item,
+                coverUrl: resolveHistoryCover(item) || item.coverUrl || '',
+            }))
+            : [],
+    }))
+
+const HISTORY_PREF_KEY = 'history:paused'
+let historyPrefSynced = false
+
+const syncHistoryPreference = (paused) => {
+    if (typeof window === 'undefined') return
+    window.localStorage.setItem(HISTORY_PREF_KEY, paused ? 'true' : 'false')
 }
 
 const CONTENT_TYPE_MAP = {
@@ -37,7 +77,16 @@ export const fetchHistory = async (params) => {
     if ('contentType' in safe) {
         safe.contentType = normalizeContentType(safe.contentType)
     }
-    return normalizeHistoryResponse(await request.get('/history', { params: safe }))
+    const resp = normalizeHistoryResponse(await request.get('/history', { params: safe }))
+    const payload = resp?.data ?? resp
+    if (payload?.groups) {
+        const normalized = normalizeHistoryGroups(payload.groups)
+        if (resp?.data) {
+            return { ...resp, data: { ...payload, groups: normalized } }
+        }
+        return { ...payload, groups: normalized }
+    }
+    return resp
 }
 
 export const getHistoryStatus = async () => normalizeHistoryResponse(await request.get('/history/status'))
@@ -57,7 +106,27 @@ export const resumeHistory = async () => normalizeHistoryResponse(await request.
 export const recordHistory = async (payload) => {
     const safe = payload ? { ...payload } : {}
     safe.contentType = normalizeContentType(safe.contentType)
+    if (!historyPrefSynced && typeof window !== 'undefined') {
+        const stored = window.localStorage.getItem(HISTORY_PREF_KEY)
+        if (stored === null) {
+            try {
+                await resumeHistory()
+                syncHistoryPreference(false)
+            } catch (error) {
+                // ignore preference sync errors
+            } finally {
+                historyPrefSynced = true
+            }
+        } else {
+            historyPrefSynced = true
+        }
+    }
     return normalizeHistoryResponse(await request.post('/history/record', safe))
+}
+
+export const setHistoryPreference = (paused) => {
+    historyPrefSynced = true
+    syncHistoryPreference(paused)
 }
 
 export default {
@@ -68,4 +137,5 @@ export default {
     pauseHistory,
     resumeHistory,
     recordHistory,
+    setHistoryPreference,
 }
