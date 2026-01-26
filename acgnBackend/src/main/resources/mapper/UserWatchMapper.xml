@@ -34,10 +34,43 @@
             s.last_view_at AS viewAt,
             s.last_progress AS progress,
             c.title AS title,
-            c.cover_url AS coverUrl
+            c.cover_url AS coverUrl,
+            e.extra AS extra
         FROM user_watch_state s
-                 JOIN content c
-                      ON c.id = s.content_id AND c.content_type = s.content_type
+                 LEFT JOIN content c
+                           ON c.id = s.content_id AND c.content_type = s.content_type
+                 LEFT JOIN (
+            SELECT
+                uw1.uid,
+                uw1.content_id,
+                uw1.content_type,
+                uw1.unit_type,
+                uw1.unit_id,
+                uw1.extra
+            FROM user_watch_event uw1
+                     JOIN (
+                SELECT
+                    uid,
+                    content_id,
+                    content_type,
+                    unit_type,
+                    unit_id,
+                    MAX(view_at) AS view_at
+                FROM user_watch_event
+                WHERE is_deleted = 0
+                GROUP BY uid, content_id, content_type, unit_type, unit_id
+            ) uw2 ON uw1.uid = uw2.uid
+                    AND uw1.content_id = uw2.content_id
+                    AND uw1.content_type = uw2.content_type
+                    AND uw1.unit_type = uw2.unit_type
+                    AND uw1.unit_id = uw2.unit_id
+                    AND uw1.view_at = uw2.view_at
+            WHERE uw1.is_deleted = 0
+        ) e ON e.uid = s.uid
+            AND e.content_id = s.content_id
+            AND e.content_type = s.content_type
+            AND e.unit_type = s.unit_type
+            AND e.unit_id = s.unit_id
         WHERE s.uid = #{uid}
           <if test="contentType != null">
             AND s.content_type = #{contentType}
@@ -52,8 +85,8 @@
     <select id="countHistory" resultType="long">
         SELECT COUNT(1)
         FROM user_watch_state s
-                 JOIN content c
-                      ON c.id = s.content_id AND c.content_type = s.content_type
+                 LEFT JOIN content c
+                           ON c.id = s.content_id AND c.content_type = s.content_type
         WHERE s.uid = #{uid}
           <if test="contentType != null">
             AND s.content_type = #{contentType}
