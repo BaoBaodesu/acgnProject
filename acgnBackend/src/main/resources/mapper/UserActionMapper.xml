@@ -5,58 +5,73 @@
 
     <select id="selectHistoryPage" resultType="com.acgn.dto.history.HistoryRecordRaw">
         SELECT
-            ua.id,
-            ua.content_id   AS contentId,
-            ua.content_type AS contentType,
-            ua.value        AS progressValue,
-            ua.extra,
-            ua.created_at   AS createdAt,
-            c.title,
-            c.cover_url     AS coverUrl
-        FROM user_action ua
-                 JOIN (
+            s.content_id AS contentId,
+            s.content_type AS contentType,
+            s.unit_type AS unitType,
+            s.unit_id AS unitId,
+            s.last_view_at AS viewAt,
+            s.last_progress AS progress,
+            c.title AS title,
+            c.cover_url AS coverUrl,
+            e.extra AS extra
+        FROM user_watch_state s
+                 LEFT JOIN content c
+                           ON c.id = s.content_id AND c.content_type = s.content_type
+                 LEFT JOIN (
             SELECT
-                MAX(id) AS id
-            FROM user_action
-            WHERE uid = #{userId}
-              <if test="actions != null and actions.size() > 0">
-                AND action IN
-                <foreach collection="actions" item="act" open="(" separator="," close=")">
-                    #{act}
-                </foreach>
-              </if>
-              <if test="contentType != null">
-                AND content_type = #{contentType}
-              </if>
-            GROUP BY content_id, content_type
-        ) last ON ua.id = last.id
-                 LEFT JOIN content c ON c.id = ua.content_id
-        <where>
-            <if test="keyword != null and keyword != ''">
-                AND c.title LIKE CONCAT('%', #{keyword}, '%')
-            </if>
-        </where>
-        ORDER BY ua.created_at DESC
+                uw1.uid,
+                uw1.content_id,
+                uw1.content_type,
+                uw1.unit_type,
+                uw1.unit_id,
+                uw1.extra
+            FROM user_watch_event uw1
+                     JOIN (
+                SELECT
+                    uid,
+                    content_id,
+                    content_type,
+                    unit_type,
+                    unit_id,
+                    MAX(view_at) AS view_at
+                FROM user_watch_event
+                WHERE is_deleted = 0
+                GROUP BY uid, content_id, content_type, unit_type, unit_id
+            ) uw2 ON uw1.uid = uw2.uid
+                    AND uw1.content_id = uw2.content_id
+                    AND uw1.content_type = uw2.content_type
+                    AND uw1.unit_type = uw2.unit_type
+                    AND uw1.unit_id = uw2.unit_id
+                    AND uw1.view_at = uw2.view_at
+            WHERE uw1.is_deleted = 0
+        ) e ON e.uid = s.uid
+            AND e.content_id = s.content_id
+            AND e.content_type = s.content_type
+            AND e.unit_type = s.unit_type
+            AND e.unit_id = s.unit_id
+        WHERE s.uid = #{uid}
+          <if test="contentType != null">
+            AND s.content_type = #{contentType}
+          </if>
+          <if test="keyword != null and keyword != ''">
+            AND c.title LIKE CONCAT('%', #{keyword}, '%')
+          </if>
+        ORDER BY s.last_view_at DESC
         LIMIT #{offset}, #{size}
     </select>
 
     <select id="countHistory" resultType="long">
         SELECT COUNT(1)
-        FROM (
-                 SELECT 1
-                 FROM user_action
-                 WHERE uid = #{userId}
-                   <if test="actions != null and actions.size() > 0">
-                     AND action IN
-                     <foreach collection="actions" item="act" open="(" separator="," close=")">
-                         #{act}
-                     </foreach>
-                   </if>
-                   <if test="contentType != null">
-                     AND content_type = #{contentType}
-                   </if>
-                 GROUP BY content_id, content_type
-             ) t
+        FROM user_watch_state s
+                 LEFT JOIN content c
+                           ON c.id = s.content_id AND c.content_type = s.content_type
+        WHERE s.uid = #{uid}
+          <if test="contentType != null">
+            AND s.content_type = #{contentType}
+          </if>
+          <if test="keyword != null and keyword != ''">
+            AND c.title LIKE CONCAT('%', #{keyword}, '%')
+          </if>
     </select>
 
     <select id="selectOneByUidAndContent" resultType="com.acgn.entity.UserAction">
@@ -109,4 +124,62 @@
         ORDER BY id DESC
         LIMIT 1
     </select>
+
+    <insert id="insertWatchEvent" parameterType="com.acgn.entity.UserWatchEvent">
+        INSERT INTO user_watch_event
+        (id, uid, content_id, content_type, unit_type, unit_id, view_at, progress, played, source, extra, is_deleted, created_at)
+        VALUES
+        (#{id}, #{uid}, #{contentId}, #{contentType}, #{unitType}, #{unitId},
+         #{viewAt}, #{progress}, #{played}, #{source}, #{extra}, #{isDeleted}, #{createdAt})
+    </insert>
+
+    <insert id="upsertWatchState" parameterType="com.acgn.entity.UserWatchState">
+        INSERT INTO user_watch_state
+        (uid, content_id, content_type, unit_type, unit_id, last_view_at, last_progress, total_played, watch_count)
+        VALUES
+        (#{uid}, #{contentId}, #{contentType}, #{unitType}, #{unitId},
+         #{lastViewAt}, #{lastProgress}, #{totalPlayed}, #{watchCount})
+        ON DUPLICATE KEY UPDATE
+            last_view_at = VALUES(last_view_at),
+            last_progress = VALUES(last_progress),
+            total_played = total_played + VALUES(total_played),
+            watch_count = watch_count + VALUES(watch_count),
+            updated_at = CURRENT_TIMESTAMP
+    </insert>
+
+    <delete id="deleteWatchStateOne">
+        DELETE FROM user_watch_state
+        WHERE uid = #{uid}
+          AND content_type = #{contentType}
+          AND content_id = #{contentId}
+          AND unit_type = #{unitType}
+          AND unit_id = #{unitId}
+    </delete>
+
+    <delete id="clearWatchState">
+        DELETE FROM user_watch_state
+        WHERE uid = #{uid}
+          <if test="contentType != null">
+            AND content_type = #{contentType}
+          </if>
+    </delete>
+
+    <update id="softDeleteWatchEventByState">
+        UPDATE user_watch_event
+        SET is_deleted = 1
+        WHERE uid = #{uid}
+          AND content_type = #{contentType}
+          AND content_id = #{contentId}
+          AND unit_type = #{unitType}
+          AND unit_id = #{unitId}
+    </update>
+
+    <update id="softDeleteWatchEventAll">
+        UPDATE user_watch_event
+        SET is_deleted = 1
+        WHERE uid = #{uid}
+          <if test="contentType != null">
+            AND content_type = #{contentType}
+          </if>
+    </update>
 </mapper>

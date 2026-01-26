@@ -301,12 +301,12 @@ const handleItemClick = (record: HistoryRecord) => {
   router.push({ path: `${basePath}/${toIdString(record.contentId)}`, query })
 }
 
-const handleRemoveItem = async (historyId: string) => {
+const handleRemoveItem = async (record: HistoryRecord) => {
   try {
-    await deleteHistoryItem(toIdString(historyId))
+    await deleteHistoryItem(toIdString(record.contentId), record.contentType)
     const updated: HistoryGroup[] = []
     groups.value.forEach((group) => {
-      const filteredItems = group.items.filter((item) => item.historyId !== historyId)
+      const filteredItems = group.items.filter((item) => item.historyId !== record.historyId)
       if (filteredItems.length) {
         updated.push({ ...group, items: filteredItems })
       }

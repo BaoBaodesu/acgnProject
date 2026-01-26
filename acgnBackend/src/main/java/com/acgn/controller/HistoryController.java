@@ -44,10 +44,10 @@ public class HistoryController {
         return CustomResponse.success();
     }
 
-    @DeleteMapping("/{historyId}")
-    public CustomResponse<Void> remove(@PathVariable Long historyId) {
+    @DeleteMapping("/{contentId}")
+    public CustomResponse<Void> remove(@PathVariable Long contentId, @RequestParam Integer contentType) {
         Long userId = loginUserProvider.getCurrentUserId();
-        historyService.removeHistoryItem(userId, historyId);
+        historyService.removeHistoryItem(userId, contentId, contentType);
         return CustomResponse.success();
     }
 

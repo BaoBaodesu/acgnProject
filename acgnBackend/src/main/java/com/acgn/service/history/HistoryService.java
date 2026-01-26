@@ -10,7 +10,7 @@ public interface HistoryService {
 
     void clearHistory(Long userId);
 
-    void removeHistoryItem(Long userId, Long historyId);
+    void removeHistoryItem(Long userId, Long contentId, Integer contentType);
 
     boolean isPaused(Long userId);
 

@@ -4,24 +4,22 @@ import com.acgn.dto.history.HistoryGroupDTO;
 import com.acgn.dto.history.HistoryPageDTO;
 import com.acgn.dto.history.HistoryRecordDTO;
 import com.acgn.dto.history.HistoryRecordRaw;
-import com.acgn.entity.UserAction;
-import com.acgn.entity.enums.UserActionType;
+import com.acgn.entity.UserWatchEvent;
+import com.acgn.entity.UserWatchState;
 import com.acgn.mapper.UserActionMapper;
 import com.acgn.service.history.HistoryService;
-import com.baomidou.mybatisplus.core.conditions.query.LambdaQueryWrapper;
+import com.baomidou.mybatisplus.core.toolkit.IdWorker;
 import com.fasterxml.jackson.databind.JsonNode;
 import com.fasterxml.jackson.databind.ObjectMapper;
 import lombok.RequiredArgsConstructor;
 import org.springframework.data.redis.core.StringRedisTemplate;
 import org.springframework.stereotype.Service;
-import org.springframework.util.CollectionUtils;
 import org.springframework.util.StringUtils;
 
 import java.io.IOException;
 import java.time.LocalDate;
 import java.time.LocalDateTime;
 import java.util.ArrayList;
-import java.util.Arrays;
 import java.util.LinkedHashMap;
 import java.util.List;
 import java.util.Map;
@@ -41,22 +39,18 @@ public class HistoryServiceImpl implements HistoryService {
     public HistoryPageDTO getUserHistory(Long userId, String type, String keyword, int page, int size, boolean includeSubscribe) {
         Integer contentType = mapTypeToContentType(type);
         int offset = (page - 1) * size;
-        List<Integer> actions = new ArrayList<>(Arrays.asList(1, 7));
-        if (includeSubscribe) {
-            actions.add(UserActionType.SUBSCRIBE.getCode());
-        }
 
-        List<HistoryRecordRaw> rawList = userActionMapper.selectHistoryPage(userId, contentType, keyword, actions, offset, size);
-        long total = userActionMapper.countHistory(userId, contentType, keyword, actions);
+        List<HistoryRecordRaw> rawList = userActionMapper.selectHistoryPage(userId, contentType, keyword, offset, size);
+        long total = userActionMapper.countHistory(userId, contentType, keyword);
 
         List<HistoryRecordDTO> records = new ArrayList<>();
         for (HistoryRecordRaw raw : rawList) {
             HistoryRecordDTO dto = new HistoryRecordDTO();
-            dto.setHistoryId(raw.getId());
+            dto.setHistoryId(raw.getContentId());
             dto.setContentId(raw.getContentId());
             dto.setContentType(raw.getContentType());
-            dto.setLastViewedAt(raw.getCreatedAt());
-            dto.setProgressValue(raw.getProgressValue());
+            dto.setLastViewedAt(raw.getViewAt());
+            dto.setProgressValue(raw.getProgress() == null ? null : raw.getProgress().longValue());
 
             JsonNode extra = null;
             if (StringUtils.hasText(raw.getExtra())) {
@@ -136,18 +130,16 @@ public class HistoryServiceImpl implements HistoryService {
 
     @Override
     public void clearHistory(Long userId) {
-        LambdaQueryWrapper<UserAction> wrapper = new LambdaQueryWrapper<>();
-        wrapper.eq(UserAction::getUid, userId)
-                .in(UserAction::getAction, Arrays.asList(1, 7));
-        userActionMapper.delete(wrapper);
+        userActionMapper.clearWatchState(userId, null);
+        userActionMapper.softDeleteWatchEventAll(userId, null);
     }
 
     @Override
-    public void removeHistoryItem(Long userId, Long historyId) {
-        LambdaQueryWrapper<UserAction> wrapper = new LambdaQueryWrapper<>();
-        wrapper.eq(UserAction::getUid, userId)
-                .eq(UserAction::getId, historyId);
-        userActionMapper.delete(wrapper);
+    public void removeHistoryItem(Long userId, Long contentId, Integer contentType) {
+        int unitType = 0;
+        long unitId = 0L;
+        userActionMapper.deleteWatchStateOne(userId, contentType, contentId, unitType, unitId);
+        userActionMapper.softDeleteWatchEventByState(userId, contentType, contentId, unitType, unitId);
     }
 
     @Override
@@ -171,35 +163,52 @@ public class HistoryServiceImpl implements HistoryService {
         if (isPaused(userId)) {
             return;
         }
-        UserAction userAction = userActionMapper.selectOne(new LambdaQueryWrapper<UserAction>()
-                .eq(UserAction::getUid, userId)
-                .eq(UserAction::getContentId, contentId)
-                .eq(UserAction::getContentType, contentType)
-                .in(UserAction::getAction, Arrays.asList(1, 7))
-                .orderByDesc(UserAction::getId)
-                .last("LIMIT 1"));
-        if (userAction == null) {
-            userAction = new UserAction();
-            userAction.setUid(userId);
-            userAction.setContentId(contentId);
-            userAction.setContentType(contentType);
-            userAction.setAction(1);
+        if (contentId == null || contentType == null) {
+            return;
         }
-        userAction.setCreatedAt(LocalDateTime.now());
-        userAction.setValue(progressValue);
 
-        if (!CollectionUtils.isEmpty(extra)) {
+        LocalDateTime now = LocalDateTime.now();
+        int unitType = 0;
+        long unitId = 0L;
+        int progress = Math.toIntExact(progressValue);
+        int played = 0;
+        int source = 1;
+        String extraJson = null;
+
+        if (extra != null && !extra.isEmpty()) {
             try {
-                userAction.setExtra(objectMapper.writeValueAsString(extra));
+                extraJson = objectMapper.writeValueAsString(extra);
             } catch (IOException ignored) {
             }
         }
 
-        if (userAction.getId() == null) {
-            userActionMapper.insert(userAction);
-        } else {
-            userActionMapper.updateById(userAction);
-        }
+        UserWatchEvent event = new UserWatchEvent();
+        event.setId(IdWorker.getId());
+        event.setUid(userId);
+        event.setContentId(contentId);
+        event.setContentType(contentType);
+        event.setUnitType(unitType);
+        event.setUnitId(unitId);
+        event.setViewAt(now);
+        event.setProgress(progress);
+        event.setPlayed(played);
+        event.setSource(source);
+        event.setExtra(extraJson);
+        event.setIsDeleted(0);
+        event.setCreatedAt(now);
+        userActionMapper.insertWatchEvent(event);
+
+        UserWatchState state = new UserWatchState();
+        state.setUid(userId);
+        state.setContentId(contentId);
+        state.setContentType(contentType);
+        state.setUnitType(unitType);
+        state.setUnitId(unitId);
+        state.setLastViewAt(now);
+        state.setLastProgress(progress);
+        state.setTotalPlayed(played);
+        state.setWatchCount(1);
+        userActionMapper.upsertWatchState(state);
     }
 
     private Integer mapTypeToContentType(String type) {
@@ -258,4 +267,5 @@ public class HistoryServiceImpl implements HistoryService {
         }
         return null;
     }
+
 }
