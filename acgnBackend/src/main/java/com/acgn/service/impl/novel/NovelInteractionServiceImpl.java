@@ -2,6 +2,7 @@ package com.acgn.service.impl.novel;
 
 import com.acgn.common.ContentType;
 import com.acgn.dto.PageResult;
+import com.acgn.dto.novel.MyFavoriteNovelDTO;
 import com.acgn.dto.novel.MyFollowNovelDTO;
 import com.acgn.dto.novel.NovelInteractionStateDTO;
 import com.acgn.entity.Content;
@@ -32,8 +33,10 @@ import java.util.Arrays;
 import java.util.Collections;
 import java.util.Date;
 import java.util.List;
+import java.util.Map;
 import java.util.Objects;
 import java.util.Optional;
+import java.util.Set;
 import java.util.stream.Collectors;
 
 @Service
@@ -114,6 +117,7 @@ public class NovelInteractionServiceImpl implements NovelInteractionService {
         UserAction existing = favorites.stream().filter(action -> hasChapter(action, chapterId)).findFirst().orElse(null);
         if (existing != null) {
             userActionMapper.deleteById(existing.getId());
+            contentStatsMapper.increaseCollectCount(contentId, -1);
             return false;
         }
 
@@ -125,6 +129,7 @@ public class NovelInteractionServiceImpl implements NovelInteractionService {
         record.setExtra(buildChapterExtra(chapterId, chapterIndex, null));
         record.setCreatedAt(LocalDateTime.now());
         userActionMapper.insert(record);
+        contentStatsMapper.increaseCollectCount(contentId, 1);
         return true;
     }
 
@@ -173,6 +178,14 @@ public class NovelInteractionServiceImpl implements NovelInteractionService {
         NovelInteractionStateDTO dto = new NovelInteractionStateDTO();
         int lastReadIndex = 0;
         Integer lastPercent = null;
+        boolean hasFavorite = false;
+        List<Long> favoriteChapterIds = actions.stream()
+                .filter(action -> action != null && Objects.equals(action.getAction(), UserActionType.FAVORITE.getCode()))
+                .map(this::parseChapterInfo)
+                .map(ChapterInfo::getChapterId)
+                .filter(Objects::nonNull)
+                .distinct()
+                .collect(Collectors.toList());
 
         for (UserAction action : actions) {
             if (action == null || action.getAction() == null) {
@@ -184,9 +197,7 @@ public class NovelInteractionServiceImpl implements NovelInteractionService {
             } else if (actionCode == UserActionType.DISLIKE.getCode()) {
                 dto.setDisliked(true);
             } else if (actionCode == UserActionType.FAVORITE.getCode()) {
-                if (!hasChapterInfo(action)) {
-                    dto.setFavorited(true);
-                }
+                hasFavorite = true;
             } else if (actionCode == UserActionType.SUBSCRIBE.getCode()) {
                 dto.setSubscribed(true);
                 if (action.getValue() != null) {
@@ -205,6 +216,8 @@ public class NovelInteractionServiceImpl implements NovelInteractionService {
 
         dto.setLastReadChapterIndex(lastReadIndex == 0 ? null : lastReadIndex);
         dto.setLastReadPercent(lastPercent);
+        dto.setFavoriteChapterIds(favoriteChapterIds);
+        dto.setFavorited(hasFavorite);
         return dto;
     }
 
@@ -226,6 +239,52 @@ public class NovelInteractionServiceImpl implements NovelInteractionService {
         List<MyFollowNovelDTO> items = page.getRecords().stream().map(record -> buildFollowDto(uid, record)).collect(Collectors.toList());
 
         return new PageResult<MyFollowNovelDTO>()
+                .setTotal(page.getTotal())
+                .setPage((int) page.getCurrent())
+                .setPageSize((int) page.getSize())
+                .setItems(items);
+    }
+
+    @Override
+    public PageResult<MyFavoriteNovelDTO> pageMyFavoriteNovel(long uid, int pageNo, int pageSize) {
+        Page<UserAction> page = userActionMapper.selectPage(
+                new Page<>(pageNo, pageSize),
+                new LambdaQueryWrapper<UserAction>()
+                        .eq(UserAction::getUid, uid)
+                        .eq(UserAction::getContentType, NOVEL_TYPE)
+                        .eq(UserAction::getAction, UserActionType.FAVORITE.getCode())
+                        .orderByDesc(UserAction::getId)
+        );
+
+        if (CollectionUtils.isEmpty(page.getRecords())) {
+            return PageResult.empty(pageNo, pageSize);
+        }
+
+        List<UserAction> records = page.getRecords();
+        Set<Long> contentIds = records.stream()
+                .map(UserAction::getContentId)
+                .collect(Collectors.toSet());
+        Set<Long> chapterIds = records.stream()
+                .map(this::parseChapterInfo)
+                .map(ChapterInfo::getChapterId)
+                .filter(Objects::nonNull)
+                .collect(Collectors.toSet());
+
+        Map<Long, Content> contentMap = contentIds.isEmpty()
+                ? Collections.emptyMap()
+                : contentMapper.selectBatchIds(contentIds).stream()
+                .collect(Collectors.toMap(Content::getId, content -> content));
+        Map<Long, NovelChapter> chapterMap = chapterIds.isEmpty()
+                ? Collections.emptyMap()
+                : novelChapterMapper.selectBatchIds(chapterIds).stream()
+                .collect(Collectors.toMap(NovelChapter::getId, chapter -> chapter));
+
+        List<MyFavoriteNovelDTO> items = records.stream()
+                .map(record -> buildFavoriteDto(record, contentMap, chapterMap))
+                .filter(Objects::nonNull)
+                .collect(Collectors.toList());
+
+        return new PageResult<MyFavoriteNovelDTO>()
                 .setTotal(page.getTotal())
                 .setPage((int) page.getCurrent())
                 .setPageSize((int) page.getSize())
@@ -285,11 +344,6 @@ public class NovelInteractionServiceImpl implements NovelInteractionService {
         return info.getChapterId() != null && Objects.equals(info.getChapterId(), chapterId);
     }
 
-    private boolean hasChapterInfo(UserAction action) {
-        ChapterInfo info = parseChapterInfo(action);
-        return info.getChapterId() != null;
-    }
-
     private ChapterInfo parseChapterInfo(UserAction action) {
         if (action == null || !StringUtils.hasText(action.getExtra())) {
             return new ChapterInfo();
@@ -310,6 +364,35 @@ public class NovelInteractionServiceImpl implements NovelInteractionService {
         } catch (Exception e) {
             return new ChapterInfo();
         }
+    }
+
+    private MyFavoriteNovelDTO buildFavoriteDto(UserAction record,
+                                                Map<Long, Content> contentMap,
+                                                Map<Long, NovelChapter> chapterMap) {
+        ChapterInfo info = parseChapterInfo(record);
+        Long chapterId = info.getChapterId();
+        if (chapterId == null) {
+            return null;
+        }
+
+        Content content = contentMap.get(record.getContentId());
+        NovelChapter chapter = chapterMap.get(chapterId);
+
+        MyFavoriteNovelDTO dto = new MyFavoriteNovelDTO();
+        dto.setContentId(record.getContentId());
+        if (content != null) {
+            dto.setTitle(content.getTitle());
+            dto.setCoverUrl(content.getCoverUrl());
+        }
+        dto.setChapterId(chapterId);
+        dto.setChapterIndex(info.getChapterIndex() != null
+                ? info.getChapterIndex()
+                : Optional.ofNullable(chapter).map(NovelChapter::getChapterIndex).orElse(null));
+        dto.setChapterTitle(Optional.ofNullable(chapter).map(NovelChapter::getTitle).orElse(null));
+        if (record.getCreatedAt() != null) {
+            dto.setFavoriteTime(Date.from(record.getCreatedAt().atZone(DEFAULT_ZONE_ID).toInstant()));
+        }
+        return dto;
     }
 
     private void updateFollowProgress(long uid, long contentId, int chapterIndex) {

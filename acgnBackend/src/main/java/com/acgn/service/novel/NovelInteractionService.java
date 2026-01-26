@@ -1,6 +1,7 @@
 package com.acgn.service.novel;
 
 import com.acgn.dto.PageResult;
+import com.acgn.dto.novel.MyFavoriteNovelDTO;
 import com.acgn.dto.novel.MyFollowNovelDTO;
 import com.acgn.dto.novel.NovelInteractionStateDTO;
 
@@ -21,4 +22,6 @@ public interface NovelInteractionService {
     NovelInteractionStateDTO getInteractionState(long uid, long contentId);
 
     PageResult<MyFollowNovelDTO> pageMyFollowNovel(long uid, int pageNo, int pageSize);
+
+    PageResult<MyFavoriteNovelDTO> pageMyFavoriteNovel(long uid, int pageNo, int pageSize);
 }

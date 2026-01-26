@@ -49,3 +49,7 @@ export function saveNovelChapterProgress(
 export function fetchMyFollowNovel(pageNo = 1, pageSize = 20) {
   return request.get("/novel/my/follow", { params: { pageNo, pageSize } });
 }
+
+export function fetchMyFavoriteNovel(pageNo = 1, pageSize = 20) {
+  return request.get("/novel/my/favorites", { params: { pageNo, pageSize } });
+}

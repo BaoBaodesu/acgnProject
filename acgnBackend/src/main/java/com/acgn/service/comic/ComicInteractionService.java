@@ -2,6 +2,7 @@ package com.acgn.service.comic;
 
 import com.acgn.dto.PageResult;
 import com.acgn.dto.comic.ComicInteractionStateDTO;
+import com.acgn.dto.comic.MyFavoriteComicDTO;
 import com.acgn.dto.comic.MyFollowComicDTO;
 
 public interface ComicInteractionService {
@@ -21,4 +22,6 @@ public interface ComicInteractionService {
     ComicInteractionStateDTO getInteractionState(long uid, long contentId);
 
     PageResult<MyFollowComicDTO> pageMyFollowComic(long uid, int pageNo, int pageSize);
+
+    PageResult<MyFavoriteComicDTO> pageMyFavoriteComic(long uid, int pageNo, int pageSize);
 }

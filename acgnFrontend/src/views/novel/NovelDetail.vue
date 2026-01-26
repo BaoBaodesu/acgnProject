@@ -99,11 +99,11 @@
 
               <button
                   class="inline-flex items-center gap-1 rounded-full border px-3 py-1 transition hover:bg-gray-100 disabled:opacity-60"
-                  :class="interaction.favorited ? 'border-pink-500 text-pink-600 bg-pink-50' : 'border-gray-300 text-gray-700'"
+                  :class="isFavoriteTarget ? 'border-pink-500 text-pink-600 bg-pink-50' : 'border-gray-300 text-gray-700'"
                   @click="onToggleFavorite"
                   :disabled="interactionLoading"
               >
-                <component :is="interaction.favorited ? HeartIcon : HeartOutline" class="h-5 w-5" />
+                <component :is="isFavoriteTarget ? HeartIcon : HeartOutline" class="h-5 w-5" />
                 <span>收藏</span>
               </button>
 
@@ -299,8 +299,8 @@ import { getNovelChapters, getNovelDetail, resolveCoverUrl } from '@/api/novelAp
 import {
   fetchNovelInteraction,
   toggleNovelDislike,
-  toggleNovelFavorite,
   toggleNovelLike,
+  toggleNovelChapterFavorite,
   toggleNovelSubscribe,
 } from '@/api/novelInteraction'
 import { toIdString } from '@/js/id'
@@ -318,6 +318,7 @@ const interaction = ref({
   subscribed: false,
   lastReadChapterIndex: 0,
   lastReadPercent: 0,
+  favoriteChapterIds: [],
 })
 
 const novel = ref({
@@ -383,11 +384,29 @@ async function onToggleDislike() {
 
 async function onToggleFavorite() {
   if (!contentId.value || interactionLoading.value) return
+  const target = favoriteTargetChapter.value
+  if (!target) return
   interactionLoading.value = true
   try {
-    const res = await toggleNovelFavorite(toIdString(contentId.value))
+    const res = await toggleNovelChapterFavorite(
+      toIdString(contentId.value),
+      toIdString(target.id),
+      Number(target.index || 0)
+    )
     if (res.code === 200) {
-      interaction.value.favorited = res.data
+      const normalizedId = toIdString(target.id)
+      const current = Array.isArray(interaction.value.favoriteChapterIds)
+        ? interaction.value.favoriteChapterIds.map(item => toIdString(item)).filter(Boolean)
+        : []
+      if (res.data) {
+        if (!current.includes(normalizedId)) {
+          current.push(normalizedId)
+        }
+      } else {
+        interaction.value.favoriteChapterIds = current.filter(id => id !== normalizedId)
+        return
+      }
+      interaction.value.favoriteChapterIds = current
     }
   } finally {
     interactionLoading.value = false
@@ -516,6 +535,23 @@ const ascOrder = ref(true)
 const orderedChapters = computed(() => {
   const arr = [...chapters.value]
   return ascOrder.value ? arr : arr.slice().reverse()
+})
+
+const favoriteTargetChapter = computed(() => {
+  if (novel.value.lastReadChapterId) {
+    const match = chapters.value.find(item => toIdString(item.id) === toIdString(novel.value.lastReadChapterId))
+    if (match) return match
+  }
+  return chapters.value[0] || null
+})
+
+const isFavoriteTarget = computed(() => {
+  const target = favoriteTargetChapter.value
+  if (!target) return false
+  const ids = Array.isArray(interaction.value.favoriteChapterIds)
+    ? interaction.value.favoriteChapterIds.map(item => toIdString(item))
+    : []
+  return ids.includes(toIdString(target.id))
 })
 
 const goHome = () => {

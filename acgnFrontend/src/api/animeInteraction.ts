@@ -41,3 +41,7 @@ export function fetchAnimeInteraction(contentId: string) {
 export function fetchMyFollowAnime(pageNo = 1, pageSize = 20) {
   return request.get("/anime/my/follow", { params: { pageNo, pageSize } });
 }
+
+export function fetchMyFavoriteAnime(pageNo = 1, pageSize = 20) {
+  return request.get("/anime/my/favorites", { params: { pageNo, pageSize } });
+}

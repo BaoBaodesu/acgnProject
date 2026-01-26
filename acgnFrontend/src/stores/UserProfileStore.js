@@ -4,9 +4,9 @@ import dayjs from 'dayjs';
 import { ElMessage } from 'element-plus';
 import request, { BASE_URL } from '@/api/request';
 import { fetchHistory as fetchHistoryApi } from '@/api/historyApi';
-import { fetchMyFollowAnime } from '@/api/animeInteraction';
-import { fetchMyFollowComic } from '@/api/comicInteraction';
-import { fetchMyFollowNovel } from '@/api/novelInteraction';
+import { fetchMyFavoriteAnime, fetchMyFollowAnime } from '@/api/animeInteraction';
+import { fetchMyFavoriteComic, fetchMyFollowComic } from '@/api/comicInteraction';
+import { fetchMyFavoriteNovel, fetchMyFollowNovel } from '@/api/novelInteraction';
 import { fetchMyGameLibrary } from '@/api/gameInteraction';
 import { fetchMyFavoritePlaylists } from '@/api/musicApi';
 import defaultAvatar from '@/assets/avatar.png';
@@ -99,6 +99,20 @@ const buildMusicFavoriteCard = (item) => ({
     descr: item.description || '',
 });
 
+const buildFavoriteCard = (item, type, options = {}) => ({
+    id: options.id ?? item.contentId,
+    title: item.title || '未命名内容',
+    cover: toAbsoluteUrl(item.coverUrl) || defaultAvatar,
+    type,
+    contentType: options.contentType || '',
+    routeName: options.routeName,
+    routeParams: options.routeParams || {},
+    routeQuery: options.routeQuery || {},
+    updateTime: formatDate(item.favoriteTime),
+    meta: options.meta || '',
+    descr: options.descr || '',
+});
+
 const appendAnimeFollowTask = (tasks) => {
     tasks.push(fetchMyFollowAnime().then(res => {
         const data = unwrap(res);
@@ -134,6 +148,66 @@ const appendNovelFollowTask = (tasks) => {
             routeName: 'NovelDetail',
             routeParams: { id: String(item.contentId || item.novelId) },
         }));
+    }));
+};
+
+const appendAnimeFavoriteTask = (tasks) => {
+    tasks.push(fetchMyFavoriteAnime().then(res => {
+        const data = unwrap(res);
+        return (data?.items || []).map(item => {
+            const episodeId = item.episodeId ? String(item.episodeId) : null;
+            const meta = item.episodeNo ? `第${item.episodeNo}集` : '';
+            const id = `${item.contentId}-${episodeId || 'unknown'}`;
+            return buildFavoriteCard(item, '番剧', {
+                id,
+                contentType: 1,
+                routeName: 'Player',
+                routeParams: { id: String(item.contentId) },
+                routeQuery: episodeId ? { episodeId } : {},
+                meta,
+                descr: item.episodeTitle || '',
+            });
+        });
+    }));
+};
+
+const appendComicFavoriteTask = (tasks) => {
+    tasks.push(fetchMyFavoriteComic().then(res => {
+        const data = unwrap(res);
+        return (data?.items || []).map(item => {
+            const chapterId = item.chapterId ? String(item.chapterId) : null;
+            const meta = item.chapterIndex ? `第${item.chapterIndex}话` : '';
+            const id = `${item.contentId}-${chapterId || 'unknown'}`;
+            return buildFavoriteCard(item, '漫画', {
+                id,
+                contentType: 3,
+                routeName: 'ReaderModule',
+                routeParams: { id: String(item.contentId) },
+                routeQuery: chapterId ? { chapterId } : {},
+                meta,
+                descr: item.chapterTitle || '',
+            });
+        });
+    }));
+};
+
+const appendNovelFavoriteTask = (tasks) => {
+    tasks.push(fetchMyFavoriteNovel().then(res => {
+        const data = unwrap(res);
+        return (data?.items || []).map(item => {
+            const chapterId = item.chapterId ? String(item.chapterId) : null;
+            const meta = item.chapterIndex ? `第${item.chapterIndex}章` : '';
+            const id = `${item.contentId}-${chapterId || 'unknown'}`;
+            return buildFavoriteCard(item, '轻小说', {
+                id,
+                contentType: 4,
+                routeName: 'NovelReader',
+                routeParams: { id: String(item.contentId) },
+                routeQuery: chapterId ? { chapterId } : {},
+                meta,
+                descr: item.chapterTitle || '',
+            });
+        });
     }));
 };
 
@@ -264,13 +338,13 @@ export const useUserProfileStore = defineStore('userProfile', () => {
             if (activeTab.value === 'favorite') {
                 const tasks = [];
                 if (['all', 'anime'].includes(activeSubTab.value)) {
-                    appendAnimeFollowTask(tasks);
+                    appendAnimeFavoriteTask(tasks);
                 }
                 if (['all', 'comic'].includes(activeSubTab.value)) {
-                    appendComicFollowTask(tasks);
+                    appendComicFavoriteTask(tasks);
                 }
                 if (['all', 'novel'].includes(activeSubTab.value)) {
-                    appendNovelFollowTask(tasks);
+                    appendNovelFavoriteTask(tasks);
                 }
                 if (['all', 'music'].includes(activeSubTab.value)) {
                     tasks.push(fetchMyFavoritePlaylists().then(res => {
