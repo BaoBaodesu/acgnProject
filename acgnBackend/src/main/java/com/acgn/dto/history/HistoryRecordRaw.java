@@ -15,6 +15,8 @@ public class HistoryRecordRaw {
     private LocalDateTime viewAt;
     private Integer progress;
 
+    private String extra;
+
     private String title;
     private String coverUrl;
 }

@@ -9,6 +9,7 @@ import com.acgn.entity.UserWatchState;
 import com.acgn.mapper.UserActionMapper;
 import com.acgn.service.history.HistoryService;
 import com.baomidou.mybatisplus.core.toolkit.IdWorker;
+import com.fasterxml.jackson.databind.JsonNode;
 import com.fasterxml.jackson.databind.ObjectMapper;
 import lombok.RequiredArgsConstructor;
 import org.springframework.data.redis.core.StringRedisTemplate;
@@ -51,13 +52,42 @@ public class HistoryServiceImpl implements HistoryService {
             dto.setLastViewedAt(raw.getViewAt());
             dto.setProgressValue(raw.getProgress() == null ? null : raw.getProgress().longValue());
 
+            JsonNode extra = null;
+            if (StringUtils.hasText(raw.getExtra())) {
+                try {
+                    extra = objectMapper.readTree(raw.getExtra());
+                    dto.setMedia(asText(extra, "media"));
+                    dto.setEpisodeId(asLong(extra, "episodeId"));
+                    Integer episodeNo = asInteger(extra, "episodeNo");
+                    if (episodeNo == null) {
+                        episodeNo = asInteger(extra, "epNo");
+                    }
+                    dto.setEpisodeNo(episodeNo);
+                    dto.setEpisodeTitle(asText(extra, "episodeTitle"));
+
+                    dto.setChapterId(asLong(extra, "chapterId"));
+                    dto.setChapterIndex(asInteger(extra, "chapterIndex"));
+                    dto.setChapterTitle(asText(extra, "chapterTitle"));
+
+                    dto.setPageNo(asInteger(extra, "pageNo"));
+                    dto.setTotalPages(asInteger(extra, "totalPages"));
+                } catch (IOException ignored) {
+                }
+            }
+
             String title = raw.getTitle();
+            if (!StringUtils.hasText(title)) {
+                title = firstText(extra, "title", "contentTitle", "snapshotTitle", "name");
+            }
             if (!StringUtils.hasText(title)) {
                 title = "内容已下架";
             }
             dto.setTitle(title);
 
             String coverUrl = raw.getCoverUrl();
+            if (!StringUtils.hasText(coverUrl)) {
+                coverUrl = firstText(extra, "coverUrl", "cover", "contentCover", "snapshotCoverUrl");
+            }
             dto.setCoverUrl(coverUrl);
 
             records.add(dto);
@@ -199,6 +229,43 @@ public class HistoryServiceImpl implements HistoryService {
             default:
                 return null;
         }
+    }
+
+    private String asText(JsonNode node, String field) {
+        if (node == null || node.get(field) == null) {
+            return null;
+        }
+        JsonNode value = node.get(field);
+        return value.isNull() ? null : value.asText();
+    }
+
+    private Long asLong(JsonNode node, String field) {
+        if (node == null || node.get(field) == null) {
+            return null;
+        }
+        JsonNode value = node.get(field);
+        return value.isNumber() ? value.asLong() : null;
+    }
+
+    private Integer asInteger(JsonNode node, String field) {
+        if (node == null || node.get(field) == null) {
+            return null;
+        }
+        JsonNode value = node.get(field);
+        return value.isNumber() ? value.asInt() : null;
+    }
+
+    private String firstText(JsonNode node, String... fields) {
+        if (node == null || fields == null) {
+            return null;
+        }
+        for (String field : fields) {
+            String value = asText(node, field);
+            if (StringUtils.hasText(value)) {
+                return value;
+            }
+        }
+        return null;
     }
 
 }
