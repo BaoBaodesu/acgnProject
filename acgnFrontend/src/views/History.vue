@@ -95,6 +95,7 @@ import {
   getHistoryStatus,
   pauseHistory,
   resumeHistory,
+  setHistoryPreference,
 } from '@/api/historyApi'
 import HistoryFilterTabs from '@/components/history/HistoryFilterTabs.vue'
 import HistoryToolbar from '@/components/history/HistoryToolbar.vue'
@@ -167,7 +168,13 @@ const syncQuery = () => {
 const fetchStatus = async () => {
   try {
     const resp = await getHistoryStatus()
-    paused.value = !!resp?.paused
+    if (resp?.paused != null) {
+      paused.value = !!resp?.paused
+      setHistoryPreference(paused.value)
+    } else {
+      paused.value = false
+      setHistoryPreference(false)
+    }
   } catch (error) {
     paused.value = false
   }
@@ -277,6 +284,7 @@ const handleTogglePause = async () => {
       await pauseHistory()
     }
     paused.value = !paused.value
+    setHistoryPreference(paused.value)
     ElMessage.success(paused.value ? '已暂停记录历史' : '已恢复记录历史')
   } catch (error) {
     ElMessage.error('操作失败，请稍后重试')

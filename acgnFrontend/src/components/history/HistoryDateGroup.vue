@@ -17,8 +17,7 @@
               @click="() => emitItemClick(item)"
           >
             <img
-                v-if="item.coverUrl"
-                :src="item.coverUrl"
+                :src="item.coverUrl || '/covers/demo.jpg'"
                 :alt="item.title"
                 class="w-full h-full object-cover"
             />
