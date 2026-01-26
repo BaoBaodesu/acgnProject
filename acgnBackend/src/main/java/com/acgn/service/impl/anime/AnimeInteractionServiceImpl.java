@@ -3,6 +3,7 @@ package com.acgn.service.impl.anime;
 import com.acgn.common.ContentType;
 import com.acgn.dto.PageResult;
 import com.acgn.dto.anime.AnimeInteractionStateDTO;
+import com.acgn.dto.anime.MyFavoriteAnimeDTO;
 import com.acgn.dto.anime.MyFollowAnimeDTO;
 import com.acgn.entity.Content;
 import com.acgn.entity.ContentStats;
@@ -36,6 +37,7 @@ import java.util.Map;
 import java.util.Objects;
 import java.util.Optional;
 import java.util.stream.Collectors;
+import java.util.Set;
 
 @Service
 @RequiredArgsConstructor
@@ -112,11 +114,13 @@ public class AnimeInteractionServiceImpl implements AnimeInteractionService {
     @Override
     public boolean toggleFavoriteEpisode(long uid, long contentId, long episodeId, int epNo) {
         validateAnimeContent(contentId);
+        validateEpisodeBelongsToContent(episodeId, contentId, epNo);
 
         UserAction existing = userActionMapper.selectOneByUidAndContentWithEpisode(
                 uid, contentId, ANIME_TYPE, UserActionType.FAVORITE.getCode(), episodeId);
         if (existing != null) {
             userActionMapper.deleteById(existing.getId());
+            contentStatsMapper.increaseCollectCount(contentId, -1);
             return false;
         }
 
@@ -128,6 +132,8 @@ public class AnimeInteractionServiceImpl implements AnimeInteractionService {
         record.setExtra(buildEpisodeExtra(episodeId, epNo));
         record.setCreatedAt(LocalDateTime.now());
         userActionMapper.insert(record);
+        ensureContentStatsExists(contentId);
+        contentStatsMapper.increaseCollectCount(contentId, 1);
         return true;
     }
 
@@ -188,6 +194,14 @@ public class AnimeInteractionServiceImpl implements AnimeInteractionService {
         dto.setDislikeCount(dislikeCount);
         int watchedEpNo = 0;
         UserAction latestProgress = null;
+        boolean hasFavorite = false;
+        List<Long> favoriteEpisodeIds = actions.stream()
+                .filter(action -> action != null && Objects.equals(action.getAction(), UserActionType.FAVORITE.getCode()))
+                .map(this::parseEpisodeInfo)
+                .map(EpisodeInfo::getEpisodeId)
+                .filter(Objects::nonNull)
+                .distinct()
+                .collect(Collectors.toList());
 
         for (UserAction action : actions) {
             if (action == null || action.getAction() == null) {
@@ -200,9 +214,7 @@ public class AnimeInteractionServiceImpl implements AnimeInteractionService {
             } else if (actionCode == UserActionType.DISLIKE.getCode()) {
                 dto.setDisliked(true);
             } else if (actionCode == UserActionType.FAVORITE.getCode()) {
-                if (!hasEpisodeInfo(action)) {
-                    dto.setFavorited(true);
-                }
+                hasFavorite = true;
             } else if (actionCode == UserActionType.SUBSCRIBE.getCode()) {
                 dto.setFollowed(true);
                 if (action.getValue() != null) {
@@ -225,6 +237,8 @@ public class AnimeInteractionServiceImpl implements AnimeInteractionService {
         }
 
         dto.setWatchedEpNo(watchedEpNo);
+        dto.setFavoriteEpisodeIds(favoriteEpisodeIds);
+        dto.setFavorited(hasFavorite);
         return dto;
     }
 
@@ -246,6 +260,52 @@ public class AnimeInteractionServiceImpl implements AnimeInteractionService {
         List<MyFollowAnimeDTO> items = buildFollowDtos(uid, page.getRecords());
 
         return new PageResult<MyFollowAnimeDTO>()
+                .setTotal(page.getTotal())
+                .setPage((int) page.getCurrent())
+                .setPageSize((int) page.getSize())
+                .setItems(items);
+    }
+
+    @Override
+    public PageResult<MyFavoriteAnimeDTO> pageMyFavoriteAnime(long uid, int pageNo, int pageSize) {
+        Page<UserAction> page = userActionMapper.selectPage(
+                new Page<>(pageNo, pageSize),
+                new LambdaQueryWrapper<UserAction>()
+                        .eq(UserAction::getUid, uid)
+                        .eq(UserAction::getContentType, ANIME_TYPE)
+                        .eq(UserAction::getAction, UserActionType.FAVORITE.getCode())
+                        .orderByDesc(UserAction::getId)
+        );
+
+        if (CollectionUtils.isEmpty(page.getRecords())) {
+            return PageResult.empty(pageNo, pageSize);
+        }
+
+        List<UserAction> records = page.getRecords();
+        Set<Long> contentIds = records.stream()
+                .map(UserAction::getContentId)
+                .collect(Collectors.toSet());
+        Set<Long> episodeIds = records.stream()
+                .map(this::parseEpisodeInfo)
+                .map(EpisodeInfo::getEpisodeId)
+                .filter(Objects::nonNull)
+                .collect(Collectors.toSet());
+
+        Map<Long, Content> contentMap = contentIds.isEmpty()
+                ? Collections.emptyMap()
+                : contentMapper.selectBatchIds(contentIds).stream()
+                .collect(Collectors.toMap(Content::getId, content -> content));
+        Map<Long, VideoEpisode> episodeMap = episodeIds.isEmpty()
+                ? Collections.emptyMap()
+                : videoEpisodeMapper.selectBatchIds(episodeIds).stream()
+                .collect(Collectors.toMap(VideoEpisode::getId, ep -> ep));
+
+        List<MyFavoriteAnimeDTO> items = records.stream()
+                .map(record -> buildFavoriteDto(record, contentMap, episodeMap))
+                .filter(Objects::nonNull)
+                .collect(Collectors.toList());
+
+        return new PageResult<MyFavoriteAnimeDTO>()
                 .setTotal(page.getTotal())
                 .setPage((int) page.getCurrent())
                 .setPageSize((int) page.getSize())
@@ -351,16 +411,31 @@ public class AnimeInteractionServiceImpl implements AnimeInteractionService {
         return info;
     }
 
-    private boolean hasEpisodeInfo(UserAction action) {
-        if (action == null || !StringUtils.hasText(action.getExtra())) {
-            return false;
+    private MyFavoriteAnimeDTO buildFavoriteDto(UserAction record,
+                                                Map<Long, Content> contentMap,
+                                                Map<Long, VideoEpisode> episodeMap) {
+        EpisodeInfo info = parseEpisodeInfo(record);
+        Long episodeId = info.getEpisodeId();
+        if (episodeId == null) {
+            return null;
         }
-        try {
-            JsonNode node = objectMapper.readTree(action.getExtra());
-            return node.has("episodeId");
-        } catch (Exception e) {
-            return false;
+
+        Content content = contentMap.get(record.getContentId());
+        VideoEpisode episode = episodeMap.get(episodeId);
+
+        MyFavoriteAnimeDTO dto = new MyFavoriteAnimeDTO();
+        dto.setContentId(record.getContentId());
+        if (content != null) {
+            dto.setTitle(content.getTitle());
+            dto.setCoverUrl(content.getCoverUrl());
         }
+        dto.setEpisodeId(episodeId);
+        dto.setEpisodeNo(info.getEpNo() != null ? info.getEpNo() : Optional.ofNullable(episode).map(VideoEpisode::getEpNo).orElse(null));
+        dto.setEpisodeTitle(Optional.ofNullable(episode).map(VideoEpisode::getTitle).orElse(null));
+        if (record.getCreatedAt() != null) {
+            dto.setFavoriteTime(Date.from(record.getCreatedAt().atZone(DEFAULT_ZONE_ID).toInstant()));
+        }
+        return dto;
     }
 
     private List<MyFollowAnimeDTO> buildFollowDtos(long uid, List<UserAction> followRecords) {

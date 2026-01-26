@@ -3,6 +3,7 @@ package com.acgn.controller;
 import com.acgn.common.CustomResponse;
 import com.acgn.common.LoginUserProvider;
 import com.acgn.dto.PageResult;
+import com.acgn.dto.novel.MyFavoriteNovelDTO;
 import com.acgn.dto.novel.MyFollowNovelDTO;
 import com.acgn.dto.novel.NovelInteractionStateDTO;
 import com.acgn.service.novel.NovelInteractionService;
@@ -75,5 +76,12 @@ public class NovelInteractionController {
             @RequestParam(defaultValue = "1") int pageNo,
             @RequestParam(defaultValue = "20") int pageSize) {
         return CustomResponse.success(novelInteractionService.pageMyFollowNovel(uid(), pageNo, pageSize));
+    }
+
+    @GetMapping("/my/favorites")
+    public CustomResponse<PageResult<MyFavoriteNovelDTO>> myFavorites(
+            @RequestParam(defaultValue = "1") int pageNo,
+            @RequestParam(defaultValue = "20") int pageSize) {
+        return CustomResponse.success(novelInteractionService.pageMyFavoriteNovel(uid(), pageNo, pageSize));
     }
 }

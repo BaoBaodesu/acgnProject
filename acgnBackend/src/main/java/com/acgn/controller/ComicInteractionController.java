@@ -4,6 +4,7 @@ import com.acgn.common.CustomResponse;
 import com.acgn.common.LoginUserProvider;
 import com.acgn.dto.PageResult;
 import com.acgn.dto.comic.ComicInteractionStateDTO;
+import com.acgn.dto.comic.MyFavoriteComicDTO;
 import com.acgn.dto.comic.MyFollowComicDTO;
 import com.acgn.service.comic.ComicInteractionService;
 import lombok.RequiredArgsConstructor;
@@ -74,5 +75,12 @@ public class ComicInteractionController {
             @RequestParam(defaultValue = "1") int pageNo,
             @RequestParam(defaultValue = "20") int pageSize) {
         return CustomResponse.success(comicInteractionService.pageMyFollowComic(uid(), pageNo, pageSize));
+    }
+
+    @GetMapping("/my/favorites")
+    public CustomResponse<PageResult<MyFavoriteComicDTO>> myFavorites(
+            @RequestParam(defaultValue = "1") int pageNo,
+            @RequestParam(defaultValue = "20") int pageSize) {
+        return CustomResponse.success(comicInteractionService.pageMyFavoriteComic(uid(), pageNo, pageSize));
     }
 }

@@ -2,6 +2,7 @@ package com.acgn.service.anime;
 
 import com.acgn.dto.PageResult;
 import com.acgn.dto.anime.AnimeInteractionStateDTO;
+import com.acgn.dto.anime.MyFavoriteAnimeDTO;
 import com.acgn.dto.anime.MyFollowAnimeDTO;
 
 public interface AnimeInteractionService {
@@ -21,4 +22,6 @@ public interface AnimeInteractionService {
     AnimeInteractionStateDTO getInteractionState(long uid, long contentId);
 
     PageResult<MyFollowAnimeDTO> pageMyFollowAnime(long uid, int pageNo, int pageSize);
+
+    PageResult<MyFavoriteAnimeDTO> pageMyFavoriteAnime(long uid, int pageNo, int pageSize);
 }

@@ -3,6 +3,7 @@ package com.acgn.service.impl.comic;
 import com.acgn.common.ContentType;
 import com.acgn.dto.PageResult;
 import com.acgn.dto.comic.ComicInteractionStateDTO;
+import com.acgn.dto.comic.MyFavoriteComicDTO;
 import com.acgn.dto.comic.MyFollowComicDTO;
 import com.acgn.entity.Comic;
 import com.acgn.entity.ComicChapter;
@@ -35,8 +36,10 @@ import java.util.Arrays;
 import java.util.Collections;
 import java.util.Date;
 import java.util.List;
+import java.util.Map;
 import java.util.Objects;
 import java.util.Optional;
+import java.util.Set;
 import java.util.stream.Collectors;
 
 @Service
@@ -121,6 +124,7 @@ public class ComicInteractionServiceImpl implements ComicInteractionService {
         UserAction existing = favorites.stream().filter(action -> hasChapter(action, chapterId)).findFirst().orElse(null);
         if (existing != null) {
             userActionMapper.deleteById(existing.getId());
+            contentStatsMapper.increaseCollectCount(contentId, -1);
             return false;
         }
 
@@ -132,6 +136,7 @@ public class ComicInteractionServiceImpl implements ComicInteractionService {
         record.setExtra(buildChapterExtra(chapterId, chapterIndex));
         record.setCreatedAt(LocalDateTime.now());
         userActionMapper.insert(record);
+        contentStatsMapper.increaseCollectCount(contentId, 1);
         return true;
     }
 
@@ -179,6 +184,14 @@ public class ComicInteractionServiceImpl implements ComicInteractionService {
 
         ComicInteractionStateDTO dto = new ComicInteractionStateDTO();
         int lastReadIndex = 0;
+        boolean hasFavorite = false;
+        List<Long> favoriteChapterIds = actions.stream()
+                .filter(action -> action != null && Objects.equals(action.getAction(), UserActionType.FAVORITE.getCode()))
+                .map(this::parseChapterInfo)
+                .map(ChapterInfo::getChapterId)
+                .filter(Objects::nonNull)
+                .distinct()
+                .collect(Collectors.toList());
 
         for (UserAction action : actions) {
             if (action == null || action.getAction() == null) {
@@ -190,9 +203,7 @@ public class ComicInteractionServiceImpl implements ComicInteractionService {
             } else if (actionCode == UserActionType.DISLIKE.getCode()) {
                 dto.setDisliked(true);
             } else if (actionCode == UserActionType.FAVORITE.getCode()) {
-                if (!hasChapterInfo(action)) {
-                    dto.setFavorited(true);
-                }
+                hasFavorite = true;
             } else if (actionCode == UserActionType.SUBSCRIBE.getCode()) {
                 dto.setFollowed(true);
                 if (action.getValue() != null) {
@@ -207,6 +218,8 @@ public class ComicInteractionServiceImpl implements ComicInteractionService {
         }
 
         dto.setLastReadChapterIndex(lastReadIndex == 0 ? null : lastReadIndex);
+        dto.setFavoriteChapterIds(favoriteChapterIds);
+        dto.setFavorited(hasFavorite);
         return dto;
     }
 
@@ -228,6 +241,52 @@ public class ComicInteractionServiceImpl implements ComicInteractionService {
         List<MyFollowComicDTO> items = page.getRecords().stream().map(record -> buildFollowDto(uid, record)).collect(Collectors.toList());
 
         return new PageResult<MyFollowComicDTO>()
+                .setTotal(page.getTotal())
+                .setPage((int) page.getCurrent())
+                .setPageSize((int) page.getSize())
+                .setItems(items);
+    }
+
+    @Override
+    public PageResult<MyFavoriteComicDTO> pageMyFavoriteComic(long uid, int pageNo, int pageSize) {
+        Page<UserAction> page = userActionMapper.selectPage(
+                new Page<>(pageNo, pageSize),
+                new LambdaQueryWrapper<UserAction>()
+                        .eq(UserAction::getUid, uid)
+                        .eq(UserAction::getContentType, COMIC_TYPE)
+                        .eq(UserAction::getAction, UserActionType.FAVORITE.getCode())
+                        .orderByDesc(UserAction::getId)
+        );
+
+        if (CollectionUtils.isEmpty(page.getRecords())) {
+            return PageResult.empty(pageNo, pageSize);
+        }
+
+        List<UserAction> records = page.getRecords();
+        Set<Long> contentIds = records.stream()
+                .map(UserAction::getContentId)
+                .collect(Collectors.toSet());
+        Set<Long> chapterIds = records.stream()
+                .map(this::parseChapterInfo)
+                .map(ChapterInfo::getChapterId)
+                .filter(Objects::nonNull)
+                .collect(Collectors.toSet());
+
+        Map<Long, Content> contentMap = contentIds.isEmpty()
+                ? Collections.emptyMap()
+                : contentMapper.selectBatchIds(contentIds).stream()
+                .collect(Collectors.toMap(Content::getId, content -> content));
+        Map<Long, ComicChapter> chapterMap = chapterIds.isEmpty()
+                ? Collections.emptyMap()
+                : comicChapterMapper.selectBatchIds(chapterIds).stream()
+                .collect(Collectors.toMap(ComicChapter::getId, chapter -> chapter));
+
+        List<MyFavoriteComicDTO> items = records.stream()
+                .map(record -> buildFavoriteDto(record, contentMap, chapterMap))
+                .filter(Objects::nonNull)
+                .collect(Collectors.toList());
+
+        return new PageResult<MyFavoriteComicDTO>()
                 .setTotal(page.getTotal())
                 .setPage((int) page.getCurrent())
                 .setPageSize((int) page.getSize())
@@ -287,9 +346,33 @@ public class ComicInteractionServiceImpl implements ComicInteractionService {
         return info.getChapterId() != null && Objects.equals(info.getChapterId(), chapterId);
     }
 
-    private boolean hasChapterInfo(UserAction action) {
-        ChapterInfo info = parseChapterInfo(action);
-        return info.getChapterId() != null;
+    private MyFavoriteComicDTO buildFavoriteDto(UserAction record,
+                                                Map<Long, Content> contentMap,
+                                                Map<Long, ComicChapter> chapterMap) {
+        ChapterInfo info = parseChapterInfo(record);
+        Long chapterId = info.getChapterId();
+        if (chapterId == null) {
+            return null;
+        }
+
+        Content content = contentMap.get(record.getContentId());
+        ComicChapter chapter = chapterMap.get(chapterId);
+
+        MyFavoriteComicDTO dto = new MyFavoriteComicDTO();
+        dto.setContentId(record.getContentId());
+        if (content != null) {
+            dto.setTitle(content.getTitle());
+            dto.setCoverUrl(content.getCoverUrl());
+        }
+        dto.setChapterId(chapterId);
+        dto.setChapterIndex(info.getChapterIndex() != null
+                ? info.getChapterIndex()
+                : Optional.ofNullable(chapter).map(ComicChapter::getChapterNo).orElse(null));
+        dto.setChapterTitle(Optional.ofNullable(chapter).map(ComicChapter::getTitle).orElse(null));
+        if (record.getCreatedAt() != null) {
+            dto.setFavoriteTime(Date.from(record.getCreatedAt().atZone(DEFAULT_ZONE_ID).toInstant()));
+        }
+        return dto;
     }
 
     private ChapterInfo parseChapterInfo(UserAction action) {

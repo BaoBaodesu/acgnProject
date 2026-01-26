@@ -151,7 +151,7 @@ import {
   fetchAnimeInteraction,
   saveEpisodeProgress,
   toggleAnimeDislike,
-  toggleAnimeFavorite,
+  toggleEpisodeFavorite,
   toggleAnimeFollow,
   toggleAnimeLike
 } from '@/api/animeInteraction'
@@ -275,6 +275,7 @@ const mapComment = (item = {}) => {
 const state = ref({ liked:false, disliked:false, collected:false, subscribed:false })
 const stats = ref({ like: 0, dislike: 0 })
 const interactionLoading = ref(false)
+const favoriteEpisodeIds = ref([])
 const userAvatar = computed(() => toAbsoluteUrl(userStore.avatarUrl) || defaultAvatar)
 const commentDisplayTotal = ref(0)
 const commentPageTotal = ref(0)
@@ -305,15 +306,28 @@ async function loadInteraction() {
       const data = res.data
       state.value.liked = !!data.liked
       state.value.disliked = !!data.disliked
-      state.value.collected = !!data.favorited
       state.value.subscribed = !!data.followed
       stats.value.like = Number(data.likeCount ?? 0) || 0
       stats.value.dislike = Number(data.dislikeCount ?? 0) || 0
       commentDisplayTotal.value = Number(data.commentCount ?? commentDisplayTotal.value ?? 0) || 0
+      favoriteEpisodeIds.value = Array.isArray(data.favoriteEpisodeIds)
+        ? data.favoriteEpisodeIds.map(item => toIdString(item)).filter(Boolean)
+        : []
+      syncEpisodeFavoriteState()
     }
   } catch (error) {
     console.error('加载互动状态失败', error)
   }
+}
+
+function syncEpisodeFavoriteState() {
+  const episodeId = ep.value?.id
+  if (!episodeId) {
+    state.value.collected = false
+    return
+  }
+  const normalizedId = toIdString(episodeId)
+  state.value.collected = favoriteEpisodeIds.value.includes(normalizedId)
 }
 
 async function loadComments(reset = false) {
@@ -522,6 +536,13 @@ watch(() => route.query.episodeId, (val) => {
   }
 })
 
+watch(
+  () => [ep.value?.id, favoriteEpisodeIds.value.length],
+  () => {
+    syncEpisodeFavoriteState()
+  }
+)
+
 watch(commentOrder, () => {
   loadComments(true)
 })
@@ -707,6 +728,8 @@ async function onToggleDislikeAction(nextDisliked){
 
 async function toggleCollect(next){
   if (!contentId.value || interactionLoading.value) return
+  if (!ep.value?.id) return
+  if (ep.value?.epNo == null) return
   if (!isTokenValid()) {
     ElMessage.info('登录后才能收藏')
     return
@@ -718,9 +741,21 @@ async function toggleCollect(next){
 
   interactionLoading.value = true
   try {
-    const res = await toggleAnimeFavorite(toIdString(contentId.value))
+    const res = await toggleEpisodeFavorite(
+      toIdString(contentId.value),
+      toIdString(ep.value.id),
+      Number(ep.value.epNo)
+    )
     if (res.code === 200) {
       state.value.collected = !!res.data
+      const normalizedId = toIdString(ep.value.id)
+      if (res.data) {
+        if (!favoriteEpisodeIds.value.includes(normalizedId)) {
+          favoriteEpisodeIds.value.push(normalizedId)
+        }
+      } else {
+        favoriteEpisodeIds.value = favoriteEpisodeIds.value.filter(id => id !== normalizedId)
+      }
     } else {
       state.value.collected = prev
     }

@@ -4,6 +4,7 @@ import com.acgn.common.CustomResponse;
 import com.acgn.common.LoginUserProvider;
 import com.acgn.dto.PageResult;
 import com.acgn.dto.anime.AnimeInteractionStateDTO;
+import com.acgn.dto.anime.MyFavoriteAnimeDTO;
 import com.acgn.dto.anime.MyFollowAnimeDTO;
 import com.acgn.service.anime.AnimeInteractionService;
 import lombok.RequiredArgsConstructor;
@@ -87,6 +88,16 @@ public class AnimeInteractionController {
 
         PageResult<MyFollowAnimeDTO> page =
                 animeInteractionService.pageMyFollowAnime(currentUid(), pageNo, pageSize);
+        return CustomResponse.success(page);
+    }
+
+    @GetMapping("/my/favorites")
+    public CustomResponse<PageResult<MyFavoriteAnimeDTO>> myFavoriteAnime(
+            @RequestParam(defaultValue = "1") int pageNo,
+            @RequestParam(defaultValue = "20") int pageSize) {
+
+        PageResult<MyFavoriteAnimeDTO> page =
+                animeInteractionService.pageMyFavoriteAnime(currentUid(), pageNo, pageSize);
         return CustomResponse.success(page);
     }
 }

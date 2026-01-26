@@ -48,3 +48,7 @@ export function saveComicChapterProgress(
 export function fetchMyFollowComic(pageNo = 1, pageSize = 20) {
   return request.get("/comic/my/follow", { params: { pageNo, pageSize } });
 }
+
+export function fetchMyFavoriteComic(pageNo = 1, pageSize = 20) {
+  return request.get("/comic/my/favorites", { params: { pageNo, pageSize } });
+}
