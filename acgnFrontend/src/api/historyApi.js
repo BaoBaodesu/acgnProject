@@ -110,8 +110,10 @@ export const recordHistory = async (payload) => {
         const stored = window.localStorage.getItem(HISTORY_PREF_KEY)
         if (stored === null) {
             try {
-                await resumeHistory()
-                syncHistoryPreference(false)
+                const status = await getHistoryStatus()
+                if (status?.paused != null) {
+                    syncHistoryPreference(!!status.paused)
+                }
             } catch (error) {
                 // ignore preference sync errors
             } finally {
