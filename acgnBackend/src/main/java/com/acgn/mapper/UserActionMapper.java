@@ -87,4 +87,15 @@ public interface UserActionMapper extends BaseMapper<UserAction> {
             @Param("action") int action,
             @Param("episodeId") long episodeId
     );
+
+    int deleteOnce(
+            @Param("uid") Long uid,
+            @Param("contentId") Long contentId,
+            @Param("contentType") Integer contentType,
+            @Param("action") Integer action
+    );
+
+    int insertIgnoreOnce(UserAction ua);
+
+    int upsertOnce(UserAction ua);
 }
