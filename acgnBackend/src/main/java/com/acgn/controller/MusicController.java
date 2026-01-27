@@ -42,25 +42,25 @@ public class MusicController {
         return CustomResponse.success(musicService.getLibrary(userId));
     }
 
-    @GetMapping("/playlists/{id}")
+    @GetMapping("/playlists/{id:\\d+}")
     public CustomResponse<PlaylistDetailDto> playlistDetail(@PathVariable("id") Long id) {
         Long userId = getCurrentUserIdOrNull();
         return CustomResponse.success(musicService.getPlaylistDetail(id, userId));
     }
 
-    @GetMapping("/tracks/{id}")
+    @GetMapping("/tracks/{id:\\d+}")
     public CustomResponse<TrackDetailDto> trackDetail(@PathVariable("id") Long id) {
         Long userId = getCurrentUserIdOrNull();
         return CustomResponse.success(musicService.getTrackDetail(id, userId));
     }
 
-    @GetMapping("/albums/{id}")
+    @GetMapping("/albums/{id:\\d+}")
     public CustomResponse<AlbumDetailDto> albumDetail(@PathVariable("id") Long id) {
         Long userId = getCurrentUserIdOrNull();
         return CustomResponse.success(musicService.getAlbumDetail(id, userId));
     }
 
-    @GetMapping("/artists/{id}")
+    @GetMapping("/artists/{id:\\d+}")
     public CustomResponse<ArtistDetailDto> artistDetail(@PathVariable("id") Long id) {
         Long userId = getCurrentUserIdOrNull();
         return CustomResponse.success(musicService.getArtistDetail(id, userId));
@@ -72,7 +72,7 @@ public class MusicController {
         return CustomResponse.success(musicService.search(query, userId));
     }
 
-    @PostMapping("/play/{id}")
+    @PostMapping("/play/{id:\\d+}")
     public CustomResponse<Void> recordPlay(@PathVariable("id") Long id,
                                            @RequestParam(value = "pos", required = false) Long pos) {
         Long userId = getCurrentUserIdOrNull();
@@ -91,7 +91,7 @@ public class MusicController {
         return CustomResponse.success(musicService.pageMyFavoritePlaylists(userId, pageNo, pageSize));
     }
 
-    @PostMapping("/playlists/{id}/favorite")
+    @PostMapping("/playlists/{id:\\d+}/favorite")
     public CustomResponse<Boolean> toggleFavorite(@PathVariable("id") Long id, @RequestBody FavoriteRequest request) {
         Long userId = getCurrentUserIdOrNull();
         boolean favorite = request != null && Boolean.TRUE.equals(request.getFavorite());

@@ -79,12 +79,12 @@ public class GamePortalController {
         return CustomResponse.success(options);
     }
 
-    @GetMapping("/{id}")
+    @GetMapping("/{id:\\d+}")
     public CustomResponse<GameDetailVO> getGameDetail(@PathVariable("id") Long id) {
         return CustomResponse.success(gameQueryService.getGameDetail(id));
     }
 
-    @GetMapping("/{id}/news")
+    @GetMapping("/{id:\\d+}/news")
     public CustomResponse<List<GameNewsItemVO>> listGameNews(@PathVariable("id") Long id) {
         return CustomResponse.success(gameNewsService.listGameNews(id));
     }
@@ -105,7 +105,7 @@ public class GamePortalController {
         return CustomResponse.success(gameNewsService.listHotNews(query));
     }
 
-    @GetMapping("/news/{id}")
+    @GetMapping("/news/{id:\\d+}")
     public CustomResponse<GameNewsDetailVO> getNewsDetail(@PathVariable("id") Long id) {
         return CustomResponse.success(gameNewsService.getNewsDetail(id));
     }
@@ -116,14 +116,14 @@ public class GamePortalController {
     }
 
 
-    @PostMapping("/{id}/favorite")
+    @PostMapping("/{id:\\d+}/favorite")
     public CustomResponse<Void> toggleFavorite(@PathVariable("id") Long id, @RequestBody FavoriteRequest request) {
         Long userId = getCurrentUserId();
         gameLibraryService.toggleFavorite(userId, id, Boolean.TRUE.equals(request.getFavorite()));
         return CustomResponse.success();
     }
 
-    @PostMapping("/{id}/status")
+    @PostMapping("/{id:\\d+}/status")
     public CustomResponse<Void> updateStatus(@PathVariable("id") Long id, @RequestBody StatusRequest request) {
         Long userId = getCurrentUserId();
         gameLibraryService.updateGameStatus(userId, id, request.getStatus());

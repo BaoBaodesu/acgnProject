@@ -50,7 +50,7 @@ public class VideoController {
         }
     }
 
-    @PutMapping("/{id}")
+    @PutMapping("/{id:\\d+}")
     public boolean update(@PathVariable Long id, @RequestBody UpdateVideoReq req) {
         Video v = req.toVideo();
         v.setId(id);
@@ -58,8 +58,17 @@ public class VideoController {
                 v, req.getContentId(), req.getTitle(), req.getCoverUrl(), req.getStatus());
     }
 
-    @GetMapping("/{id}")
+    @GetMapping("/{id:\\d+}")
     public Video get(@PathVariable Long id) { return videoService.getById(id); }
+
+    @GetMapping("/page")
+    public Page<Video> pageByPath(@RequestParam(defaultValue = "1") long pageNum,
+                                  @RequestParam(defaultValue = "10") long pageSize,
+                                  @RequestParam(required = false) String keyword,
+                                  @RequestParam(required = false) Integer status,
+                                  @RequestParam(required = false) Integer sourceType) {
+        return page(pageNum, pageSize, keyword, status, sourceType);
+    }
 
     @GetMapping
     public Page<Video> page(@RequestParam(defaultValue = "1") long pageNum,
@@ -70,34 +79,34 @@ public class VideoController {
         return videoService.pageQuery(new Page<Video>(pageNum, pageSize), keyword, status, sourceType);
     }
 
-    @DeleteMapping("/{id}")
+    @DeleteMapping("/{id:\\d+}")
     public boolean delete(@PathVariable Long id) { return videoService.removeAll(id); }
 
     // -------- 分集 --------
-    @GetMapping("/{contentId}/episodes")
+    @GetMapping("/{contentId:\\d+}/episodes")
     public List<VideoEpisode> listEpisodes(@PathVariable Long contentId) {
         return episodeService.lambdaQuery().eq(VideoEpisode::getContentId, contentId)
                 .orderByAsc(VideoEpisode::getEpNo).list();
     }
 
-    @PostMapping("/{contentId}/episodes")
+    @PostMapping("/{contentId:\\d+}/episodes")
     public boolean addEpisode(@PathVariable Long contentId, @RequestBody VideoEpisode ep) {
         ep.setContentId(contentId);
         return episodeService.save(ep);
     }
 
-    @PutMapping("/episodes/{episodeId}")
+    @PutMapping("/episodes/{episodeId:\\d+}")
     public boolean updateEpisode(@PathVariable Long episodeId, @RequestBody VideoEpisode ep) {
         ep.setId(episodeId);
         return episodeService.updateById(ep);
     }
 
-    @DeleteMapping("/episodes/{episodeId}")
+    @DeleteMapping("/episodes/{episodeId:\\d+}")
     public boolean deleteEpisode(@PathVariable Long episodeId) {
         return episodeService.removeById(episodeId);
     }
 
-    @PutMapping("/{contentId}/episodes/order")
+    @PutMapping("/{contentId:\\d+}/episodes/order")
     public boolean reorderEpisodes(@PathVariable Long contentId,
                                    @RequestBody List<EpisodeOrderItem> orderItems) {
         if (orderItems == null || orderItems.isEmpty()) {
@@ -148,7 +157,7 @@ public class VideoController {
 
 
     // -------- 媒资 --------
-    @GetMapping("/{contentId}/media")
+    @GetMapping("/{contentId:\\d+}/media")
     public List<VideoMedia> listMedia(@PathVariable Long contentId,
                                       @RequestParam(required = false) Long episodeId) {
         List<VideoMedia> list = mediaService.list(
@@ -168,7 +177,7 @@ public class VideoController {
         return new ArrayList<>(uniqueMap.values());
     }
 
-    @GetMapping("/{contentId}/transcode/progress")
+    @GetMapping("/{contentId:\\d+}/transcode/progress")
     public CustomResponse<List<VideoTranscodeService.TranscodeProgress>> transcodeProgress(@PathVariable Long contentId,
                                                                                            @RequestParam(required = false) Long episodeId) {
         List<VideoTranscodeService.TranscodeProgress> progressList = transcodeService.getProgress(contentId, episodeId);
@@ -221,7 +230,7 @@ public class VideoController {
                 .update();
     }
 
-    @PostMapping("/{contentId}/media")
+    @PostMapping("/{contentId:\\d+}/media")
     public boolean addMedia(@PathVariable Long contentId, @RequestBody VideoMedia m) {
         m.setContentId(contentId);
         boolean saved = mediaService.save(m);
@@ -231,7 +240,7 @@ public class VideoController {
         return saved;
     }
 
-    @PutMapping("/media/{mediaId}")
+    @PutMapping("/media/{mediaId:\\d+}")
     public boolean updateMedia(@PathVariable Long mediaId, @RequestBody VideoMedia m) {
         m.setId(mediaId);
         if (m.getContentId() == null || m.getEpisodeId() == null || !StringUtils.hasText(m.getQuality()) || m.getStatus() == null) {
@@ -250,7 +259,7 @@ public class VideoController {
         return updated;
     }
 
-    @DeleteMapping("/media/{mediaId}")
+    @DeleteMapping("/media/{mediaId:\\d+}")
     public boolean deleteMedia(@PathVariable Long mediaId) {
         return mediaService.removeById(mediaId);
     }

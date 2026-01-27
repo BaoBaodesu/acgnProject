@@ -51,13 +51,13 @@ public class AdminMusicController {
         return CustomResponse.success(musicAdminService.createTrack(request));
     }
 
-    @PutMapping("/tracks/{id}")
+    @PutMapping("/tracks/{id:\\d+}")
     public CustomResponse<Void> updateTrack(@PathVariable Long id, @RequestBody @Validated TrackAdminSaveRequest request) {
         musicAdminService.updateTrack(id, request);
         return CustomResponse.success();
     }
 
-    @DeleteMapping("/tracks/{id}")
+    @DeleteMapping("/tracks/{id:\\d+}")
     public CustomResponse<Void> deleteTrack(@PathVariable Long id) {
         musicAdminService.deleteTrack(id);
         return CustomResponse.success();
@@ -69,7 +69,7 @@ public class AdminMusicController {
         return CustomResponse.success();
     }
 
-    @PostMapping("/tracks/{id}/sources")
+    @PostMapping("/tracks/{id:\\d+}/sources")
     public CustomResponse<List<MusicSourceDto>> uploadMaster(@PathVariable Long id,
                                                              @RequestPart("file") MultipartFile file,
                                                              @RequestParam(value = "masterLevel", required = false) Integer masterLevelCode) {
@@ -87,19 +87,19 @@ public class AdminMusicController {
         return CustomResponse.success(musicAdminService.createPlaylist(request));
     }
 
-    @PutMapping("/playlists/{id}")
+    @PutMapping("/playlists/{id:\\d+}")
     public CustomResponse<Void> updatePlaylist(@PathVariable Long id, @RequestBody @Validated PlaylistAdminSaveRequest request) {
         musicAdminService.updatePlaylist(id, request);
         return CustomResponse.success();
     }
 
-    @DeleteMapping("/playlists/{id}")
+    @DeleteMapping("/playlists/{id:\\d+}")
     public CustomResponse<Void> deletePlaylist(@PathVariable Long id) {
         musicAdminService.deletePlaylist(id);
         return CustomResponse.success();
     }
 
-    @PutMapping("/playlists/{id}/tracks")
+    @PutMapping("/playlists/{id:\\d+}/tracks")
     public CustomResponse<Void> savePlaylistTracks(@PathVariable Long id, @RequestBody List<PlaylistTrackSaveItem> items) {
         musicAdminService.savePlaylistTracks(id, items);
         return CustomResponse.success();
@@ -115,13 +115,13 @@ public class AdminMusicController {
         return CustomResponse.success(musicAdminService.createAlbum(request));
     }
 
-    @PutMapping("/albums/{id}")
+    @PutMapping("/albums/{id:\\d+}")
     public CustomResponse<Void> updateAlbum(@PathVariable Long id, @RequestBody @Validated AlbumAdminSaveRequest request) {
         musicAdminService.updateAlbum(id, request);
         return CustomResponse.success();
     }
 
-    @DeleteMapping("/albums/{id}")
+    @DeleteMapping("/albums/{id:\\d+}")
     public CustomResponse<Void> deleteAlbum(@PathVariable Long id) {
         musicAdminService.deleteAlbum(id);
         return CustomResponse.success();

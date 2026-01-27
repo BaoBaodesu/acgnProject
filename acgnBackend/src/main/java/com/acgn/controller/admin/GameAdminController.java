@@ -33,7 +33,7 @@ public class GameAdminController {
         return gameAdminService.pageGames(query);
     }
 
-    @GetMapping("/{id}")
+    @GetMapping("/{id:\\d+}")
     public GameAdminDetailVO detail(@PathVariable Long id) {
         return gameAdminService.getDetail(id);
     }
@@ -43,18 +43,18 @@ public class GameAdminController {
         return gameAdminService.createGame(form);
     }
 
-    @PutMapping("/{id}")
+    @PutMapping("/{id:\\d+}")
     public void update(@PathVariable Long id, @RequestBody GameAdminFormDTO form) {
         form.setId(id);
         gameAdminService.updateGame(form);
     }
 
-    @PatchMapping("/{id}/status")
+    @PatchMapping("/{id:\\d+}/status")
     public void updateStatus(@PathVariable Long id, @RequestBody StatusUpdateRequest req) {
         gameAdminService.updateStatus(id, req.getStatus());
     }
 
-    @DeleteMapping("/{id}")
+    @DeleteMapping("/{id:\\d+}")
     public void delete(@PathVariable Long id) {
         gameAdminService.deleteGame(id);
     }

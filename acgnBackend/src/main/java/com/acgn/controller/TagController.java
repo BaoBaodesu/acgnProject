@@ -27,12 +27,12 @@ public class TagController {
         return tagService.createTag(req.getName());
     }
 
-    @PutMapping("/{id}")
+    @PutMapping("/{id:\\d+}")
     public Tag update(@PathVariable Long id, @RequestBody TagRequest req) {
         return tagService.updateTagName(id, req.getName());
     }
 
-    @DeleteMapping("/{id}")
+    @DeleteMapping("/{id:\\d+}")
     public boolean delete(@PathVariable Long id) {
         contentTagService.removeByTagId(id);
         return tagService.deleteTag(id);
