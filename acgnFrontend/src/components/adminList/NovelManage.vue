@@ -123,6 +123,7 @@
         :title="dialogMode === 'create' ? '添加小说' : '编辑小说'"
         width="760px"
         destroy-on-close
+        :before-close="handleNovelDialogBeforeClose"
     >
       <el-form :model="novelForm" label-width="110px" class="novel-form">
         <el-form-item label="书名">
@@ -178,7 +179,7 @@
         </el-form-item>
       </el-form>
       <template #footer>
-        <el-button @click="dialogVisible = false">取消</el-button>
+        <el-button @click="requestNovelDialogClose">取消</el-button>
         <el-button type="primary" @click="saveNovelInfo">保存</el-button>
       </template>
     </el-dialog>
@@ -364,6 +365,7 @@ import {
   updateNovel,
 } from '@/api/novelApi.js'
 import { UploadFilled } from '@element-plus/icons-vue'
+import { listTags } from '@/api/tag.js'
 
 const keyword = ref('')
 const statusFilter = ref()
@@ -392,10 +394,12 @@ const categoryOptions = [
   { label: '悬疑', value: '悬疑' },
   { label: '其他', value: '其他' },
 ]
-const tagOptions = ['冒险', '治愈', '穿越', '异世界', '群像']
+const tagOptions = ref([])
+const tagLoading = ref(false)
 
 const dialogVisible = ref(false)
 const dialogMode = ref('create')
+const dialogSnapshot = ref('')
 const novelForm = reactive({
   id: null,
   title: '',
@@ -447,6 +451,42 @@ function formatDate(val) {
   }
 }
 
+const buildDialogSnapshot = () => JSON.stringify({
+  form: { ...novelForm },
+  coverPreview: coverPreview.value || '',
+  hasCoverBlob: !!coverBlob.value,
+})
+
+const isDialogDirty = () => dialogVisible.value
+    && dialogSnapshot.value
+    && buildDialogSnapshot() !== dialogSnapshot.value
+
+const markDialogSnapshot = () => {
+  dialogSnapshot.value = buildDialogSnapshot()
+}
+
+const handleNovelDialogBeforeClose = (done) => {
+  if (!isDialogDirty()) {
+    done()
+    return
+  }
+  ElMessageBox.confirm('当前内容尚未保存，确定离开吗？', '提示', { type: 'warning' })
+      .then(() => done())
+      .catch(() => {})
+}
+
+const requestNovelDialogClose = () => {
+  if (!isDialogDirty()) {
+    dialogVisible.value = false
+    return
+  }
+  ElMessageBox.confirm('当前内容尚未保存，确定离开吗？', '提示', { type: 'warning' })
+      .then(() => {
+        dialogVisible.value = false
+      })
+      .catch(() => {})
+}
+
 async function fetchNovelList() {
   isLoading.value = true
   try {
@@ -468,6 +508,35 @@ async function fetchNovelList() {
   } finally {
     isLoading.value = false
   }
+}
+
+async function fetchTagOptions() {
+  if (tagLoading.value) return
+  tagLoading.value = true
+  try {
+    const list = await listTags()
+    tagOptions.value = Array.isArray(list)
+        ? list.map(item => item.name).filter(Boolean)
+        : []
+  } catch (error) {
+    console.error('获取标签失败', error)
+  } finally {
+    tagLoading.value = false
+  }
+}
+
+function mergeTagOptions(tags = []) {
+  if (!Array.isArray(tags) || !tags.length) return
+  const existing = new Set(tagOptions.value)
+  const merged = tagOptions.value.slice()
+  tags.forEach(tag => {
+    const name = typeof tag === 'string' ? tag : tag?.name
+    if (name && !existing.has(name)) {
+      existing.add(name)
+      merged.push(name)
+    }
+  })
+  tagOptions.value = merged
 }
 
 function handleSearch() {
@@ -497,6 +566,7 @@ function openEditDialog(row) {
       coverUrl: row.coverUrl || '',
     })
     setCoverPreview(row.cover || row.coverUrl)
+    mergeTagOptions(novelForm.tags)
   } else {
     dialogMode.value = 'create'
     Object.assign(novelForm, {
@@ -512,6 +582,7 @@ function openEditDialog(row) {
     resetCoverState()
   }
   dialogVisible.value = true
+  markDialogSnapshot()
 }
 
 function setCoverPreview(url) {
@@ -612,6 +683,7 @@ async function saveNovelInfo() {
       ElMessage.success('更新成功')
     }
     dialogVisible.value = false
+    dialogSnapshot.value = ''
     fetchNovelList()
   } catch (error) {
     console.error('保存小说失败', error)
@@ -849,6 +921,13 @@ async function submitImport() {
 
 onMounted(() => {
   fetchNovelList()
+  fetchTagOptions()
+})
+
+watch(() => dialogVisible.value, (visible) => {
+  if (!visible) {
+    dialogSnapshot.value = ''
+  }
 })
 
 onBeforeUnmount(() => {

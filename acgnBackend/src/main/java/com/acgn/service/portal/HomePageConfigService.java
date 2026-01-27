@@ -9,6 +9,8 @@ public interface HomePageConfigService {
 
     HomePageConfigDTO getDraftConfig();
 
+    HomePageConfigDTO initConfig();
+
     HomePageConfigDTO saveDraft(Map<String, Object> payload);
 
     HomePageConfigDTO publish(Map<String, Object> payload);
