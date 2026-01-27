@@ -24,7 +24,7 @@ public class ContentController {
     private final ContentService contentService;
     private final StorageService storageService;
 
-    @GetMapping("/{id}")
+    @GetMapping("/{id:\\d+}")
     public Content getContent(@PathVariable Long id) {
         return contentService.getById(id);
     }
