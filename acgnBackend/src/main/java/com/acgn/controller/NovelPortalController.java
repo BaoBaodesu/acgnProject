@@ -42,7 +42,7 @@ public class NovelPortalController {
     private final ContentStatsService contentStatsService;
     private final ContentTagService contentTagService;
 
-    @GetMapping
+    @GetMapping("/page")
     public CustomResponse<IPage<NovelSummaryResponse>> page(@RequestParam(value = "page", required = false) Long page,
                                                             @RequestParam(value = "pageNum", required = false) Long pageNum,
                                                             @RequestParam(value = "pageSize", defaultValue = "10") long pageSize,
@@ -65,7 +65,20 @@ public class NovelPortalController {
         return CustomResponse.success(result);
     }
 
-    @GetMapping("/{id}")
+    @GetMapping
+    public CustomResponse<IPage<NovelSummaryResponse>> pageByPath(@RequestParam(value = "page", required = false) Long page,
+                                                                  @RequestParam(value = "pageNum", required = false) Long pageNum,
+                                                                  @RequestParam(value = "pageSize", defaultValue = "10") long pageSize,
+                                                                  @RequestParam(required = false) String keyword,
+                                                                  @RequestParam(required = false) String title,
+                                                                  @RequestParam(required = false) String author,
+                                                                  @RequestParam(required = false) String category,
+                                                                  @RequestParam(required = false) String sort,
+                                                                  @RequestParam(required = false) Integer status) {
+        return page(page, pageNum, pageSize, keyword, title, author, category, sort, status);
+    }
+
+    @GetMapping("/{id:\\d+}")
     public CustomResponse<NovelDetailResponse> detail(@PathVariable Long id) {
         if (id == null) {
             return CustomResponse.error("缺少小说ID");
@@ -80,7 +93,7 @@ public class NovelPortalController {
         return CustomResponse.success(toDetail(novel, content, stats, tags));
     }
 
-    @GetMapping("/{id}/chapters")
+    @GetMapping("/{id:\\d+}/chapters")
     public CustomResponse<List<NovelChapter>> chapters(@PathVariable Long id) {
         if (id == null) {
             return CustomResponse.error("缺少小说ID");
@@ -88,7 +101,7 @@ public class NovelPortalController {
         return CustomResponse.success(chapterService.listByNovel(id));
     }
 
-    @GetMapping("/chapters/{chapterId}/content")
+    @GetMapping("/chapters/{chapterId:\\d+}/content")
     public CustomResponse<NovelChapterContentResponse> chapterContent(@PathVariable Long chapterId) {
         if (chapterId == null) {
             return CustomResponse.error("缺少章节信息");

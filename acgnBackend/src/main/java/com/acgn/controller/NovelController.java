@@ -63,13 +63,13 @@ public class NovelController {
         return CustomResponse.success("更新成功", updated);
     }
 
-    @DeleteMapping("/{id}")
+    @DeleteMapping("/{id:\\d+}")
     public CustomResponse<Boolean> delete(@PathVariable Long id) {
         boolean removed = novelService.removeAll(id);
         return CustomResponse.success("删除成功", removed);
     }
 
-    @GetMapping("/{id}/chapters")
+    @GetMapping("/{id:\\d+}/chapters")
     public CustomResponse<List<NovelChapter>> chapters(@PathVariable Long id) {
         return CustomResponse.success(chapterService.listByNovel(id));
     }
@@ -83,13 +83,13 @@ public class NovelController {
         return CustomResponse.success("更新成功", updated);
     }
 
-    @PostMapping("/{id}/chapters/reorder")
+    @PostMapping("/{id:\\d+}/chapters/reorder")
     public CustomResponse<Boolean> reorder(@PathVariable Long id, @RequestBody List<Long> chapterIds) {
         boolean result = chapterService.reorderChapters(id, chapterIds);
         return CustomResponse.success(result);
     }
 
-    @PostMapping("/{id}/import")
+    @PostMapping("/{id:\\d+}/import")
     public CustomResponse<NovelImportResult> importNovel(@PathVariable Long id,
                                                          @RequestPart("file") MultipartFile file,
                                                          @RequestPart(value = "options", required = false) String options) {

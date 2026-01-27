@@ -27,7 +27,7 @@ public class GameLibraryController {
         return CustomResponse.success(gameLibraryService.pageMyGames(userId, query));
     }
 
-    @DeleteMapping("/games/{id}")
+    @DeleteMapping("/games/{id:\\d+}")
     public CustomResponse<Void> removeGame(@PathVariable("id") Long id) {
         Long userId = getCurrentUserId();
         gameLibraryService.removeFromLibrary(userId, id);

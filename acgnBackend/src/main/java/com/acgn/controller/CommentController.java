@@ -49,7 +49,7 @@ public class CommentController {
         return CustomResponse.success(vo);
     }
 
-    @GetMapping("/{id}/replies")
+    @GetMapping("/{id:\\d+}/replies")
     public CustomResponse<CommentPageVO> replies(@PathVariable("id") Long commentId,
                                                  @RequestParam(defaultValue = "1") Integer page,
                                                  @RequestParam(defaultValue = "20") Integer size,
@@ -59,42 +59,42 @@ public class CommentController {
         return CustomResponse.success(vo);
     }
 
-    @DeleteMapping("/{id}")
+    @DeleteMapping("/{id:\\d+}")
     public CustomResponse<Void> delete(@PathVariable("id") Long id) {
         Long uid = loginUserProvider.getCurrentUserId();
         commentService.deleteComment(uid, id);
         return CustomResponse.success();
     }
 
-    @PostMapping("/{id}/like")
+    @PostMapping("/{id:\\d+}/like")
     public CustomResponse<Void> like(@PathVariable("id") Long id) {
         Long uid = loginUserProvider.getCurrentUserId();
         commentService.likeComment(uid, id);
         return CustomResponse.success();
     }
 
-    @DeleteMapping("/{id}/like")
+    @DeleteMapping("/{id:\\d+}/like")
     public CustomResponse<Void> cancelLike(@PathVariable("id") Long id) {
         Long uid = loginUserProvider.getCurrentUserId();
         commentService.cancelLikeComment(uid, id);
         return CustomResponse.success();
     }
 
-    @PostMapping("/{id}/dislike")
+    @PostMapping("/{id:\\d+}/dislike")
     public CustomResponse<Void> dislike(@PathVariable("id") Long id) {
         Long uid = loginUserProvider.getCurrentUserId();
         commentService.dislikeComment(uid, id);
         return CustomResponse.success();
     }
 
-    @DeleteMapping("/{id}/dislike")
+    @DeleteMapping("/{id:\\d+}/dislike")
     public CustomResponse<Void> cancelDislike(@PathVariable("id") Long id) {
         Long uid = loginUserProvider.getCurrentUserId();
         commentService.cancelDislikeComment(uid, id);
         return CustomResponse.success();
     }
 
-    @PostMapping("/{id}/report")
+    @PostMapping("/{id:\\d+}/report")
     public CustomResponse<Void> report(@PathVariable("id") Long id, @RequestBody Map<String, String> body) {
         Long uid = loginUserProvider.getCurrentUserId();
         commentService.reportComment(uid, id, body.get("reason"));

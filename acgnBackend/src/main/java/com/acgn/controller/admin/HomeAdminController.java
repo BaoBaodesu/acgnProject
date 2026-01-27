@@ -5,6 +5,7 @@ import com.acgn.dto.HomePageConfigDTO;
 import com.acgn.dto.PageResult;
 import com.acgn.dto.HomePageContentSummary;
 import com.acgn.service.portal.HomePageConfigService;
+import java.util.HashMap;
 import java.util.Map;
 import javax.validation.Valid;
 import javax.validation.constraints.Min;
@@ -29,7 +30,12 @@ public class HomeAdminController {
 
     @GetMapping("/config")
     public CustomResponse<HomePageConfigDTO> getConfig() {
-        return CustomResponse.success(homePageConfigService.getDraftConfig());
+        HomePageConfigDTO config = homePageConfigService.getDraftConfig();
+        if (config == null) {
+            config = new HomePageConfigDTO();
+            config.setPayload(new HashMap<>());
+        }
+        return CustomResponse.success(config);
     }
 
     @PutMapping("/config")

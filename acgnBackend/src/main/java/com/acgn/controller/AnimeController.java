@@ -50,7 +50,7 @@ public class AnimeController {
         );
     }
 
-    @PutMapping("/{id}")
+    @PutMapping("/{id:\\d+}")
     public boolean update(@PathVariable Long id, @RequestBody UpdateAnimeReq req) {
         if (req.getAnime() == null || req.getDetail() == null) {
             throw new IllegalArgumentException("anime/detail 不能为空");
@@ -71,7 +71,7 @@ public class AnimeController {
         );
     }
 
-    @GetMapping("/{id}")
+    @GetMapping("/{id:\\d+}")
     public AnimeWithDetail get(@PathVariable Long id) {
         Anime base = animeService.getById(id);
         AnimeDetail detail = animeService.getDetail(id);
@@ -84,6 +84,15 @@ public class AnimeController {
         return vo;
     }
 
+    @GetMapping("/page")
+    public Page<Anime> pageByPath(@RequestParam(defaultValue = "1") long pageNum,
+                                  @RequestParam(defaultValue = "10") long pageSize,
+                                  @RequestParam(required = false) String keyword,
+                                  @RequestParam(required = false) Integer status,
+                                  @RequestParam(required = false) String region) {
+        return page(pageNum, pageSize, keyword, status, region);
+    }
+
     @GetMapping
     public Page<Anime> page(@RequestParam(defaultValue = "1") long pageNum,
                             @RequestParam(defaultValue = "10") long pageSize,
@@ -94,14 +103,14 @@ public class AnimeController {
         return animeService.pageQuery(new Page<>(pageNum, pageSize), keyword, status, region);
     }
 
-    @DeleteMapping("/{id}")
+    @DeleteMapping("/{id:\\d+}")
     public boolean delete(@PathVariable Long id) {
         return animeService.removeAll(id);
     }
 
     // ============ Episodes / Media（原样保留） ============
 
-    @GetMapping("/{id}/episodes")
+    @GetMapping("/{id:\\d+}/episodes")
     public List<EpisodeWithSources> listEpisodes(@PathVariable Long id) {
         List<VideoEpisode> episodes = episodeService.lambdaQuery()
                 .eq(VideoEpisode::getContentId, id)
