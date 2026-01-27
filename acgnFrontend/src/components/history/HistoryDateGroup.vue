@@ -9,30 +9,35 @@
       <article
           v-for="item in items"
           :key="item.historyId"
-          class="p-3 rounded-lg border border-gray-200 dark:border-gray-700 bg-white dark:bg-gray-900 hover:bg-gray-50 dark:hover:bg-gray-800 transition"
+          class="p-3 rounded-lg border border-gray-200 dark:border-gray-700 bg-white dark:bg-gray-900
+         hover:bg-gray-50 dark:hover:bg-gray-800 transition cursor-pointer"
+          role="button"
+          tabindex="0"
+          @click="emitItemClick(item)"
+          @keydown.enter.prevent="emitItemClick(item)"
+          @keydown.space.prevent="emitItemClick(item)"
       >
         <div class="flex gap-3 items-center">
-          <div
-              class="w-28 h-16 rounded overflow-hidden bg-gray-100 dark:bg-gray-800 flex-shrink-0"
-              @click="() => emitItemClick(item)"
-          >
+          <div class="w-28 h-16 rounded overflow-hidden bg-gray-100 dark:bg-gray-800 flex-shrink-0">
             <img
                 :src="item.coverUrl || '/covers/demo.jpg'"
                 :alt="item.title"
                 class="w-full h-full object-cover"
             />
           </div>
-          <div class="flex-1 min-w-0" @click="() => emitItemClick(item)">
+
+          <div class="flex-1 min-w-0">
             <p class="text-base font-medium text-gray-900 dark:text-gray-100 truncate">{{ item.title }}</p>
             <p class="text-sm text-gray-500 mt-1">上次观看：{{ formatTime(item.lastViewedAt) }}</p>
             <div v-if="progressText(item)" class="text-xs text-gray-500 mt-1">
               {{ progressText(item) }}
             </div>
           </div>
+
           <button
               type="button"
-              class="text-sm text-red-600 hover:text-red-700 px-2 py-1"
-              @click.stop="() => emitRemove(item)"
+              class="text-sm text-red-600 hover:text-red-700 px-2 py-1 cursor-pointer"
+              @click.stop="emitRemove(item)"
           >
             删除
           </button>
