@@ -1,5 +1,5 @@
 import { defineStore } from 'pinia';
-import { fetchTrackDetail } from '@/api/musicApi';
+import { fetchMyFavoritePlaylists, fetchTrackDetail } from '@/api/musicApi';
 
 const resolveAudioUrl = (url) => {
     if (!url) return '';
@@ -89,16 +89,26 @@ export const useMusicPlayerStore = defineStore('musicPlayer', {
         /** @type {boolean} 是否打开右侧播放队列面板 */
         isQueuePanelOpen: false,
 
-        // 补充：模拟用户歌单数据 (适配 Layout 组件需求)
-        playlists: [
-            { id: 1, name: '我的最爱', shortName: 'Fav' },
-            { id: 2, name: 'ACG燃曲集合', shortName: 'ACG' },
-            { id: 3, name: '工作学习 BGM', shortName: 'Work' },
-            { id: 4, name: '深夜电台', shortName: 'Radio' }
-        ]
+        playlists: []
     }),
 
     actions: {
+        async loadPlaylists(pageNo = 1, pageSize = 20) {
+            try {
+                const response = await fetchMyFavoritePlaylists(pageNo, pageSize);
+                const data = response?.data ?? response;
+                const records = data?.records || data?.items || data?.list || data || [];
+                this.playlists = Array.isArray(records)
+                    ? records.map((item) => ({
+                        id: item.id ?? item.playlistId,
+                        name: item.title ?? item.name ?? '未命名歌单',
+                        shortName: item.shortName ?? item.short_name ?? undefined
+                    }))
+                    : [];
+            } catch (error) {
+                this.playlists = [];
+            }
+        },
         /**
          * 播放指定歌曲
          * @param {Track} track - 要播放的歌曲

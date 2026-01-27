@@ -64,7 +64,7 @@
 </template>
 
 <script setup>
-import { computed } from 'vue';
+import { computed, onMounted } from 'vue';
 import { useRoute, useRouter } from 'vue-router';
 import { useMusicPlayerStore } from '@/stores/useMusicPlayerStore';
 
@@ -82,13 +82,11 @@ const playerStore = useMusicPlayerStore();
 const activeRouteName = computed(() => route.name);
 const activeLibrarySection = computed(() => route.query.section || 'recent');
 
-// 模拟播放列表数据（通常这部分也可以放在 Store 中，这里为了适配 Sidebar props）
-// 实际项目中应从 playerStore 或 userStore 获取
-const playlists = computed(() => playerStore.playlists || [
-  { id: 1, name: '我的最爱' },
-  { id: 2, name: '日语流行' },
-  { id: 3, name: '工作学习 BGM' }
-]);
+const playlists = computed(() => playerStore.playlists);
+
+onMounted(() => {
+  playerStore.loadPlaylists();
+});
 
 // ----------------------------------------------------------------
 // 事件处理逻辑
@@ -101,8 +99,9 @@ const handleNavigate = (target) => {
 
 // 选择播放列表
 const handleSelectPlaylist = (playlist) => {
-  console.log('Selected playlist:', playlist);
-  // 实际逻辑：router.push({ name: 'playlist-detail', params: { id: playlist.id } })
+  if (playlist?.id != null) {
+    router.push({ name: 'playlist-detail', params: { id: playlist.id } });
+  }
 };
 
 // 播放器控制方法封装

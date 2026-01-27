@@ -22,6 +22,7 @@ import javax.servlet.http.HttpServletResponse;
 import java.io.IOException;
 import java.util.Collections;
 import java.util.List;
+import java.util.regex.Pattern;
 
 @Component
 @RequiredArgsConstructor
@@ -30,12 +31,14 @@ public class AdminAuthenticationFilter extends OncePerRequestFilter {
     private final JwtUtil jwtUtil;
     private final TokenStore tokenStore;
     private final UserService userService;
+    private static final Pattern ADMIN_NOVEL_PATH = Pattern.compile(
+            "^/novel/(page|save|update|chapter/update|\\d+/chapters|\\d+/chapters/reorder|\\d+/import)$");
 
     @Override
     protected void doFilterInternal(HttpServletRequest request, HttpServletResponse response, FilterChain filterChain)
             throws ServletException, IOException {
         String uri = request.getRequestURI();
-        if (!uri.startsWith("/novel")) {
+        if (!requiresAdmin(request, uri)) {
             filterChain.doFilter(request, response);
             return;
         }
@@ -61,6 +64,19 @@ public class AdminAuthenticationFilter extends OncePerRequestFilter {
         } catch (Exception ex) {
             response.sendError(HttpStatus.UNAUTHORIZED.value(), "Token 无效");
         }
+    }
+
+    private boolean requiresAdmin(HttpServletRequest request, String uri) {
+        if (!uri.startsWith("/novel")) {
+            return false;
+        }
+        if (ADMIN_NOVEL_PATH.matcher(uri).matches()) {
+            return true;
+        }
+        if ("DELETE".equalsIgnoreCase(request.getMethod()) && uri.matches("^/novel/\\d+$")) {
+            return true;
+        }
+        return false;
     }
 
     private String extractToken(String header) {
