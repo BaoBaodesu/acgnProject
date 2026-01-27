@@ -10,20 +10,23 @@ import com.acgn.service.content.ContentService;
 import com.acgn.service.portal.HomePageConfigService;
 import com.baomidou.mybatisplus.core.toolkit.Wrappers;
 import com.baomidou.mybatisplus.extension.plugins.pagination.Page;
+import com.fasterxml.jackson.core.type.TypeReference;
+import com.fasterxml.jackson.databind.ObjectMapper;
 import java.time.LocalDateTime;
 import java.util.ArrayList;
 import java.util.HashMap;
 import java.util.List;
 import java.util.Map;
 import lombok.RequiredArgsConstructor;
+import lombok.extern.slf4j.Slf4j;
+import org.springframework.jdbc.BadSqlGrammarException;
 import org.springframework.stereotype.Service;
 import org.springframework.util.CollectionUtils;
 import org.springframework.util.StringUtils;
-import com.fasterxml.jackson.core.type.TypeReference;
-import com.fasterxml.jackson.databind.ObjectMapper;
 
 @Service
 @RequiredArgsConstructor
+@Slf4j
 public class HomePageConfigServiceImpl implements HomePageConfigService {
 
     private static final String STATUS_DRAFT = "draft";
@@ -114,12 +117,17 @@ public class HomePageConfigServiceImpl implements HomePageConfigService {
     }
 
     private HomePageConfig latestByStatus(String status) {
-        return configMapper.selectOne(
-                Wrappers.<HomePageConfig>lambdaQuery()
-                        .eq(HomePageConfig::getStatus, status)
-                        .orderByDesc(HomePageConfig::getUpdatedAt)
-                        .last("limit 1")
-        );
+        try {
+            return configMapper.selectOne(
+                    Wrappers.<HomePageConfig>lambdaQuery()
+                            .eq(HomePageConfig::getStatus, status)
+                            .orderByDesc(HomePageConfig::getUpdatedAt)
+                            .last("limit 1")
+            );
+        } catch (BadSqlGrammarException ex) {
+            log.error("home_page_config 表不存在或SQL异常，请先执行数据库初始化脚本", ex);
+            return null;
+        }
     }
 
     private HomePageConfigDTO toDto(HomePageConfig config, Map<String, Object> fallbackPayload) {
