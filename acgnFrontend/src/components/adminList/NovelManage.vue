@@ -34,46 +34,77 @@
           <el-button type="success" @click="openEditDialog()">添加小说</el-button>
         </div>
 
-        <el-table
-            ref="tableRef"
-            :data="tableData"
-            stripe
-            v-loading="isLoading"
-            border
-            class="novel-table"
-        >
-          <el-table-column label="封面" width="120" align="center">
-            <template #default="{ row }">
-              <div class="novel-cover">
-                <el-image :src="row.cover" fit="cover" :preview-src-list="row.cover ? [row.cover] : []">
+        <!-- 信息区：与漫画管理一致的“信息卡片列表” -->
+        <div class="novel-info-panel" v-loading="isLoading">
+          <div class="novel-info-header">小说信息</div>
+
+          <div v-if="tableData.length" class="novel-info-list">
+            <div v-for="row in tableData" :key="row.id" class="novel-item">
+              <div class="novel-item-cover">
+                <el-image
+                    :src="row.cover"
+                    fit="cover"
+                    :preview-src-list="row.cover ? [row.cover] : []"
+                    class="novel-item-cover-img"
+                >
                   <template #error>
                     <div class="novel-cover-placeholder">无封面</div>
                   </template>
                 </el-image>
               </div>
-            </template>
-          </el-table-column>
-          <el-table-column prop="title" label="书名" min-width="180" show-overflow-tooltip />
-          <el-table-column prop="author" label="作者" min-width="120" show-overflow-tooltip />
-          <el-table-column label="状态" width="100">
-            <template #default="{ row }">
-              <el-tag :type="statusTagType(row.status)">{{ statusMap[row.status] || '未知' }}</el-tag>
-            </template>
-          </el-table-column>
-          <el-table-column prop="totalChapters" label="总章节数" width="110" />
-          <el-table-column prop="totalWords" label="总字数" width="110" />
-          <el-table-column prop="latestChapter" label="最近更新章节" min-width="160" show-overflow-tooltip />
-          <el-table-column prop="latestUpdateTime" label="最近更新时间" min-width="160">
-            <template #default="{ row }">{{ formatDate(row.latestUpdateTime) }}</template>
-          </el-table-column>
-          <el-table-column label="操作" width="240" fixed="right">
-            <template #default="{ row }">
-              <el-button type="primary" size="small" @click="openEditDialog(row)">编辑</el-button>
-              <el-button type="info" size="small" @click="openChapterDrawer(row)">管理章节</el-button>
-              <el-button type="danger" size="small" @click="handleDelete(row)">删除</el-button>
-            </template>
-          </el-table-column>
-        </el-table>
+
+              <div class="novel-item-main">
+                <div class="novel-item-title">{{ row.title || '-' }}</div>
+
+                <div class="novel-item-meta">
+                  <span>小说 ID：{{ row.id ?? '-' }}</span>
+                  <span class="dot">·</span>
+                  <span>作者：{{ row.author || '-' }}</span>
+                </div>
+
+                <div class="novel-item-meta">
+                  <span>状态：{{ statusMap[row.status] || '未知' }}</span>
+                  <span class="dot">·</span>
+                  <span>总章节：{{ row.totalChapters ?? 0 }}</span>
+                  <span class="dot">·</span>
+                  <span>总字数：{{ row.totalWords ?? 0 }}</span>
+                </div>
+
+                <div class="novel-item-meta">
+                  <span>最近更新：{{ row.latestChapter || '-' }}</span>
+                  <span class="dot">·</span>
+                  <span>更新时间：{{ formatDate(row.latestUpdateTime) }}</span>
+                </div>
+
+                <div class="novel-item-actions">
+                  <el-button type="primary" @click="openChapterDrawer(row)">章节管理</el-button>
+                  <el-button type="primary" plain @click="openEditDialog(row)">编辑信息</el-button>
+                  <el-button type="danger" @click="handleDelete(row)">删除</el-button>
+                </div>
+              </div>
+
+              <div class="novel-item-right">
+                <el-tag :type="statusTagType(row.status)" effect="light">
+                  {{ statusMap[row.status] || '未知' }}
+                </el-tag>
+              </div>
+            </div>
+          </div>
+
+          <div v-else class="novel-empty">
+            <el-empty description="暂无数据" />
+          </div>
+        </div>
+
+        <div class="novel-pagination">
+          <el-pagination
+              v-model:current-page="currentPage"
+              v-model:page-size="pageSize"
+              layout="prev, pager, next, jumper"
+              :total="total"
+              @current-change="fetchNovelList"
+          />
+        </div>
 
         <div class="novel-pagination">
           <el-pagination
@@ -833,78 +864,160 @@ onBeforeUnmount(() => {
 <style scoped>
 .novel-manage {
   min-height: 100vh;
-  background: #f4f5f7;
-  padding: 24px;
+  padding: 16px 24px;
+  background: #fff;
 }
 
 .novel-container {
-  max-width: 1200px;
-  margin: 0 auto;
+  width: 100%;
+  margin: 0;
 }
 
 .novel-title {
   font-size: 22px;
   font-weight: 700;
-  margin-bottom: 16px;
+  margin: 0 0 14px;
   color: #1f2d3d;
 }
 
+/* 顶部查询工具条：更贴近漫画管理 */
 .novel-card {
-  background: #fff;
-  border-radius: 12px;
-  box-shadow: 0 6px 24px rgba(0, 0, 0, 0.06);
-  padding: 16px;
+  background: transparent;
+  padding: 0;
+  border-radius: 0;
+  box-shadow: none;
 }
 
 .novel-toolbar {
   display: flex;
   flex-wrap: wrap;
   gap: 12px;
-  margin-bottom: 12px;
   align-items: center;
+  margin-bottom: 12px;
 }
 
 .novel-input {
-  width: 200px;
+  width: 220px;
 }
 
-.novel-table {
-  --el-table-header-bg-color: #f6f8fb;
-}
-
-.novel-cover {
-  width: 80px;
-  height: 114px;
-  border-radius: 8px;
+/* 信息区：与漫画管理一致的“信息面板 + 卡片项” */
+.novel-info-panel {
+  background: #fff;
+  border: 1px solid #ebeef5;
+  border-radius: 4px;
   overflow: hidden;
-  box-shadow: 0 4px 12px rgba(0, 0, 0, 0.1);
-  background: #f2f2f2;
-  display: inline-flex;
 }
 
-.novel-cover :deep(img),
-.novel-cover :deep(.el-image__inner) {
+.novel-info-header {
+  padding: 10px 14px;
+  font-size: 14px;
+  color: #303133;
+  border-bottom: 1px solid #ebeef5;
+  background: #fff;
+}
+
+.novel-info-list {
+  padding: 14px;
+}
+
+.novel-item {
+  display: flex;
+  align-items: flex-start;
+  justify-content: space-between;
+  gap: 16px;
+  padding: 14px;
+  border: 1px solid #ebeef5;
+  border-radius: 4px;
+  background: #fff;
+}
+
+.novel-item + .novel-item {
+  margin-top: 14px;
+}
+
+.novel-item-cover {
+  width: 120px;
+  flex: 0 0 120px;
+}
+
+.novel-item-cover-img {
+  width: 120px;
+  height: 160px;
+  border-radius: 6px;
+  overflow: hidden;
+  background: #f2f2f2;
+}
+
+.novel-item-cover-img :deep(img),
+.novel-item-cover-img :deep(.el-image__inner) {
   width: 100%;
   height: 100%;
   object-fit: cover;
 }
 
 .novel-cover-placeholder {
+  width: 120px;
+  height: 160px;
   display: flex;
   align-items: center;
   justify-content: center;
-  width: 100%;
-  height: 100%;
   color: #999;
   font-size: 12px;
+  background: #f2f2f2;
+  border-radius: 6px;
 }
 
+.novel-item-main {
+  flex: 1;
+  min-width: 0;
+}
+
+.novel-item-title {
+  font-size: 18px;
+  font-weight: 700;
+  color: #303133;
+  margin-bottom: 6px;
+}
+
+.novel-item-meta {
+  font-size: 13px;
+  color: #606266;
+  line-height: 22px;
+  display: flex;
+  flex-wrap: wrap;
+  gap: 6px;
+  min-width: 0;
+}
+
+.dot {
+  color: #c0c4cc;
+}
+
+.novel-item-actions {
+  margin-top: 10px;
+  display: flex;
+  gap: 10px;
+  flex-wrap: wrap;
+}
+
+.novel-item-right {
+  flex: 0 0 auto;
+  padding-top: 2px;
+}
+
+/* 空状态 */
+.novel-empty {
+  padding: 28px 0;
+}
+
+/* 分页：右对齐，和漫画页一致 */
 .novel-pagination {
   margin-top: 12px;
   display: flex;
   justify-content: flex-end;
 }
 
+/* 下面这些保持你原来的（弹窗表单/封面裁剪/抽屉等） */
 .novel-form {
   display: grid;
   grid-template-columns: repeat(2, 1fr);
