@@ -185,6 +185,7 @@
       :title="trackDialogMode === 'create' ? '新增曲目' : '编辑曲目'"
       width="720px"
       destroy-on-close
+      :before-close="handleTrackDialogBeforeClose"
     >
       <el-form :model="trackForm" label-width="100px" class="music-form">
         <el-form-item label="标题">
@@ -207,7 +208,7 @@
         </el-form-item>
       </el-form>
       <template #footer>
-        <el-button @click="trackDialogVisible = false">取消</el-button>
+        <el-button @click="requestTrackDialogClose">取消</el-button>
         <el-button type="primary" @click="saveTrack">保存</el-button>
       </template>
     </el-dialog>
@@ -253,6 +254,7 @@
       :title="playlistDialogMode === 'create' ? '新增歌单' : '编辑歌单'"
       width="760px"
       destroy-on-close
+      :before-close="handlePlaylistDialogBeforeClose"
     >
       <el-form :model="playlistForm" label-width="110px" class="music-form">
         <el-form-item label="名称">
@@ -284,7 +286,7 @@
         </el-form-item>
       </el-form>
       <template #footer>
-        <el-button @click="playlistDialogVisible = false">取消</el-button>
+        <el-button @click="requestPlaylistDialogClose">取消</el-button>
         <el-button type="primary" @click="savePlaylist">保存</el-button>
       </template>
     </el-dialog>
@@ -294,6 +296,7 @@
       :title="albumDialogMode === 'create' ? '新增专辑' : '编辑专辑'"
       width="760px"
       destroy-on-close
+      :before-close="handleAlbumDialogBeforeClose"
     >
       <el-form :model="albumForm" label-width="110px" class="music-form">
         <el-form-item label="名称">
@@ -328,7 +331,7 @@
         </el-form-item>
       </el-form>
       <template #footer>
-        <el-button @click="albumDialogVisible = false">取消</el-button>
+        <el-button @click="requestAlbumDialogClose">取消</el-button>
         <el-button type="primary" @click="saveAlbum">保存</el-button>
       </template>
     </el-dialog>
@@ -336,7 +339,7 @@
 </template>
 
 <script setup>
-import { onMounted, reactive, ref } from 'vue'
+import { onMounted, reactive, ref, watch } from 'vue'
 import { ElMessage, ElMessageBox } from 'element-plus'
 import { UploadFilled } from '@element-plus/icons-vue'
 import {
@@ -365,6 +368,7 @@ const trackPageSize = ref(10)
 const trackLoading = ref(false)
 const trackDialogVisible = ref(false)
 const trackDialogMode = ref('create')
+const trackDialogSnapshot = ref('')
 const trackForm = reactive({
   id: null,
   title: '',
@@ -390,6 +394,7 @@ const playlistPageSize = ref(10)
 const playlistLoading = ref(false)
 const playlistDialogVisible = ref(false)
 const playlistDialogMode = ref('create')
+const playlistDialogSnapshot = ref('')
 const playlistForm = reactive({
   id: null,
   name: '',
@@ -406,6 +411,7 @@ const albumPageSize = ref(10)
 const albumLoading = ref(false)
 const albumDialogVisible = ref(false)
 const albumDialogMode = ref('create')
+const albumDialogSnapshot = ref('')
 const albumForm = reactive({
   id: null,
   name: '',
@@ -416,6 +422,90 @@ const albumForm = reactive({
 })
 
 const trackOptions = ref([])
+
+const buildTrackSnapshot = () => JSON.stringify({ ...trackForm })
+const buildPlaylistSnapshot = () => JSON.stringify({ ...playlistForm })
+const buildAlbumSnapshot = () => JSON.stringify({ ...albumForm })
+
+const isTrackDialogDirty = () => trackDialogVisible.value
+    && trackDialogSnapshot.value
+    && buildTrackSnapshot() !== trackDialogSnapshot.value
+const isPlaylistDialogDirty = () => playlistDialogVisible.value
+    && playlistDialogSnapshot.value
+    && buildPlaylistSnapshot() !== playlistDialogSnapshot.value
+const isAlbumDialogDirty = () => albumDialogVisible.value
+    && albumDialogSnapshot.value
+    && buildAlbumSnapshot() !== albumDialogSnapshot.value
+
+const markTrackSnapshot = () => { trackDialogSnapshot.value = buildTrackSnapshot() }
+const markPlaylistSnapshot = () => { playlistDialogSnapshot.value = buildPlaylistSnapshot() }
+const markAlbumSnapshot = () => { albumDialogSnapshot.value = buildAlbumSnapshot() }
+
+const handleTrackDialogBeforeClose = (done) => {
+  if (!isTrackDialogDirty()) {
+    done()
+    return
+  }
+  ElMessageBox.confirm('当前内容尚未保存，确定离开吗？', '提示', { type: 'warning' })
+      .then(() => done())
+      .catch(() => {})
+}
+
+const handlePlaylistDialogBeforeClose = (done) => {
+  if (!isPlaylistDialogDirty()) {
+    done()
+    return
+  }
+  ElMessageBox.confirm('当前内容尚未保存，确定离开吗？', '提示', { type: 'warning' })
+      .then(() => done())
+      .catch(() => {})
+}
+
+const handleAlbumDialogBeforeClose = (done) => {
+  if (!isAlbumDialogDirty()) {
+    done()
+    return
+  }
+  ElMessageBox.confirm('当前内容尚未保存，确定离开吗？', '提示', { type: 'warning' })
+      .then(() => done())
+      .catch(() => {})
+}
+
+const requestTrackDialogClose = () => {
+  if (!isTrackDialogDirty()) {
+    trackDialogVisible.value = false
+    return
+  }
+  ElMessageBox.confirm('当前内容尚未保存，确定离开吗？', '提示', { type: 'warning' })
+      .then(() => {
+        trackDialogVisible.value = false
+      })
+      .catch(() => {})
+}
+
+const requestPlaylistDialogClose = () => {
+  if (!isPlaylistDialogDirty()) {
+    playlistDialogVisible.value = false
+    return
+  }
+  ElMessageBox.confirm('当前内容尚未保存，确定离开吗？', '提示', { type: 'warning' })
+      .then(() => {
+        playlistDialogVisible.value = false
+      })
+      .catch(() => {})
+}
+
+const requestAlbumDialogClose = () => {
+  if (!isAlbumDialogDirty()) {
+    albumDialogVisible.value = false
+    return
+  }
+  ElMessageBox.confirm('当前内容尚未保存，确定离开吗？', '提示', { type: 'warning' })
+      .then(() => {
+        albumDialogVisible.value = false
+      })
+      .catch(() => {})
+}
 
 const formatDuration = (seconds) => {
   const value = Number(seconds || 0)
@@ -521,6 +611,7 @@ const openTrackDialog = (row) => {
     })
   }
   trackDialogVisible.value = true
+  markTrackSnapshot()
 }
 
 const saveTrack = async () => {
@@ -541,6 +632,7 @@ const saveTrack = async () => {
       ElMessage.success('曲目已更新')
     }
     trackDialogVisible.value = false
+    trackDialogSnapshot.value = ''
     fetchTracks()
     refreshTrackOptions()
   } catch (error) {
@@ -648,6 +740,7 @@ const openPlaylistDialog = (row) => {
     })
   }
   playlistDialogVisible.value = true
+  markPlaylistSnapshot()
   refreshTrackOptions()
 }
 
@@ -667,6 +760,7 @@ const savePlaylist = async () => {
       ElMessage.success('歌单已更新')
     }
     playlistDialogVisible.value = false
+    playlistDialogSnapshot.value = ''
     fetchPlaylists()
   } catch (error) {
     console.error('保存歌单失败', error)
@@ -733,6 +827,7 @@ const openAlbumDialog = (row) => {
     })
   }
   albumDialogVisible.value = true
+  markAlbumSnapshot()
   refreshTrackOptions()
 }
 
@@ -753,6 +848,7 @@ const saveAlbum = async () => {
       ElMessage.success('专辑已更新')
     }
     albumDialogVisible.value = false
+    albumDialogSnapshot.value = ''
     fetchAlbums()
   } catch (error) {
     console.error('保存专辑失败', error)
@@ -781,6 +877,24 @@ onMounted(() => {
   fetchPlaylists()
   fetchAlbums()
   refreshTrackOptions()
+})
+
+watch(() => trackDialogVisible.value, (visible) => {
+  if (!visible) {
+    trackDialogSnapshot.value = ''
+  }
+})
+
+watch(() => playlistDialogVisible.value, (visible) => {
+  if (!visible) {
+    playlistDialogSnapshot.value = ''
+  }
+})
+
+watch(() => albumDialogVisible.value, (visible) => {
+  if (!visible) {
+    albumDialogSnapshot.value = ''
+  }
 })
 </script>
 

@@ -95,6 +95,7 @@
         :title="dialogMode === 'create' ? '添加番剧' : '编辑番剧'"
         width="720px"
         destroy-on-close
+        :before-close="handleDialogBeforeClose"
     >
       <el-form :model="form" label-width="110px">
         <div class="form-grid">
@@ -191,7 +192,7 @@
         </div>
       </el-form>
       <template #footer>
-        <el-button @click="dialogVisible = false">取消</el-button>
+        <el-button @click="requestDialogClose">取消</el-button>
         <el-button type="primary" @click="saveAnime">保存</el-button>
       </template>
     </el-dialog>
@@ -288,6 +289,7 @@ const statusOptions = [
 
 const dialogVisible = ref(false)
 const dialogMode = ref('create')
+const dialogSnapshot = ref('')
 const form = reactive({
   id: null,
   title: '',
@@ -351,6 +353,46 @@ const {
 function handleDateChange(val) {
   form.releaseDate = val ? dayjs(val).format("YYYY-MM-DD") : "";
   console.log("提交 releaseDate:", form.releaseDate);
+}
+
+const buildDialogSnapshot = () => JSON.stringify({
+  form: {
+    ...form,
+    tagIds: Array.isArray(form.tagIds) ? [...form.tagIds] : [],
+  },
+  coverUrl: form.coverUrl || '',
+  coverPreview: coverPreview.value || '',
+  hasCoverBlob: !!coverBlob.value,
+})
+
+const isDialogDirty = () => dialogVisible.value
+    && dialogSnapshot.value
+    && buildDialogSnapshot() !== dialogSnapshot.value
+
+const markDialogSnapshot = () => {
+  dialogSnapshot.value = buildDialogSnapshot()
+}
+
+const handleDialogBeforeClose = (done) => {
+  if (!isDialogDirty()) {
+    done()
+    return
+  }
+  ElMessageBox.confirm('当前内容尚未保存，确定离开吗？', '提示', { type: 'warning' })
+      .then(() => done())
+      .catch(() => {})
+}
+
+const requestDialogClose = () => {
+  if (!isDialogDirty()) {
+    dialogVisible.value = false
+    return
+  }
+  ElMessageBox.confirm('当前内容尚未保存，确定离开吗？', '提示', { type: 'warning' })
+      .then(() => {
+        dialogVisible.value = false
+      })
+      .catch(() => {})
 }
 
 async function ensureTagOptions() {
@@ -583,6 +625,7 @@ async function openCreateDialog() {
   resetCoverState()
   await ensureTagOptions()
   dialogVisible.value = true
+  markDialogSnapshot()
 }
 
 async function openEditDialog(row) {
@@ -626,6 +669,7 @@ async function openEditDialog(row) {
     })
     setCoverPreview(meta?.raw?.coverUrl || meta?.coverUrl || '')
     dialogVisible.value = true
+    markDialogSnapshot()
   } catch (error) {
     console.error('加载番剧详情失败', error)
     ElMessage.error(error?.message || '加载详情失败')
@@ -777,6 +821,7 @@ watch([currentPage, pageSize], () => {
 watch(dialogVisible, (visible) => {
   if (!visible) {
     coverBlob.value = null
+    dialogSnapshot.value = ''
     if (coverObjectUrl) {
       URL.revokeObjectURL(coverObjectUrl)
       coverObjectUrl = ''

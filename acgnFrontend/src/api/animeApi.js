@@ -484,6 +484,8 @@ export async function getAnimeDetail(id) {
         director: detail?.director || "",
         producer: detail?.producer || "",
         studio: detail?.studio || "",
+        mainCharacters: detail?.mainCharacters || "",
+        mainCv: detail?.mainCv || "",
     }
 }
 
@@ -749,4 +751,3 @@ export async function uploadVideoFile({ file, animeId, episodeNo, quality, durat
     const data = unwrap(res)
     return { code: 200, message: "OK", data }  // data 应该是 /videos/... 的相对路径
 }
-

@@ -30,12 +30,17 @@ public class HomeAdminController {
 
     @GetMapping("/config")
     public CustomResponse<HomePageConfigDTO> getConfig() {
-        HomePageConfigDTO config = homePageConfigService.getDraftConfig();
+        HomePageConfigDTO config = homePageConfigService.initConfig();
         if (config == null) {
             config = new HomePageConfigDTO();
             config.setPayload(new HashMap<>());
         }
         return CustomResponse.success(config);
+    }
+
+    @PostMapping("/config/init")
+    public CustomResponse<HomePageConfigDTO> initConfig() {
+        return CustomResponse.success(homePageConfigService.initConfig());
     }
 
     @PutMapping("/config")

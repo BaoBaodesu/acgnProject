@@ -122,7 +122,13 @@
       />
     </div>
 
-    <el-dialog v-model="dialogVisible" :title="dialogMode === 'create' ? '添加漫画' : '编辑漫画'" width="640px" destroy-on-close>
+    <el-dialog
+        v-model="dialogVisible"
+        :title="dialogMode === 'create' ? '添加漫画' : '编辑漫画'"
+        width="640px"
+        destroy-on-close
+        :before-close="handleComicDialogBeforeClose"
+    >
       <el-form :model="comicForm" label-width="120px" class="form-grid">
         <el-form-item label="标题">
           <el-input v-model="comicForm.title" placeholder="请输入标题" />
@@ -185,7 +191,7 @@
         </el-form-item>
       </el-form>
       <template #footer>
-        <el-button @click="dialogVisible = false">取消</el-button>
+        <el-button @click="requestComicDialogClose">取消</el-button>
         <el-button type="primary" @click="saveComic">保存</el-button>
       </template>
     </el-dialog>
@@ -508,8 +514,8 @@ const seriesTypeOptions = [
 ]
 const seriesTypeMap = { 0: '单卷', 1: '连载' }
 const readingModeOptions = [
-  { label: '左右翻页', value: 'HORIZONTAL_FLIP' },
-  { label: '上下滚动', value: 'VERTICAL_SCROLL' },
+  { label: '左右翻页（单/双页）', value: 'HORIZONTAL_FLIP' },
+  { label: '上下滚动（单页）', value: 'VERTICAL_SCROLL' },
 ]
 const readingModeMap = { HORIZONTAL_FLIP: '左右翻页', VERTICAL_SCROLL: '上下滚动' }
 const pageTurnOptions = [
@@ -520,11 +526,13 @@ const pageTurnMap = { NORMAL: '从左到右', MANGA: '从右到左' }
 
 const dialogVisible = ref(false)
 const dialogMode = ref('create')
+const comicDialogSnapshot = ref('')
 const comicForm = reactive({
   id: null,
   title: '',
   coverUrl: '',
   status: 1,
+  sourceType: 0,
   seriesType: 1,
   totalChapters: 0,
   readingMode: 'HORIZONTAL_FLIP',
@@ -555,6 +563,42 @@ const {
 })
 
 const showPageTurn = computed(() => comicForm.readingMode === 'HORIZONTAL_FLIP')
+
+const buildComicDialogSnapshot = () => JSON.stringify({
+  form: { ...comicForm },
+  coverPreview: coverPreview.value || '',
+  hasCoverBlob: !!coverBlob.value,
+})
+
+const isComicDialogDirty = () => dialogVisible.value
+    && comicDialogSnapshot.value
+    && buildComicDialogSnapshot() !== comicDialogSnapshot.value
+
+const markComicDialogSnapshot = () => {
+  comicDialogSnapshot.value = buildComicDialogSnapshot()
+}
+
+const handleComicDialogBeforeClose = (done) => {
+  if (!isComicDialogDirty()) {
+    done()
+    return
+  }
+  ElMessageBox.confirm('当前内容尚未保存，确定离开吗？', '提示', { type: 'warning' })
+      .then(() => done())
+      .catch(() => {})
+}
+
+const requestComicDialogClose = () => {
+  if (!isComicDialogDirty()) {
+    dialogVisible.value = false
+    return
+  }
+  ElMessageBox.confirm('当前内容尚未保存，确定离开吗？', '提示', { type: 'warning' })
+      .then(() => {
+        dialogVisible.value = false
+      })
+      .catch(() => {})
+}
 const chapterUploadStatusType = computed(() => {
   if (chapterUploadStatus.value && /失败|错误/i.test(chapterUploadStatus.value)) return 'exception'
   if (chapterUploadProgress.value >= 100 && !chapterUploadPolling.value) return 'success'
@@ -682,6 +726,7 @@ function openCreateDialog() {
     title: '',
     coverUrl: '',
     status: 1,
+    sourceType: 0,
     seriesType: 1,
     totalChapters: 0,
     readingMode: 'HORIZONTAL_FLIP',
@@ -689,6 +734,7 @@ function openCreateDialog() {
   })
   resetCoverState()
   dialogVisible.value = true
+  markComicDialogSnapshot()
 }
 
 async function openEditDialog(row) {
@@ -702,6 +748,7 @@ async function openEditDialog(row) {
       title: detail.title ?? row.title ?? '',
       coverUrl: detail.coverUrl ?? row.coverUrl ?? '',
       status: detail.status ?? row.status ?? 1,
+      sourceType: detail.sourceType ?? row.sourceType ?? 0,
       seriesType: detail.seriesType ?? row.seriesType ?? 1,
       totalChapters: detail.totalChapters ?? row.totalChapters ?? 0,
       readingMode: detail.readingMode ?? row.readingMode ?? 'HORIZONTAL_FLIP',
@@ -714,6 +761,7 @@ async function openEditDialog(row) {
     return
   }
   dialogVisible.value = true
+  markComicDialogSnapshot()
 }
 
 async function saveComic() {
@@ -725,6 +773,7 @@ async function saveComic() {
     title: comicForm.title,
     coverUrl: comicForm.coverUrl,
     status: comicForm.status,
+    sourceType: comicForm.sourceType ?? 0,
     seriesType: comicForm.seriesType,
     totalChapters: comicForm.totalChapters ?? 0,
     readingMode: comicForm.readingMode,
@@ -1115,6 +1164,12 @@ watch(() => chapterDrawerVisible.value, (visible) => {
 watch(() => comicForm.coverUrl, (val) => {
   if (coverBlob.value) return
   coverPreview.value = val ? toAbsoluteUrl(val) : ''
+})
+
+watch(() => dialogVisible.value, (visible) => {
+  if (!visible) {
+    comicDialogSnapshot.value = ''
+  }
 })
 
 watch(() => chapterList.value.length, () => {

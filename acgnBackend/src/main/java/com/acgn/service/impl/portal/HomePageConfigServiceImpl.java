@@ -42,51 +42,91 @@ public class HomePageConfigServiceImpl implements HomePageConfigService {
         if (config == null) {
             config = latestByStatus(STATUS_PUBLISHED);
         }
+        if (config == null) {
+            return initConfig();
+        }
         return toDto(config, defaultPayload());
     }
 
     @Override
-    public HomePageConfigDTO saveDraft(Map<String, Object> payload) {
+    public HomePageConfigDTO initConfig() {
         HomePageConfig config = latestByStatus(STATUS_DRAFT);
-        LocalDateTime now = LocalDateTime.now();
         if (config == null) {
-            config = new HomePageConfig();
-            config.setStatus(STATUS_DRAFT);
-            config.setCreatedAt(now);
+            config = latestByStatus(STATUS_PUBLISHED);
         }
-        config.setUpdatedAt(now);
-        config.setPayloadJson(writePayload(payload));
-        if (config.getId() == null) {
-            configMapper.insert(config);
-        } else {
-            configMapper.updateById(config);
+        if (config != null) {
+            return toDto(config, defaultPayload());
         }
-        return toDto(config, payload);
+        LocalDateTime now = LocalDateTime.now();
+        HomePageConfig created = new HomePageConfig();
+        created.setStatus(STATUS_DRAFT);
+        created.setCreatedAt(now);
+        created.setUpdatedAt(now);
+        created.setPayloadJson(writePayload(defaultPayload()));
+        try {
+            configMapper.insert(created);
+            return toDto(created, defaultPayload());
+        } catch (BadSqlGrammarException ex) {
+            log.warn("home_page_config 表不存在或SQL异常，初始化默认配置失败", ex);
+            return toDto(null, defaultPayload());
+        }
+    }
+
+    @Override
+    public HomePageConfigDTO saveDraft(Map<String, Object> payload) {
+        try {
+            HomePageConfig config = latestByStatus(STATUS_DRAFT);
+            LocalDateTime now = LocalDateTime.now();
+            if (config == null) {
+                config = new HomePageConfig();
+                config.setStatus(STATUS_DRAFT);
+                config.setCreatedAt(now);
+            }
+            config.setUpdatedAt(now);
+            config.setPayloadJson(writePayload(payload));
+            if (config.getId() == null) {
+                configMapper.insert(config);
+            } else {
+                configMapper.updateById(config);
+            }
+            return toDto(config, payload);
+        } catch (BadSqlGrammarException ex) {
+            log.warn("home_page_config 表不存在或SQL异常，保存草稿失败", ex);
+            return toDto(null, defaultPayload());
+        }
     }
 
     @Override
     public HomePageConfigDTO publish(Map<String, Object> payload) {
-        HomePageConfig config = latestByStatus(STATUS_DRAFT);
-        LocalDateTime now = LocalDateTime.now();
-        if (config == null) {
-            config = new HomePageConfig();
-            config.setCreatedAt(now);
+        try {
+            HomePageConfig config = latestByStatus(STATUS_DRAFT);
+            LocalDateTime now = LocalDateTime.now();
+            if (config == null) {
+                config = new HomePageConfig();
+                config.setCreatedAt(now);
+            }
+            config.setStatus(STATUS_PUBLISHED);
+            config.setVersion(System.currentTimeMillis());
+            config.setUpdatedAt(now);
+            config.setPayloadJson(writePayload(payload));
+            if (config.getId() == null) {
+                configMapper.insert(config);
+            } else {
+                configMapper.updateById(config);
+            }
+            return toDto(config, payload);
+        } catch (BadSqlGrammarException ex) {
+            log.warn("home_page_config 表不存在或SQL异常，发布配置失败", ex);
+            return toDto(null, defaultPayload());
         }
-        config.setStatus(STATUS_PUBLISHED);
-        config.setVersion(System.currentTimeMillis());
-        config.setUpdatedAt(now);
-        config.setPayloadJson(writePayload(payload));
-        if (config.getId() == null) {
-            configMapper.insert(config);
-        } else {
-            configMapper.updateById(config);
-        }
-        return toDto(config, payload);
     }
 
     @Override
     public HomePageConfigDTO getPortalConfig() {
         HomePageConfig config = latestByStatus(STATUS_PUBLISHED);
+        if (config == null) {
+            config = latestByStatus(STATUS_DRAFT);
+        }
         return toDto(config, defaultPayload());
     }
 
