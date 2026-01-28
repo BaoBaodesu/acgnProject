@@ -47,10 +47,7 @@
                 :key="index"
                 class="flex-1 min-w-0 max-w-[50vw] bg-white/5 overflow-hidden border border-white/10"
                 :class="[
-                      // 日漫模式：尽量不要阴影，避免中间看起来像有一道缝
                       store.flipMode === 'manga' ? 'shadow-none' : 'shadow-2xl shadow-black/50',
-
-                      // 日漫模式 + 确实是双页时：去掉中间两侧边框，让两张图贴合
                       store.flipMode === 'manga' && getDoublePages().length === 2
                         ? (index === 0 ? 'border-r-0' : 'border-l-0')
                         : ''

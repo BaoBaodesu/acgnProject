@@ -514,8 +514,8 @@ const seriesTypeOptions = [
 ]
 const seriesTypeMap = { 0: '单卷', 1: '连载' }
 const readingModeOptions = [
-  { label: '左右翻页（单/双页）', value: 'HORIZONTAL_FLIP' },
-  { label: '上下滚动（单页）', value: 'VERTICAL_SCROLL' },
+  { label: '左右翻页', value: 'HORIZONTAL_FLIP' },
+  { label: '上下滚动', value: 'VERTICAL_SCROLL' },
 ]
 const readingModeMap = { HORIZONTAL_FLIP: '左右翻页', VERTICAL_SCROLL: '上下滚动' }
 const pageTurnOptions = [

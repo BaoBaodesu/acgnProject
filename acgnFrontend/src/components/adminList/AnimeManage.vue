@@ -140,7 +140,14 @@
             <el-input v-model="form.titleEn" />
           </el-form-item>
           <el-form-item label="番剧类型">
-            <el-input v-model="form.type" placeholder="TV / OVA / 剧场版" />
+            <el-select v-model="form.type" placeholder="选择番剧类型" style="width: 100%">
+              <el-option
+                  v-for="item in animeTypeOptions"
+                  :key="item.value"
+                  :label="item.label"
+                  :value="item.value"
+              />
+            </el-select>
           </el-form-item>
           <el-form-item label="总集数">
             <el-input-number v-model="form.totalEpisodes" :min="0" :max="999" />
@@ -286,7 +293,11 @@ const statusOptions = [
   { label: '已完结', value: 2 },
   { label: '已下架', value: 3 },
 ]
-
+const animeTypeOptions = [
+  { label: 'TV', value: 'TV' },
+  { label: 'OVA', value: 'OVA' },
+  { label: '剧场版', value: 'MOVIE' },
+]
 const dialogVisible = ref(false)
 const dialogMode = ref('create')
 const dialogSnapshot = ref('')
@@ -611,7 +622,7 @@ async function openCreateDialog() {
     titleCn: '',
     titleJp: '',
     titleEn: '',
-    type: '',
+    type: 'TV',
     totalEpisodes: 0,
     releaseDate: '',
     summary: '',
