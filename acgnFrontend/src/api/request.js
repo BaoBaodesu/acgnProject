@@ -36,7 +36,15 @@ const clearSession = () => {
 
 request.interceptors.request.use(config => {
     const header = authHeader();
-    if (header.Authorization) {
+    const adminToken = localStorage.getItem('adminToken');
+    const isAdminRequest = typeof config.url === 'string' && config.url.startsWith('/admin/');
+    if (adminToken && isAdminRequest) {
+        config.headers = {
+            ...(config.headers || {}),
+            Authorization: `Bearer ${adminToken}`,
+        };
+    }
+    if (header.Authorization && !isAdminRequest) {
         config.headers = {
             ...(config.headers || {}),
             ...header,

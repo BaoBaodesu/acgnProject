@@ -2,6 +2,9 @@ package com.acgn.controller;
 
 import com.acgn.common.CustomResponse;
 import lombok.extern.slf4j.Slf4j;
+import org.springframework.http.HttpStatus;
+import org.springframework.http.ResponseEntity;
+import org.springframework.security.access.AccessDeniedException;
 import org.springframework.http.converter.HttpMessageNotReadableException;
 import org.springframework.util.StringUtils;
 import org.springframework.validation.BindException;
@@ -62,6 +65,13 @@ public class GlobalExceptionHandler {
     public CustomResponse<Void> handleIo(Exception ex) {
         log.warn("请求处理失败", ex);
         return CustomResponse.error("请求处理失败: " + ex.getMessage());
+    }
+
+    @ExceptionHandler(AccessDeniedException.class)
+    public ResponseEntity<CustomResponse<Void>> handleAccessDenied(AccessDeniedException ex) {
+        log.warn("权限不足", ex);
+        return ResponseEntity.status(HttpStatus.FORBIDDEN)
+                .body(CustomResponse.error(403, "不允许访问"));
     }
 
     @ExceptionHandler(Exception.class)
