@@ -178,7 +178,7 @@ const routes = [
             },
             {
                 path: "music",
-                component: () => import("@/views/admin/music/MusicManage.vue"),
+                component: () => import("@/components/adminList/MusicManage.vue"),
                 meta: { title: "音乐管理", hideNavbar: true, hideFooter: true, requiresAuth: true, breadcrumb: false, hideBreadcrumb: true },
             },
             {
