@@ -89,6 +89,7 @@ public class ComicController {
         comic.setTotalChapters(request.getTotalChapters());
         comic.setStatus(request.getStatus());
         applyReadingSettings(comic, request.getReadingMode(), request.getPageTurnDirection());
+        comic.setPageDisplayMode(request.getPageDisplayMode());
         Long comicId = comicService.createWithContent(
                 comic,
                 request.getContentId(),
@@ -115,6 +116,9 @@ public class ComicController {
             update.setTotalChapters(request.getTotalChapters());
         }
         applyReadingSettings(update, request.getReadingMode(), request.getPageTurnDirection());
+        if (request.getPageDisplayMode() != null) {
+            update.setPageDisplayMode(request.getPageDisplayMode());
+        }
         if (request.getStatus() != null) {
             update.setStatus(request.getStatus());
         }
@@ -639,6 +643,7 @@ public class ComicController {
         response.setReadingMode(ReadingMode.fromValue(comic.getReadingMode()));
         response.setPageTurnDirection(PageTurnDirection.fromValue(comic.getPageTurnDirection()));
         response.setReadingDirection(ReadingDirection.fromValue(comic.getReadingDirection()));
+        response.setPageDisplayMode(comic.getPageDisplayMode());
         response.setUploadTime(comic.getUploadTime());
         response.setUpdateTime(comic.getUpdateTime());
         List<ComicChapter> chapters = chapterService.lambdaQuery()
@@ -677,6 +682,7 @@ public class ComicController {
         summary.setReadingMode(ReadingMode.fromValue(comic.getReadingMode()));
         summary.setPageTurnDirection(PageTurnDirection.fromValue(comic.getPageTurnDirection()));
         summary.setReadingDirection(ReadingDirection.fromValue(comic.getReadingDirection()));
+        summary.setPageDisplayMode(comic.getPageDisplayMode());
         summary.setUploadTime(comic.getUploadTime());
         return summary;
     }
@@ -760,6 +766,9 @@ public class ComicController {
         @Schema(description = "翻页方向，仅在左右翻页时有效")
         private PageTurnDirection pageTurnDirection;
 
+        @Schema(description = "页面模式：SINGLE/DOUBLE")
+        private String pageDisplayMode;
+
         @AssertTrue(message = "左右翻页模式下必须提供翻页方向")
         public boolean isFlipDirectionValid() {
             return readingMode != ReadingMode.HORIZONTAL_FLIP || pageTurnDirection != null;
@@ -791,6 +800,9 @@ public class ComicController {
 
         @Schema(description = "翻页方向，仅在左右翻页时有效")
         private PageTurnDirection pageTurnDirection;
+
+        @Schema(description = "页面模式：SINGLE/DOUBLE")
+        private String pageDisplayMode;
 
         @AssertTrue(message = "左右翻页模式下必须提供翻页方向")
         public boolean isFlipDirectionValid() {
@@ -942,6 +954,7 @@ public class ComicController {
         private ReadingMode readingMode;
         private PageTurnDirection pageTurnDirection;
         private ReadingDirection readingDirection;
+        private String pageDisplayMode;
         private LocalDateTime uploadTime;
     }
 
@@ -957,6 +970,7 @@ public class ComicController {
         private ReadingMode readingMode;
         private PageTurnDirection pageTurnDirection;
         private ReadingDirection readingDirection;
+        private String pageDisplayMode;
         private LocalDateTime uploadTime;
         private LocalDateTime updateTime;
         private List<ChapterResponse> chapters = new ArrayList<>();

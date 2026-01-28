@@ -32,6 +32,9 @@ public class Comic {
     @TableField("page_turn_direction")
     private String pageTurnDirection;
 
+    @TableField("page_display_mode")
+    private String pageDisplayMode;
+
     @TableField(value = "upload_time", fill = FieldFill.INSERT)
     private LocalDateTime uploadTime;
 

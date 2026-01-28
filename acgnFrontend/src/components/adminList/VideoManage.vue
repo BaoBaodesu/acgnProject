@@ -58,9 +58,9 @@
                 </div>
                 <el-tag
                     size="small"
-                    :type="row.status === 1 ? 'success' : 'info'"
+                    :type="statusTagType(row)"
                 >
-                  {{ statusMap[row.status] || row.statusLabel || row.status || '-' }}
+                  {{ statusText(row) }}
                 </el-tag>
               </div>
               <div class="video-sub">
@@ -450,7 +450,20 @@ const seriesTypeOptions = [
 ]
 const seriesTypeMap = { 0: '单集', 1: '系列' }
 const statusMap = { 1: '上线', 3: '下架' }
+function statusText(row) {
+  return statusMap[row?.status] || row?.statusLabel || row?.status || '-'
+}
 
+
+function statusTagType(row) {
+  const text = statusText(row)
+  if (text === '连载中') return 'success' // 绿色
+  if (text === '已完结') return 'info' // 灰色
+// 其它状态你按需映射
+  if (text === '已下架' || text === '下架') return 'warning'
+  if (text === '草稿') return 'info'
+  return 'info'
+}
 function normalizeDurationValue(value) {
   if (value == null) return null
   if (typeof value === 'string') {

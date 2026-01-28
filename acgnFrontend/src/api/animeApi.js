@@ -651,11 +651,19 @@ export async function createAnime(payload) {
 }
 
 export async function updateAnime(id, payload) {
-    return request.put(`/anime/${id}`, payload)
+    const res = await request.put(`/anime/${id}`, payload)
+    if (id != null) {
+        contentCache.delete(id)
+    }
+    return res
 }
 
 export async function deleteAnime(id) {
-    return request.delete(`/anime/${id}`)
+    const res = await request.delete(`/anime/${id}`)
+    if (id != null) {
+        contentCache.delete(id)
+    }
+    return res
 }
 
 export async function createVideo(payload) {

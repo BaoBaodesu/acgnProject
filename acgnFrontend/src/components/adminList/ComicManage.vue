@@ -80,7 +80,7 @@
                 <span>系列：{{ seriesTypeMap[row.seriesType] || '-' }}</span>
                 <span>章节数：{{ row.totalChapters ?? 0 }}</span>
               </div>
-
+              <span>页面模式：{{ pageDisplayModeMap[row.pageDisplayMode] || '单页' }}</span>
               <div class="admin-card-meta">
                 <span>阅读模式：{{ readingModeMap[row.readingMode] || '-' }}</span>
                 <span v-if="row.pageTurnDirection">
@@ -182,6 +182,16 @@
         <el-form-item label="阅读模式">
           <el-select v-model="comicForm.readingMode">
             <el-option v-for="item in readingModeOptions" :key="item.value" :label="item.label" :value="item.value" />
+          </el-select>
+        </el-form-item>
+        <el-form-item v-if="showPageDisplayMode" label="页面模式">
+          <el-select v-model="comicForm.pageDisplayMode">
+            <el-option
+                v-for="item in pageDisplayModeOptions"
+                :key="item.value"
+                :label="item.label"
+                :value="item.value"
+            />
           </el-select>
         </el-form-item>
         <el-form-item v-if="showPageTurn" label="翻页方向">
@@ -524,6 +534,11 @@ const pageTurnOptions = [
 ]
 const pageTurnMap = { NORMAL: '从左到右', MANGA: '从右到左' }
 
+const pageDisplayModeOptions = [
+  { label: '单页', value: 'SINGLE' },
+  { label: '双页', value: 'DOUBLE' },
+]
+const pageDisplayModeMap = { SINGLE: '单页', DOUBLE: '双页' }
 const dialogVisible = ref(false)
 const dialogMode = ref('create')
 const comicDialogSnapshot = ref('')
@@ -537,6 +552,7 @@ const comicForm = reactive({
   totalChapters: 0,
   readingMode: 'HORIZONTAL_FLIP',
   pageTurnDirection: 'NORMAL',
+  pageDisplayMode: 'SINGLE',
 })
 
 const coverPreview = ref('')
@@ -563,7 +579,15 @@ const {
 })
 
 const showPageTurn = computed(() => comicForm.readingMode === 'HORIZONTAL_FLIP')
+const showPageDisplayMode = computed(() => comicForm.readingMode === 'HORIZONTAL_FLIP')
 
+watch(() => comicForm.readingMode, (mode) => {
+  if (mode !== 'HORIZONTAL_FLIP') {
+    comicForm.pageDisplayMode = 'SINGLE'
+  } else if (!comicForm.pageDisplayMode) {
+    comicForm.pageDisplayMode = 'SINGLE'
+  }
+})
 const buildComicDialogSnapshot = () => JSON.stringify({
   form: { ...comicForm },
   coverPreview: coverPreview.value || '',
@@ -731,6 +755,7 @@ function openCreateDialog() {
     totalChapters: 0,
     readingMode: 'HORIZONTAL_FLIP',
     pageTurnDirection: 'NORMAL',
+    pageDisplayMode: 'SINGLE',
   })
   resetCoverState()
   dialogVisible.value = true
@@ -753,6 +778,7 @@ async function openEditDialog(row) {
       totalChapters: detail.totalChapters ?? row.totalChapters ?? 0,
       readingMode: detail.readingMode ?? row.readingMode ?? 'HORIZONTAL_FLIP',
       pageTurnDirection: detail.pageTurnDirection ?? row.pageTurnDirection ?? 'NORMAL',
+      pageDisplayMode: detail.pageDisplayMode ?? row.pageDisplayMode ?? 'SINGLE',
     })
     setCoverPreview(comicForm.coverUrl)
   } catch (e) {
@@ -778,6 +804,7 @@ async function saveComic() {
     totalChapters: comicForm.totalChapters ?? 0,
     readingMode: comicForm.readingMode,
     pageTurnDirection: showPageTurn.value ? comicForm.pageTurnDirection : null,
+    pageDisplayMode: showPageDisplayMode.value ? comicForm.pageDisplayMode : 'SINGLE',
   }
   try {
     if (coverBlob.value) {

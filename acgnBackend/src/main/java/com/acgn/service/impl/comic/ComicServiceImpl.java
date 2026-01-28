@@ -18,14 +18,20 @@ import org.springframework.transaction.annotation.Transactional;
 import org.springframework.util.CollectionUtils;
 import org.springframework.util.StringUtils;
 
+import java.util.Arrays;
 import java.util.Collections;
+import java.util.HashSet;
 import java.util.List;
 import java.util.Objects;
+import java.util.Set;
 import java.util.stream.Collectors;
 
 @Service
 @RequiredArgsConstructor
 public class ComicServiceImpl extends ServiceImpl<ComicMapper, Comic> implements ComicService {
+
+    private static final Set<String> PAGE_DISPLAY_MODE_SET =
+            new HashSet<>(Arrays.asList("SINGLE", "DOUBLE"));
 
     private final ContentService contentService;
     private final ContentStatsService statsService;
@@ -64,6 +70,7 @@ public class ComicServiceImpl extends ServiceImpl<ComicMapper, Comic> implements
             if (comic.getTotalChapters() == null) {
                 comic.setTotalChapters(0);
             }
+            applyPageDisplayMode(comic);
             this.save(comic);
             return contentId;
         }
@@ -90,6 +97,7 @@ public class ComicServiceImpl extends ServiceImpl<ComicMapper, Comic> implements
         if (comic.getTotalChapters() == null) {
             comic.setTotalChapters(0);
         }
+        applyPageDisplayMode(comic);
         this.save(comic);
         return content.getId();
     }
@@ -117,6 +125,7 @@ public class ComicServiceImpl extends ServiceImpl<ComicMapper, Comic> implements
         }
         contentService.updateById(update);
 
+        applyPageDisplayMode(comic);
         return this.updateById(comic);
     }
 
@@ -162,5 +171,28 @@ public class ComicServiceImpl extends ServiceImpl<ComicMapper, Comic> implements
         contentService.removeByIdForce(id);
 
         return this.removeById(id);
+    }
+
+    private void applyPageDisplayMode(Comic comic) {
+        if (comic == null) {
+            return;
+        }
+        if (comic.getPageDisplayMode() == null && comic.getReadingMode() == null) {
+            return;
+        }
+        String normalized = normalizePageDisplayMode(comic.getPageDisplayMode());
+        if (!"HORIZONTAL_FLIP".equals(comic.getReadingMode())) {
+            comic.setPageDisplayMode("SINGLE");
+        } else {
+            comic.setPageDisplayMode(normalized);
+        }
+    }
+
+    private String normalizePageDisplayMode(String value) {
+        if (!StringUtils.hasText(value)) {
+            return "SINGLE";
+        }
+        String normalized = value.trim().toUpperCase();
+        return PAGE_DISPLAY_MODE_SET.contains(normalized) ? normalized : "SINGLE";
     }
 }
