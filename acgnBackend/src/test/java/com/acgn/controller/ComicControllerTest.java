@@ -16,6 +16,7 @@ import com.acgn.entity.Comic;
 import com.acgn.entity.ComicChapter;
 import com.acgn.entity.ComicPage;
 import com.acgn.entity.Content;
+import com.acgn.entity.Tag;
 
 import com.acgn.service.comic.ComicChapterService;
 import com.acgn.service.comic.ComicPageService;
@@ -33,6 +34,7 @@ import com.fasterxml.jackson.databind.ObjectMapper;
 
 import org.junit.jupiter.api.Test;
 
+import org.mockito.ArgumentMatchers;
 import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.boot.test.autoconfigure.web.servlet.AutoConfigureMockMvc;
 import org.springframework.boot.test.context.SpringBootTest;
@@ -92,7 +94,14 @@ class ComicControllerTest {
     void shouldCreateComic() throws Exception {
         long comicId = 1L;
 
-        when(comicService.createWithContent(any(), any(), any(), any(), any()))
+        when(comicService.createWithContent(
+                any(Comic.class),
+                anyLong(),
+                anyString(),
+                anyString(),
+                anyInt(),
+                ArgumentMatchers.<Tag>anyList()
+        ))
                 .thenReturn(comicId);
 
         CreateComicRequest req = new CreateComicRequest();
@@ -117,7 +126,14 @@ class ComicControllerTest {
     void shouldUpdateComic() throws Exception {
         long comicId = 2L;
 
-        when(comicService.updateWithContent(any(), any(), any(), any(), any()))
+        when(comicService.updateWithContent(
+                any(Comic.class),
+                anyLong(),
+                anyString(),
+                anyString(),
+                anyInt(),
+                ArgumentMatchers.<Tag>anyList()
+        ))
                 .thenReturn(true);
 
         mockComicDetail(comicId, Collections.emptyList());
