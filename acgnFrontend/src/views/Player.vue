@@ -297,6 +297,22 @@ const displayTags = computed(() => {
 })
 
 const recommends = ref([])
+const resolveTitleQuery = () => {
+  const title = animeDetail.value?.title
+    || (typeof route.query?.title === 'string' ? route.query.title : '')
+  return title ? { title } : {}
+}
+const syncTitleQuery = () => {
+  const currentTitle = typeof route.query?.title === 'string' ? route.query.title : ''
+  const nextTitle = animeDetail.value?.title ? String(animeDetail.value.title) : ''
+  if (nextTitle && nextTitle !== currentTitle) {
+    router.replace({ name: 'Player', params: { id: contentId.value }, query: { ...route.query, title: nextTitle } })
+  } else if (!nextTitle && currentTitle) {
+    const nextQuery = { ...route.query }
+    delete nextQuery.title
+    router.replace({ name: 'Player', params: { id: contentId.value }, query: nextQuery })
+  }
+}
 
 async function loadInteraction() {
   if (!contentId.value) return
@@ -402,6 +418,7 @@ async function loadEpisode() {
       getRelatedAnimes(contentId.value, 6)
     ])
     animeDetail.value = detailData || null
+    syncTitleQuery()
     episodeList.value = Array.isArray(episodesData)
         ? episodesData.map(item => ({
           ...item,
@@ -444,12 +461,20 @@ function updateCurrentEpisode(rawId) {
     pendingEpisodeId.value = targetId
     const current = route.query.episodeId != null ? toIdString(route.query.episodeId) : null
     if (current !== targetId) {
-      router.replace({ name: 'Player', params: { id: contentId.value }, query: { episodeId: targetId } })
+      router.replace({
+        name: 'Player',
+        params: { id: contentId.value },
+        query: { episodeId: targetId, ...resolveTitleQuery() },
+      })
     }
   } else {
     pendingEpisodeId.value = null
     if (route.query.episodeId) {
-      router.replace({ name: 'Player', params: { id: contentId.value } })
+      router.replace({
+        name: 'Player',
+        params: { id: contentId.value },
+        query: { ...resolveTitleQuery() },
+      })
     }
   }
   ep.value = target
@@ -891,7 +916,11 @@ async function reloadPage() {
 
 function goEpisode(item){
   if (!item?.id) return
-  router.push({ name: 'Player', params: { id: contentId.value }, query: { episodeId: String(item.id) } })
+  router.push({
+    name: 'Player',
+    params: { id: contentId.value },
+    query: { episodeId: String(item.id), ...resolveTitleQuery() },
+  })
 }
 
 

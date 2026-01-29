@@ -8,11 +8,79 @@ const unwrap = (res) => {
     return res
 }
 
+const statusLabelMap = new Map([
+    [0, "草稿"],
+    [1, "连载中"],
+    [2, "已完结"],
+    [3, "已下架"],
+])
+
 export const toAbsoluteUrl = (url) => {
     if (!url) return ""
     if (/^https?:/i.test(url)) return url
     const normalized = url.startsWith("/") ? url : `/${url}`
     return `${BASE_URL}${normalized}`
+}
+
+const formatDate = (val) => {
+    if (!val) return ""
+    if (typeof val === "string") return val
+    if (typeof val === "object" && "year" in val) {
+        const { year, monthValue, dayOfMonth } = val
+        return [year, monthValue?.toString().padStart(2, "0"), dayOfMonth?.toString().padStart(2, "0")]
+            .filter(Boolean).join("-")
+    }
+    try {
+        const date = new Date(val)
+        if (!Number.isFinite(date.getTime())) return ""
+        const m = (date.getMonth() + 1).toString().padStart(2, "0")
+        const d = date.getDate().toString().padStart(2, "0")
+        return `${date.getFullYear()}-${m}-${d}`
+    } catch {
+        return ""
+    }
+}
+
+const normalizeTags = (...sources) => {
+    const result = []
+    const seen = new Set()
+    const push = (value) => {
+        const text = String(value ?? "").trim()
+        if (!text || seen.has(text)) return
+        seen.add(text)
+        result.push(text)
+    }
+    const handle = (input) => {
+        if (!input) return
+        if (Array.isArray(input)) {
+            input.forEach(item => {
+                if (item == null) return
+                if (typeof item === "string" || typeof item === "number") {
+                    push(item)
+                } else if (typeof item === "object") {
+                    push(item.name ?? item.tagName ?? item.label ?? item.id ?? item.tagId ?? "")
+                }
+            })
+            return
+        }
+        if (typeof input === "string") {
+            String(input)
+                .split(/[,，/\\s]+/)
+                .map(item => item.trim())
+                .filter(Boolean)
+                .forEach(push)
+            return
+        }
+        if (typeof input === "number") {
+            push(input)
+            return
+        }
+        if (typeof input === "object") {
+            push(input.name ?? input.tagName ?? input.label ?? input.id ?? input.tagId ?? "")
+        }
+    }
+    sources.forEach(handle)
+    return result
 }
 
 export async function getComicList(params = {}) {
@@ -69,6 +137,18 @@ export async function getComicDetail(comicId) {
     const res = await request.get(`/comics/${comicId}`)
     const data = unwrap(res) ?? {}
     const chapters = Array.isArray(data?.chapters) ? data.chapters : []
+    const tags = normalizeTags(
+        data?.tags,
+        data?.tagList,
+        data?.tagObjects,
+        data?.tagNames,
+        data?.tagText,
+    )
+    const summary = data?.summary ?? data?.description ?? data?.brief ?? data?.intro ?? ""
+    const author = data?.author ?? data?.writer ?? data?.artist ?? data?.mainAuthor ?? ""
+    const publishDate = formatDate(data?.publishDate ?? data?.releaseDate ?? data?.publishTime ?? data?.uploadTime ?? data?.updateTime)
+    const region = data?.region ?? data?.origin ?? data?.language ?? ""
+    const score = data?.score ?? data?.rating ?? data?.rank ?? null
     return {
         id: data.comicId ?? data.id ?? comicId,
         comicId: data.comicId ?? data.id ?? comicId,
@@ -76,6 +156,7 @@ export async function getComicDetail(comicId) {
         coverUrl: data.coverUrl ?? "",
         cover: toAbsoluteUrl(data.coverUrl),
         status: data.status ?? null,
+        statusText: statusLabelMap.get(data.status ?? -1) || "",
         sourceType: data.sourceType ?? null,
         seriesType: data.seriesType ?? null,
         totalChapters: data.totalChapters ?? 0,
@@ -83,8 +164,15 @@ export async function getComicDetail(comicId) {
         pageTurnDirection: data.pageTurnDirection ?? null,
         pageDisplayMode: data.pageDisplayMode ?? data.page_display_mode ?? "SINGLE",
         readingDirection: data.readingDirection ?? null,
-        uploadTime: data.uploadTime ?? null,
-        updateTime: data.updateTime ?? null,
+        uploadTime: formatDate(data.uploadTime),
+        updateTime: formatDate(data.updateTime),
+        author,
+        publishDate,
+        region,
+        summary,
+        tags,
+        score,
+        staff: Array.isArray(data.staff) ? data.staff : [],
         chapters: chapters.map(item => ({
             id: item.chapterId ?? item.id,
             chapterId: item.chapterId ?? item.id,
