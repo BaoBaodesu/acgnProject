@@ -48,4 +48,6 @@ public interface MusicAdminService {
     void updateAlbum(Long id, AlbumAdminSaveRequest request);
 
     void deleteAlbum(Long id);
+
+    String uploadCover(MultipartFile file);
 }
