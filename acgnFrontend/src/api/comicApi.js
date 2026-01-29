@@ -107,23 +107,39 @@ export async function getComicList(params = {}) {
         : Array.isArray(body?.items) ? body.items
             : Array.isArray(body) ? body
                 : []
-    const items = records.map(record => ({
-        id: record.comicId ?? record.id,
-        comicId: record.comicId ?? record.id,
-        title: record.title ?? "",
-        coverUrl: record.coverUrl ?? "",
-        cover: toAbsoluteUrl(record.coverUrl),
-        status: record.status ?? null,
-        sourceType: record.sourceType ?? null,
-        seriesType: record.seriesType ?? null,
-        totalChapters: record.totalChapters ?? 0,
-        readingMode: record.readingMode ?? null,
-        pageTurnDirection: record.pageTurnDirection ?? null,
-        pageDisplayMode: record.pageDisplayMode ?? record.page_display_mode ?? "SINGLE",
-        readingDirection: record.readingDirection ?? null,
-        uploadTime: record.uploadTime ?? null,
-        raw: record,
-    }))
+    const items = records.map(record => {
+        const summary = record.summary ?? record.description ?? record.brief ?? record.intro ?? ""
+        const publishDate = formatDate(record.publishDate ?? record.releaseDate ?? record.publishTime ?? record.uploadTime ?? record.updateTime)
+        const score = record.score ?? record.rating ?? record.rank ?? null
+        const tags = normalizeTags(
+            record.tags,
+            record.tagList,
+            record.tagObjects,
+            record.tagNames,
+            record.tagText,
+        )
+        return {
+            id: record.comicId ?? record.id,
+            comicId: record.comicId ?? record.id,
+            title: record.title ?? "",
+            coverUrl: record.coverUrl ?? "",
+            cover: toAbsoluteUrl(record.coverUrl),
+            status: record.status ?? null,
+            sourceType: record.sourceType ?? null,
+            seriesType: record.seriesType ?? null,
+            totalChapters: record.totalChapters ?? 0,
+            readingMode: record.readingMode ?? null,
+            pageTurnDirection: record.pageTurnDirection ?? null,
+            pageDisplayMode: record.pageDisplayMode ?? record.page_display_mode ?? "SINGLE",
+            readingDirection: record.readingDirection ?? null,
+            uploadTime: record.uploadTime ?? null,
+            summary,
+            publishDate,
+            score,
+            tags,
+            raw: record,
+        }
+    })
     return {
         items,
         total: body?.total ?? res?.total ?? items.length,
@@ -191,7 +207,7 @@ export async function getRelatedComics(comicId, limit = 8) {
     if (!comicId) throw new Error("缺少漫画ID")
     try {
         const { items } = await getComicList({ page: 1, pageSize: Math.max(limit, 8) })
-        return items.slice(0, limit)
+        return items.filter(item => item.id !== comicId && item.comicId !== comicId).slice(0, limit)
     } catch (error) {
         console.warn("获取相关漫画失败，使用空列表", error)
         return []
