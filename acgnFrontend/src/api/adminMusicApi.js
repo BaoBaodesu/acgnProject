@@ -64,10 +64,24 @@ export const fetchAdminAlbums = (params = {}) =>
   request.get('/admin/music/albums', { params }).then(normalizeList)
 
 export const createAdminAlbum = (payload) =>
-  request.post('/admin/music/albums', payload)
+  request.post('/admin/music/albums', {
+    title: payload?.title ?? payload?.name ?? '',
+    coverUrl: payload?.coverUrl,
+    description: payload?.description,
+    artistName: payload?.artistName,
+    status: payload?.status,
+    trackIds: payload?.trackIds,
+  })
 
 export const updateAdminAlbum = (id, payload) =>
-  request.put(`/admin/music/albums/${id}`, payload)
+  request.put(`/admin/music/albums/${id}`, {
+    title: payload?.title ?? payload?.name ?? '',
+    coverUrl: payload?.coverUrl,
+    description: payload?.description,
+    artistName: payload?.artistName,
+    status: payload?.status,
+    trackIds: payload?.trackIds,
+  })
 
 export const deleteAdminAlbum = (id) =>
   request.delete(`/admin/music/albums/${id}`)
