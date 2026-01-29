@@ -27,6 +27,7 @@ const wrap = ref(null)
 let art = null
 let extraControlsEl = null
 const dropdownCleanups = []
+const playbackRates = [0.5, 0.75, 1, 1.25, 1.5, 2]
 
 // --- 数据处理工具函数 ---
 function getQualityList() {
@@ -232,6 +233,32 @@ function applySubtitle() {
   art.subtitle.show = true
 }
 
+function buildSettings() {
+  return [
+    {
+      html: '播放速度',
+      tooltip: '1x',
+      selector: playbackRates.map(rate => ({ html: `${rate}x`, value: rate })),
+      onSelect: (item) => {
+        if (art) art.playbackRate = item.value
+        return item.html
+      },
+    },
+    {
+      html: '循环播放',
+      tooltip: '关闭',
+      selector: [
+        { html: '开启', value: true },
+        { html: '关闭', value: false },
+      ],
+      onSelect: (item) => {
+        if (art) art.loop = item.value
+        return item.html
+      },
+    },
+  ]
+}
+
 function createArt() {
   if (!props.src) return
   if (art) { art.destroy(false); art = null }
@@ -246,6 +273,7 @@ function createArt() {
     autoSize: true,
     autoMini: true,
     setting: true,
+    settings: buildSettings(),
     hotkey: true,
     pip: true,
     fullscreen: true,
