@@ -28,23 +28,34 @@ import com.acgn.mapper.PlaylistMapper;
 import com.acgn.mapper.PlaylistTrackMapper;
 import com.acgn.service.music.MusicAdminService;
 import com.acgn.service.storage.audio.AudioTranscodeService;
+import com.acgn.config.StorageProperties;
+import com.acgn.service.storage.local.LocalStorageService;
+import com.acgn.service.storage.support.StorageFileUtils;
+import com.acgn.service.storage.support.StoragePathUtils;
 import com.baomidou.mybatisplus.core.conditions.query.QueryWrapper;
 import com.baomidou.mybatisplus.extension.plugins.pagination.Page;
 import lombok.RequiredArgsConstructor;
 import org.springframework.stereotype.Service;
+import org.springframework.util.StringUtils;
 import org.springframework.web.multipart.MultipartFile;
 
 import java.io.File;
 import java.io.IOException;
+import java.util.Arrays;
 import java.util.Collections;
 import java.util.Date;
+import java.util.HashSet;
 import java.util.List;
 import java.util.Objects;
+import java.util.Set;
+import java.util.UUID;
 import java.util.stream.Collectors;
 
 @Service
 @RequiredArgsConstructor
 public class MusicAdminServiceImpl implements MusicAdminService {
+
+    private static final Set<String> ALLOWED_IMAGE_EXT = new HashSet<>(Arrays.asList("jpg", "jpeg", "png", "webp"));
 
     private final ContentMapper contentMapper;
     private final MusicMapper musicMapper;
@@ -54,6 +65,8 @@ public class MusicAdminServiceImpl implements MusicAdminService {
     private final AlbumMapper albumMapper;
     private final ContentStatsMapper contentStatsMapper;
     private final AudioTranscodeService audioTranscodeService;
+    private final StorageProperties storageProperties;
+    private final LocalStorageService localStorageService;
 
     @Override
     public Page<TrackAdminDto> pageTracks(TrackAdminQuery query) {
@@ -278,6 +291,28 @@ public class MusicAdminServiceImpl implements MusicAdminService {
         if (album != null) {
             album.setIsDeleted(1);
             albumMapper.updateById(album);
+        }
+    }
+
+    @Override
+    public String uploadCover(MultipartFile file) {
+        if (file == null || file.isEmpty()) {
+            throw new IllegalArgumentException("文件为空");
+        }
+        String contentType = file.getContentType();
+        if (!StringUtils.hasText(contentType) || !contentType.startsWith("image/")) {
+            throw new IllegalArgumentException("仅支持图片文件");
+        }
+        String ext = StorageFileUtils.getExt(file.getOriginalFilename());
+        if (!StringUtils.hasText(ext) || !ALLOWED_IMAGE_EXT.contains(ext)) {
+            ext = "jpg";
+        }
+        String fileName = UUID.randomUUID().toString().replace("-", "") + "." + ext;
+        try {
+            String relativePath = localStorageService.save(file, "music/covers", fileName);
+            return StoragePathUtils.normalizeUrl(storageProperties.getPublicPrefix(), relativePath);
+        } catch (IOException e) {
+            throw new IllegalArgumentException("保存封面失败");
         }
     }
 

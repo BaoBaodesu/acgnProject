@@ -17,6 +17,7 @@ import com.acgn.entity.enums.AudioQualityLevel;
 import com.acgn.service.music.MusicAdminService;
 import com.baomidou.mybatisplus.extension.plugins.pagination.Page;
 import lombok.RequiredArgsConstructor;
+import org.springframework.http.MediaType;
 import org.springframework.security.access.prepost.PreAuthorize;
 import org.springframework.validation.annotation.Validated;
 import org.springframework.web.bind.annotation.DeleteMapping;
@@ -125,5 +126,10 @@ public class AdminMusicController {
     public CustomResponse<Void> deleteAlbum(@PathVariable Long id) {
         musicAdminService.deleteAlbum(id);
         return CustomResponse.success();
+    }
+
+    @PostMapping(value = "/cover/upload", consumes = MediaType.MULTIPART_FORM_DATA_VALUE)
+    public CustomResponse<String> uploadMusicCover(@RequestPart("file") MultipartFile file) {
+        return CustomResponse.success(musicAdminService.uploadCover(file));
     }
 }
