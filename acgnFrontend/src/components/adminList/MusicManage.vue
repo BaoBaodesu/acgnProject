@@ -264,7 +264,7 @@
           <el-input v-model="playlistForm.description" type="textarea" rows="3" />
         </el-form-item>
         <el-form-item label="封面链接">
-          <el-input v-model="playlistForm.coverUrl" />
+          <CoverUploadCropper v-model="playlistForm.coverUrl" />
         </el-form-item>
         <el-form-item label="绑定曲目">
           <el-select
@@ -315,7 +315,7 @@
           <el-input v-model="albumForm.description" type="textarea" rows="3" />
         </el-form-item>
         <el-form-item label="封面链接">
-          <el-input v-model="albumForm.coverUrl" />
+          <CoverUploadCropper v-model="albumForm.coverUrl" />
         </el-form-item>
         <el-form-item label="绑定曲目">
           <el-select
