@@ -451,9 +451,9 @@ h1 {
 }
 .clip {
   display: -webkit-box;
-  -webkit-line-clamp: 2;
+  -webkit-line-clamp: 1;
   -webkit-box-orient: vertical;
-  line-clamp: 2;
+  line-clamp: 1;
   overflow: hidden;
 }
 .link {

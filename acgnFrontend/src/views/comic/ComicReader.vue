@@ -9,6 +9,8 @@
         :user-nickname="userNickname"
         :user-status="userStatus"
         :detail-to="detailLink"
+        :comic-id="comicId"
+        :initial-followed="comicFollowed"
     />
 
     <!-- Comic Reader Area -->
@@ -197,6 +199,7 @@ import ComicReaderHeader from '@/components/comic/ComicReaderHeader.vue'
 import ComicReaderMain from '@/components/comic/ComicReaderMain.vue'
 import ComicReaderToolbar from '@/components/comic/ComicReaderToolbar.vue'
 import { toIdString } from '@/js/id'
+import { fetchComicInteraction } from '@/api/comicInteraction'
 
 // 初始化 Pinia 状态
 const store = useReaderStore()
@@ -206,6 +209,7 @@ const router = useRouter()
 
 // 业务数据
 const comicId = ref(route.params.id ? String(route.params.id) : (route.query.comicId ? String(route.query.comicId) : ''))
+const comicFollowed = ref(false)
 const detail = ref(null)
 const chapters = ref([])
 const currentChapterId = ref(route.query.chapterId ? String(route.query.chapterId) : null)
@@ -213,6 +217,7 @@ const isLoading = ref(false)
 const loadError = ref(null)
 const chapterFavoriteLoading = ref(false)
 let historyLoginPrompted = false
+
 
 // 本组件自身的 UI 状态
 const showToolbar = ref(true)
@@ -260,6 +265,16 @@ const formatChapterName = (item) => {
   if (!item) return ''
   const no = item.chapterNo != null ? `第 ${item.chapterNo} 话` : ''
   return [no, item.title].filter(Boolean).join(' · ') || item.title || ''
+}
+
+const loadComicFollowed = async () => {
+  if (!comicId.value) return
+  try {
+    const res = await fetchComicInteraction(toIdString(comicId.value))
+    if (res && res.code === 200 && res.data) {
+      comicFollowed.value = !!res.data.followed
+    }
+  } catch {}
 }
 
 const normalizeChapterId = (val) => {
@@ -406,6 +421,7 @@ const loadComicData = async () => {
       getComicChapters(comicId.value, { pageSize: 200 })
     ])
     detail.value = detailRes
+    await loadComicFollowed()
     applyReadingPreferences(detailRes)
 
     const fromDetail = Array.isArray(detailRes?.chapters) ? detailRes.chapters : []

@@ -200,8 +200,8 @@
         <el-form-item label="时长(秒)">
           <el-input-number v-model="trackForm.durationSeconds" :min="0" />
         </el-form-item>
-        <el-form-item label="封面链接">
-          <el-input v-model="trackForm.coverUrl" />
+        <el-form-item label="封面">
+          <CoverUploadCropper v-model="trackForm.coverUrl" />
         </el-form-item>
         <el-form-item label="描述">
           <el-input v-model="trackForm.description" type="textarea" rows="3" />
@@ -363,6 +363,7 @@ import {
   updateAdminTrack,
   uploadTrackSource,
 } from '@/api/adminMusicApi'
+import CoverUploadCropper from './components/CoverUploadCropper.vue'
 
 const activeTab = ref('tracks')
 

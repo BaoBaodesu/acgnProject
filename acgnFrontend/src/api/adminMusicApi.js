@@ -85,3 +85,14 @@ export const updateAdminAlbum = (id, payload) =>
 
 export const deleteAdminAlbum = (id) =>
   request.delete(`/admin/music/albums/${id}`)
+
+export function uploadMusicCover(file) {
+    const form = new FormData()
+    form.append('file', file)
+    return request({
+        url: '/admin/music/cover/upload',
+        method: 'POST',
+        data: form,
+        headers: { 'Content-Type': 'multipart/form-data' },
+    })
+}
