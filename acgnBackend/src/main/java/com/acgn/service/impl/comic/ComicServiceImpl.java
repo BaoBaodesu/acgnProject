@@ -7,11 +7,14 @@ import com.acgn.common.ContentType;
 import com.acgn.entity.Comic;
 import com.acgn.entity.Content;
 import com.acgn.entity.ContentStats;
+import com.acgn.entity.Tag;
 import com.acgn.mapper.ComicMapper;
 import com.acgn.service.comic.ComicChapterService;
 import com.acgn.service.comic.ComicService;
 import com.acgn.service.content.ContentService;
 import com.acgn.service.content.ContentStatsService;
+import com.acgn.service.tag.ContentTagService;
+import com.acgn.service.tag.TagService;
 import lombok.RequiredArgsConstructor;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
@@ -36,10 +39,13 @@ public class ComicServiceImpl extends ServiceImpl<ComicMapper, Comic> implements
     private final ContentService contentService;
     private final ContentStatsService statsService;
     private final ComicChapterService chapterService;
+    private final TagService tagService;
+    private final ContentTagService contentTagService;
 
     @Override
     @Transactional
-    public Long createWithContent(Comic comic, Long contentId, String title, String coverUrl, Integer status) {
+    public Long createWithContent(Comic comic, Long contentId, String title, String coverUrl, Integer status, List<Tag> tags) {
+        List<Tag> resolvedTags = tagService.ensureTags(tags);
         if (contentId != null) {
             Content existing = contentService.getById(contentId);
             if (existing == null) {
@@ -72,6 +78,7 @@ public class ComicServiceImpl extends ServiceImpl<ComicMapper, Comic> implements
             }
             applyPageDisplayMode(comic);
             this.save(comic);
+            contentTagService.replaceTags(contentId, ContentType.COMIC.getCode(), resolvedTags);
             return contentId;
         }
 
@@ -99,12 +106,14 @@ public class ComicServiceImpl extends ServiceImpl<ComicMapper, Comic> implements
         }
         applyPageDisplayMode(comic);
         this.save(comic);
+        contentTagService.replaceTags(content.getId(), ContentType.COMIC.getCode(), resolvedTags);
         return content.getId();
     }
 
     @Override
     @Transactional
-    public boolean updateWithContent(Comic comic, Long contentId, String title, String coverUrl, Integer status) {
+    public boolean updateWithContent(Comic comic, Long contentId, String title, String coverUrl, Integer status, List<Tag> tags) {
+        List<Tag> resolvedTags = tagService.ensureTags(tags);
         Long targetId = contentId != null ? contentId : comic.getId();
         if (targetId == null) {
             throw new IllegalArgumentException("缺少漫画ID");
@@ -126,7 +135,11 @@ public class ComicServiceImpl extends ServiceImpl<ComicMapper, Comic> implements
         contentService.updateById(update);
 
         applyPageDisplayMode(comic);
-        return this.updateById(comic);
+        boolean updated = this.updateById(comic);
+        if (updated) {
+            contentTagService.replaceTags(targetId, ContentType.COMIC.getCode(), resolvedTags);
+        }
+        return updated;
     }
 
     @Override
@@ -167,6 +180,8 @@ public class ComicServiceImpl extends ServiceImpl<ComicMapper, Comic> implements
 
         statsService.remove(new LambdaQueryWrapper<ContentStats>()
                 .eq(ContentStats::getContentId, id));
+
+        contentTagService.replaceTags(id, ContentType.COMIC.getCode(), Collections.emptyList());
 
         contentService.removeByIdForce(id);
 
