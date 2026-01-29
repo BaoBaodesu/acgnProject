@@ -199,10 +199,66 @@
             <el-option v-for="item in pageTurnOptions" :key="item.value" :label="item.label" :value="item.value" />
           </el-select>
         </el-form-item>
+        <el-form-item label="标签">
+          <div class="tag-selector">
+            <div class="selected-tags" v-if="selectedTags.length">
+              <el-tag
+                  v-for="tag in selectedTags"
+                  :key="tag.id"
+                  closable
+                  @close="removeSelectedTag(tag.id)"
+              >
+                {{ tag.name }}
+              </el-tag>
+            </div>
+            <div class="selected-tags empty" v-else>
+              <span class="placeholder">未选择标签</span>
+            </div>
+            <el-button size="small" @click="openTagSelectorDialog">选择标签</el-button>
+          </div>
+        </el-form-item>
       </el-form>
       <template #footer>
         <el-button @click="requestComicDialogClose">取消</el-button>
         <el-button type="primary" @click="saveComic">保存</el-button>
+      </template>
+    </el-dialog>
+
+    <el-dialog
+        v-model="tagSelectorVisible"
+        title="选择标签"
+        width="480px"
+        :close-on-click-modal="false"
+    >
+      <div class="tag-dialog-body">
+        <el-skeleton :loading="tagLoading" animated :rows="4">
+          <template #default>
+            <el-empty description="暂无标签" v-if="!tagOptions.length && !tagLoading" />
+            <el-checkbox-group
+                v-else
+                v-model="tagSelection"
+                :max="3"
+                class="tag-checkbox-group"
+            >
+              <el-checkbox
+                  v-for="tag in tagOptions"
+                  :key="tag.id"
+                  :label="tag.id"
+              >
+                {{ tag.name }}
+              </el-checkbox>
+            </el-checkbox-group>
+          </template>
+        </el-skeleton>
+      </div>
+      <template #footer>
+        <div class="tag-dialog-footer">
+          <span class="hint">最多选择 3 个标签</span>
+          <div class="actions">
+            <el-button @click="tagSelectorVisible = false">取消</el-button>
+            <el-button type="primary" @click="confirmTagSelection">确定</el-button>
+          </div>
+        </div>
       </template>
     </el-dialog>
 
@@ -498,6 +554,7 @@ import {
   uploadComicChapterArchive,
   getComicUploadTaskStatus,
 } from '@/api/comicApi.js'
+import { listTags } from '@/api/tag.js'
 
 const { getSettings } = useAdminSettings()
 const adminSettings = getSettings()
@@ -553,6 +610,7 @@ const comicForm = reactive({
   readingMode: 'HORIZONTAL_FLIP',
   pageTurnDirection: 'NORMAL',
   pageDisplayMode: 'SINGLE',
+  tagIds: [],
 })
 
 const coverPreview = ref('')
@@ -589,7 +647,7 @@ watch(() => comicForm.readingMode, (mode) => {
   }
 })
 const buildComicDialogSnapshot = () => JSON.stringify({
-  form: { ...comicForm },
+  form: { ...comicForm, tagIds: Array.isArray(comicForm.tagIds) ? [...comicForm.tagIds] : [] },
   coverPreview: coverPreview.value || '',
   hasCoverBlob: !!coverBlob.value,
 })
@@ -756,6 +814,7 @@ function openCreateDialog() {
     readingMode: 'HORIZONTAL_FLIP',
     pageTurnDirection: 'NORMAL',
     pageDisplayMode: 'SINGLE',
+    tagIds: [],
   })
   resetCoverState()
   dialogVisible.value = true
@@ -768,6 +827,8 @@ async function openEditDialog(row) {
   resetCoverState()
   try {
     const detail = await getComicDetail(row.id)
+    await ensureTagOptions()
+    mergeTagOptions(Array.isArray(detail?.raw?.tagList) ? detail.raw.tagList : [])
     Object.assign(comicForm, {
       id: detail.id,
       title: detail.title ?? row.title ?? '',
@@ -779,6 +840,11 @@ async function openEditDialog(row) {
       readingMode: detail.readingMode ?? row.readingMode ?? 'HORIZONTAL_FLIP',
       pageTurnDirection: detail.pageTurnDirection ?? row.pageTurnDirection ?? 'NORMAL',
       pageDisplayMode: detail.pageDisplayMode ?? row.pageDisplayMode ?? 'SINGLE',
+      tagIds: extractTagIds(
+          detail?.raw?.tagList,
+          detail?.raw?.tagObjects,
+          Array.isArray(detail?.raw?.tags) ? detail.raw.tags : undefined,
+      ),
     })
     setCoverPreview(comicForm.coverUrl)
   } catch (e) {
@@ -806,6 +872,8 @@ async function saveComic() {
     pageTurnDirection: showPageTurn.value ? comicForm.pageTurnDirection : null,
     pageDisplayMode: showPageDisplayMode.value ? comicForm.pageDisplayMode : 'SINGLE',
   }
+  const selectedTags = resolveSelectedTags()
+  payload.tags = selectedTags
   try {
     if (coverBlob.value) {
       const blob = coverBlob.value
@@ -838,6 +906,140 @@ async function saveComic() {
   } catch (e) {
     console.error('保存漫画失败', e)
     ElMessage.error(e?.message || '保存漫画失败')
+  }
+}
+
+const tagOptions = ref([])
+const tagLoading = ref(false)
+let tagLoaded = false
+let tagPromise = null
+const tagSelectorVisible = ref(false)
+const tagSelection = ref([])
+
+const tagMap = computed(() => {
+  const map = new Map()
+  tagOptions.value.forEach(tag => {
+    if (!tag || tag.id == null) return
+    map.set(tag.id, { id: tag.id, name: tag.name || '' })
+  })
+  return map
+})
+
+const selectedTags = computed(() => {
+  const map = tagMap.value
+  const ids = Array.isArray(comicForm.tagIds) ? comicForm.tagIds : []
+  return ids.map(id => map.get(id)).filter(Boolean)
+})
+
+async function ensureTagOptions() {
+  if (tagLoaded) return tagOptions.value
+  if (tagPromise) return tagPromise
+  tagPromise = (async () => {
+    tagLoading.value = true
+    try {
+      const list = await listTags()
+      tagOptions.value = Array.isArray(list) ? list.map(item => ({
+        id: item.id ?? item.tagId ?? null,
+        name: item.name || item.tagName || '',
+      })).filter(item => item.id != null) : []
+      tagLoaded = true
+    } catch (error) {
+      console.error('获取标签失败', error)
+      ElMessage.error(error?.message || '获取标签失败')
+      tagOptions.value = []
+    } finally {
+      tagLoading.value = false
+      tagPromise = null
+    }
+    return tagOptions.value
+  })()
+  return tagPromise
+}
+
+function mergeTagOptions(list = []) {
+  if (!Array.isArray(list) || !list.length) return
+  const existing = new Set(tagOptions.value.map(tag => tag.id))
+  const additions = []
+  list.forEach(tag => {
+    const id = tag?.id ?? tag?.tagId
+    if (id == null || existing.has(id)) return
+    existing.add(id)
+    additions.push({
+      id,
+      name: tag?.name || tag?.tagName || '',
+    })
+  })
+  if (additions.length) {
+    tagOptions.value = [...tagOptions.value, ...additions]
+  }
+}
+
+function extractTagIds(...sources) {
+  const ids = []
+  const seen = new Set()
+  const push = (value) => {
+    if (value == null) return
+    const id = typeof value === 'string' ? Number(value) : value
+    if (!Number.isFinite(id) || seen.has(id)) return
+    seen.add(id)
+    ids.push(id)
+  }
+  sources.forEach(source => {
+    if (!source) return
+    if (Array.isArray(source)) {
+      source.forEach(item => {
+        if (item == null) return
+        if (typeof item === 'object') {
+          push(item.id ?? item.tagId)
+        } else {
+          push(item)
+        }
+      })
+      return
+    }
+    if (typeof source === 'object') {
+      push(source.id ?? source.tagId)
+    } else {
+      push(source)
+    }
+  })
+  return ids
+}
+
+function resolveSelectedTags() {
+  const map = tagMap.value
+  const values = Array.isArray(comicForm.tagIds) ? comicForm.tagIds : []
+  const resolved = []
+  values.forEach(id => {
+    const tag = map.get(id)
+    if (tag) resolved.push(tag)
+  })
+  return resolved
+}
+
+async function openTagSelectorDialog() {
+  await ensureTagOptions()
+  tagSelection.value = extractTagIds(comicForm.tagIds)
+  tagSelectorVisible.value = true
+}
+
+function confirmTagSelection() {
+  comicForm.tagIds = Array.isArray(tagSelection.value)
+      ? tagSelection.value.slice(0, 3)
+      : []
+  tagSelectorVisible.value = false
+}
+
+function removeSelectedTag(tagId) {
+  if (tagId == null) return
+  const filtered = Array.isArray(comicForm.tagIds)
+      ? comicForm.tagIds.filter(id => id !== tagId)
+      : []
+  comicForm.tagIds = filtered
+  if (tagSelectorVisible.value) {
+    tagSelection.value = Array.isArray(tagSelection.value)
+        ? tagSelection.value.filter(id => id !== tagId)
+        : []
   }
 }
 
@@ -1542,6 +1744,48 @@ onBeforeUnmount(() => {
   font-size: 46px;
   color: #409eff;
   margin-bottom: 12px;
+}
+
+.tag-selector {
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+}
+
+.selected-tags {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 8px;
+}
+
+.selected-tags.empty {
+  color: #909399;
+}
+
+.tag-dialog-body {
+  min-height: 120px;
+}
+
+.tag-checkbox-group {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 8px 12px;
+}
+
+.tag-dialog-footer {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+}
+
+.tag-dialog-footer .hint {
+  font-size: 12px;
+  color: #909399;
+}
+
+.tag-dialog-footer .actions {
+  display: flex;
+  gap: 8px;
 }
 
 .upload-status-text {

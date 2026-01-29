@@ -1,15 +1,18 @@
 package com.acgn.controller;
 
 import com.acgn.common.CustomResponse;
+import com.acgn.common.ContentType;
 import com.acgn.entity.Comic;
 import com.acgn.entity.ComicChapter;
 import com.acgn.entity.ComicPage;
 import com.acgn.entity.Content;
+import com.acgn.entity.Tag;
 import com.acgn.service.comic.ComicChapterService;
 import com.acgn.service.comic.ComicPageService;
 import com.acgn.service.comic.ComicService;
 import com.acgn.service.content.ContentService;
 import com.acgn.service.storage.StorageService;
+import com.acgn.service.tag.ContentTagService;
 import com.acgn.service.storage.dto.ComicArchiveResult;
 import com.acgn.service.storage.dto.ComicPageInfo;
 import com.acgn.service.storage.dto.UploadStatus;
@@ -17,7 +20,6 @@ import com.baomidou.mybatisplus.core.metadata.IPage;
 import com.baomidou.mybatisplus.extension.plugins.pagination.Page;
 import io.swagger.v3.oas.annotations.Operation;
 import io.swagger.v3.oas.annotations.media.Schema;
-import io.swagger.v3.oas.annotations.tags.Tag;
 import lombok.Data;
 import lombok.RequiredArgsConstructor;
 import lombok.extern.slf4j.Slf4j;
@@ -66,7 +68,7 @@ import java.util.stream.Collectors;
 @RequestMapping("/comics")
 @RequiredArgsConstructor
 @Validated
-@Tag(name = "ComicManagement", description = "漫画管理端接口")
+@io.swagger.v3.oas.annotations.tags.Tag(name = "ComicManagement", description = "漫画管理端接口")
 public class ComicController {
 
     private static final List<String> SUPPORTED_ARCHIVE_EXT =
@@ -77,6 +79,7 @@ public class ComicController {
     private final ComicPageService pageService;
     private final ContentService contentService;
     private final StorageService storageService;
+    private final ContentTagService contentTagService;
 
     private final ConcurrentMap<String, UploadTask> uploadTasks = new ConcurrentHashMap<>();
 
@@ -95,7 +98,8 @@ public class ComicController {
                 request.getContentId(),
                 request.getTitle(),
                 request.getCoverUrl(),
-                request.getStatus()
+                request.getStatus(),
+                toTagEntities(request.getTags())
         );
         return CustomResponse.success("创建成功", buildComicDetail(comicId));
     }
@@ -127,7 +131,8 @@ public class ComicController {
                 null,
                 request.getTitle(),
                 request.getCoverUrl(),
-                request.getStatus()
+                request.getStatus(),
+                toTagEntities(request.getTags())
         );
         if (!success) {
             throw new IllegalArgumentException("漫画更新失败");
@@ -632,6 +637,7 @@ public class ComicController {
     private ComicDetailResponse buildComicDetail(Long comicId) {
         Comic comic = requireComic(comicId);
         Content content = contentService.getById(comicId);
+        List<Tag> tags = contentTagService.listTags(comicId, ContentType.COMIC.getCode());
         ComicDetailResponse response = new ComicDetailResponse();
         response.setComicId(comicId);
         response.setTitle(content != null ? content.getTitle() : null);
@@ -646,6 +652,8 @@ public class ComicController {
         response.setPageDisplayMode(comic.getPageDisplayMode());
         response.setUploadTime(comic.getUploadTime());
         response.setUpdateTime(comic.getUpdateTime());
+        response.setTagList(tags);
+        response.setTags(joinTagNames(tags));
         List<ComicChapter> chapters = chapterService.lambdaQuery()
                 .eq(ComicChapter::getContentId, comicId)
                 .orderByAsc(ComicChapter::getChapterNo)
@@ -715,6 +723,39 @@ public class ComicController {
         return response;
     }
 
+    private List<Tag> toTagEntities(List<TagPayload> payloads) {
+        if (payloads == null || payloads.isEmpty()) {
+            return Collections.emptyList();
+        }
+        return payloads.stream()
+                .filter(Objects::nonNull)
+                .map(payload -> {
+                    Long id = payload.getId();
+                    String name = payload.getName();
+                    if (id == null && !StringUtils.hasText(name)) {
+                        return null;
+                    }
+                    Tag tag = new Tag();
+                    tag.setId(id);
+                    if (name != null) {
+                        tag.setName(name.trim());
+                    }
+                    return tag;
+                })
+                .filter(Objects::nonNull)
+                .collect(Collectors.toList());
+    }
+
+    private String joinTagNames(List<Tag> tags) {
+        if (CollectionUtils.isEmpty(tags)) {
+            return "";
+        }
+        return tags.stream()
+                .map(Tag::getName)
+                .filter(StringUtils::hasText)
+                .collect(Collectors.joining(","));
+    }
+
     private String resolveTitle(Long comicId) {
         Content content = contentService.getById(comicId);
         return content != null && StringUtils.hasText(content.getTitle()) ? content.getTitle() : "comic";
@@ -769,6 +810,9 @@ public class ComicController {
         @Schema(description = "页面模式：SINGLE/DOUBLE")
         private String pageDisplayMode;
 
+        @Schema(description = "标签列表")
+        private List<TagPayload> tags;
+
         @AssertTrue(message = "左右翻页模式下必须提供翻页方向")
         public boolean isFlipDirectionValid() {
             return readingMode != ReadingMode.HORIZONTAL_FLIP || pageTurnDirection != null;
@@ -804,10 +848,19 @@ public class ComicController {
         @Schema(description = "页面模式：SINGLE/DOUBLE")
         private String pageDisplayMode;
 
+        @Schema(description = "标签列表")
+        private List<TagPayload> tags;
+
         @AssertTrue(message = "左右翻页模式下必须提供翻页方向")
         public boolean isFlipDirectionValid() {
             return readingMode != ReadingMode.HORIZONTAL_FLIP || pageTurnDirection != null;
         }
+    }
+
+    @Data
+    public static class TagPayload {
+        private Long id;
+        private String name;
     }
 
     @Data
@@ -973,6 +1026,8 @@ public class ComicController {
         private String pageDisplayMode;
         private LocalDateTime uploadTime;
         private LocalDateTime updateTime;
+        private String tags;
+        private List<Tag> tagList = new ArrayList<>();
         private List<ChapterResponse> chapters = new ArrayList<>();
     }
 
