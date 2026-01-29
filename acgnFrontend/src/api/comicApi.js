@@ -144,6 +144,11 @@ export async function getComicDetail(comicId) {
         data?.tagNames,
         data?.tagText,
     )
+    const tagList = Array.isArray(data?.tagList)
+        ? data.tagList
+        : Array.isArray(data?.tagObjects)
+            ? data.tagObjects
+            : []
     const summary = data?.summary ?? data?.description ?? data?.brief ?? data?.intro ?? ""
     const author = data?.author ?? data?.writer ?? data?.artist ?? data?.mainAuthor ?? ""
     const publishDate = formatDate(data?.publishDate ?? data?.releaseDate ?? data?.publishTime ?? data?.uploadTime ?? data?.updateTime)
@@ -171,6 +176,7 @@ export async function getComicDetail(comicId) {
         region,
         summary,
         tags,
+        tagList,
         score,
         staff: Array.isArray(data.staff) ? data.staff : [],
         chapters: chapters.map(item => ({

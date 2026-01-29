@@ -829,6 +829,11 @@ async function openEditDialog(row) {
     const detail = await getComicDetail(row.id)
     await ensureTagOptions()
     mergeTagOptions(Array.isArray(detail?.raw?.tagList) ? detail.raw.tagList : [])
+    const tagIds = extractTagIds(
+        detail?.raw?.tagList,
+        detail?.raw?.tagObjects,
+        Array.isArray(detail?.raw?.tags) ? detail.raw.tags : undefined,
+    ).slice(0, 3)
     Object.assign(comicForm, {
       id: detail.id,
       title: detail.title ?? row.title ?? '',
@@ -840,11 +845,7 @@ async function openEditDialog(row) {
       readingMode: detail.readingMode ?? row.readingMode ?? 'HORIZONTAL_FLIP',
       pageTurnDirection: detail.pageTurnDirection ?? row.pageTurnDirection ?? 'NORMAL',
       pageDisplayMode: detail.pageDisplayMode ?? row.pageDisplayMode ?? 'SINGLE',
-      tagIds: extractTagIds(
-          detail?.raw?.tagList,
-          detail?.raw?.tagObjects,
-          Array.isArray(detail?.raw?.tags) ? detail.raw.tags : undefined,
-      ),
+      tagIds,
     })
     setCoverPreview(comicForm.coverUrl)
   } catch (e) {

@@ -142,22 +142,45 @@ const interaction = ref({
 })
 
 const detailTags = computed(() => {
-  const raw = detail.value?.tags
-  let tags = []
-  if (Array.isArray(raw)) {
-    tags = raw
-  } else if (typeof raw === 'string') {
-    tags = raw.split(/[,，]/)
-  }
+  const sources = [
+    detail.value?.tags,
+    detail.value?.tagList,
+    detail.value?.raw?.tagList,
+    detail.value?.raw?.tagObjects,
+    detail.value?.raw?.tags,
+  ]
   const normalized = []
   const seen = new Set()
-  for (const tag of tags) {
-    const text = String(tag ?? '').trim()
-    if (text && !seen.has(text)) {
-      seen.add(text)
-      normalized.push(text)
-    }
+  const push = (value) => {
+    const text = String(value ?? '').trim()
+    if (!text || seen.has(text)) return
+    seen.add(text)
+    normalized.push(text)
   }
+  const handle = (input) => {
+    if (!input) return
+    if (Array.isArray(input)) {
+      input.forEach(item => {
+        if (item == null) return
+        if (typeof item === 'object') {
+          push(item.name ?? item.tagName ?? item.label ?? item.id ?? item.tagId)
+          return
+        }
+        push(item)
+      })
+      return
+    }
+    if (typeof input === 'string') {
+      input.split(/[,，]/).forEach(piece => push(piece))
+      return
+    }
+    if (typeof input === 'object') {
+      push(input.name ?? input.tagName ?? input.label ?? input.id ?? input.tagId)
+      return
+    }
+    push(input)
+  }
+  sources.forEach(handle)
   return normalized
 })
 
