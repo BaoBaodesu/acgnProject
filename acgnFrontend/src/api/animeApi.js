@@ -549,7 +549,31 @@ export async function getAnimeEpisodes(animeId) {
 
 export async function getRelatedAnimes(id, count = 8) {
     const { items } = await getAnimeList({ page: 1, pageSize: count + 1 })
-    return items.filter(it => it.id !== id).slice(0, count)
+    const candidates = items.filter(it => it.id !== id).slice(0, count)
+    if (!candidates.length) return []
+
+    const details = await Promise.all(
+        candidates.map(item => getAnimeDetail(item.id).catch(() => null)),
+    )
+
+    return candidates.map((item, index) => {
+        const detail = details[index]
+        const releaseDate = detail?.releaseDate || item?.releaseDate || ""
+        const seasonYear = detail?.seasonYear || (releaseDate ? releaseDate.slice(0, 4) : "")
+        const seasonQuarter = detail?.seasonQuarter || calcQuarter(releaseDate)
+        return {
+            ...item,
+            ...(detail || {}),
+            id: detail?.id ?? item.id,
+            title: detail?.title || item.title || "未命名番剧",
+            cover: detail?.cover || item.cover || PLACEHOLDER_COVER,
+            summary: detail?.summary || item.summary || "",
+            tags: detail?.tags || item.tags || [],
+            score: detail?.score ?? item.score ?? null,
+            seasonYear,
+            seasonQuarter,
+        }
+    })
 }
 
 export async function likeAnime() {

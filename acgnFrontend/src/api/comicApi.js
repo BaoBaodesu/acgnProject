@@ -191,7 +191,28 @@ export async function getRelatedComics(comicId, limit = 8) {
     if (!comicId) throw new Error("缺少漫画ID")
     try {
         const { items } = await getComicList({ page: 1, pageSize: Math.max(limit, 8) })
-        return items.slice(0, limit)
+        const candidates = items.slice(0, limit)
+        if (!candidates.length) return []
+
+        const details = await Promise.all(
+            candidates.map(item => getComicDetail(item.id ?? item.comicId).catch(() => null)),
+        )
+
+        return candidates.map((item, index) => {
+            const detail = details[index]
+            return {
+                ...item,
+                ...(detail || {}),
+                id: detail?.id ?? item.id,
+                comicId: detail?.comicId ?? item.comicId,
+                title: detail?.title || item.title || "",
+                cover: detail?.cover || item.cover || toAbsoluteUrl(item.coverUrl),
+                summary: detail?.summary || item.summary || "",
+                publishDate: detail?.publishDate || item.publishDate || item.uploadTime || "",
+                score: detail?.score ?? item.score ?? null,
+                tags: detail?.tags || item.tags || [],
+            }
+        })
     } catch (error) {
         console.warn("获取相关漫画失败，使用空列表", error)
         return []

@@ -298,6 +298,17 @@ const handleLoadMore = async () => {
 }
 
 const handleItemClick = (record: HistoryRecord) => {
+  const contentId = toIdString(record.contentId)
+  if (!contentId) return
+
+  if (record.contentType === 3) {
+    const query: Record<string, string | number> = {}
+    if (record.chapterId !== undefined) query.chapterId = toIdString(record.chapterId)
+    if (record.pageNo !== undefined) query.page = record.pageNo
+    router.push({ name: 'ReaderModule', params: { id: contentId }, query })
+    return
+  }
+
   const preferPlayerRoute = record.episodeId !== undefined || record.contentType === 1 || record.contentType === 2
   const basePath = preferPlayerRoute ? '/player' : CONTENT_TYPE_ROUTE[record.contentType] || '/player'
   if (!basePath) return
@@ -306,7 +317,7 @@ const handleItemClick = (record: HistoryRecord) => {
   if (record.chapterTitle) query.chapter = record.chapterTitle
   if (record.pageNo !== undefined) query.page = record.pageNo
 
-  router.push({ path: `${basePath}/${toIdString(record.contentId)}`, query })
+  router.push({ path: `${basePath}/${contentId}`, query })
 }
 
 const handleRemoveItem = async (record: HistoryRecord) => {
