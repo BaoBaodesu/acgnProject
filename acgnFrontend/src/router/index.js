@@ -228,7 +228,15 @@ const routes = [
         name: "ComicDetail",
         component: () => import("@/views/comic/ComicDetail.vue"),
         props: true,
-        meta: { breadcrumb: (route) => route.params?.title || `漫画 ${route.params.id || ""}` || "漫画详情", breadcrumbParent: "Comic", breadcrumbLevel: 2 },
+        meta: {
+            breadcrumb: (route) =>
+                route.params?.title ||
+                route.query?.title ||
+                `漫画 ${route.params.id || ""}` ||
+                "漫画详情",
+            breadcrumbParent: "Comic",
+            breadcrumbLevel: 2,
+        },
     },
     {
         path: "/game",
@@ -382,7 +390,11 @@ const routes = [
         name: "Player",
         component: () => import("@/views/Player.vue"),
         props: true,
-        meta: { breadcrumb: "播放", breadcrumbParent: "AnimeDetail", breadcrumbLevel: 3 },
+        meta: {
+            breadcrumb: "播放",
+            breadcrumbParent: "AnimeDetail",
+            breadcrumbLevel: 3,
+        },
     },
 
 // 漫画阅读器测试页

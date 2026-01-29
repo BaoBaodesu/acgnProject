@@ -22,13 +22,11 @@
           </div>
           <div class="info">
             <h1>{{ detail.title }}</h1>
-            <div class="sub">
-              {{ detail.author }} · {{ detail.publishDate }} · {{ detail.region }}
-            </div>
+            <div class="sub" v-if="detailMeta">{{ detailMeta }}</div>
 
             <div class="chips">
-              <span class="chip" v-for="t in (detail.tags || [])" :key="t">{{ t }}</span>
-              <span v-if="detail.status" class="chip type">{{ detail.status }}</span>
+              <span class="chip" v-for="t in detailTags" :key="t">{{ t }}</span>
+              <span v-if="detail.statusText || detail.status" class="chip type">{{ detail.statusText || detail.status }}</span>
               <span v-if="detail.score" class="chip score">评分 {{ detail.score }}</span>
             </div>
 
@@ -49,8 +47,8 @@
             </div>
 
             <div class="sum">
-              <p :class="{ clip: clipSummary }">{{ detail.summary }}</p>
-              <button class="link" @click="clipSummary = !clipSummary">
+              <p :class="{ clip: clipSummary }">{{ summaryText }}</p>
+              <button class="link" @click="toggleSummary">
                 {{ clipSummary ? '展开' : '收起' }}
               </button>
             </div>
@@ -143,10 +141,47 @@ const interaction = ref({
   lastReadChapterIndex: 0,
 })
 
+const detailTags = computed(() => {
+  const raw = detail.value?.tags
+  let tags = []
+  if (Array.isArray(raw)) {
+    tags = raw
+  } else if (typeof raw === 'string') {
+    tags = raw.split(/[,，]/)
+  }
+  const normalized = []
+  const seen = new Set()
+  for (const tag of tags) {
+    const text = String(tag ?? '').trim()
+    if (text && !seen.has(text)) {
+      seen.add(text)
+      normalized.push(text)
+    }
+  }
+  return normalized
+})
+
+const detailMeta = computed(() => {
+  const parts = []
+  const current = detail.value ?? {}
+  if (current.author) parts.push(current.author)
+  if (current.publishDate) parts.push(current.publishDate)
+  if (current.region) parts.push(current.region)
+  if (current.totalChapters) parts.push(`共${current.totalChapters}话`)
+  if (current.updateTime) parts.push(`更新 ${current.updateTime}`)
+  return parts.filter(Boolean).join(' · ')
+})
+
+const summaryText = computed(() => detail.value?.summary || '暂无简介')
+
 // 计算第一章节ID（用于阅读按钮）
 const firstChapterId = computed(() =>
     Array.isArray(chapters.value) && chapters.value.length ? chapters.value[0].id : null
 )
+
+const toggleSummary = () => {
+  clipSummary.value = !clipSummary.value
+}
 
 // 阅读逻辑
 function goRead() {
@@ -234,6 +269,16 @@ async function loadDetail() {
       getRelatedComics(id.value)
     ])
     detail.value = detailData || null
+    const nextTitle = detail.value?.title ? String(detail.value.title) : ""
+    const currentTitle = typeof route.query?.title === 'string' ? route.query.title : ''
+    if (nextTitle && nextTitle !== currentTitle) {
+      const nextQuery = { ...route.query, title: nextTitle }
+      router.replace({ name: 'ComicDetail', params: { ...route.params }, query: nextQuery })
+    } else if (!nextTitle && currentTitle) {
+      const nextQuery = { ...route.query }
+      delete nextQuery.title
+      router.replace({ name: 'ComicDetail', params: { ...route.params }, query: nextQuery })
+    }
     chapters.value = Array.isArray(chaptersData?.items) ? chaptersData.items : []
     related.value = Array.isArray(relatedData) ? relatedData : []
   } catch (error) {

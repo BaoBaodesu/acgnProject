@@ -44,8 +44,8 @@
             </div>
 
             <div class="sum">
-              <p :class="{ clip: clipSummary }">{{ detail.summary }}</p>
-              <button class="link" @click="clipSummary = !clipSummary">
+              <p :class="{ clip: clipSummary }">{{ summaryText }}</p>
+              <button class="link" @click="toggleSummary">
                 {{ clipSummary ? '展开' : '收起' }}
               </button>
             </div>
@@ -167,11 +167,20 @@ const detailTags = computed(() => {
   return normalized
 })
 
+const summaryText = computed(() => detail.value?.summary || '暂无简介')
+
+const toggleSummary = () => {
+  clipSummary.value = !clipSummary.value
+}
+
 
 // 4) 方法：播放、进入详情
 function goPlay() {
   if (!detail.value?.id) return
   const query = firstEpId.value ? { episodeId: toIdString(firstEpId.value) } : {}
+  if (detail.value?.title) {
+    query.title = detail.value.title
+  }
   router.push({ name: 'Player', params: { id: detail.value.id }, query })
 }
 function goDetail(animeId) {
