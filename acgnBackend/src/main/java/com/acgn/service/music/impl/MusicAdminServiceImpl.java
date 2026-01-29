@@ -250,7 +250,9 @@ public class MusicAdminServiceImpl implements MusicAdminService {
         album.setCoverUrl(request.getCoverUrl());
         album.setArtistName(request.getArtistName());
         album.setDescription(request.getDescription());
-        album.setStatus(request.getStatus());
+        album.setRegion(request.getRegion());
+        album.setLabel(request.getLabel());
+        album.setStatus(request.getStatus() == null ? 0 : request.getStatus());
         albumMapper.insert(album);
         return album.getId();
     }
@@ -263,7 +265,9 @@ public class MusicAdminServiceImpl implements MusicAdminService {
             album.setCoverUrl(request.getCoverUrl());
             album.setArtistName(request.getArtistName());
             album.setDescription(request.getDescription());
-            album.setStatus(request.getStatus());
+            album.setRegion(request.getRegion());
+            album.setLabel(request.getLabel());
+            album.setStatus(request.getStatus() == null ? album.getStatus() : request.getStatus());
             albumMapper.updateById(album);
         }
     }

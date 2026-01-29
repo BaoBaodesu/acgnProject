@@ -9,5 +9,7 @@ public class AlbumAdminSaveRequest {
     private String artistName;
     private String description;
     private String releaseDate;
+    private String region;
+    private String label;
     private Integer status;
 }

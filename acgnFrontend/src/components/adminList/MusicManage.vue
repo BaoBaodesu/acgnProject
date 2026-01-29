@@ -298,9 +298,15 @@
       destroy-on-close
       :before-close="handleAlbumDialogBeforeClose"
     >
-      <el-form :model="albumForm" label-width="110px" class="music-form">
-        <el-form-item label="名称">
-          <el-input v-model="albumForm.name" />
+      <el-form
+        ref="albumFormRef"
+        :model="albumForm"
+        :rules="albumRules"
+        label-width="110px"
+        class="music-form"
+      >
+        <el-form-item label="标题" prop="title">
+          <el-input v-model="albumForm.title" />
         </el-form-item>
         <el-form-item label="艺人">
           <el-input v-model="albumForm.artistName" />
@@ -412,14 +418,18 @@ const albumLoading = ref(false)
 const albumDialogVisible = ref(false)
 const albumDialogMode = ref('create')
 const albumDialogSnapshot = ref('')
+const albumFormRef = ref(null)
 const albumForm = reactive({
   id: null,
-  name: '',
+  title: '',
   artistName: '',
   description: '',
   coverUrl: '',
   trackIds: [],
 })
+const albumRules = {
+  title: [{ required: true, message: '请输入专辑标题', trigger: 'blur' }],
+}
 
 const trackOptions = ref([])
 
@@ -809,7 +819,7 @@ const openAlbumDialog = (row) => {
     albumDialogMode.value = 'edit'
     Object.assign(albumForm, {
       id: row.id,
-      name: row.name || row.title || '',
+      title: row.title || row.name || '',
       artistName: row.artistName || row.artist || '',
       description: row.description || row.summary || '',
       coverUrl: row.coverUrl || row.cover || '',
@@ -819,7 +829,7 @@ const openAlbumDialog = (row) => {
     albumDialogMode.value = 'create'
     Object.assign(albumForm, {
       id: null,
-      name: '',
+      title: '',
       artistName: '',
       description: '',
       coverUrl: '',
@@ -832,8 +842,20 @@ const openAlbumDialog = (row) => {
 }
 
 const saveAlbum = async () => {
+  const trimmedTitle = albumForm.title?.trim()
+  if (!trimmedTitle) {
+    ElMessage.warning('请输入专辑标题')
+    return
+  }
+  if (albumFormRef.value) {
+    try {
+      await albumFormRef.value.validate()
+    } catch (error) {
+      return
+    }
+  }
   const payload = {
-    name: albumForm.name,
+    title: trimmedTitle,
     artistName: albumForm.artistName,
     description: albumForm.description,
     coverUrl: albumForm.coverUrl,
