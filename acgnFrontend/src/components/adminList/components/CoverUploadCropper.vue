@@ -50,7 +50,7 @@
           </div>
           <div class="flex gap-8">
             <el-button @click="closeCrop">取消</el-button>
-            <el-button type="primary" :loading="uploading" @click="confirmCrop">确认并上传</el-button>
+            <el-button type="primary" :loading="uploading" @click="confirmCrop">{{ confirmLabel }}</el-button>
           </div>
         </div>
       </template>
@@ -59,7 +59,7 @@
 </template>
 
 <script setup>
-import { ref, nextTick, watch, onBeforeUnmount } from 'vue'
+import { computed, ref, nextTick, watch, onBeforeUnmount } from 'vue'
 import { ElMessage } from 'element-plus'
 import { UploadFilled } from '@element-plus/icons-vue'
 import Cropper from 'cropperjs'
@@ -68,11 +68,15 @@ import { uploadMusicCover } from '@/api/adminMusicApi'
 
 const props = defineProps({
   modelValue: { type: String, default: '' },
+  pendingFile: { type: [File, Object, null], default: null },
   // 可选：外部传入上传函数（返回 { url } 或 url 字符串）
   uploader: { type: Function, default: null },
   maxSizeMB: { type: Number, default: 5 },
+  deferUpload: { type: Boolean, default: false },
 })
-const emit = defineEmits(['update:modelValue'])
+const emit = defineEmits(['update:modelValue', 'update:pendingFile'])
+
+const confirmLabel = computed(() => (props.deferUpload ? '确认' : '确认并上传'))
 
 const manualVisible = ref(false)
 const manualUrl = ref('')
@@ -104,11 +108,13 @@ const closeCrop = () => {
 
 const emitClear = () => {
   emit('update:modelValue', '')
+  emit('update:pendingFile', null)
   manualUrl.value = ''
 }
 
 const emitManual = () => {
   emit('update:modelValue', manualUrl.value.trim())
+  emit('update:pendingFile', null)
 }
 
 const validateFile = (raw) => {
@@ -182,6 +188,14 @@ const confirmCrop = async () => {
     }
 
     const croppedFile = new File([blob], `cover_${Date.now()}.jpg`, { type: 'image/jpeg' })
+    if (props.deferUpload) {
+      const previewUrl = URL.createObjectURL(croppedFile)
+      emit('update:pendingFile', croppedFile)
+      emit('update:modelValue', previewUrl)
+      ElMessage.success('封面已暂存')
+      cropVisible.value = false
+      return
+    }
     const fn = props.uploader || uploadMusicCover
     const resp = await fn(croppedFile)
 

@@ -43,9 +43,7 @@ export const uploadTrackSource = (id, file, masterLevel) => {
   if (masterLevel !== undefined && masterLevel !== null && masterLevel !== '') {
     formData.append('masterLevel', masterLevel)
   }
-  return request.post(`/admin/music/tracks/${id}/sources`, formData, {
-    headers: { 'Content-Type': 'multipart/form-data' },
-  })
+  return request.post(`/admin/music/tracks/${id}/sources`, formData)
 }
 
 export const fetchAdminPlaylists = (params = {}) =>
@@ -86,6 +84,9 @@ export const updateAdminAlbum = (id, payload) =>
 export const deleteAdminAlbum = (id) =>
   request.delete(`/admin/music/albums/${id}`)
 
+export const fetchMusicTags = () =>
+  request.get('/tag').then(unwrap)
+
 export function uploadMusicCover(file) {
     const form = new FormData()
     form.append('file', file)
@@ -93,6 +94,5 @@ export function uploadMusicCover(file) {
         url: '/admin/music/cover/upload',
         method: 'POST',
         data: form,
-        headers: { 'Content-Type': 'multipart/form-data' },
     })
 }
