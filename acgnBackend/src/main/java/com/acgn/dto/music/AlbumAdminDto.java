@@ -2,6 +2,8 @@ package com.acgn.dto.music;
 
 import lombok.Data;
 
+import java.util.List;
+
 @Data
 public class AlbumAdminDto {
     private Long id;
@@ -10,5 +12,6 @@ public class AlbumAdminDto {
     private String artistName;
     private String description;
     private Integer trackCount;
+    private List<Long> trackIds;
     private Integer status;
 }

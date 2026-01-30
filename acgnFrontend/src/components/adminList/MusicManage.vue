@@ -402,6 +402,7 @@ import {
   fetchAdminPlaylists,
   fetchAdminTracks,
   fetchMusicTags,
+  saveAdminPlaylistTracks,
   updateAdminAlbum,
   updateAdminPlaylist,
   updateAdminTrack,
@@ -602,6 +603,10 @@ const resolveTrackIds = (row) => {
   if (Array.isArray(row.items)) return row.items.map(item => item.id).filter(Boolean)
   return []
 }
+
+const buildPlaylistTrackItems = (trackIds) => (trackIds || [])
+  .filter(Boolean)
+  .map((id, index) => ({ contentId: id, sortOrder: index + 1 }))
 
 const buildTrackParams = () => ({
   page: trackPage.value,
@@ -887,10 +892,12 @@ const savePlaylist = async () => {
   }
   try {
     if (playlistDialogMode.value === 'create') {
-      await createAdminPlaylist(payload)
+      const playlistId = await createAdminPlaylist(payload)
+      await saveAdminPlaylistTracks(playlistId, buildPlaylistTrackItems(playlistForm.trackIds))
       ElMessage.success('歌单已创建')
     } else {
       await updateAdminPlaylist(playlistForm.id, payload)
+      await saveAdminPlaylistTracks(playlistForm.id, buildPlaylistTrackItems(playlistForm.trackIds))
       ElMessage.success('歌单已更新')
     }
     playlistDialogVisible.value = false

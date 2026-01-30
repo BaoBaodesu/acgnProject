@@ -50,13 +50,32 @@ export const fetchAdminPlaylists = (params = {}) =>
   request.get('/admin/music/playlists', { params }).then(normalizeList)
 
 export const createAdminPlaylist = (payload) =>
-  request.post('/admin/music/playlists', payload)
+  request.post('/admin/music/playlists', {
+    title: payload?.title ?? payload?.name ?? '',
+    coverUrl: payload?.coverUrl,
+    description: payload?.description,
+    tags: payload?.tags,
+    status: payload?.status,
+    type: payload?.type,
+    isPublic: payload?.isPublic,
+  }).then(unwrap)
 
 export const updateAdminPlaylist = (id, payload) =>
-  request.put(`/admin/music/playlists/${id}`, payload)
+  request.put(`/admin/music/playlists/${id}`, {
+    title: payload?.title ?? payload?.name ?? '',
+    coverUrl: payload?.coverUrl,
+    description: payload?.description,
+    tags: payload?.tags,
+    status: payload?.status,
+    type: payload?.type,
+    isPublic: payload?.isPublic,
+  })
 
 export const deleteAdminPlaylist = (id) =>
   request.delete(`/admin/music/playlists/${id}`)
+
+export const saveAdminPlaylistTracks = (id, items) =>
+  request.put(`/admin/music/playlists/${id}/tracks`, items)
 
 export const fetchAdminAlbums = (params = {}) =>
   request.get('/admin/music/albums', { params }).then(normalizeList)
