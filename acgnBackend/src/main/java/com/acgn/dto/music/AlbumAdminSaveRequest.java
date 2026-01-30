@@ -2,6 +2,8 @@ package com.acgn.dto.music;
 
 import lombok.Data;
 
+import java.util.List;
+
 @Data
 public class AlbumAdminSaveRequest {
     private String title;
@@ -12,4 +14,5 @@ public class AlbumAdminSaveRequest {
     private String region;
     private String label;
     private Integer status;
+    private List<Long> trackIds;
 }

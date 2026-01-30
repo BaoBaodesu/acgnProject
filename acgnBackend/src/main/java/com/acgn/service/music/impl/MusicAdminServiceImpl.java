@@ -119,12 +119,17 @@ public class MusicAdminServiceImpl implements MusicAdminService {
                 : musicMapper.selectBatchIds(contentIds).stream()
                 .filter(Objects::nonNull)
                 .collect(Collectors.toMap(Music::getId, Function.identity(), (a, b) -> a));
+        Map<String, Album> albumMap = loadAlbumMapByTitle(musicMap.values().stream()
+                .map(Music::getAlbum)
+                .filter(StringUtils::hasText)
+                .distinct()
+                .collect(Collectors.toList()));
         Map<Long, List<Long>> tagIdsMap = loadTagIdsMap(contentIds);
         Map<Long, List<String>> tagNamesMap = loadTagNamesMap(tagIdsMap);
 
         Page<TrackAdminDto> dtoPage = new Page<>(page.getCurrent(), page.getSize(), page.getTotal());
         dtoPage.setRecords(result.getRecords().stream()
-                .map(content -> toTrackAdmin(content, musicMap.get(content.getId()),
+                .map(content -> toTrackAdmin(content, musicMap.get(content.getId()), albumMap,
                         tagIdsMap.getOrDefault(content.getId(), Collections.emptyList()),
                         tagNamesMap.getOrDefault(content.getId(), Collections.emptyList())))
                 .collect(Collectors.toList()));
@@ -312,8 +317,11 @@ public class MusicAdminServiceImpl implements MusicAdminService {
     public Page<AlbumAdminDto> pageAlbums(AlbumAdminQuery query) {
         Page<Album> page = new Page<>(query.getPageNo() == null ? 1 : query.getPageNo(), query.getPageSize() == null ? 10 : query.getPageSize());
         Page<Album> result = albumMapper.selectPage(page, new QueryWrapper<Album>());
+        Map<String, Long> trackCountMap = loadAlbumTrackCounts(result.getRecords());
         Page<AlbumAdminDto> dtoPage = new Page<>(page.getCurrent(), page.getSize(), page.getTotal());
-        dtoPage.setRecords(result.getRecords().stream().map(this::toAlbumAdmin).collect(Collectors.toList()));
+        dtoPage.setRecords(result.getRecords().stream()
+                .map(album -> toAlbumAdmin(album, trackCountMap))
+                .collect(Collectors.toList()));
         return dtoPage;
     }
 
@@ -328,6 +336,7 @@ public class MusicAdminServiceImpl implements MusicAdminService {
         album.setLabel(request.getLabel());
         album.setStatus(request.getStatus() == null ? 0 : request.getStatus());
         albumMapper.insert(album);
+        bindAlbumTracks(album, null, request.getTrackIds());
         return album.getId();
     }
 
@@ -335,6 +344,7 @@ public class MusicAdminServiceImpl implements MusicAdminService {
     public void updateAlbum(Long id, AlbumAdminSaveRequest request) {
         Album album = albumMapper.selectById(id);
         if (album != null) {
+            String previousTitle = album.getTitle();
             album.setTitle(request.getTitle());
             album.setCoverUrl(request.getCoverUrl());
             album.setArtistName(request.getArtistName());
@@ -343,6 +353,7 @@ public class MusicAdminServiceImpl implements MusicAdminService {
             album.setLabel(request.getLabel());
             album.setStatus(request.getStatus() == null ? album.getStatus() : request.getStatus());
             albumMapper.updateById(album);
+            bindAlbumTracks(album, previousTitle, request.getTrackIds());
         }
     }
 
@@ -370,7 +381,7 @@ public class MusicAdminServiceImpl implements MusicAdminService {
         }
         String fileName = UUID.randomUUID().toString().replace("-", "") + "." + ext;
         try {
-            String relativePath = localStorageService.save(file, "music/covers", fileName);
+            String relativePath = localStorageService.save(file, "cover/music", fileName);
             return StoragePathUtils.normalizeUrl(storageProperties.getPublicPrefix(), relativePath);
         } catch (IOException e) {
             throw new IllegalArgumentException("保存封面失败");
@@ -389,18 +400,19 @@ public class MusicAdminServiceImpl implements MusicAdminService {
         return dto;
     }
 
-    private AlbumAdminDto toAlbumAdmin(Album album) {
+    private AlbumAdminDto toAlbumAdmin(Album album, Map<String, Long> trackCountMap) {
         AlbumAdminDto dto = new AlbumAdminDto();
         dto.setId(album.getId());
         dto.setTitle(album.getTitle());
         dto.setCoverUrl(album.getCoverUrl());
         dto.setArtistName(album.getArtistName());
         dto.setDescription(album.getDescription());
+        dto.setTrackCount(trackCountMap.getOrDefault(album.getTitle(), 0L).intValue());
         dto.setStatus(album.getStatus());
         return dto;
     }
 
-    private TrackAdminDto toTrackAdmin(Content content, Music music, List<Long> tagIds, List<String> tagNames) {
+    private TrackAdminDto toTrackAdmin(Content content, Music music, Map<String, Album> albumMap, List<Long> tagIds, List<String> tagNames) {
         TrackAdminDto dto = new TrackAdminDto();
         dto.setId(content.getId());
         dto.setContentId(content.getId());
@@ -409,6 +421,10 @@ public class MusicAdminServiceImpl implements MusicAdminService {
         if (music != null) {
             dto.setAlbumTitle(music.getAlbum());
             dto.setAlbumName(music.getAlbum());
+            Album album = albumMap.get(music.getAlbum());
+            if (album != null) {
+                dto.setAlbumId(album.getId());
+            }
             dto.setArtistNames(music.getArtist());
             dto.setArtistName(music.getArtist());
             dto.setDurationSeconds(music.getDurationSeconds());
@@ -422,11 +438,21 @@ public class MusicAdminServiceImpl implements MusicAdminService {
     }
 
     private String resolveAlbumName(TrackAdminSaveRequest request) {
-        if (StringUtils.hasText(request.getAlbumName())) {
-            return request.getAlbumName();
-        }
         if (request.getAlbumId() != null) {
-            return String.valueOf(request.getAlbumId());
+            Album album = albumMapper.selectById(request.getAlbumId());
+            if (album == null || album.getIsDeleted() != null && album.getIsDeleted() == 1) {
+                throw new IllegalArgumentException("专辑不存在");
+            }
+            return album.getTitle();
+        }
+        if (StringUtils.hasText(request.getAlbumName())) {
+            Album album = albumMapper.selectOne(new QueryWrapper<Album>()
+                    .eq("title", request.getAlbumName())
+                    .eq("is_deleted", 0));
+            if (album != null) {
+                return album.getTitle();
+            }
+            throw new IllegalArgumentException("专辑不存在");
         }
         return null;
     }
@@ -502,5 +528,83 @@ public class MusicAdminServiceImpl implements MusicAdminService {
                                 .map(tagNameMap::get)
                                 .filter(StringUtils::hasText)
                                 .collect(Collectors.toList())));
+    }
+
+    private Map<String, Album> loadAlbumMapByTitle(List<String> titles) {
+        if (CollectionUtils.isEmpty(titles)) {
+            return Collections.emptyMap();
+        }
+        List<Album> albums = albumMapper.selectList(new QueryWrapper<Album>()
+                .in("title", titles)
+                .eq("is_deleted", 0));
+        if (CollectionUtils.isEmpty(albums)) {
+            return Collections.emptyMap();
+        }
+        return albums.stream()
+                .filter(Objects::nonNull)
+                .collect(Collectors.toMap(Album::getTitle, Function.identity(), (a, b) -> a));
+    }
+
+    private Map<String, Long> loadAlbumTrackCounts(List<Album> albums) {
+        if (CollectionUtils.isEmpty(albums)) {
+            return Collections.emptyMap();
+        }
+        List<String> titles = albums.stream()
+                .map(Album::getTitle)
+                .filter(StringUtils::hasText)
+                .distinct()
+                .collect(Collectors.toList());
+        if (titles.isEmpty()) {
+            return Collections.emptyMap();
+        }
+        List<Music> tracks = musicMapper.selectList(new QueryWrapper<Music>()
+                .in("album", titles)
+                .eq("is_deleted", 0));
+        if (CollectionUtils.isEmpty(tracks)) {
+            return Collections.emptyMap();
+        }
+        return tracks.stream()
+                .filter(Objects::nonNull)
+                .filter(track -> StringUtils.hasText(track.getAlbum()))
+                .collect(Collectors.groupingBy(Music::getAlbum, Collectors.counting()));
+    }
+
+    private void bindAlbumTracks(Album album, String previousTitle, List<Long> trackIds) {
+        if (album == null || !StringUtils.hasText(album.getTitle())) {
+            return;
+        }
+        String albumTitle = album.getTitle();
+        Set<Long> targetIds = trackIds == null ? Collections.emptySet() : trackIds.stream()
+                .filter(Objects::nonNull)
+                .collect(Collectors.toSet());
+
+        if (!targetIds.isEmpty()) {
+            List<Music> targets = musicMapper.selectBatchIds(targetIds);
+            for (Music music : targets) {
+                if (music == null) {
+                    continue;
+                }
+                music.setAlbum(albumTitle);
+                musicMapper.updateById(music);
+            }
+        }
+
+        String cleanupTitle = StringUtils.hasText(previousTitle) ? previousTitle : albumTitle;
+        QueryWrapper<Music> cleanupWrapper = new QueryWrapper<>();
+        if (StringUtils.hasText(previousTitle) && StringUtils.hasText(albumTitle) && !Objects.equals(previousTitle, albumTitle)) {
+            cleanupWrapper.and(wrapper -> wrapper.eq("album", previousTitle).or().eq("album", albumTitle));
+        } else {
+            cleanupWrapper.eq("album", cleanupTitle);
+        }
+        List<Music> existing = musicMapper.selectList(cleanupWrapper);
+        for (Music music : existing) {
+            if (music == null) {
+                continue;
+            }
+            if (!targetIds.contains(music.getId())) {
+                music.setAlbum(null);
+                musicMapper.updateById(music);
+            }
+        }
     }
 }
