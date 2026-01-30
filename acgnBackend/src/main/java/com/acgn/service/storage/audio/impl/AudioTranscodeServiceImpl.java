@@ -18,7 +18,7 @@ import java.nio.file.Paths;
 import java.nio.file.StandardCopyOption;
 import java.util.ArrayList;
 import java.util.Arrays;
-import java.util.Date;
+import java.time.LocalDateTime;
 import java.util.List;
 import java.util.Locale;
 import java.util.stream.Collectors;
@@ -37,16 +37,16 @@ public class AudioTranscodeServiceImpl implements AudioTranscodeService {
     private String ffmpegPath;
 
     @Override
-    public List<MusicSource> generateSources(Long musicId, File masterFile, AudioQualityLevel masterLevel) throws IOException {
-        if (musicId == null || masterFile == null || masterLevel == null) {
-            throw new IllegalArgumentException("musicId, masterFile and masterLevel must be provided");
+    public List<MusicSource> generateSources(Long contentId, File masterFile, AudioQualityLevel masterLevel) throws IOException {
+        if (contentId == null || masterFile == null || masterLevel == null) {
+            throw new IllegalArgumentException("contentId, masterFile and masterLevel must be provided");
         }
 
-        Path storePath = ensureStoreDir(musicId);
+        Path storePath = ensureStoreDir(contentId);
         List<MusicSource> sources = new ArrayList<>();
 
         File masterStored = copyMasterIfNeeded(masterFile, storePath);
-        MusicSource masterSource = buildSourceFromFile(musicId, masterStored, masterLevel, null, null, null);
+        MusicSource masterSource = buildSourceFromFile(contentId, masterStored, masterLevel, null);
         musicSourceMapper.insert(masterSource);
         sources.add(masterSource);
 
@@ -70,7 +70,7 @@ public class AudioTranscodeServiceImpl implements AudioTranscodeService {
                 throw new IOException("FFmpeg interrupted", e);
             }
 
-            MusicSource generated = buildSourceFromFile(musicId, output, target, resolveBitrate(target), target == AudioQualityLevel.LOSSLESS ? null : null, null);
+            MusicSource generated = buildSourceFromFile(contentId, output, target, resolveBitrate(target));
             musicSourceMapper.insert(generated);
             sources.add(generated);
         }
@@ -78,8 +78,8 @@ public class AudioTranscodeServiceImpl implements AudioTranscodeService {
         return sources;
     }
 
-    private Path ensureStoreDir(Long musicId) throws IOException {
-        Path dir = Paths.get(audioStoreDir, String.valueOf(musicId));
+    private Path ensureStoreDir(Long contentId) throws IOException {
+        Path dir = Paths.get(audioStoreDir, String.valueOf(contentId));
         Files.createDirectories(dir);
         return dir;
     }
@@ -148,21 +148,15 @@ public class AudioTranscodeServiceImpl implements AudioTranscodeService {
         return cmd;
     }
 
-    private MusicSource buildSourceFromFile(Long musicId, File file, AudioQualityLevel level, Integer bitrate, Integer sampleRate, Integer bitDepth) throws IOException {
+    private MusicSource buildSourceFromFile(Long contentId, File file, AudioQualityLevel level, Integer bitrate) throws IOException {
         MusicSource source = new MusicSource();
-        source.setMusicId(musicId);
-        source.setQualityLevel(level.getCode());
-        source.setCodec(resolveCodec(file.getName()));
+        source.setContentId(contentId);
+        source.setFormat(resolveFormat(file.getName()));
         source.setBitrateKbps(bitrate);
-        source.setSampleRate(sampleRate);
-        source.setBitDepth(bitDepth);
-        source.setDurationSeconds(null);
-        source.setChannels(null);
-        source.setFileSizeBytes(Files.size(file.toPath()));
-        source.setUrl(buildUrl(musicId, file.getName()));
+        source.setUrl(buildUrl(contentId, file.getName()));
+        source.setSizeBytes(Files.size(file.toPath()));
         source.setStatus(1);
-        source.setCreateTime(new Date());
-        source.setUpdateTime(new Date());
+        source.setCreateTime(LocalDateTime.now());
         return source;
     }
 
@@ -177,15 +171,15 @@ public class AudioTranscodeServiceImpl implements AudioTranscodeService {
         }
     }
 
-    private String resolveCodec(String fileName) {
+    private String resolveFormat(String fileName) {
         if (!StringUtils.hasText(fileName) || !fileName.contains(".")) {
             return null;
         }
         String ext = fileName.substring(fileName.lastIndexOf('.') + 1).toLowerCase(Locale.ROOT);
-        return ext;
+        return ext.toUpperCase(Locale.ROOT);
     }
 
-    private String buildUrl(Long musicId, String fileName) {
-        return "/audio/" + musicId + "/" + fileName;
+    private String buildUrl(Long contentId, String fileName) {
+        return "/audio/" + contentId + "/" + fileName;
     }
 }

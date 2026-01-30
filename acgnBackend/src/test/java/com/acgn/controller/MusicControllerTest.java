@@ -538,11 +538,9 @@ class MusicControllerTest {
     private MusicSourceDto sampleSourceDto(Long id) {
         return MusicSourceDto.builder()
                 .id(id)
-                .qualityLevel(AudioQualityLevel.STANDARD.getCode())
-                .codec("mp3")
+                .format("MP3")
                 .bitrateKbps(320)
-                .sampleRate(44100)
-                .durationSeconds(180)
+                .sizeBytes(123456L)
                 .url("/audios/" + id + ".mp3")
                 .build();
     }
