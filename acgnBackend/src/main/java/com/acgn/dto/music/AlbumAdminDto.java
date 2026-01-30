@@ -8,6 +8,7 @@ public class AlbumAdminDto {
     private String title;
     private String coverUrl;
     private String artistName;
+    private String description;
     private Integer trackCount;
     private Integer status;
 }

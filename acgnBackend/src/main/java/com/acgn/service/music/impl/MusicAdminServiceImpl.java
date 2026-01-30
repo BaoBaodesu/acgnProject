@@ -1,5 +1,6 @@
 package com.acgn.service.music.impl;
 
+import com.acgn.common.ContentType;
 import com.acgn.dto.music.AlbumAdminDto;
 import com.acgn.dto.music.AlbumAdminQuery;
 import com.acgn.dto.music.AlbumAdminSaveRequest;
@@ -18,24 +19,30 @@ import com.acgn.entity.Music;
 import com.acgn.entity.MusicSource;
 import com.acgn.entity.Playlist;
 import com.acgn.entity.PlaylistTrack;
+import com.acgn.entity.ContentTag;
+import com.acgn.entity.Tag;
 import com.acgn.entity.enums.AudioQualityLevel;
 import com.acgn.mapper.AlbumMapper;
 import com.acgn.mapper.ContentMapper;
 import com.acgn.mapper.ContentStatsMapper;
+import com.acgn.mapper.ContentTagMapper;
 import com.acgn.mapper.MusicMapper;
 import com.acgn.mapper.MusicSourceMapper;
 import com.acgn.mapper.PlaylistMapper;
 import com.acgn.mapper.PlaylistTrackMapper;
+import com.acgn.mapper.TagMapper;
 import com.acgn.service.music.MusicAdminService;
 import com.acgn.service.storage.audio.AudioTranscodeService;
 import com.acgn.config.StorageProperties;
 import com.acgn.service.storage.local.LocalStorageService;
 import com.acgn.service.storage.support.StorageFileUtils;
 import com.acgn.service.storage.support.StoragePathUtils;
+import com.acgn.service.tag.ContentTagService;
 import com.baomidou.mybatisplus.core.conditions.query.QueryWrapper;
 import com.baomidou.mybatisplus.extension.plugins.pagination.Page;
 import lombok.RequiredArgsConstructor;
 import org.springframework.stereotype.Service;
+import org.springframework.util.CollectionUtils;
 import org.springframework.util.StringUtils;
 import org.springframework.web.multipart.MultipartFile;
 
@@ -43,12 +50,13 @@ import java.io.File;
 import java.io.IOException;
 import java.util.Arrays;
 import java.util.Collections;
-import java.util.Date;
 import java.util.HashSet;
 import java.util.List;
 import java.util.Objects;
+import java.util.Map;
 import java.util.Set;
 import java.util.UUID;
+import java.util.function.Function;
 import java.util.stream.Collectors;
 
 @Service
@@ -67,20 +75,68 @@ public class MusicAdminServiceImpl implements MusicAdminService {
     private final AudioTranscodeService audioTranscodeService;
     private final StorageProperties storageProperties;
     private final LocalStorageService localStorageService;
+    private final ContentTagService contentTagService;
+    private final ContentTagMapper contentTagMapper;
+    private final TagMapper tagMapper;
 
     @Override
     public Page<TrackAdminDto> pageTracks(TrackAdminQuery query) {
-        Page<Music> page = new Page<>(query.getPageNo() == null ? 1 : query.getPageNo(), query.getPageSize() == null ? 10 : query.getPageSize());
-        Page<Music> result = musicMapper.selectPage(page, new QueryWrapper<Music>());
+        int pageNo = query.getPageNo() == null ? 1 : query.getPageNo();
+        int pageSize = query.getPageSize() == null ? 10 : query.getPageSize();
+        Page<Content> page = new Page<>(pageNo, pageSize);
+
+        QueryWrapper<Content> wrapper = new QueryWrapper<>();
+        wrapper.eq("content_type", ContentType.MUSIC.getCode());
+        wrapper.eq("is_deleted", 0);
+        if (query.getStatus() != null) {
+            wrapper.eq("status", query.getStatus());
+        }
+
+        String keyword = query.getKeyword();
+        if (StringUtils.hasText(keyword)) {
+            List<Long> matchedMusicIds = musicMapper.selectList(new QueryWrapper<Music>()
+                            .like("artist", keyword)
+                            .or()
+                            .like("album", keyword))
+                    .stream()
+                    .map(Music::getId)
+                    .filter(Objects::nonNull)
+                    .collect(Collectors.toList());
+            if (matchedMusicIds.isEmpty()) {
+                wrapper.like("title", keyword);
+            } else {
+                wrapper.and(w -> w.like("title", keyword).or().in("id", matchedMusicIds));
+            }
+        }
+
+        Page<Content> result = contentMapper.selectPage(page, wrapper);
+        List<Long> contentIds = result.getRecords().stream()
+                .map(Content::getId)
+                .filter(Objects::nonNull)
+                .collect(Collectors.toList());
+        Map<Long, Music> musicMap = contentIds.isEmpty()
+                ? Collections.emptyMap()
+                : musicMapper.selectBatchIds(contentIds).stream()
+                .filter(Objects::nonNull)
+                .collect(Collectors.toMap(Music::getId, Function.identity(), (a, b) -> a));
+        Map<Long, List<Long>> tagIdsMap = loadTagIdsMap(contentIds);
+        Map<Long, List<String>> tagNamesMap = loadTagNamesMap(tagIdsMap);
+
         Page<TrackAdminDto> dtoPage = new Page<>(page.getCurrent(), page.getSize(), page.getTotal());
-        dtoPage.setRecords(result.getRecords().stream().map(this::toTrackAdmin).collect(Collectors.toList()));
+        dtoPage.setRecords(result.getRecords().stream()
+                .map(content -> toTrackAdmin(content, musicMap.get(content.getId()),
+                        tagIdsMap.getOrDefault(content.getId(), Collections.emptyList()),
+                        tagNamesMap.getOrDefault(content.getId(), Collections.emptyList())))
+                .collect(Collectors.toList()));
         return dtoPage;
     }
 
     @Override
     public Long createTrack(TrackAdminSaveRequest request) {
+        String albumName = resolveAlbumName(request);
+        String artistName = resolveArtistName(request);
         Content content = new Content();
-        content.setContentType(6);
+        content.setContentType(ContentType.MUSIC.getCode());
         content.setTitle(request.getTitle());
         content.setCoverUrl(request.getCoverUrl());
         content.setStatus(request.getStatus());
@@ -88,17 +144,19 @@ public class MusicAdminServiceImpl implements MusicAdminService {
 
         Music music = new Music();
         music.setId(content.getId());
-        music.setAlbum(String.valueOf(request.getAlbumId()));
-        music.setArtist(request.getArtistIds() == null ? null : request.getArtistIds().toString());
+        music.setAlbum(albumName);
+        music.setArtist(artistName);
         music.setDurationSeconds(request.getDurationSeconds());
         music.setStatus(request.getStatus());
         musicMapper.insert(music);
 
         ContentStats stats = new ContentStats();
         stats.setContentId(content.getId());
-        stats.setContentType(6);
+        stats.setContentType(ContentType.MUSIC.getCode());
         stats.setViewCount(0L);
         contentStatsMapper.insert(stats);
+
+        bindTrackTags(content.getId(), request.getTagIds());
         return content.getId();
     }
 
@@ -107,18 +165,21 @@ public class MusicAdminServiceImpl implements MusicAdminService {
         Content content = contentMapper.selectById(id);
         if (content != null) {
             content.setTitle(request.getTitle());
-            content.setCoverUrl(request.getCoverUrl());
+            if (request.getCoverUrl() != null) {
+                content.setCoverUrl(request.getCoverUrl());
+            }
             content.setStatus(request.getStatus());
             contentMapper.updateById(content);
         }
         Music music = musicMapper.selectById(id);
         if (music != null) {
-            music.setAlbum(String.valueOf(request.getAlbumId()));
-            music.setArtist(request.getArtistIds() == null ? null : request.getArtistIds().toString());
+            music.setAlbum(resolveAlbumName(request));
+            music.setArtist(resolveArtistName(request));
             music.setDurationSeconds(request.getDurationSeconds());
             music.setStatus(request.getStatus());
             musicMapper.updateById(music);
         }
+        bindTrackTags(id, request.getTagIds());
     }
 
     @Override
@@ -316,16 +377,6 @@ public class MusicAdminServiceImpl implements MusicAdminService {
         }
     }
 
-    private TrackAdminDto toTrackAdmin(Music music) {
-        TrackAdminDto dto = new TrackAdminDto();
-        dto.setContentId(music.getId());
-        dto.setTitle(music.getAlbum());
-        dto.setArtistNames(music.getArtist());
-        dto.setDurationSeconds(music.getDurationSeconds());
-        dto.setStatus(music.getStatus());
-        return dto;
-    }
-
     private PlaylistAdminDto toPlaylistAdmin(Playlist playlist) {
         PlaylistAdminDto dto = new PlaylistAdminDto();
         dto.setId(playlist.getId());
@@ -344,7 +395,112 @@ public class MusicAdminServiceImpl implements MusicAdminService {
         dto.setTitle(album.getTitle());
         dto.setCoverUrl(album.getCoverUrl());
         dto.setArtistName(album.getArtistName());
+        dto.setDescription(album.getDescription());
         dto.setStatus(album.getStatus());
         return dto;
+    }
+
+    private TrackAdminDto toTrackAdmin(Content content, Music music, List<Long> tagIds, List<String> tagNames) {
+        TrackAdminDto dto = new TrackAdminDto();
+        dto.setId(content.getId());
+        dto.setContentId(content.getId());
+        dto.setTitle(content.getTitle());
+        dto.setCoverUrl(content.getCoverUrl());
+        if (music != null) {
+            dto.setAlbumTitle(music.getAlbum());
+            dto.setAlbumName(music.getAlbum());
+            dto.setArtistNames(music.getArtist());
+            dto.setArtistName(music.getArtist());
+            dto.setDurationSeconds(music.getDurationSeconds());
+            dto.setStatus(music.getStatus());
+        } else {
+            dto.setStatus(content.getStatus());
+        }
+        dto.setTagIds(tagIds);
+        dto.setTagNames(tagNames);
+        return dto;
+    }
+
+    private String resolveAlbumName(TrackAdminSaveRequest request) {
+        if (StringUtils.hasText(request.getAlbumName())) {
+            return request.getAlbumName();
+        }
+        if (request.getAlbumId() != null) {
+            return String.valueOf(request.getAlbumId());
+        }
+        return null;
+    }
+
+    private String resolveArtistName(TrackAdminSaveRequest request) {
+        if (StringUtils.hasText(request.getArtistName())) {
+            return request.getArtistName();
+        }
+        if (CollectionUtils.isEmpty(request.getArtistIds())) {
+            return null;
+        }
+        return request.getArtistIds().stream()
+                .filter(Objects::nonNull)
+                .map(String::valueOf)
+                .collect(Collectors.joining(","));
+    }
+
+    private void bindTrackTags(Long contentId, List<Long> tagIds) {
+        if (contentId == null) {
+            return;
+        }
+        if (CollectionUtils.isEmpty(tagIds)) {
+            contentTagService.replaceTags(contentId, ContentType.MUSIC.getCode(), Collections.emptyList());
+            return;
+        }
+        List<Tag> tags = tagIds.stream()
+                .filter(Objects::nonNull)
+                .distinct()
+                .map(id -> {
+                    Tag tag = new Tag();
+                    tag.setId(id);
+                    return tag;
+                })
+                .collect(Collectors.toList());
+        contentTagService.replaceTags(contentId, ContentType.MUSIC.getCode(), tags);
+    }
+
+    private Map<Long, List<Long>> loadTagIdsMap(List<Long> contentIds) {
+        if (CollectionUtils.isEmpty(contentIds)) {
+            return Collections.emptyMap();
+        }
+        List<ContentTag> relations = contentTagMapper.selectList(new QueryWrapper<ContentTag>()
+                .eq("content_type", ContentType.MUSIC.getCode())
+                .in("content_id", contentIds));
+        if (relations.isEmpty()) {
+            return Collections.emptyMap();
+        }
+        Map<Long, List<Long>> map = relations.stream()
+                .filter(rel -> rel.getContentId() != null && rel.getTagId() != null)
+                .collect(Collectors.groupingBy(ContentTag::getContentId,
+                        Collectors.mapping(ContentTag::getTagId, Collectors.toList())));
+        map.values().forEach(list -> list.removeIf(Objects::isNull));
+        return map;
+    }
+
+    private Map<Long, List<String>> loadTagNamesMap(Map<Long, List<Long>> tagIdsMap) {
+        if (tagIdsMap.isEmpty()) {
+            return Collections.emptyMap();
+        }
+        Set<Long> tagIds = tagIdsMap.values().stream()
+                .flatMap(List::stream)
+                .filter(Objects::nonNull)
+                .collect(Collectors.toSet());
+        if (tagIds.isEmpty()) {
+            return Collections.emptyMap();
+        }
+        Map<Long, String> tagNameMap = tagMapper.selectBatchIds(tagIds).stream()
+                .filter(Objects::nonNull)
+                .collect(Collectors.toMap(Tag::getId, Tag::getName, (a, b) -> a));
+        return tagIdsMap.entrySet().stream()
+                .collect(Collectors.toMap(Map.Entry::getKey,
+                        entry -> entry.getValue().stream()
+                                .map(tagNameMap::get)
+                                .filter(StringUtils::hasText)
+                                .collect(Collectors.toList())));
     }
 }
