@@ -2,6 +2,8 @@ package com.acgn.dto.music;
 
 import lombok.Data;
 
+import java.util.List;
+
 @Data
 public class PlaylistAdminDto {
     private Long id;
@@ -9,6 +11,7 @@ public class PlaylistAdminDto {
     private String coverUrl;
     private String description;
     private Integer trackCount;
+    private List<Long> trackIds;
     private Integer status;
     private Boolean isPublic;
 }
