@@ -200,7 +200,19 @@
           <el-input v-model="trackForm.artistName" />
         </el-form-item>
         <el-form-item label="专辑">
-          <el-input v-model="trackForm.albumName" />
+          <el-select
+            v-model="trackForm.albumId"
+            filterable
+            clearable
+            placeholder="选择已有专辑"
+          >
+            <el-option
+              v-for="album in albumOptions"
+              :key="album.id"
+              :label="album.title"
+              :value="album.id"
+            />
+          </el-select>
         </el-form-item>
         <el-form-item label="时长(秒)">
           <el-input-number v-model="trackForm.durationSeconds" :min="0" />
@@ -248,8 +260,15 @@
         <div class="upload-hint-text">建议先创建曲目，再上传音源文件生成音源记录。</div>
       </div>
       <el-form label-width="110px" class="music-form">
-        <el-form-item label="母带电平">
-          <el-input v-model="masterLevel" placeholder="可选，例如：-14" />
+        <el-form-item label="音质等级">
+          <el-select v-model="masterLevel" placeholder="选择音质等级">
+            <el-option
+              v-for="option in masterLevelOptions"
+              :key="option.value"
+              :label="option.label"
+              :value="option.value"
+            />
+          </el-select>
         </el-form-item>
         <el-form-item label="音频文件">
           <el-upload
@@ -407,7 +426,7 @@ const trackForm = reactive({
   id: null,
   title: '',
   artistName: '',
-  albumName: '',
+  albumId: null,
   durationSeconds: 0,
   coverUrl: '',
   description: '',
@@ -417,7 +436,13 @@ const trackCoverFile = ref(null)
 
 const uploadDialogVisible = ref(false)
 const uploadTarget = ref(null)
-const masterLevel = ref('')
+const masterLevel = ref(null)
+const masterLevelOptions = [
+  { label: '标准 (128k AAC)', value: 1 },
+  { label: '高品质 (256k AAC)', value: 2 },
+  { label: '无损 (FLAC)', value: 3 },
+  { label: 'Hi-Res', value: 4 },
+]
 const uploadLoading = ref(false)
 const uploadFileList = ref([])
 const uploadRef = ref(null)
@@ -462,6 +487,7 @@ const albumRules = {
 }
 
 const trackOptions = ref([])
+const albumOptions = ref([])
 const tagOptions = ref([])
 
 const buildTrackSnapshot = () => JSON.stringify({ ...trackForm })
@@ -613,6 +639,18 @@ const refreshTrackOptions = async () => {
   }
 }
 
+const refreshAlbumOptions = async () => {
+  try {
+    const { items } = await fetchAdminAlbums({ page: 1, pageNo: 1, pageNum: 1, pageSize: 200 })
+    albumOptions.value = items.map(item => ({
+      id: item.id,
+      title: item.title || item.name || '',
+    })).filter(item => item.title)
+  } catch (error) {
+    console.error('加载专辑选项失败', error)
+  }
+}
+
 const fetchTagOptions = async () => {
   try {
     const tags = await fetchMusicTags()
@@ -656,15 +694,20 @@ const resetTrackFilters = () => {
   fetchTracks()
 }
 
-const openTrackDialog = (row) => {
+const openTrackDialog = async (row) => {
   resetTrackCover()
+  if (!albumOptions.value.length) {
+    await refreshAlbumOptions()
+  }
   if (row) {
     trackDialogMode.value = 'edit'
+    const albumTitle = row.albumName || row.albumTitle || row.album || ''
+    const matchedAlbum = albumOptions.value.find(album => album.title === albumTitle)
     Object.assign(trackForm, {
       id: row.id,
       title: row.title || row.name || '',
       artistName: row.artistName || row.artistNames || row.artist || '',
-      albumName: row.albumName || row.albumTitle || row.album || '',
+      albumId: matchedAlbum?.id ?? null,
       durationSeconds: row.durationSeconds ?? row.duration ?? 0,
       coverUrl: row.coverUrl || row.cover || '',
       description: row.description || row.summary || '',
@@ -676,7 +719,7 @@ const openTrackDialog = (row) => {
       id: null,
       title: '',
       artistName: '',
-      albumName: '',
+      albumId: null,
       durationSeconds: 0,
       coverUrl: '',
       description: '',
@@ -704,7 +747,7 @@ const saveTrack = async () => {
     const payload = {
       title: trackForm.title,
       artistName: trackForm.artistName,
-      albumName: trackForm.albumName,
+      albumId: trackForm.albumId,
       durationSeconds: trackForm.durationSeconds,
       coverUrl,
       description: trackForm.description,
@@ -748,7 +791,7 @@ const handleTrackDelete = async (row) => {
 
 const openUploadDialog = (row) => {
   uploadTarget.value = row
-  masterLevel.value = ''
+  masterLevel.value = null
   uploadFileList.value = []
   uploadDialogVisible.value = true
 }
@@ -881,6 +924,7 @@ const fetchAlbums = async () => {
     const { items, total } = await fetchAdminAlbums(buildAlbumParams())
     albumList.value = items
     albumTotal.value = total
+    refreshAlbumOptions()
   } catch (error) {
     console.error('获取专辑列表失败', error)
     ElMessage.error(error?.message || '获取专辑列表失败')
@@ -980,6 +1024,7 @@ onMounted(() => {
   fetchPlaylists()
   fetchAlbums()
   refreshTrackOptions()
+  refreshAlbumOptions()
   fetchTagOptions()
 })
 
