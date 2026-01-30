@@ -111,7 +111,7 @@
             <i class="el-icon-headset"></i>
             <span>音乐管理</span>
           </template>
-          <el-menu-item index="/admin/music">曲目/歌单/专辑</el-menu-item>
+          <el-menu-item index="/admin/music">歌曲/歌单/专辑</el-menu-item>
         </el-sub-menu>
 
         <!-- 小说管理 -->

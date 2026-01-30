@@ -30,7 +30,7 @@ CREATE TABLE `album` (
   `primary_artist_id` bigint unsigned DEFAULT NULL COMMENT '主艺人ID，关联person.id（可选）',
   `artist_name` varchar(255) DEFAULT NULL COMMENT '主艺人名称冗余（便于直接展示）',
   `release_date` date DEFAULT NULL COMMENT '发行日期',
-  `total_tracks` int NOT NULL DEFAULT '0' COMMENT '曲目总数',
+  `total_tracks` int NOT NULL DEFAULT '0' COMMENT '歌曲总数',
   `total_duration` int NOT NULL DEFAULT '0' COMMENT '总时长，单位秒',
   `region` varchar(64) DEFAULT NULL COMMENT '地区/语言，例如 JP, CN, EN',
   `label` varchar(255) DEFAULT NULL COMMENT '唱片公司/发行方',
@@ -968,7 +968,7 @@ CREATE TABLE `playlist_track` (
   UNIQUE KEY `uk_playlist_content` (`playlist_id`,`content_id`),
   KEY `idx_playlist_sort` (`playlist_id`,`sort_order`),
   KEY `idx_playlisttrack_content` (`content_id`)
-) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_0900_ai_ci COMMENT='歌单-曲目关系表';
+) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_0900_ai_ci COMMENT='歌单-歌曲关系表';
 /*!40101 SET character_set_client = @saved_cs_client */;
 
 --
