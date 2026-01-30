@@ -199,7 +199,7 @@ public class MusicAdminServiceImpl implements MusicAdminService {
             music.setIsDeleted(1);
             musicMapper.updateById(music);
         }
-        List<MusicSource> sources = musicSourceMapper.selectList(new QueryWrapper<MusicSource>().eq("music_id", id));
+        List<MusicSource> sources = musicSourceMapper.selectList(new QueryWrapper<MusicSource>().eq("content_id", id));
         for (MusicSource source : sources) {
             source.setStatus(0);
             musicSourceMapper.updateById(source);
@@ -235,13 +235,10 @@ public class MusicAdminServiceImpl implements MusicAdminService {
             List<MusicSource> sources = audioTranscodeService.generateSources(musicId, temp, resolvedLevel);
             return sources.stream().map(s -> MusicSourceDto.builder()
                     .id(s.getId())
-                    .qualityLevel(s.getQualityLevel())
-                    .codec(s.getCodec())
+                    .format(s.getFormat())
                     .bitrateKbps(s.getBitrateKbps())
-                    .sampleRate(s.getSampleRate())
-                    .bitDepth(s.getBitDepth())
-                    .durationSeconds(s.getDurationSeconds())
                     .url(s.getUrl())
+                    .sizeBytes(s.getSizeBytes())
                     .build()).collect(Collectors.toList());
         } catch (IOException e) {
             throw new RuntimeException(e);

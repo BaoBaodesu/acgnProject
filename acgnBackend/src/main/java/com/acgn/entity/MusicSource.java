@@ -1,42 +1,38 @@
 package com.acgn.entity;
 
 import com.baomidou.mybatisplus.annotation.IdType;
+import com.baomidou.mybatisplus.annotation.TableField;
 import com.baomidou.mybatisplus.annotation.TableId;
 import com.baomidou.mybatisplus.annotation.TableName;
 import lombok.Data;
 
-import java.util.Date;
+import java.time.LocalDateTime;
 
 @Data
 @TableName("music_source")
 public class MusicSource {
 
-    @TableId(type = IdType.AUTO)
+    @TableId(value = "id", type = IdType.ASSIGN_ID)
     private Long id;
 
-    private Long musicId;
+    @TableField("content_id")
+    private Long contentId;
 
-    private Integer qualityLevel;
+    @TableField("format")
+    private String format;
 
-    private String codec;
-
+    @TableField("bitrate_kbps")
     private Integer bitrateKbps;
 
-    private Integer sampleRate;
-
-    private Integer bitDepth;
-
-    private Integer channels;
-
-    private Integer durationSeconds;
-
-    private Long fileSizeBytes;
-
+    @TableField("url")
     private String url;
 
+    @TableField("size_bytes")
+    private Long sizeBytes;
+
+    @TableField("status")
     private Integer status;
 
-    private Date createTime;
-
-    private Date updateTime;
+    @TableField("create_time")
+    private LocalDateTime createTime;
 }

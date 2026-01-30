@@ -149,8 +149,8 @@ public class MusicServiceImpl implements MusicService {
         List<MusicSourceDto> sources = Collections.emptyList();
         if (music != null) {
             sources = musicSourceMapper.selectList(new QueryWrapper<MusicSource>()
-                            .eq("music_id", music.getId())
-                            .orderByDesc("quality_level"))
+                            .eq("content_id", music.getId())
+                            .orderByDesc("bitrate_kbps"))
                     .stream()
                     .map(this::toSourceDto)
                     .collect(Collectors.toList());
@@ -435,13 +435,10 @@ public class MusicServiceImpl implements MusicService {
     private MusicSourceDto toSourceDto(MusicSource source) {
         return MusicSourceDto.builder()
                 .id(source.getId())
-                .qualityLevel(source.getQualityLevel())
-                .codec(source.getCodec())
+                .format(source.getFormat())
                 .bitrateKbps(source.getBitrateKbps())
-                .sampleRate(source.getSampleRate())
-                .bitDepth(source.getBitDepth())
-                .durationSeconds(source.getDurationSeconds())
                 .url(source.getUrl())
+                .sizeBytes(source.getSizeBytes())
                 .build();
     }
 
