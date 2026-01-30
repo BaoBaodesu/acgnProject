@@ -60,7 +60,7 @@
       <el-table-column
           prop="title"
           label="标题"
-          min-width="200"
+          min-width="150"
           show-overflow-tooltip
       />
 
