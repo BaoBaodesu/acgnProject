@@ -3,18 +3,18 @@
     <h3 class="music-title">音乐管理</h3>
 
     <el-tabs v-model="activeTab" class="music-tabs">
-      <el-tab-pane label="曲目管理" name="tracks">
+      <el-tab-pane label="歌曲管理" name="tracks">
         <div class="toolbar">
           <el-input
             v-model="trackKeyword"
-            placeholder="搜索曲目标题/艺人"
+            placeholder="搜索歌曲标题/艺人"
             clearable
             class="toolbar-input"
             @keyup.enter="fetchTracks"
           />
           <el-button type="primary" @click="fetchTracks">查询</el-button>
           <el-button @click="resetTrackFilters">重置</el-button>
-          <el-button type="success" @click="openTrackDialog()">新增曲目</el-button>
+          <el-button type="success" @click="openTrackDialog()">新增歌曲</el-button>
         </div>
 
         <el-table
@@ -95,7 +95,7 @@
               {{ row.name || row.title || '-' }}
             </template>
           </el-table-column>
-          <el-table-column label="曲目数" width="120">
+          <el-table-column label="歌曲数" width="120">
             <template #default="{ row }">
               {{ resolveTrackCount(row) }}
             </template>
@@ -155,7 +155,7 @@
               {{ row.artistName || row.artist || '-' }}
             </template>
           </el-table-column>
-          <el-table-column label="曲目数" width="120">
+          <el-table-column label="歌曲数" width="120">
             <template #default="{ row }">
               {{ resolveTrackCount(row) }}
             </template>
@@ -187,7 +187,7 @@
 
     <el-dialog
       v-model="trackDialogVisible"
-      :title="trackDialogMode === 'create' ? '新增曲目' : '编辑曲目'"
+      :title="trackDialogMode === 'create' ? '新增歌曲' : '编辑歌曲'"
       width="720px"
       destroy-on-close
       :before-close="handleTrackDialogBeforeClose"
@@ -251,13 +251,13 @@
 
     <el-dialog
       v-model="uploadDialogVisible"
-      title="上传曲目音源"
+      title="上传歌曲音源"
       width="520px"
       destroy-on-close
     >
       <div class="upload-hint">
-        <div>曲目：{{ uploadTarget?.title || uploadTarget?.name || '-' }}</div>
-        <div class="upload-hint-text">建议先创建曲目，再上传音源文件生成音源记录。</div>
+        <div>歌曲：{{ uploadTarget?.title || uploadTarget?.name || '-' }}</div>
+        <div class="upload-hint-text">建议先创建歌曲，再上传音源文件生成音源记录。</div>
       </div>
       <el-form label-width="110px" class="music-form">
         <el-form-item label="音质等级">
@@ -309,14 +309,14 @@
         <el-form-item label="封面链接">
           <CoverUploadCropper v-model="playlistForm.coverUrl" />
         </el-form-item>
-        <el-form-item label="绑定曲目">
+        <el-form-item label="绑定歌曲">
           <el-select
             v-model="playlistForm.trackIds"
             multiple
             filterable
             collapse-tags
             :max-collapse-tags="3"
-            placeholder="选择曲目"
+            placeholder="选择歌曲"
           >
             <el-option
               v-for="track in trackOptions"
@@ -325,7 +325,7 @@
               :value="track.id"
             />
           </el-select>
-          <el-button class="inline-button" @click="refreshTrackOptions">刷新曲目列表</el-button>
+          <el-button class="inline-button" @click="refreshTrackOptions">刷新歌曲列表</el-button>
         </el-form-item>
       </el-form>
       <template #footer>
@@ -360,14 +360,14 @@
         <el-form-item label="封面链接">
           <CoverUploadCropper v-model="albumForm.coverUrl" />
         </el-form-item>
-        <el-form-item label="绑定曲目">
+        <el-form-item label="绑定歌曲">
           <el-select
             v-model="albumForm.trackIds"
             multiple
             filterable
             collapse-tags
             :max-collapse-tags="3"
-            placeholder="选择曲目"
+            placeholder="选择歌曲"
           >
             <el-option
               v-for="track in trackOptions"
@@ -376,7 +376,7 @@
               :value="track.id"
             />
           </el-select>
-          <el-button class="inline-button" @click="refreshTrackOptions">刷新曲目列表</el-button>
+          <el-button class="inline-button" @click="refreshTrackOptions">刷新歌曲列表</el-button>
         </el-form-item>
       </el-form>
       <template #footer>
@@ -640,7 +640,7 @@ const refreshTrackOptions = async () => {
       label: `${item.title || item.name || '未命名'}${item.artistName || item.artistNames || item.artist ? ` - ${item.artistName || item.artistNames || item.artist}` : ''}`,
     }))
   } catch (error) {
-    console.error('加载曲目选项失败', error)
+    console.error('加载歌曲选项失败', error)
   }
 }
 
@@ -686,8 +686,8 @@ const fetchTracks = async () => {
     trackList.value = items
     trackTotal.value = total
   } catch (error) {
-    console.error('获取曲目列表失败', error)
-    ElMessage.error(error?.message || '获取曲目列表失败')
+    console.error('获取歌曲列表失败', error)
+    ElMessage.error(error?.message || '获取歌曲列表失败')
   } finally {
     trackLoading.value = false
   }
@@ -760,18 +760,18 @@ const saveTrack = async () => {
     }
     if (trackDialogMode.value === 'create') {
       await createAdminTrack(payload)
-      ElMessage.success('曲目已创建')
+      ElMessage.success('歌曲已创建')
     } else {
       await updateAdminTrack(trackForm.id, payload)
-      ElMessage.success('曲目已更新')
+      ElMessage.success('歌曲已更新')
     }
     trackDialogVisible.value = false
     trackDialogSnapshot.value = ''
     fetchTracks()
     refreshTrackOptions()
   } catch (error) {
-    console.error('保存曲目失败', error)
-    ElMessage.error(error?.message || '保存曲目失败')
+    console.error('保存歌曲失败', error)
+    ElMessage.error(error?.message || '保存歌曲失败')
   } finally {
     trackSaving.value = false
   }
@@ -779,17 +779,17 @@ const saveTrack = async () => {
 
 const handleTrackDelete = async (row) => {
   try {
-    await ElMessageBox.confirm(`确认删除曲目「${row.title || row.name || row.id}」吗？`, '提示', {
+    await ElMessageBox.confirm(`确认删除歌曲「${row.title || row.name || row.id}」吗？`, '提示', {
       type: 'warning',
     })
     await deleteAdminTrack(row.id)
-    ElMessage.success('曲目已删除')
+    ElMessage.success('歌曲已删除')
     fetchTracks()
     refreshTrackOptions()
   } catch (error) {
     if (error !== 'cancel') {
-      console.error('删除曲目失败', error)
-      ElMessage.error(error?.message || '删除曲目失败')
+      console.error('删除歌曲失败', error)
+      ElMessage.error(error?.message || '删除歌曲失败')
     }
   }
 }
@@ -811,7 +811,7 @@ const handleUploadRemove = () => {
 
 const performUploadRequest = async (options) => {
   if (!uploadTarget.value?.id) {
-    ElMessage.error('缺少曲目 ID')
+    ElMessage.error('缺少歌曲 ID')
     return
   }
   uploadLoading.value = true

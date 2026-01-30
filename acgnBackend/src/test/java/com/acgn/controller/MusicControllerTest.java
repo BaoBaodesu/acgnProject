@@ -239,7 +239,7 @@ class MusicControllerTest {
     }
 
     @Test
-    @DisplayName("分页获取曲目（后台）")
+    @DisplayName("分页获取歌曲（后台）")
     void shouldPageAdminTracks() throws Exception {
         Page<TrackAdminDto> page = new Page<>(1, 10);
         TrackAdminDto dto = new TrackAdminDto();
@@ -262,7 +262,7 @@ class MusicControllerTest {
     }
 
     @Test
-    @DisplayName("创建曲目（后台）")
+    @DisplayName("创建歌曲（后台）")
     void shouldCreateTrack() throws Exception {
         TrackAdminSaveRequest request = new TrackAdminSaveRequest();
         request.setTitle("New Track");
@@ -282,7 +282,7 @@ class MusicControllerTest {
     }
 
     @Test
-    @DisplayName("更新曲目（后台）")
+    @DisplayName("更新歌曲（后台）")
     void shouldUpdateTrack() throws Exception {
         TrackAdminSaveRequest request = new TrackAdminSaveRequest();
         request.setTitle("Updated Track");
@@ -300,7 +300,7 @@ class MusicControllerTest {
     }
 
     @Test
-    @DisplayName("删除曲目（后台）")
+    @DisplayName("删除歌曲（后台）")
     void shouldDeleteTrack() throws Exception {
         doNothing().when(musicAdminService).deleteTrack(120L);
 
@@ -312,7 +312,7 @@ class MusicControllerTest {
     }
 
     @Test
-    @DisplayName("批量删除曲目（后台）")
+    @DisplayName("批量删除歌曲（后台）")
     void shouldBatchDeleteTracks() throws Exception {
         IdListRequest body = new IdListRequest();
         body.setIds(Arrays.asList(1L, 2L, 3L));
@@ -417,7 +417,7 @@ class MusicControllerTest {
     }
 
     @Test
-    @DisplayName("保存歌单曲目排序（后台）")
+    @DisplayName("保存歌单歌曲排序（后台）")
     void shouldSavePlaylistTracks() throws Exception {
         List<PlaylistTrackSaveItem> items = Arrays.asList(
                 buildPlaylistItem(1L, 1),

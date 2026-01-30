@@ -220,7 +220,7 @@ export const useMusicPlayerStore = defineStore('musicPlayer', {
                 return;
             }
 
-            // 如果当前播放超过 3 秒，通常行为是重播当前曲目
+            // 如果当前播放超过 3 秒，通常行为是重播当前歌曲
             if (this.currentTime > 3) {
                 this.currentTime = 0;
                 if (audioInstance) {
