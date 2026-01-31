@@ -43,3 +43,12 @@ export function recordPlay(id, pos) {
 export function recordPlayProgress(contentId, pos) {
   return request.post('/music/play/progress', null, { params: { contentId, pos } });
 }
+
+/**
+ * 获取歌曲歌词
+ * @param {string|number} trackId - 歌曲ID
+ * @returns {Promise} 歌词数据
+ */
+export function fetchTrackLyrics(trackId) {
+    return request.get(`/music/tracks/${trackId}/lyrics`);
+}

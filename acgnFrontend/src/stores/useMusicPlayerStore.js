@@ -89,6 +89,9 @@ export const useMusicPlayerStore = defineStore('musicPlayer', {
         /** @type {boolean} 是否打开右侧播放队列面板 */
         isQueuePanelOpen: false,
 
+        /** @type {boolean} 全屏播放器是否打开 */
+        isFullscreenPlayerOpen: false,
+
         playlists: []
     }),
 
@@ -342,6 +345,27 @@ export const useMusicPlayerStore = defineStore('musicPlayer', {
          */
         toggleQueuePanel() {
             this.isQueuePanelOpen = !this.isQueuePanelOpen;
+        },
+
+        /**
+         * 切换全屏播放器显示状态
+         */
+        toggleFullscreenPlayer() {
+            this.isFullscreenPlayerOpen = !this.isFullscreenPlayerOpen;
+        },
+
+        /**
+         * 打开全屏播放器
+         */
+        openFullscreenPlayer() {
+            this.isFullscreenPlayerOpen = true;
+        },
+
+        /**
+         * 关闭全屏播放器
+         */
+        closeFullscreenPlayer() {
+            this.isFullscreenPlayerOpen = false;
         }
     }
 });

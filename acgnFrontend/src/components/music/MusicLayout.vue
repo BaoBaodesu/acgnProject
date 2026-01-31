@@ -29,6 +29,7 @@
             @change-volume="handleVolumeChange"
             @change-play-mode="handleModeChange"
             @toggle-queue-panel="handleToggleQueue"
+            @toggle-fullscreen="handleToggleFullscreen"
         />
       </div>
 
@@ -60,51 +61,62 @@
 
       </div>
     </div>
+
+    <!-- 全屏播放器 (新增) -->
+    <FullscreenPlayer
+        :visible="isFullscreenPlayerOpen"
+        :track="playerStore.currentTrack"
+        :is-playing="playerStore.isPlaying"
+        :current-time="playerStore.currentTime"
+        :duration="playerStore.duration"
+        :volume="playerStore.volume"
+        :play-mode="playerStore.playMode"
+        @close="handleCloseFullscreen"
+        @toggle-play="handleTogglePlay"
+        @prev="handlePrev"
+        @next="handleNext"
+        @seek="handleSeek"
+        @change-volume="handleVolumeChange"
+        @change-play-mode="handleModeChange"
+    />
   </div>
 </template>
 
 <script setup>
-import { computed, onMounted } from 'vue';
+import { computed, onMounted, ref } from 'vue';
 import { useRoute, useRouter } from 'vue-router';
 import { useMusicPlayerStore } from '@/stores/useMusicPlayerStore';
 
-// 引入子组件
 import MusicSidebar from './MusicSidebar.vue';
 import MusicPlayerBar from './MusicPlayerBar.vue';
 import MusicQueuePanel from './MusicQueuePanel.vue';
+import FullscreenPlayer from './FullscreenPlayer.vue';
 
-// 初始化路由和状态管理
 const route = useRoute();
 const router = useRouter();
 const playerStore = useMusicPlayerStore();
 
-// 计算当前激活的路由名称，传给 Sidebar 高亮使用
 const activeRouteName = computed(() => route.name);
 const activeLibrarySection = computed(() => route.query.section || 'recent');
-
 const playlists = computed(() => playerStore.playlists);
+
+// 全屏播放器状态 (新增)
+const isFullscreenPlayerOpen = ref(false);
 
 onMounted(() => {
   playerStore.loadPlaylists();
 });
 
-// ----------------------------------------------------------------
-// 事件处理逻辑
-// ----------------------------------------------------------------
-
-// 导航跳转
 const handleNavigate = (target) => {
   if (target?.name) router.push(target);
 };
 
-// 选择播放列表
 const handleSelectPlaylist = (playlist) => {
   if (playlist?.id != null) {
     router.push({ name: 'playlist-detail', params: { id: playlist.id } });
   }
 };
 
-// 播放器控制方法封装
 const handleTogglePlay = () => playerStore.togglePlay();
 const handleNext = () => playerStore.playNext();
 const handlePrev = () => playerStore.playPrev();
@@ -112,17 +124,19 @@ const handleSeek = (time) => playerStore.setProgress(time);
 const handleVolumeChange = (vol) => playerStore.setVolume(vol);
 const handleModeChange = (mode) => playerStore.setPlayMode(mode);
 const handleToggleQueue = () => playerStore.toggleQueuePanel();
+const handlePlayQueueItem = (item) => playerStore.play(item);
 
-// 队列操作
-const handlePlayQueueItem = (item) => {
-  // 比如：双击队列中的歌曲直接播放
-  playerStore.play(item);
+// 全屏播放器控制 (新增)
+const handleToggleFullscreen = () => {
+  isFullscreenPlayerOpen.value = !isFullscreenPlayerOpen.value;
 };
 
+const handleCloseFullscreen = () => {
+  isFullscreenPlayerOpen.value = false;
+};
 </script>
 
 <style>
-/* 简单的过渡动画定义 */
 .fade-enter-active,
 .fade-leave-active {
   transition: opacity 0.2s ease;
