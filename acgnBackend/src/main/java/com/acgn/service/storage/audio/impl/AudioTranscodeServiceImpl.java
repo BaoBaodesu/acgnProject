@@ -4,10 +4,12 @@ import com.acgn.entity.MusicSource;
 import com.acgn.entity.enums.AudioQualityLevel;
 import com.acgn.mapper.MusicSourceMapper;
 import com.acgn.service.storage.audio.AudioTranscodeService;
+import com.baomidou.mybatisplus.core.conditions.query.QueryWrapper;
 import lombok.RequiredArgsConstructor;
 import lombok.extern.slf4j.Slf4j;
 import org.springframework.beans.factory.annotation.Value;
 import org.springframework.stereotype.Service;
+import org.springframework.transaction.annotation.Transactional;
 import org.springframework.util.StringUtils;
 
 import java.io.File;
@@ -19,8 +21,10 @@ import java.nio.file.StandardCopyOption;
 import java.util.ArrayList;
 import java.util.Arrays;
 import java.time.LocalDateTime;
+import java.util.HashSet;
 import java.util.List;
 import java.util.Locale;
+import java.util.Set;
 import java.util.stream.Collectors;
 
 @Slf4j
@@ -37,13 +41,16 @@ public class AudioTranscodeServiceImpl implements AudioTranscodeService {
     private String ffmpegPath;
 
     @Override
+    @Transactional
     public List<MusicSource> generateSources(Long contentId, File masterFile, AudioQualityLevel masterLevel) throws IOException {
         if (contentId == null || masterFile == null || masterLevel == null) {
             throw new IllegalArgumentException("contentId, masterFile and masterLevel must be provided");
         }
 
+        musicSourceMapper.delete(new QueryWrapper<MusicSource>().eq("content_id", contentId));
         Path storePath = ensureStoreDir(contentId);
         List<MusicSource> sources = new ArrayList<>();
+        Set<String> seen = new HashSet<>();
 
         File masterStored = copyMasterIfNeeded(masterFile, storePath);
         MusicSource masterSource = buildSourceFromFile(contentId, masterStored, masterLevel, null);
@@ -71,6 +78,10 @@ public class AudioTranscodeServiceImpl implements AudioTranscodeService {
             }
 
             MusicSource generated = buildSourceFromFile(contentId, output, target, resolveBitrate(target));
+            String key = generated.getFormat() + "-" + generated.getBitrateKbps();
+            if (!seen.add(key)) {
+                continue;
+            }
             musicSourceMapper.insert(generated);
             sources.add(generated);
         }
