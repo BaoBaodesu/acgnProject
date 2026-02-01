@@ -85,7 +85,7 @@
               :desc="c.summary"
               :tag="c.tag"
               :score="c.score"
-              @click="goDetail(c.id)"
+              @click="goDetail(c)"
           />
         </div>
       </div>
@@ -214,9 +214,12 @@ function goRead() {
 }
 
 // 跳转到详情（相关漫画点击）
-function goDetail(comicId) {
-  const normalizedId = toIdString(comicId)
-  if (normalizedId) router.push(`/comic/${normalizedId}`)
+function goDetail(comic) {
+  const normalizedId = toIdString(comic.id)
+  const title = comic.title || ''
+  if (normalizedId) {
+    router.push({ name: 'ComicDetail', params: { id: normalizedId }, query: { title } })
+  }
 }
 
 async function loadInteraction() {

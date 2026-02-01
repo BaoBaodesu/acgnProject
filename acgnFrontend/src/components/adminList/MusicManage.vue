@@ -796,7 +796,7 @@ const handleTrackDelete = async (row) => {
 
 const openUploadDialog = (row) => {
   uploadTarget.value = row
-  masterLevel.value = null
+  masterLevel.value = 1 // 默认标准音质
   uploadFileList.value = []
   uploadDialogVisible.value = true
 }

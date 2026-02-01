@@ -29,13 +29,24 @@ export const fetchAdminTracks = (params = {}) =>
   request.get('/admin/music/tracks', { params }).then(normalizeList)
 
 export const createAdminTrack = (payload) =>
-  request.post('/admin/music/tracks', payload)
+  request.post('/admin/music/tracks', {
+    title: payload?.title,
+    coverUrl: payload?.coverUrl,
+    albumId: payload?.albumId,
+    albumName: payload?.albumName,
+    artistIds: payload?.artistIds,
+    artistName: payload?.artistName,
+    durationSeconds: payload?.durationSeconds,
+    description: payload?.description,
+    status: payload?.status,
+    tagIds: payload?.tagIds,
+  }).then(unwrap)
 
 export const updateAdminTrack = (id, payload) =>
   request.put(`/admin/music/tracks/${id}`, payload)
 
 export const deleteAdminTrack = (id) =>
-  request.delete(`/admin/music/tracks/${id}`)
+  request.delete(`/admin/music/tracks/${id}`).then(unwrap)
 
 export const uploadTrackSource = (id, file, masterLevel) => {
   const formData = new FormData()
@@ -58,6 +69,7 @@ export const createAdminPlaylist = (payload) =>
     status: payload?.status,
     type: payload?.type,
     isPublic: payload?.isPublic,
+    trackIds: payload?.trackIds,
   }).then(unwrap)
 
 export const updateAdminPlaylist = (id, payload) =>
@@ -69,10 +81,11 @@ export const updateAdminPlaylist = (id, payload) =>
     status: payload?.status,
     type: payload?.type,
     isPublic: payload?.isPublic,
+    trackIds: payload?.trackIds,
   })
 
 export const deleteAdminPlaylist = (id) =>
-  request.delete(`/admin/music/playlists/${id}`)
+  request.delete(`/admin/music/playlists/${id}`).then(unwrap)
 
 export const saveAdminPlaylistTracks = (id, items) =>
   request.put(`/admin/music/playlists/${id}/tracks`, items)
@@ -101,7 +114,7 @@ export const updateAdminAlbum = (id, payload) =>
   })
 
 export const deleteAdminAlbum = (id) =>
-  request.delete(`/admin/music/albums/${id}`)
+  request.delete(`/admin/music/albums/${id}`).then(unwrap)
 
 export const fetchMusicTags = () =>
   request.get('/tag').then(unwrap)

@@ -28,7 +28,7 @@
 
         <div class="w-28 h-16 rounded overflow-hidden bg-gray-100 dark:bg-gray-800 flex-shrink-0">
           <img
-              :src="item.coverUrl || '/covers/demo.jpg'"
+              :src="resolveCoverUrl(item.coverUrl)"
               :alt="item.title"
               class="w-full h-full object-cover"
           />
@@ -58,6 +58,7 @@
 
 <script setup lang="ts">
 import { defineProps, defineEmits, toRefs } from 'vue'
+import { BASE_URL } from '@/api/request'
 
 interface RankingStat {
   view: number
@@ -99,5 +100,11 @@ const getHighlightValue = (item: RankingItem): number => {
   if (metric.value === 'comment') return item.stat.comment
   if (metric.value === 'share') return item.stat.share
   return item.score
+}
+
+// 封面完整地址：支持 http/https 或相对路径拼接 BASE_URL
+const resolveCoverUrl = (url: string): string => {
+  if (!url) return '/covers/demo.jpg'
+  return /^https?:\/\//i.test(url) ? url : `${BASE_URL}${url}`
 }
 </script>

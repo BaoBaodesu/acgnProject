@@ -98,7 +98,14 @@ import ComicList from "@/views/comic/ComicList.vue"
 import { getComicList, getComicChapters } from "@/api/comicApi.js"
 
 const router = useRouter()
-const goDetail = (id) => router.push(`/comic/${id}`)
+const goDetail = (idOrItem) => {
+  const id = typeof idOrItem === 'object' ? idOrItem.id : idOrItem
+  const title = typeof idOrItem === 'object' ? (idOrItem.title || '') : ''
+  const normalizedId = String(id ?? '').trim()
+  if (normalizedId) {
+    router.push({ name: 'ComicDetail', params: { id: normalizedId }, query: { title } })
+  }
+}
 const goMore = () => router.push("/comic-list")
 const goNewRank = () => router.push("/comic-new-rank")
 const goHotRank = () => router.push("/comic-hot-rank")

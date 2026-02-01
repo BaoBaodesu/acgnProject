@@ -123,7 +123,7 @@
                 :desc="comic.desc"
                 :tag="comic.tag"
                 :score="comic.score"
-                @click="goDetail(comic.id)"
+                @click="goDetail(comic)"
             />
           </div>
         </section>
@@ -344,7 +344,13 @@ const resetFilters = () => {
 }
 
 /* 路由跳转 */
-const goDetail = (id) => router.push(`/comic/${id}`)
+const goDetail = (comic) => {
+  const normalizedId = toIdString(comic.id)
+  const title = comic.title || ''
+  if (normalizedId) {
+    router.push({ name: 'ComicDetail', params: { id: normalizedId }, query: { title } })
+  }
+}
 
 watch([currentPage, pageSize], fetchAll)
 onMounted(fetchAll)
