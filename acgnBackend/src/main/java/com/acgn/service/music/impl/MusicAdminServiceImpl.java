@@ -91,6 +91,23 @@ public class MusicAdminServiceImpl implements MusicAdminService {
         if (query.getStatus() != null) {
             wrapper.eq("status", query.getStatus());
         }
+        if (query.getAlbumId() != null) {
+            Album album = albumMapper.selectById(query.getAlbumId());
+            if (album == null || album.getIsDeleted() != null && album.getIsDeleted() == 1) {
+                return new Page<>(pageNo, pageSize, 0);
+            }
+            List<Long> albumTrackIds = musicMapper.selectList(new QueryWrapper<Music>()
+                            .eq("album", album.getTitle())
+                            .eq("is_deleted", 0))
+                    .stream()
+                    .map(Music::getId)
+                    .filter(Objects::nonNull)
+                    .collect(Collectors.toList());
+            if (albumTrackIds.isEmpty()) {
+                return new Page<>(pageNo, pageSize, 0);
+            }
+            wrapper.in("id", albumTrackIds);
+        }
 
         String keyword = query.getKeyword();
         if (StringUtils.hasText(keyword)) {
@@ -140,11 +157,12 @@ public class MusicAdminServiceImpl implements MusicAdminService {
     public Long createTrack(TrackAdminSaveRequest request) {
         String albumName = resolveAlbumName(request);
         String artistName = resolveArtistName(request);
+        Integer status = request.getStatus() == null ? 0 : request.getStatus();
         Content content = new Content();
         content.setContentType(ContentType.MUSIC.getCode());
         content.setTitle(request.getTitle());
         content.setCoverUrl(request.getCoverUrl());
-        content.setStatus(request.getStatus());
+        content.setStatus(status);
         contentMapper.insert(content);
 
         Music music = new Music();
@@ -152,7 +170,7 @@ public class MusicAdminServiceImpl implements MusicAdminService {
         music.setAlbum(albumName);
         music.setArtist(artistName);
         music.setDurationSeconds(request.getDurationSeconds());
-        music.setStatus(request.getStatus());
+        music.setStatus(status);
         musicMapper.insert(music);
 
         ContentStats stats = new ContentStats();
@@ -173,7 +191,9 @@ public class MusicAdminServiceImpl implements MusicAdminService {
             if (request.getCoverUrl() != null) {
                 content.setCoverUrl(request.getCoverUrl());
             }
-            content.setStatus(request.getStatus());
+            if (request.getStatus() != null) {
+                content.setStatus(request.getStatus());
+            }
             contentMapper.updateById(content);
         }
         Music music = musicMapper.selectById(id);
@@ -181,7 +201,9 @@ public class MusicAdminServiceImpl implements MusicAdminService {
             music.setAlbum(resolveAlbumName(request));
             music.setArtist(resolveArtistName(request));
             music.setDurationSeconds(request.getDurationSeconds());
-            music.setStatus(request.getStatus());
+            if (request.getStatus() != null) {
+                music.setStatus(request.getStatus());
+            }
             musicMapper.updateById(music);
         }
         bindTrackTags(id, request.getTagIds());
@@ -252,7 +274,15 @@ public class MusicAdminServiceImpl implements MusicAdminService {
     @Override
     public Page<PlaylistAdminDto> pagePlaylists(PlaylistAdminQuery query) {
         Page<Playlist> page = new Page<>(query.getPageNo() == null ? 1 : query.getPageNo(), query.getPageSize() == null ? 10 : query.getPageSize());
-        Page<Playlist> result = playlistMapper.selectPage(page, new QueryWrapper<Playlist>().eq("is_deleted", 0));
+        QueryWrapper<Playlist> wrapper = new QueryWrapper<>();
+        wrapper.eq("is_deleted", 0);
+        if (StringUtils.hasText(query.getKeyword())) {
+            wrapper.like("title", query.getKeyword());
+        }
+        if (query.getStatus() != null) {
+            wrapper.eq("status", query.getStatus());
+        }
+        Page<Playlist> result = playlistMapper.selectPage(page, wrapper);
         Map<Long, List<Long>> playlistTrackMap = loadPlaylistTrackIds(result.getRecords());
         Page<PlaylistAdminDto> dtoPage = new Page<>(page.getCurrent(), page.getSize(), page.getTotal());
         dtoPage.setRecords(result.getRecords().stream()
@@ -268,9 +298,9 @@ public class MusicAdminServiceImpl implements MusicAdminService {
         playlist.setCoverUrl(request.getCoverUrl());
         playlist.setDescription(request.getDescription());
         playlist.setTagText(request.getTags() == null ? null : String.join(",", request.getTags()));
-        playlist.setStatus(request.getStatus());
-        playlist.setType(request.getType());
-        playlist.setIsPublic(Boolean.TRUE.equals(request.getIsPublic()) ? 1 : 0);
+        playlist.setStatus(request.getStatus() == null ? 0 : request.getStatus());
+        playlist.setType(request.getType() == null ? 0 : request.getType());
+        playlist.setIsPublic(request.getIsPublic() == null || Boolean.TRUE.equals(request.getIsPublic()) ? 1 : 0);
         playlistMapper.insert(playlist);
         return playlist.getId();
     }
@@ -283,9 +313,15 @@ public class MusicAdminServiceImpl implements MusicAdminService {
             playlist.setCoverUrl(request.getCoverUrl());
             playlist.setDescription(request.getDescription());
             playlist.setTagText(request.getTags() == null ? null : String.join(",", request.getTags()));
-            playlist.setStatus(request.getStatus());
-            playlist.setType(request.getType());
-            playlist.setIsPublic(Boolean.TRUE.equals(request.getIsPublic()) ? 1 : 0);
+            if (request.getStatus() != null) {
+                playlist.setStatus(request.getStatus());
+            }
+            if (request.getType() != null) {
+                playlist.setType(request.getType());
+            }
+            if (request.getIsPublic() != null) {
+                playlist.setIsPublic(Boolean.TRUE.equals(request.getIsPublic()) ? 1 : 0);
+            }
             playlistMapper.updateById(playlist);
         }
     }
@@ -316,7 +352,15 @@ public class MusicAdminServiceImpl implements MusicAdminService {
     @Override
     public Page<AlbumAdminDto> pageAlbums(AlbumAdminQuery query) {
         Page<Album> page = new Page<>(query.getPageNo() == null ? 1 : query.getPageNo(), query.getPageSize() == null ? 10 : query.getPageSize());
-        Page<Album> result = albumMapper.selectPage(page, new QueryWrapper<Album>().eq("is_deleted", 0));
+        QueryWrapper<Album> wrapper = new QueryWrapper<>();
+        wrapper.eq("is_deleted", 0);
+        if (StringUtils.hasText(query.getKeyword())) {
+            wrapper.like("title", query.getKeyword());
+        }
+        if (query.getStatus() != null) {
+            wrapper.eq("status", query.getStatus());
+        }
+        Page<Album> result = albumMapper.selectPage(page, wrapper);
         Map<String, List<Long>> albumTrackMap = loadAlbumTrackIds(result.getRecords());
         Map<String, Long> trackCountMap = albumTrackMap.entrySet().stream()
                 .collect(Collectors.toMap(Map.Entry::getKey, entry -> (long) entry.getValue().size()));
