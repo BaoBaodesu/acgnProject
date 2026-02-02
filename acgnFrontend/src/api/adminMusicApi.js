@@ -19,9 +19,10 @@ const normalizeList = (res) => {
     return { items: [], total: 0 }
   }
   const items = data.records || data.list || data.items || []
+  const fallbackTotal = Array.isArray(items) ? items.length : 0
   return {
     items: Array.isArray(items) ? items : [],
-    total: data.total ?? data.count ?? data.totalCount ?? items?.length ?? 0,
+    total: data.total ?? data.count ?? data.totalCount ?? (fallbackTotal > 0 ? fallbackTotal : 0),
   }
 }
 
@@ -46,7 +47,7 @@ export const updateAdminTrack = (id, payload) =>
   request.put(`/admin/music/tracks/${id}`, payload).then(unwrap)
 
 export const deleteAdminTrack = (id) =>
-  request.delete(`/admin/music/tracks/${id}`).then(unwrap)
+  request.delete(`/admin/music/tracks/${id}`)
 
 export const uploadTrackSource = (id, file, masterLevel) => {
   const formData = new FormData()
@@ -85,7 +86,7 @@ export const updateAdminPlaylist = (id, payload) =>
   }).then(unwrap)
 
 export const deleteAdminPlaylist = (id) =>
-  request.delete(`/admin/music/playlists/${id}`).then(unwrap)
+  request.delete(`/admin/music/playlists/${id}`)
 
 export const saveAdminPlaylistTracks = (id, items) =>
   request.put(`/admin/music/playlists/${id}/tracks`, items).then(unwrap)
@@ -114,7 +115,7 @@ export const updateAdminAlbum = (id, payload) =>
   }).then(unwrap)
 
 export const deleteAdminAlbum = (id) =>
-  request.delete(`/admin/music/albums/${id}`).then(unwrap)
+  request.delete(`/admin/music/albums/${id}`)
 
 export const fetchMusicTags = () =>
   request.get('/tag').then(unwrap)

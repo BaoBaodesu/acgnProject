@@ -25,9 +25,9 @@ public interface MusicAdminService {
 
     void updateTrack(Long id, TrackAdminSaveRequest request);
 
-    void deleteTrack(Long id);
+    boolean deleteTrack(Long id);
 
-    void deleteTracksBatch(List<Long> ids);
+    boolean deleteTracksBatch(List<Long> ids);
 
     List<MusicSourceDto> uploadMasterAndTranscode(Long musicId, MultipartFile file, AudioQualityLevel masterLevel);
 

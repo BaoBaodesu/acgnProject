@@ -30,4 +30,12 @@ public interface MusicMapper extends BaseMapper<Music> {
     List<TrackDto> selectHotTracksByArtist(@Param("artistId") Long artistId, @Param("limit") int limit);
 
     List<TrackDto> selectTracksByAlbumId(@Param("albumId") Long albumId);
+
+    int logicDeleteTrack(@Param("id") Long id);
+
+    int logicDeleteTracksBatch(@Param("ids") List<Long> ids);
+
+    int deleteSourcesByContentId(@Param("id") Long id);
+
+    int deleteSourcesByContentIds(@Param("ids") List<Long> ids);
 }

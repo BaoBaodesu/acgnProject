@@ -782,7 +782,10 @@ const handleTrackDelete = async (row) => {
     await ElMessageBox.confirm(`确认删除歌曲「${row.title || row.name || row.id}」吗？`, '提示', {
       type: 'warning',
     })
-    await deleteAdminTrack(row.id)
+    const resp = await deleteAdminTrack(row.id)
+    if (resp?.code !== 200) {
+      throw new Error(resp?.message || '删除失败')
+    }
     ElMessage.success('歌曲已删除')
     fetchTracks()
     refreshTrackOptions()
@@ -914,7 +917,10 @@ const handlePlaylistDelete = async (row) => {
     await ElMessageBox.confirm(`确认删除歌单「${row.name || row.title || row.id}」吗？`, '提示', {
       type: 'warning',
     })
-    await deleteAdminPlaylist(row.id)
+    const resp = await deleteAdminPlaylist(row.id)
+    if (resp?.code !== 200) {
+      throw new Error(resp?.message || '删除失败')
+    }
     ElMessage.success('歌单已删除')
     fetchPlaylists()
   } catch (error) {
@@ -1015,7 +1021,10 @@ const handleAlbumDelete = async (row) => {
     await ElMessageBox.confirm(`确认删除专辑「${row.name || row.title || row.id}」吗？`, '提示', {
       type: 'warning',
     })
-    await deleteAdminAlbum(row.id)
+    const resp = await deleteAdminAlbum(row.id)
+    if (resp?.code !== 200) {
+      throw new Error(resp?.message || '删除失败')
+    }
     ElMessage.success('专辑已删除')
     fetchAlbums()
   } catch (error) {
