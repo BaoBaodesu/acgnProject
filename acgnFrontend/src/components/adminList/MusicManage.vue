@@ -49,10 +49,20 @@
               {{ formatDuration(row.durationSeconds || row.duration) }}
             </template>
           </el-table-column>
-          <el-table-column label="操作" width="260" fixed="right">
+          <el-table-column label="状态" width="100">
+            <template #default="{ row }">
+              <el-tag :type="statusTagType(row.status)">
+                {{ statusLabelMap[row.status] || '未知' }}
+              </el-tag>
+            </template>
+          </el-table-column>
+          <el-table-column label="操作" width="320" fixed="right">
             <template #default="{ row }">
               <el-button type="primary" size="small" @click="openTrackDialog(row)">编辑</el-button>
               <el-button type="info" size="small" @click="openUploadDialog(row)">上传音源</el-button>
+              <el-button type="warning" size="small" @click="toggleTrackStatus(row)">
+                {{ row.status === statusOffline ? '上架' : '下架' }}
+              </el-button>
               <el-button type="danger" size="small" @click="handleTrackDelete(row)">删除</el-button>
             </template>
           </el-table-column>
@@ -105,9 +115,19 @@
               {{ row.description || row.summary || '-' }}
             </template>
           </el-table-column>
-          <el-table-column label="操作" width="200" fixed="right">
+          <el-table-column label="状态" width="100">
+            <template #default="{ row }">
+              <el-tag :type="statusTagType(row.status)">
+                {{ statusLabelMap[row.status] || '未知' }}
+              </el-tag>
+            </template>
+          </el-table-column>
+          <el-table-column label="操作" width="240" fixed="right">
             <template #default="{ row }">
               <el-button type="primary" size="small" @click="openPlaylistDialog(row)">编辑</el-button>
+              <el-button type="warning" size="small" @click="togglePlaylistStatus(row)">
+                {{ row.status === statusOffline ? '上架' : '下架' }}
+              </el-button>
               <el-button type="danger" size="small" @click="handlePlaylistDelete(row)">删除</el-button>
             </template>
           </el-table-column>
@@ -145,6 +165,19 @@
           v-loading="albumLoading"
         >
           <el-table-column prop="id" label="ID" width="90" />
+          <el-table-column label="封面" width="110" align="center">
+            <template #default="{ row }">
+              <el-image
+                v-if="row.coverUrl"
+                :src="row.coverUrl"
+                fit="cover"
+                style="width: 72px; height: 72px; border-radius: 6px"
+                :preview-src-list="[row.coverUrl]"
+                :preview-teleported="true"
+              />
+              <div v-else class="thumb-placeholder">暂无</div>
+            </template>
+          </el-table-column>
           <el-table-column label="名称" min-width="180" show-overflow-tooltip>
             <template #default="{ row }">
               {{ row.name || row.title || '-' }}
@@ -165,9 +198,19 @@
               {{ row.description || row.summary || '-' }}
             </template>
           </el-table-column>
-          <el-table-column label="操作" width="200" fixed="right">
+          <el-table-column label="状态" width="100">
+            <template #default="{ row }">
+              <el-tag :type="statusTagType(row.status)">
+                {{ statusLabelMap[row.status] || '未知' }}
+              </el-tag>
+            </template>
+          </el-table-column>
+          <el-table-column label="操作" width="240" fixed="right">
             <template #default="{ row }">
               <el-button type="primary" size="small" @click="openAlbumDialog(row)">编辑</el-button>
+              <el-button type="warning" size="small" @click="toggleAlbumStatus(row)">
+                {{ row.status === statusOffline ? '上架' : '下架' }}
+              </el-button>
               <el-button type="danger" size="small" @click="handleAlbumDelete(row)">删除</el-button>
             </template>
           </el-table-column>
@@ -241,6 +284,16 @@
         </el-form-item>
         <el-form-item label="描述">
           <el-input v-model="trackForm.description" type="textarea" rows="3" />
+        </el-form-item>
+        <el-form-item label="状态">
+          <el-select v-model="trackForm.status" placeholder="选择状态">
+            <el-option
+              v-for="option in statusOptions"
+              :key="option.value"
+              :label="option.label"
+              :value="option.value"
+            />
+          </el-select>
         </el-form-item>
       </el-form>
       <template #footer>
@@ -327,6 +380,16 @@
           </el-select>
           <el-button class="inline-button" @click="refreshTrackOptions">刷新歌曲列表</el-button>
         </el-form-item>
+        <el-form-item label="状态">
+          <el-select v-model="playlistForm.status" placeholder="选择状态">
+            <el-option
+              v-for="option in statusOptions"
+              :key="option.value"
+              :label="option.label"
+              :value="option.value"
+            />
+          </el-select>
+        </el-form-item>
       </el-form>
       <template #footer>
         <el-button @click="requestPlaylistDialogClose">取消</el-button>
@@ -377,6 +440,16 @@
             />
           </el-select>
           <el-button class="inline-button" @click="refreshTrackOptions">刷新歌曲列表</el-button>
+        </el-form-item>
+        <el-form-item label="状态">
+          <el-select v-model="albumForm.status" placeholder="选择状态">
+            <el-option
+              v-for="option in statusOptions"
+              :key="option.value"
+              :label="option.label"
+              :value="option.value"
+            />
+          </el-select>
         </el-form-item>
       </el-form>
       <template #footer>
@@ -431,6 +504,7 @@ const trackForm = reactive({
   durationSeconds: 0,
   coverUrl: '',
   description: '',
+  status: 0,
   tagIds: [],
 })
 const trackCoverFile = ref(null)
@@ -463,6 +537,7 @@ const playlistForm = reactive({
   description: '',
   coverUrl: '',
   trackIds: [],
+  status: 0,
 })
 
 const albumKeyword = ref('')
@@ -482,6 +557,7 @@ const albumForm = reactive({
   description: '',
   coverUrl: '',
   trackIds: [],
+  status: 0,
 })
 const albumRules = {
   title: [{ required: true, message: '请输入专辑标题', trigger: 'blur' }],
@@ -490,6 +566,21 @@ const albumRules = {
 const trackOptions = ref([])
 const albumOptions = ref([])
 const tagOptions = ref([])
+
+const statusOffline = 2
+const statusOptions = [
+  { label: '上架', value: 0 },
+  { label: '下架', value: statusOffline },
+]
+const statusLabelMap = {
+  0: '上架',
+  2: '下架',
+}
+const statusTagType = (status) => {
+  if (status === statusOffline) return 'warning'
+  if (status === 0) return 'success'
+  return 'info'
+}
 
 const buildTrackSnapshot = () => JSON.stringify({ ...trackForm })
 const buildPlaylistSnapshot = () => JSON.stringify({ ...playlistForm })
@@ -716,6 +807,7 @@ const openTrackDialog = async (row) => {
       durationSeconds: row.durationSeconds ?? row.duration ?? 0,
       coverUrl: row.coverUrl || row.cover || '',
       description: row.description || row.summary || '',
+      status: row.status ?? 0,
       tagIds: Array.isArray(row.tagIds) ? row.tagIds.slice() : [],
     })
   } else {
@@ -728,6 +820,7 @@ const openTrackDialog = async (row) => {
       durationSeconds: 0,
       coverUrl: '',
       description: '',
+      status: 0,
       tagIds: [],
     })
   }
@@ -756,6 +849,7 @@ const saveTrack = async () => {
       durationSeconds: trackForm.durationSeconds,
       coverUrl,
       description: trackForm.description,
+      status: trackForm.status,
       tagIds: trackForm.tagIds,
     }
     if (trackDialogMode.value === 'create') {
@@ -794,6 +888,19 @@ const handleTrackDelete = async (row) => {
       console.error('删除歌曲失败', error)
       ElMessage.error(error?.message || '删除歌曲失败')
     }
+  }
+}
+
+const toggleTrackStatus = async (row) => {
+  const nextStatus = row.status === statusOffline ? 0 : statusOffline
+  try {
+    await updateAdminTrack(row.id, { status: nextStatus })
+    ElMessage.success('状态已更新')
+    fetchTracks()
+    refreshTrackOptions()
+  } catch (error) {
+    console.error('更新歌曲状态失败', error)
+    ElMessage.error(error?.message || '更新歌曲状态失败')
   }
 }
 
@@ -870,6 +977,7 @@ const openPlaylistDialog = (row) => {
       description: row.description || row.summary || '',
       coverUrl: row.coverUrl || row.cover || '',
       trackIds: resolveTrackIds(row),
+      status: row.status ?? 0,
     })
   } else {
     playlistDialogMode.value = 'create'
@@ -879,6 +987,7 @@ const openPlaylistDialog = (row) => {
       description: '',
       coverUrl: '',
       trackIds: [],
+      status: 0,
     })
   }
   playlistDialogVisible.value = true
@@ -892,6 +1001,7 @@ const savePlaylist = async () => {
     description: playlistForm.description,
     coverUrl: playlistForm.coverUrl,
     trackIds: playlistForm.trackIds,
+    status: playlistForm.status,
   }
   try {
     if (playlistDialogMode.value === 'create') {
@@ -931,6 +1041,18 @@ const handlePlaylistDelete = async (row) => {
   }
 }
 
+const togglePlaylistStatus = async (row) => {
+  const nextStatus = row.status === statusOffline ? 0 : statusOffline
+  try {
+    await updateAdminPlaylist(row.id, { status: nextStatus })
+    ElMessage.success('状态已更新')
+    fetchPlaylists()
+  } catch (error) {
+    console.error('更新歌单状态失败', error)
+    ElMessage.error(error?.message || '更新歌单状态失败')
+  }
+}
+
 const fetchAlbums = async () => {
   albumLoading.value = true
   try {
@@ -962,6 +1084,7 @@ const openAlbumDialog = (row) => {
       description: row.description || row.summary || '',
       coverUrl: row.coverUrl || row.cover || '',
       trackIds: resolveTrackIds(row),
+      status: row.status ?? 0,
     })
   } else {
     albumDialogMode.value = 'create'
@@ -972,6 +1095,7 @@ const openAlbumDialog = (row) => {
       description: '',
       coverUrl: '',
       trackIds: [],
+      status: 0,
     })
   }
   albumDialogVisible.value = true
@@ -998,6 +1122,7 @@ const saveAlbum = async () => {
     description: albumForm.description,
     coverUrl: albumForm.coverUrl,
     trackIds: albumForm.trackIds,
+    status: albumForm.status,
   }
   try {
     if (albumDialogMode.value === 'create') {
@@ -1032,6 +1157,19 @@ const handleAlbumDelete = async (row) => {
       console.error('删除专辑失败', error)
       ElMessage.error(error?.message || '删除专辑失败')
     }
+  }
+}
+
+const toggleAlbumStatus = async (row) => {
+  const nextStatus = row.status === statusOffline ? 0 : statusOffline
+  try {
+    await updateAdminAlbum(row.id, { status: nextStatus })
+    ElMessage.success('状态已更新')
+    fetchAlbums()
+    refreshAlbumOptions()
+  } catch (error) {
+    console.error('更新专辑状态失败', error)
+    ElMessage.error(error?.message || '更新专辑状态失败')
   }
 }
 
@@ -1132,5 +1270,17 @@ watch(() => albumDialogVisible.value, (visible) => {
 .tag-hint {
   font-size: 12px;
   color: #909399;
+}
+
+.thumb-placeholder {
+  width: 72px;
+  height: 72px;
+  border-radius: 6px;
+  border: 1px dashed #dcdfe6;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  color: #909399;
+  font-size: 12px;
 }
 </style>

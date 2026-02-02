@@ -42,6 +42,7 @@
                  LEFT JOIN user u ON p.owner_id = u.uid
         WHERE p.type = 2
           AND p.is_public = 1
+          AND p.status = 0
           AND p.is_deleted = 0
         GROUP BY p.id, p.title, p.cover_url, p.description, p.play_count, p.tag_text, p.is_public, u.nickname
         ORDER BY p.play_count DESC, p.favorite_count DESC
@@ -85,6 +86,7 @@
                  LEFT JOIN playlist_track pt ON p.id = pt.playlist_id
                  LEFT JOIN user u ON p.owner_id = u.uid
         WHERE p.is_deleted = 0
+          AND p.status = 0
           <if test="keyword != null and keyword != ''">
               AND p.title LIKE CONCAT('%', #{keyword}, '%')
           </if>

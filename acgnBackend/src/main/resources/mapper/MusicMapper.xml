@@ -22,7 +22,9 @@
                  LEFT JOIN content_stats s ON s.content_id = c.id AND s.content_type = 6
         WHERE c.content_type = 6
           AND c.is_deleted = 0
+          AND (c.status IS NULL OR c.status = 0)
           AND m.is_deleted = 0
+          AND (m.status IS NULL OR m.status = 0)
     </sql>
 
     <select id="selectNewReleases" resultType="com.acgn.dto.music.TrackDto">
@@ -90,6 +92,7 @@
             size_bytes  AS sizeBytes
         FROM music_source
         WHERE content_id = #{trackId}
+          AND status = 1
     </select>
 
     <select id="searchTracks" resultType="com.acgn.dto.music.TrackDto">
