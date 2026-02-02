@@ -5,7 +5,7 @@ import { ElMessage } from 'element-plus';
 import { useUserStore } from '@/js/user';
 import { getActivePinia } from 'pinia';
 
-const API_BASE = import.meta.env?.VITE_API_BASE_URL || "/backend"
+const API_BASE = import.meta.env?.VITE_API_BASE_URL || ""
 
 const normalizeBaseUrl = (url) => {
     if (!url) return ""
