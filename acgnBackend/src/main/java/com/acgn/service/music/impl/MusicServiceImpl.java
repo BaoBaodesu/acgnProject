@@ -55,6 +55,9 @@ import java.util.stream.Collectors;
 @RequiredArgsConstructor
 public class MusicServiceImpl implements MusicService {
 
+    private static final int STATUS_OFFLINE = 2;
+    private static final int PLAYLIST_STATUS_OFFLINE = 1;
+
     private final ContentMapper contentMapper;
     private final MusicMapper musicMapper;
     private final MusicSourceMapper musicSourceMapper;
@@ -114,7 +117,8 @@ public class MusicServiceImpl implements MusicService {
     @Override
     public PlaylistDetailDto getPlaylistDetail(Long playlistId, Long currentUserId) {
         Playlist playlist = playlistMapper.selectById(playlistId);
-        if (playlist == null || Objects.equals(playlist.getIsDeleted(), 1)) {
+        if (playlist == null || Objects.equals(playlist.getIsDeleted(), 1)
+                || Objects.equals(playlist.getStatus(), PLAYLIST_STATUS_OFFLINE)) {
             throw new RuntimeException("Playlist not found");
         }
         List<PlaylistTrack> mappings = playlistTrackMapper.selectList(new QueryWrapper<PlaylistTrack>()
@@ -150,6 +154,7 @@ public class MusicServiceImpl implements MusicService {
         if (music != null) {
             sources = musicSourceMapper.selectList(new QueryWrapper<MusicSource>()
                             .eq("content_id", music.getId())
+                            .eq("status", 1)
                             .orderByDesc("bitrate_kbps"))
                     .stream()
                     .map(this::toSourceDto)
@@ -170,7 +175,8 @@ public class MusicServiceImpl implements MusicService {
     @Override
     public AlbumDetailDto getAlbumDetail(Long albumId, Long currentUserId) {
         Album album = albumMapper.selectById(albumId);
-        if (album == null || Objects.equals(album.getIsDeleted(), 1)) {
+        if (album == null || Objects.equals(album.getIsDeleted(), 1)
+                || Objects.equals(album.getStatus(), STATUS_OFFLINE)) {
             throw new RuntimeException("Album not found");
         }
         List<Music> albumTracks = musicMapper.selectList(new QueryWrapper<Music>().eq("album_id", albumId));
@@ -216,6 +222,8 @@ public class MusicServiceImpl implements MusicService {
         if (keyword != null && !keyword.isEmpty()) {
             List<Long> ids = contentMapper.selectList(new QueryWrapper<Content>()
                             .eq("content_type", 6)
+                            .eq("is_deleted", 0)
+                            .ne("status", STATUS_OFFLINE)
                             .like("title", keyword)
                             .last("limit 20"))
                     .stream().map(Content::getId).collect(Collectors.toList());
@@ -327,6 +335,7 @@ public class MusicServiceImpl implements MusicService {
         return contentMapper.selectList(new QueryWrapper<Content>()
                         .eq("content_type", 6)
                         .eq("is_deleted", 0)
+                        .ne("status", STATUS_OFFLINE)
                         .last("order by " + order + " limit " + limit))
                 .stream().map(Content::getId).collect(Collectors.toList());
     }
@@ -352,10 +361,14 @@ public class MusicServiceImpl implements MusicService {
 
     private TrackDto buildTrack(Long contentId) {
         Content content = contentMapper.selectById(contentId);
-        if (content == null || Objects.equals(content.getIsDeleted(), 1)) {
+        if (content == null || Objects.equals(content.getIsDeleted(), 1)
+                || Objects.equals(content.getStatus(), STATUS_OFFLINE)) {
             return null;
         }
         Music music = musicMapper.selectById(contentId);
+        if (music != null && Objects.equals(music.getStatus(), STATUS_OFFLINE)) {
+            return null;
+        }
         ContentStats stats = contentStatsMapper.selectById(contentId);
         return TrackDto.builder()
                 .contentId(content.getId())

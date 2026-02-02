@@ -196,7 +196,9 @@ public class MusicAdminServiceImpl implements MusicAdminService {
     public void updateTrack(Long id, TrackAdminSaveRequest request) {
         Content content = contentMapper.selectById(id);
         if (content != null) {
-            content.setTitle(request.getTitle());
+            if (request.getTitle() != null) {
+                content.setTitle(request.getTitle());
+            }
             if (request.getCoverUrl() != null) {
                 content.setCoverUrl(request.getCoverUrl());
             }
@@ -207,15 +209,26 @@ public class MusicAdminServiceImpl implements MusicAdminService {
         }
         Music music = musicMapper.selectById(id);
         if (music != null) {
-            music.setAlbum(resolveAlbumName(request));
-            music.setArtist(resolveArtistName(request));
-            music.setDurationSeconds(request.getDurationSeconds());
+            if (request.getAlbumId() != null || StringUtils.hasText(request.getAlbumName())) {
+                music.setAlbum(resolveAlbumName(request));
+            }
+            if (StringUtils.hasText(request.getArtistName()) || !CollectionUtils.isEmpty(request.getArtistIds())) {
+                music.setArtist(resolveArtistName(request));
+            }
+            if (request.getDurationSeconds() != null) {
+                music.setDurationSeconds(request.getDurationSeconds());
+            }
             if (request.getStatus() != null) {
                 music.setStatus(request.getStatus());
             }
             musicMapper.updateById(music);
         }
-        bindTrackTags(id, request.getTagIds());
+        if (request.getTagIds() != null) {
+            bindTrackTags(id, request.getTagIds());
+        }
+        if (request.getStatus() != null) {
+            syncTrackSourceStatus(id, request.getStatus());
+        }
     }
 
     @Override
@@ -228,14 +241,7 @@ public class MusicAdminServiceImpl implements MusicAdminService {
         if (content != null && !ContentType.isAnyOf(content.getContentType(), ContentType.MUSIC)) {
             return false;
         }
-        if (content != null && Objects.equals(content.getStatus(), STATUS_OFFLINE)) {
-            return logicDeleteTrack(id);
-        }
-        boolean deleted = physicalDeleteTracks(Collections.singletonList(id));
-        if (!deleted) {
-            return false;
-        }
-        return true;
+        return physicalDeleteTracks(Collections.singletonList(id));
     }
 
     @Override
@@ -261,25 +267,7 @@ public class MusicAdminServiceImpl implements MusicAdminService {
         if (musicIds.isEmpty()) {
             return false;
         }
-        List<Content> contents = contentMapper.selectList(new QueryWrapper<Content>()
-                .in("id", musicIds)
-                .eq("content_type", ContentType.MUSIC.getCode()));
-        List<Long> offlineIds = contents.stream()
-                .filter(content -> Objects.equals(content.getStatus(), STATUS_OFFLINE))
-                .map(Content::getId)
-                .filter(Objects::nonNull)
-                .collect(Collectors.toList());
-        List<Long> onlineIds = contents.stream()
-                .filter(content -> !Objects.equals(content.getStatus(), STATUS_OFFLINE))
-                .map(Content::getId)
-                .filter(Objects::nonNull)
-                .collect(Collectors.toList());
-        boolean offlineDeleted = offlineIds.isEmpty() || logicDeleteTracks(offlineIds);
-        boolean onlineDeleted = onlineIds.isEmpty() || physicalDeleteTracks(onlineIds);
-        if (!offlineDeleted && !onlineDeleted) {
-            return false;
-        }
-        return true;
+        return physicalDeleteTracks(musicIds);
     }
 
     private boolean logicDeleteTrack(Long id) {
@@ -332,6 +320,16 @@ public class MusicAdminServiceImpl implements MusicAdminService {
         MusicSource update = new MusicSource();
         update.setStatus(0);
         musicSourceMapper.update(update, new QueryWrapper<MusicSource>().in("content_id", ids));
+    }
+
+    private void syncTrackSourceStatus(Long id, Integer trackStatus) {
+        if (id == null || trackStatus == null) {
+            return;
+        }
+        int sourceStatus = Objects.equals(trackStatus, STATUS_OFFLINE) ? 0 : 1;
+        MusicSource update = new MusicSource();
+        update.setStatus(sourceStatus);
+        musicSourceMapper.update(update, new QueryWrapper<MusicSource>().eq("content_id", id));
     }
 
     private void deleteAudioFiles(List<Long> ids) {
@@ -435,10 +433,18 @@ public class MusicAdminServiceImpl implements MusicAdminService {
     public void updatePlaylist(Long id, PlaylistAdminSaveRequest request) {
         Playlist playlist = playlistMapper.selectById(id);
         if (playlist != null) {
-            playlist.setTitle(request.getTitle());
-            playlist.setCoverUrl(request.getCoverUrl());
-            playlist.setDescription(request.getDescription());
-            playlist.setTagText(request.getTags() == null ? null : String.join(",", request.getTags()));
+            if (request.getTitle() != null) {
+                playlist.setTitle(request.getTitle());
+            }
+            if (request.getCoverUrl() != null) {
+                playlist.setCoverUrl(request.getCoverUrl());
+            }
+            if (request.getDescription() != null) {
+                playlist.setDescription(request.getDescription());
+            }
+            if (request.getTags() != null) {
+                playlist.setTagText(String.join(",", request.getTags()));
+            }
             if (request.getStatus() != null) {
                 playlist.setStatus(request.getStatus());
             }
@@ -518,15 +524,29 @@ public class MusicAdminServiceImpl implements MusicAdminService {
         Album album = albumMapper.selectById(id);
         if (album != null) {
             String previousTitle = album.getTitle();
-            album.setTitle(request.getTitle());
-            album.setCoverUrl(request.getCoverUrl());
-            album.setArtistName(request.getArtistName());
-            album.setDescription(request.getDescription());
-            album.setRegion(request.getRegion());
-            album.setLabel(request.getLabel());
+            if (request.getTitle() != null) {
+                album.setTitle(request.getTitle());
+            }
+            if (request.getCoverUrl() != null) {
+                album.setCoverUrl(request.getCoverUrl());
+            }
+            if (request.getArtistName() != null) {
+                album.setArtistName(request.getArtistName());
+            }
+            if (request.getDescription() != null) {
+                album.setDescription(request.getDescription());
+            }
+            if (request.getRegion() != null) {
+                album.setRegion(request.getRegion());
+            }
+            if (request.getLabel() != null) {
+                album.setLabel(request.getLabel());
+            }
             album.setStatus(request.getStatus() == null ? album.getStatus() : request.getStatus());
             albumMapper.updateById(album);
-            bindAlbumTracks(album, previousTitle, request.getTrackIds());
+            if (request.getTrackIds() != null) {
+                bindAlbumTracks(album, previousTitle, request.getTrackIds());
+            }
         }
     }
 

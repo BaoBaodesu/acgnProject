@@ -15,6 +15,7 @@
             DATE_FORMAT(a.release_date, '%Y-%m-%d') AS releaseDate
         FROM album a
         WHERE a.is_deleted = 0
+          AND (a.status IS NULL OR a.status IN (0, 1))
         ORDER BY a.release_date DESC, a.create_time DESC
         LIMIT #{limit}
     </select>
@@ -31,6 +32,7 @@
             DATE_FORMAT(a.release_date, '%Y-%m-%d') AS releaseDate
         FROM album a
         WHERE a.is_deleted = 0
+          AND (a.status IS NULL OR a.status IN (0, 1))
           <if test="artistId != null">
               AND a.primary_artist_id = #{artistId}
           </if>
@@ -49,6 +51,7 @@
             DATE_FORMAT(a.release_date, '%Y-%m-%d') AS releaseDate
         FROM album a
         WHERE a.is_deleted = 0
+          AND (a.status IS NULL OR a.status IN (0, 1))
         ORDER BY a.release_date DESC, a.create_time DESC
     </select>
 
@@ -64,6 +67,7 @@
             DATE_FORMAT(a.release_date, '%Y-%m-%d') AS releaseDate
         FROM album a
         WHERE a.is_deleted = 0
+          AND (a.status IS NULL OR a.status IN (0, 1))
           <if test="keyword != null and keyword != ''">
               AND (a.title LIKE CONCAT('%', #{keyword}, '%')
               OR a.artist_name LIKE CONCAT('%', #{keyword}, '%'))
