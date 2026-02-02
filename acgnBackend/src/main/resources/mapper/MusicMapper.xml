@@ -122,4 +122,41 @@
         AND m.album = (SELECT title FROM album WHERE id = #{albumId})
         ORDER BY c.create_time ASC
     </select>
+
+    <update id="logicDeleteTrack">
+        UPDATE content c
+        JOIN music m ON c.id = m.id
+        SET c.is_deleted = 1,
+            c.update_time = NOW(),
+            m.is_deleted = 1
+        WHERE c.id = #{id}
+          AND c.is_deleted = 0
+          AND m.is_deleted = 0
+    </update>
+
+    <update id="logicDeleteTracksBatch">
+        UPDATE content c
+        JOIN music m ON c.id = m.id
+        SET c.is_deleted = 1,
+            c.update_time = NOW(),
+            m.is_deleted = 1
+        WHERE c.id IN
+        <foreach collection="ids" item="id" open="(" separator="," close=")">
+            #{id}
+        </foreach>
+          AND c.is_deleted = 0
+          AND m.is_deleted = 0
+    </update>
+
+    <delete id="deleteSourcesByContentId">
+        DELETE FROM music_source WHERE content_id = #{id}
+    </delete>
+
+    <delete id="deleteSourcesByContentIds">
+        DELETE FROM music_source
+        WHERE content_id IN
+        <foreach collection="ids" item="id" open="(" separator="," close=")">
+            #{id}
+        </foreach>
+    </delete>
 </mapper>

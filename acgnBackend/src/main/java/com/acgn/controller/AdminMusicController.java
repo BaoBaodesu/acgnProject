@@ -60,13 +60,19 @@ public class AdminMusicController {
 
     @DeleteMapping("/tracks/{id:\\d+}")
     public CustomResponse<Void> deleteTrack(@PathVariable Long id) {
-        musicAdminService.deleteTrack(id);
+        boolean deleted = musicAdminService.deleteTrack(id);
+        if (!deleted) {
+            return CustomResponse.error("删除失败：记录不存在或已删除");
+        }
         return CustomResponse.success();
     }
 
     @DeleteMapping("/tracks")
     public CustomResponse<Void> deleteTracksBatch(@RequestBody IdListRequest body) {
-        musicAdminService.deleteTracksBatch(body.getIds());
+        boolean deleted = musicAdminService.deleteTracksBatch(body.getIds());
+        if (!deleted) {
+            return CustomResponse.error("删除失败：记录不存在或已删除");
+        }
         return CustomResponse.success();
     }
 

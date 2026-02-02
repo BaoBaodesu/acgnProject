@@ -10,6 +10,8 @@ export default defineConfig({
             '/backend': {
                 target: 'http://localhost:8080',
                 changeOrigin: true,
+                secure: false,
+                ws: true,
                 rewrite: (path) => path.replace(/^\/backend/, '')
             }
         }

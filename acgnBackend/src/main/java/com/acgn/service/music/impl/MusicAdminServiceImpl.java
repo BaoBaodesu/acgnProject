@@ -42,6 +42,7 @@ import com.baomidou.mybatisplus.core.conditions.query.QueryWrapper;
 import com.baomidou.mybatisplus.extension.plugins.pagination.Page;
 import lombok.RequiredArgsConstructor;
 import org.springframework.stereotype.Service;
+import org.springframework.transaction.annotation.Transactional;
 import org.springframework.util.CollectionUtils;
 import org.springframework.util.StringUtils;
 import org.springframework.web.multipart.MultipartFile;
@@ -210,30 +211,37 @@ public class MusicAdminServiceImpl implements MusicAdminService {
     }
 
     @Override
-    public void deleteTrack(Long id) {
-        Content content = contentMapper.selectById(id);
-        if (content != null) {
-            content.setIsDeleted(1);
-            contentMapper.updateById(content);
+    @Transactional(rollbackFor = Exception.class)
+    public boolean deleteTrack(Long id) {
+        if (id == null) {
+            return false;
         }
-        Music music = musicMapper.selectById(id);
-        if (music != null) {
-            music.setIsDeleted(1);
-            musicMapper.updateById(music);
+        int affected = musicMapper.logicDeleteTrack(id);
+        if (affected == 0) {
+            return false;
         }
         List<MusicSource> sources = musicSourceMapper.selectList(new QueryWrapper<MusicSource>().eq("content_id", id));
         for (MusicSource source : sources) {
             source.setStatus(0);
             musicSourceMapper.updateById(source);
         }
+        return true;
     }
 
     @Override
-    public void deleteTracksBatch(List<Long> ids) {
-        if (ids == null) {
-            return;
+    @Transactional(rollbackFor = Exception.class)
+    public boolean deleteTracksBatch(List<Long> ids) {
+        if (ids == null || ids.isEmpty()) {
+            return false;
         }
-        ids.forEach(this::deleteTrack);
+        int affected = musicMapper.logicDeleteTracksBatch(ids);
+        if (affected == 0) {
+            return false;
+        }
+        MusicSource update = new MusicSource();
+        update.setStatus(0);
+        musicSourceMapper.update(update, new QueryWrapper<MusicSource>().in("content_id", ids));
+        return true;
     }
 
     @Override
