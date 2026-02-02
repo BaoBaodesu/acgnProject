@@ -216,15 +216,16 @@ public class MusicAdminServiceImpl implements MusicAdminService {
         if (id == null) {
             return false;
         }
-        int affected = musicMapper.logicDeleteTrack(id);
-        if (affected == 0) {
+        Content content = contentMapper.selectById(id);
+        if (content != null && !ContentType.isAnyOf(content.getContentType(), ContentType.MUSIC)) {
             return false;
         }
-        List<MusicSource> sources = musicSourceMapper.selectList(new QueryWrapper<MusicSource>().eq("content_id", id));
-        for (MusicSource source : sources) {
-            source.setStatus(0);
-            musicSourceMapper.updateById(source);
+        int contentAffected = contentMapper.deleteById(id);
+        int musicAffected = musicMapper.deleteById(id);
+        if (contentAffected == 0 && musicAffected == 0) {
+            return false;
         }
+        cleanupTrackRelations(Collections.singletonList(id));
         return true;
     }
 
@@ -241,14 +242,27 @@ public class MusicAdminServiceImpl implements MusicAdminService {
         if (validIds.isEmpty()) {
             return false;
         }
-        int affected = musicMapper.logicDeleteTracksBatch(validIds);
-        if (affected != validIds.size()) {
+        int contentAffected = contentMapper.deleteBatchIds(validIds);
+        int musicAffected = musicMapper.deleteBatchIds(validIds);
+        if (contentAffected == 0 && musicAffected == 0) {
             return false;
         }
-        MusicSource update = new MusicSource();
-        update.setStatus(0);
-        musicSourceMapper.update(update, new QueryWrapper<MusicSource>().in("content_id", validIds));
+        cleanupTrackRelations(validIds);
         return true;
+    }
+
+    private void cleanupTrackRelations(List<Long> ids) {
+        if (CollectionUtils.isEmpty(ids)) {
+            return;
+        }
+        musicSourceMapper.delete(new QueryWrapper<MusicSource>().in("content_id", ids));
+        playlistTrackMapper.delete(new QueryWrapper<PlaylistTrack>().in("content_id", ids));
+        contentTagMapper.delete(new QueryWrapper<ContentTag>()
+                .eq("content_type", ContentType.MUSIC.getCode())
+                .in("content_id", ids));
+        contentStatsMapper.delete(new QueryWrapper<ContentStats>()
+                .eq("content_type", ContentType.MUSIC.getCode())
+                .in("content_id", ids));
     }
 
     @Override
