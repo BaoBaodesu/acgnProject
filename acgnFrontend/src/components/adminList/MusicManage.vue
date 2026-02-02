@@ -51,8 +51,8 @@
           </el-table-column>
           <el-table-column label="状态" width="100">
             <template #default="{ row }">
-              <el-tag :type="statusTagType(row.status)">
-                {{ statusLabelMap[row.status] || '未知' }}
+              <el-tag :type="trackStatusTagType(row.status)">
+                {{ trackStatusLabelMap[row.status] || '未知' }}
               </el-tag>
             </template>
           </el-table-column>
@@ -61,7 +61,7 @@
               <el-button type="primary" size="small" @click="openTrackDialog(row)">编辑</el-button>
               <el-button type="info" size="small" @click="openUploadDialog(row)">上传音源</el-button>
               <el-button type="warning" size="small" @click="toggleTrackStatus(row)">
-                {{ row.status === statusOffline ? '上架' : '下架' }}
+                {{ row.status === trackStatusOnline ? '下架' : '上架' }}
               </el-button>
               <el-button type="danger" size="small" @click="handleTrackDelete(row)">删除</el-button>
             </template>
@@ -117,8 +117,8 @@
           </el-table-column>
           <el-table-column label="状态" width="100">
             <template #default="{ row }">
-              <el-tag :type="statusTagType(row.status)">
-                {{ statusLabelMap[row.status] || '未知' }}
+              <el-tag :type="playlistStatusTagType(row.status)">
+                {{ playlistStatusLabelMap[row.status] || '未知' }}
               </el-tag>
             </template>
           </el-table-column>
@@ -126,7 +126,7 @@
             <template #default="{ row }">
               <el-button type="primary" size="small" @click="openPlaylistDialog(row)">编辑</el-button>
               <el-button type="warning" size="small" @click="togglePlaylistStatus(row)">
-                {{ row.status === statusOffline ? '上架' : '下架' }}
+                {{ row.status === playlistStatusOnline ? '下架' : '上架' }}
               </el-button>
               <el-button type="danger" size="small" @click="handlePlaylistDelete(row)">删除</el-button>
             </template>
@@ -200,8 +200,8 @@
           </el-table-column>
           <el-table-column label="状态" width="100">
             <template #default="{ row }">
-              <el-tag :type="statusTagType(row.status)">
-                {{ statusLabelMap[row.status] || '未知' }}
+              <el-tag :type="albumStatusTagType(row.status)">
+                {{ albumStatusLabelMap[row.status] || '未知' }}
               </el-tag>
             </template>
           </el-table-column>
@@ -209,7 +209,7 @@
             <template #default="{ row }">
               <el-button type="primary" size="small" @click="openAlbumDialog(row)">编辑</el-button>
               <el-button type="warning" size="small" @click="toggleAlbumStatus(row)">
-                {{ row.status === statusOffline ? '上架' : '下架' }}
+                {{ row.status === albumStatusOnline ? '下架' : '上架' }}
               </el-button>
               <el-button type="danger" size="small" @click="handleAlbumDelete(row)">删除</el-button>
             </template>
@@ -288,7 +288,7 @@
         <el-form-item label="状态">
           <el-select v-model="trackForm.status" placeholder="选择状态">
             <el-option
-              v-for="option in statusOptions"
+              v-for="option in trackStatusOptions"
               :key="option.value"
               :label="option.label"
               :value="option.value"
@@ -383,7 +383,7 @@
         <el-form-item label="状态">
           <el-select v-model="playlistForm.status" placeholder="选择状态">
             <el-option
-              v-for="option in statusOptions"
+              v-for="option in playlistStatusOptions"
               :key="option.value"
               :label="option.label"
               :value="option.value"
@@ -444,7 +444,7 @@
         <el-form-item label="状态">
           <el-select v-model="albumForm.status" placeholder="选择状态">
             <el-option
-              v-for="option in statusOptions"
+              v-for="option in albumStatusOptions"
               :key="option.value"
               :label="option.label"
               :value="option.value"
@@ -504,7 +504,7 @@ const trackForm = reactive({
   durationSeconds: 0,
   coverUrl: '',
   description: '',
-  status: 0,
+  status: 1,
   tagIds: [],
 })
 const trackCoverFile = ref(null)
@@ -557,7 +557,7 @@ const albumForm = reactive({
   description: '',
   coverUrl: '',
   trackIds: [],
-  status: 0,
+  status: 1,
 })
 const albumRules = {
   title: [{ required: true, message: '请输入专辑标题', trigger: 'blur' }],
@@ -567,18 +567,56 @@ const trackOptions = ref([])
 const albumOptions = ref([])
 const tagOptions = ref([])
 
-const statusOffline = 2
-const statusOptions = [
-  { label: '上架', value: 0 },
-  { label: '下架', value: statusOffline },
+const trackStatusDraft = 0
+const trackStatusOnline = 1
+const trackStatusOffline = 2
+const trackStatusOptions = [
+  { label: '草稿', value: trackStatusDraft },
+  { label: '上架', value: trackStatusOnline },
+  { label: '下架', value: trackStatusOffline },
 ]
-const statusLabelMap = {
-  0: '上架',
+const trackStatusLabelMap = {
+  0: '草稿',
+  1: '上架',
   2: '下架',
 }
-const statusTagType = (status) => {
-  if (status === statusOffline) return 'warning'
-  if (status === 0) return 'success'
+const trackStatusTagType = (status) => {
+  if (status === trackStatusOnline) return 'success'
+  if (status === trackStatusOffline) return 'warning'
+  return 'info'
+}
+
+const playlistStatusOnline = 0
+const playlistStatusOffline = 1
+const playlistStatusOptions = [
+  { label: '上架', value: playlistStatusOnline },
+  { label: '下架', value: playlistStatusOffline },
+]
+const playlistStatusLabelMap = {
+  0: '上架',
+  1: '下架',
+}
+const playlistStatusTagType = (status) => {
+  if (status === playlistStatusOffline) return 'warning'
+  return 'success'
+}
+
+const albumStatusDraft = 0
+const albumStatusOnline = 1
+const albumStatusOffline = 2
+const albumStatusOptions = [
+  { label: '草稿', value: albumStatusDraft },
+  { label: '上架', value: albumStatusOnline },
+  { label: '下架', value: albumStatusOffline },
+]
+const albumStatusLabelMap = {
+  0: '草稿',
+  1: '上架',
+  2: '下架',
+}
+const albumStatusTagType = (status) => {
+  if (status === albumStatusOnline) return 'success'
+  if (status === albumStatusOffline) return 'warning'
   return 'info'
 }
 
@@ -807,7 +845,7 @@ const openTrackDialog = async (row) => {
       durationSeconds: row.durationSeconds ?? row.duration ?? 0,
       coverUrl: row.coverUrl || row.cover || '',
       description: row.description || row.summary || '',
-      status: row.status ?? 0,
+      status: row.status ?? trackStatusOnline,
       tagIds: Array.isArray(row.tagIds) ? row.tagIds.slice() : [],
     })
   } else {
@@ -820,7 +858,7 @@ const openTrackDialog = async (row) => {
       durationSeconds: 0,
       coverUrl: '',
       description: '',
-      status: 0,
+      status: trackStatusOnline,
       tagIds: [],
     })
   }
@@ -892,7 +930,7 @@ const handleTrackDelete = async (row) => {
 }
 
 const toggleTrackStatus = async (row) => {
-  const nextStatus = row.status === statusOffline ? 0 : statusOffline
+  const nextStatus = row.status === trackStatusOnline ? trackStatusOffline : trackStatusOnline
   try {
     await updateAdminTrack(row.id, { status: nextStatus })
     ElMessage.success('状态已更新')
@@ -977,7 +1015,7 @@ const openPlaylistDialog = (row) => {
       description: row.description || row.summary || '',
       coverUrl: row.coverUrl || row.cover || '',
       trackIds: resolveTrackIds(row),
-      status: row.status ?? 0,
+      status: row.status ?? playlistStatusOnline,
     })
   } else {
     playlistDialogMode.value = 'create'
@@ -987,7 +1025,7 @@ const openPlaylistDialog = (row) => {
       description: '',
       coverUrl: '',
       trackIds: [],
-      status: 0,
+      status: playlistStatusOnline,
     })
   }
   playlistDialogVisible.value = true
@@ -1042,7 +1080,7 @@ const handlePlaylistDelete = async (row) => {
 }
 
 const togglePlaylistStatus = async (row) => {
-  const nextStatus = row.status === statusOffline ? 0 : statusOffline
+  const nextStatus = row.status === playlistStatusOnline ? playlistStatusOffline : playlistStatusOnline
   try {
     await updateAdminPlaylist(row.id, { status: nextStatus })
     ElMessage.success('状态已更新')
@@ -1084,7 +1122,7 @@ const openAlbumDialog = (row) => {
       description: row.description || row.summary || '',
       coverUrl: row.coverUrl || row.cover || '',
       trackIds: resolveTrackIds(row),
-      status: row.status ?? 0,
+      status: row.status ?? albumStatusOnline,
     })
   } else {
     albumDialogMode.value = 'create'
@@ -1095,7 +1133,7 @@ const openAlbumDialog = (row) => {
       description: '',
       coverUrl: '',
       trackIds: [],
-      status: 0,
+      status: albumStatusOnline,
     })
   }
   albumDialogVisible.value = true
@@ -1161,7 +1199,7 @@ const handleAlbumDelete = async (row) => {
 }
 
 const toggleAlbumStatus = async (row) => {
-  const nextStatus = row.status === statusOffline ? 0 : statusOffline
+  const nextStatus = row.status === albumStatusOnline ? albumStatusOffline : albumStatusOnline
   try {
     await updateAdminAlbum(row.id, { status: nextStatus })
     ElMessage.success('状态已更新')

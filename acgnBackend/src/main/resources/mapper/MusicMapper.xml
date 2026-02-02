@@ -22,9 +22,9 @@
                  LEFT JOIN content_stats s ON s.content_id = c.id AND s.content_type = 6
         WHERE c.content_type = 6
           AND c.is_deleted = 0
-          AND (c.status IS NULL OR c.status = 0)
+          AND (c.status IS NULL OR c.status IN (0, 1))
           AND m.is_deleted = 0
-          AND (m.status IS NULL OR m.status = 0)
+          AND (m.status IS NULL OR m.status IN (0, 1))
     </sql>
 
     <select id="selectNewReleases" resultType="com.acgn.dto.music.TrackDto">
