@@ -1229,6 +1229,7 @@ const saveAlbum = async () => {
     albumDialogVisible.value = false
     albumDialogSnapshot.value = ''
     fetchAlbums()
+    refreshAlbumOptions()
   } catch (error) {
     console.error('保存专辑失败', error)
     ElMessage.error(error?.message || '保存专辑失败')
