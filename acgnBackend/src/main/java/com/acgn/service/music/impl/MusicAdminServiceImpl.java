@@ -242,12 +242,22 @@ public class MusicAdminServiceImpl implements MusicAdminService {
         if (validIds.isEmpty()) {
             return false;
         }
-        int contentAffected = contentMapper.deleteBatchIds(validIds);
-        int musicAffected = musicMapper.deleteBatchIds(validIds);
+        List<Long> musicIds = contentMapper.selectList(new QueryWrapper<Content>()
+                        .in("id", validIds)
+                        .eq("content_type", ContentType.MUSIC.getCode()))
+                .stream()
+                .map(Content::getId)
+                .filter(Objects::nonNull)
+                .collect(Collectors.toList());
+        if (musicIds.isEmpty()) {
+            return false;
+        }
+        int contentAffected = contentMapper.deleteBatchIds(musicIds);
+        int musicAffected = musicMapper.deleteBatchIds(musicIds);
         if (contentAffected == 0 && musicAffected == 0) {
             return false;
         }
-        cleanupTrackRelations(validIds);
+        cleanupTrackRelations(musicIds);
         return true;
     }
 
