@@ -100,6 +100,7 @@ export const createAdminAlbum = (payload) =>
     coverUrl: payload?.coverUrl,
     description: payload?.description,
     artistName: payload?.artistName,
+    label: payload?.label,
     status: payload?.status,
     trackIds: payload?.trackIds,
   }).then(unwrap)
@@ -110,6 +111,7 @@ export const updateAdminAlbum = (id, payload) =>
     coverUrl: payload?.coverUrl,
     description: payload?.description,
     artistName: payload?.artistName,
+    label: payload?.label,
     status: payload?.status,
     trackIds: payload?.trackIds,
   }).then(unwrap)
