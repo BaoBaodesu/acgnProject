@@ -234,13 +234,20 @@ public class MusicAdminServiceImpl implements MusicAdminService {
         if (ids == null || ids.isEmpty()) {
             return false;
         }
-        int affected = musicMapper.logicDeleteTracksBatch(ids);
-        if (affected == 0) {
+        List<Long> validIds = ids.stream()
+                .filter(Objects::nonNull)
+                .distinct()
+                .collect(Collectors.toList());
+        if (validIds.isEmpty()) {
+            return false;
+        }
+        int affected = musicMapper.logicDeleteTracksBatch(validIds);
+        if (affected != validIds.size()) {
             return false;
         }
         MusicSource update = new MusicSource();
         update.setStatus(0);
-        musicSourceMapper.update(update, new QueryWrapper<MusicSource>().in("content_id", ids));
+        musicSourceMapper.update(update, new QueryWrapper<MusicSource>().in("content_id", validIds));
         return true;
     }
 
