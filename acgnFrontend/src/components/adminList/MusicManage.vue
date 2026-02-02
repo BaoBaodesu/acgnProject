@@ -29,9 +29,9 @@
               {{ row.title || row.name || '-' }}
             </template>
           </el-table-column>
-          <el-table-column label="艺人" min-width="140" show-overflow-tooltip>
+          <el-table-column label="艺人" min-width="160" show-overflow-tooltip>
             <template #default="{ row }">
-              {{ row.artistName || row.artistNames || row.artist || '-' }}
+              {{ formatArtistNames(row.artistName || row.artistNames || row.artist) || '-' }}
             </template>
           </el-table-column>
           <el-table-column label="专辑" min-width="140" show-overflow-tooltip>
@@ -39,7 +39,7 @@
               {{ row.albumName || row.albumTitle || row.album || '-' }}
             </template>
           </el-table-column>
-          <el-table-column label="标签" min-width="160" show-overflow-tooltip>
+          <el-table-column label="标签" min-width="180" show-overflow-tooltip>
             <template #default="{ row }">
               {{ (row.tagNames || []).join('、') || '-' }}
             </template>
@@ -110,9 +110,14 @@
               {{ resolveTrackCount(row) }}
             </template>
           </el-table-column>
-          <el-table-column label="描述" min-width="220" show-overflow-tooltip>
+          <el-table-column label="描述" min-width="200" show-overflow-tooltip>
             <template #default="{ row }">
               {{ row.description || row.summary || '-' }}
+            </template>
+          </el-table-column>
+          <el-table-column label="标签" min-width="160" show-overflow-tooltip>
+            <template #default="{ row }">
+              {{ resolveTagText(row) || '-' }}
             </template>
           </el-table-column>
           <el-table-column label="状态" width="100">
@@ -168,11 +173,11 @@
           <el-table-column label="封面" width="110" align="center">
             <template #default="{ row }">
               <el-image
-                v-if="row.coverUrl"
-                :src="row.coverUrl"
+                v-if="resolveAlbumCover(row)"
+                :src="resolveAlbumCover(row)"
                 fit="cover"
                 style="width: 72px; height: 72px; border-radius: 6px"
-                :preview-src-list="[row.coverUrl]"
+                :preview-src-list="[resolveAlbumCover(row)]"
                 :preview-teleported="true"
               />
               <div v-else class="thumb-placeholder">暂无</div>
@@ -183,9 +188,9 @@
               {{ row.name || row.title || '-' }}
             </template>
           </el-table-column>
-          <el-table-column label="艺人" min-width="140" show-overflow-tooltip>
+          <el-table-column label="艺人" min-width="160" show-overflow-tooltip>
             <template #default="{ row }">
-              {{ row.artistName || row.artist || '-' }}
+              {{ formatArtistNames(row.artistName || row.artist) || '-' }}
             </template>
           </el-table-column>
           <el-table-column label="歌曲数" width="120">
@@ -193,9 +198,14 @@
               {{ resolveTrackCount(row) }}
             </template>
           </el-table-column>
-          <el-table-column label="描述" min-width="220" show-overflow-tooltip>
+          <el-table-column label="描述" min-width="200" show-overflow-tooltip>
             <template #default="{ row }">
               {{ row.description || row.summary || '-' }}
+            </template>
+          </el-table-column>
+          <el-table-column label="标签" min-width="160" show-overflow-tooltip>
+            <template #default="{ row }">
+              {{ resolveTagText(row) || '-' }}
             </template>
           </el-table-column>
           <el-table-column label="状态" width="100">
@@ -240,7 +250,7 @@
           <el-input v-model="trackForm.title" />
         </el-form-item>
         <el-form-item label="艺人">
-          <el-input v-model="trackForm.artistName" />
+          <el-input v-model="trackForm.artistName" placeholder="多个艺人用 / 隔开" />
         </el-form-item>
         <el-form-item label="专辑">
           <el-select
@@ -259,13 +269,6 @@
         </el-form-item>
         <el-form-item label="时长(秒)">
           <el-input-number v-model="trackForm.durationSeconds" :min="0" />
-        </el-form-item>
-        <el-form-item label="封面(保存时上传)">
-          <CoverUploadCropper
-            v-model="trackForm.coverUrl"
-            v-model:pendingFile="trackCoverFile"
-            defer-upload
-          />
         </el-form-item>
         <el-form-item label="标签">
           <div class="tag-select">
@@ -362,6 +365,23 @@
         <el-form-item label="封面链接">
           <CoverUploadCropper v-model="playlistForm.coverUrl" />
         </el-form-item>
+        <el-form-item label="标签">
+          <el-select
+            v-model="playlistForm.tags"
+            multiple
+            filterable
+            collapse-tags
+            :max-collapse-tags="3"
+            placeholder="选择标签"
+          >
+            <el-option
+              v-for="tag in tagOptions"
+              :key="tag.id"
+              :label="tag.name"
+              :value="tag.name"
+            />
+          </el-select>
+        </el-form-item>
         <el-form-item label="绑定歌曲">
           <el-select
             v-model="playlistForm.trackIds"
@@ -415,13 +435,30 @@
           <el-input v-model="albumForm.title" />
         </el-form-item>
         <el-form-item label="艺人">
-          <el-input v-model="albumForm.artistName" />
+          <el-input v-model="albumForm.artistName" placeholder="多个艺人用 / 隔开" />
         </el-form-item>
         <el-form-item label="描述">
           <el-input v-model="albumForm.description" type="textarea" rows="3" />
         </el-form-item>
         <el-form-item label="封面链接">
           <CoverUploadCropper v-model="albumForm.coverUrl" />
+        </el-form-item>
+        <el-form-item label="标签">
+          <el-select
+            v-model="albumForm.tags"
+            multiple
+            filterable
+            collapse-tags
+            :max-collapse-tags="3"
+            placeholder="选择标签"
+          >
+            <el-option
+              v-for="tag in tagOptions"
+              :key="tag.id"
+              :label="tag.name"
+              :value="tag.name"
+            />
+          </el-select>
         </el-form-item>
         <el-form-item label="绑定歌曲">
           <el-select
@@ -479,7 +516,6 @@ import {
   updateAdminAlbum,
   updateAdminPlaylist,
   updateAdminTrack,
-  uploadMusicCover,
   uploadTrackSource,
 } from '@/api/adminMusicApi'
 import CoverUploadCropper from './components/CoverUploadCropper.vue'
@@ -502,12 +538,10 @@ const trackForm = reactive({
   artistName: '',
   albumId: null,
   durationSeconds: 0,
-  coverUrl: '',
   description: '',
   status: 1,
   tagIds: [],
 })
-const trackCoverFile = ref(null)
 
 const uploadDialogVisible = ref(false)
 const uploadTarget = ref(null)
@@ -536,6 +570,7 @@ const playlistForm = reactive({
   name: '',
   description: '',
   coverUrl: '',
+  tags: [],
   trackIds: [],
   status: 0,
 })
@@ -556,6 +591,7 @@ const albumForm = reactive({
   artistName: '',
   description: '',
   coverUrl: '',
+  tags: [],
   trackIds: [],
   status: 1,
 })
@@ -638,10 +674,40 @@ const markTrackSnapshot = () => { trackDialogSnapshot.value = buildTrackSnapshot
 const markPlaylistSnapshot = () => { playlistDialogSnapshot.value = buildPlaylistSnapshot() }
 const markAlbumSnapshot = () => { albumDialogSnapshot.value = buildAlbumSnapshot() }
 
-const resolveCoverUrl = (resp) => {
-  if (typeof resp === 'string') return resp
-  if (!resp || typeof resp !== 'object') return ''
-  return resp?.url || resp?.data?.url || resp?.data || ''
+const resolveAlbumCover = (row) => row?.coverUrl || row?.cover || ''
+
+const normalizeArtistList = (input) => {
+  if (Array.isArray(input)) {
+    return input.map(item => String(item).trim()).filter(Boolean)
+  }
+  if (typeof input !== 'string') return []
+  return input
+    .split(/[\\/|,，;；、]/)
+    .map(item => item.trim())
+    .filter(Boolean)
+}
+
+const formatArtistNames = (input) => {
+  const list = normalizeArtistList(input)
+  return list.length ? list.join(' / ') : ''
+}
+
+const normalizeArtistInput = (value) => {
+  const list = normalizeArtistList(value)
+  return list.join(' / ')
+}
+
+const parseTags = (value) => {
+  if (Array.isArray(value)) {
+    return value.map(item => String(item).trim()).filter(Boolean)
+  }
+  if (typeof value !== 'string') return []
+  return value.split(/[\\/|,，;；、]/).map(item => item.trim()).filter(Boolean)
+}
+
+const resolveTagText = (row) => {
+  const list = parseTags(row?.tags || row?.tagNames || row?.tagText || row?.label)
+  return list.join('、')
 }
 
 const handleTrackDialogBeforeClose = (done) => {
@@ -779,6 +845,7 @@ const refreshAlbumOptions = async () => {
     albumOptions.value = items.map(item => ({
       id: item.id,
       title: item.title || item.name || '',
+      coverUrl: item.coverUrl || item.cover || '',
     })).filter(item => item.title)
   } catch (error) {
     console.error('加载专辑选项失败', error)
@@ -799,13 +866,6 @@ const isTagOptionDisabled = (id) => {
     return true
   }
   return false
-}
-
-const resetTrackCover = () => {
-  if (trackForm.coverUrl?.startsWith('blob:')) {
-    URL.revokeObjectURL(trackForm.coverUrl)
-  }
-  trackCoverFile.value = null
 }
 
 const fetchTracks = async () => {
@@ -829,21 +889,21 @@ const resetTrackFilters = () => {
 }
 
 const openTrackDialog = async (row) => {
-  resetTrackCover()
   if (!albumOptions.value.length) {
     await refreshAlbumOptions()
   }
   if (row) {
     trackDialogMode.value = 'edit'
     const albumTitle = row.albumName || row.albumTitle || row.album || ''
-    const matchedAlbum = albumOptions.value.find(album => album.title === albumTitle)
+    const matchedAlbum = row.albumId
+      ? albumOptions.value.find(album => album.id === row.albumId)
+      : albumOptions.value.find(album => album.title === albumTitle)
     Object.assign(trackForm, {
       id: row.id,
       title: row.title || row.name || '',
-      artistName: row.artistName || row.artistNames || row.artist || '',
+      artistName: formatArtistNames(row.artistName || row.artistNames || row.artist || ''),
       albumId: matchedAlbum?.id ?? null,
       durationSeconds: row.durationSeconds ?? row.duration ?? 0,
-      coverUrl: row.coverUrl || row.cover || '',
       description: row.description || row.summary || '',
       status: row.status ?? trackStatusOnline,
       tagIds: Array.isArray(row.tagIds) ? row.tagIds.slice() : [],
@@ -856,7 +916,6 @@ const openTrackDialog = async (row) => {
       artistName: '',
       albumId: null,
       durationSeconds: 0,
-      coverUrl: '',
       description: '',
       status: trackStatusOnline,
       tagIds: [],
@@ -869,23 +928,14 @@ const openTrackDialog = async (row) => {
 const saveTrack = async () => {
   trackSaving.value = true
   try {
-    let coverUrl = trackForm.coverUrl
-    if (trackCoverFile.value) {
-      const resp = await uploadMusicCover(trackCoverFile.value)
-      const uploadedUrl = resolveCoverUrl(resp)
-      if (!uploadedUrl) {
-        ElMessage.error('封面上传失败：未返回封面地址')
-        return
-      }
-      coverUrl = uploadedUrl
-      trackForm.coverUrl = uploadedUrl
-    }
+    const selectedAlbum = albumOptions.value.find(album => album.id === trackForm.albumId)
+    const coverUrl = selectedAlbum?.coverUrl || selectedAlbum?.cover || ''
     const payload = {
       title: trackForm.title,
-      artistName: trackForm.artistName,
+      artistName: normalizeArtistInput(trackForm.artistName),
       albumId: trackForm.albumId,
       durationSeconds: trackForm.durationSeconds,
-      coverUrl,
+      coverUrl: coverUrl || undefined,
       description: trackForm.description,
       status: trackForm.status,
       tagIds: trackForm.tagIds,
@@ -1014,6 +1064,7 @@ const openPlaylistDialog = (row) => {
       name: row.name || row.title || '',
       description: row.description || row.summary || '',
       coverUrl: row.coverUrl || row.cover || '',
+      tags: parseTags(row.tags || row.tagNames || row.tagText),
       trackIds: resolveTrackIds(row),
       status: row.status ?? playlistStatusOnline,
     })
@@ -1024,6 +1075,7 @@ const openPlaylistDialog = (row) => {
       name: '',
       description: '',
       coverUrl: '',
+      tags: [],
       trackIds: [],
       status: playlistStatusOnline,
     })
@@ -1038,6 +1090,7 @@ const savePlaylist = async () => {
     name: playlistForm.name,
     description: playlistForm.description,
     coverUrl: playlistForm.coverUrl,
+    tags: playlistForm.tags,
     trackIds: playlistForm.trackIds,
     status: playlistForm.status,
   }
@@ -1118,9 +1171,10 @@ const openAlbumDialog = (row) => {
     Object.assign(albumForm, {
       id: row.id,
       title: row.title || row.name || '',
-      artistName: row.artistName || row.artist || '',
+      artistName: formatArtistNames(row.artistName || row.artist || ''),
       description: row.description || row.summary || '',
       coverUrl: row.coverUrl || row.cover || '',
+      tags: parseTags(row.tags || row.tagNames || row.label),
       trackIds: resolveTrackIds(row),
       status: row.status ?? albumStatusOnline,
     })
@@ -1132,6 +1186,7 @@ const openAlbumDialog = (row) => {
       artistName: '',
       description: '',
       coverUrl: '',
+      tags: [],
       trackIds: [],
       status: albumStatusOnline,
     })
@@ -1156,9 +1211,10 @@ const saveAlbum = async () => {
   }
   const payload = {
     title: trimmedTitle,
-    artistName: albumForm.artistName,
+    artistName: normalizeArtistInput(albumForm.artistName),
     description: albumForm.description,
     coverUrl: albumForm.coverUrl,
+    label: albumForm.tags?.length ? albumForm.tags.join(',') : '',
     trackIds: albumForm.trackIds,
     status: albumForm.status,
   }
@@ -1223,13 +1279,6 @@ onMounted(() => {
 watch(() => trackDialogVisible.value, (visible) => {
   if (!visible) {
     trackDialogSnapshot.value = ''
-    resetTrackCover()
-  }
-})
-
-watch(() => trackForm.coverUrl, (value, oldValue) => {
-  if (oldValue && oldValue.startsWith('blob:') && oldValue !== value) {
-    URL.revokeObjectURL(oldValue)
   }
 })
 
