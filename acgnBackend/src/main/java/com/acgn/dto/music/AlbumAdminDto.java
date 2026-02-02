@@ -13,5 +13,6 @@ public class AlbumAdminDto {
     private String description;
     private Integer trackCount;
     private List<Long> trackIds;
+    private List<String> tags;
     private Integer status;
 }

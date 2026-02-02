@@ -53,6 +53,7 @@ import java.io.IOException;
 import java.nio.file.Files;
 import java.nio.file.Path;
 import java.nio.file.Paths;
+import java.util.ArrayList;
 import java.util.Arrays;
 import java.util.Collections;
 import java.util.HashSet;
@@ -589,6 +590,7 @@ public class MusicAdminServiceImpl implements MusicAdminService {
         dto.setDescription(playlist.getDescription());
         dto.setTrackIds(trackIds);
         dto.setTrackCount(trackIds == null ? 0 : trackIds.size());
+        dto.setTags(parseTags(playlist.getTagText()));
         dto.setStatus(playlist.getStatus());
         dto.setIsPublic(playlist.getIsPublic() != null && playlist.getIsPublic() == 1);
         return dto;
@@ -603,6 +605,7 @@ public class MusicAdminServiceImpl implements MusicAdminService {
         dto.setDescription(album.getDescription());
         dto.setTrackCount(trackCountMap.getOrDefault(album.getTitle(), 0L).intValue());
         dto.setTrackIds(trackIds);
+        dto.setTags(parseTags(album.getLabel()));
         dto.setStatus(album.getStatus());
         return dto;
     }
@@ -788,6 +791,21 @@ public class MusicAdminServiceImpl implements MusicAdminService {
                 .filter(track -> StringUtils.hasText(track.getAlbum()) && track.getId() != null)
                 .collect(Collectors.groupingBy(Music::getAlbum,
                         Collectors.mapping(Music::getId, Collectors.toList())));
+    }
+
+    private List<String> parseTags(String text) {
+        if (!StringUtils.hasText(text)) {
+            return Collections.emptyList();
+        }
+        String[] parts = text.split("[,，/|;；、]");
+        List<String> result = new ArrayList<>();
+        for (String part : parts) {
+            String trimmed = part == null ? "" : part.trim();
+            if (StringUtils.hasText(trimmed)) {
+                result.add(trimmed);
+            }
+        }
+        return result;
     }
 
     private void bindAlbumTracks(Album album, String previousTitle, List<Long> trackIds) {
