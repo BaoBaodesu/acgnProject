@@ -41,6 +41,7 @@ import com.acgn.service.tag.ContentTagService;
 import com.baomidou.mybatisplus.core.conditions.query.QueryWrapper;
 import com.baomidou.mybatisplus.extension.plugins.pagination.Page;
 import lombok.RequiredArgsConstructor;
+import org.springframework.beans.factory.annotation.Value;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
 import org.springframework.util.CollectionUtils;
@@ -49,6 +50,9 @@ import org.springframework.web.multipart.MultipartFile;
 
 import java.io.File;
 import java.io.IOException;
+import java.nio.file.Files;
+import java.nio.file.Path;
+import java.nio.file.Paths;
 import java.util.Arrays;
 import java.util.Collections;
 import java.util.HashSet;
@@ -65,6 +69,7 @@ import java.util.stream.Collectors;
 public class MusicAdminServiceImpl implements MusicAdminService {
 
     private static final Set<String> ALLOWED_IMAGE_EXT = new HashSet<>(Arrays.asList("jpg", "jpeg", "png", "webp"));
+    private static final int STATUS_OFFLINE = 2;
 
     private final ContentMapper contentMapper;
     private final MusicMapper musicMapper;
@@ -79,6 +84,9 @@ public class MusicAdminServiceImpl implements MusicAdminService {
     private final ContentTagService contentTagService;
     private final ContentTagMapper contentTagMapper;
     private final TagMapper tagMapper;
+
+    @Value("${media.audio.store-dir:${user.home}/acgn/audio}")
+    private String audioStoreDir;
 
     @Override
     public Page<TrackAdminDto> pageTracks(TrackAdminQuery query) {
@@ -220,12 +228,13 @@ public class MusicAdminServiceImpl implements MusicAdminService {
         if (content != null && !ContentType.isAnyOf(content.getContentType(), ContentType.MUSIC)) {
             return false;
         }
-        int contentAffected = contentMapper.deleteById(id);
-        int musicAffected = musicMapper.deleteById(id);
-        if (contentAffected == 0 && musicAffected == 0) {
+        if (content != null && Objects.equals(content.getStatus(), STATUS_OFFLINE)) {
+            return logicDeleteTrack(id);
+        }
+        boolean deleted = physicalDeleteTracks(Collections.singletonList(id));
+        if (!deleted) {
             return false;
         }
-        cleanupTrackRelations(Collections.singletonList(id));
         return true;
     }
 
@@ -252,12 +261,53 @@ public class MusicAdminServiceImpl implements MusicAdminService {
         if (musicIds.isEmpty()) {
             return false;
         }
-        int contentAffected = contentMapper.deleteBatchIds(musicIds);
-        int musicAffected = musicMapper.deleteBatchIds(musicIds);
+        List<Content> contents = contentMapper.selectList(new QueryWrapper<Content>()
+                .in("id", musicIds)
+                .eq("content_type", ContentType.MUSIC.getCode()));
+        List<Long> offlineIds = contents.stream()
+                .filter(content -> Objects.equals(content.getStatus(), STATUS_OFFLINE))
+                .map(Content::getId)
+                .filter(Objects::nonNull)
+                .collect(Collectors.toList());
+        List<Long> onlineIds = contents.stream()
+                .filter(content -> !Objects.equals(content.getStatus(), STATUS_OFFLINE))
+                .map(Content::getId)
+                .filter(Objects::nonNull)
+                .collect(Collectors.toList());
+        boolean offlineDeleted = offlineIds.isEmpty() || logicDeleteTracks(offlineIds);
+        boolean onlineDeleted = onlineIds.isEmpty() || physicalDeleteTracks(onlineIds);
+        if (!offlineDeleted && !onlineDeleted) {
+            return false;
+        }
+        return true;
+    }
+
+    private boolean logicDeleteTrack(Long id) {
+        int affected = musicMapper.logicDeleteTrack(id);
+        if (affected == 0) {
+            return false;
+        }
+        updateMusicSourcesStatus(Collections.singletonList(id));
+        return true;
+    }
+
+    private boolean logicDeleteTracks(List<Long> ids) {
+        int affected = musicMapper.logicDeleteTracksBatch(ids);
+        if (affected == 0) {
+            return false;
+        }
+        updateMusicSourcesStatus(ids);
+        return true;
+    }
+
+    private boolean physicalDeleteTracks(List<Long> ids) {
+        int contentAffected = contentMapper.deleteBatchIds(ids);
+        int musicAffected = musicMapper.deleteBatchIds(ids);
         if (contentAffected == 0 && musicAffected == 0) {
             return false;
         }
-        cleanupTrackRelations(musicIds);
+        cleanupTrackRelations(ids);
+        deleteAudioFiles(ids);
         return true;
     }
 
@@ -273,6 +323,43 @@ public class MusicAdminServiceImpl implements MusicAdminService {
         contentStatsMapper.delete(new QueryWrapper<ContentStats>()
                 .eq("content_type", ContentType.MUSIC.getCode())
                 .in("content_id", ids));
+    }
+
+    private void updateMusicSourcesStatus(List<Long> ids) {
+        if (CollectionUtils.isEmpty(ids)) {
+            return;
+        }
+        MusicSource update = new MusicSource();
+        update.setStatus(0);
+        musicSourceMapper.update(update, new QueryWrapper<MusicSource>().in("content_id", ids));
+    }
+
+    private void deleteAudioFiles(List<Long> ids) {
+        if (CollectionUtils.isEmpty(ids)) {
+            return;
+        }
+        for (Long id : ids) {
+            if (id == null) {
+                continue;
+            }
+            Path dir = Paths.get(audioStoreDir, String.valueOf(id));
+            if (!Files.exists(dir)) {
+                continue;
+            }
+            try {
+                Files.walk(dir)
+                        .sorted((a, b) -> b.compareTo(a))
+                        .forEach(path -> {
+                            try {
+                                Files.deleteIfExists(path);
+                            } catch (IOException ex) {
+                                throw new RuntimeException(ex);
+                            }
+                        });
+            } catch (IOException ex) {
+                throw new RuntimeException(ex);
+            }
+        }
     }
 
     @Override
