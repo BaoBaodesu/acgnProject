@@ -16,4 +16,5 @@ public class MusicSourceDto {
     private Integer bitrateKbps;
     private String url;
     private Long sizeBytes;
+    private Integer qualityLevel;
 }

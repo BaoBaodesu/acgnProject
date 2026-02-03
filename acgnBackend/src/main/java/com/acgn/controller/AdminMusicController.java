@@ -80,12 +80,12 @@ public class AdminMusicController {
     public CustomResponse<List<MusicSourceDto>> uploadMaster(@PathVariable Long id,
                                                              @RequestPart("file") MultipartFile file,
                                                              @RequestParam(value = "masterLevel", required = false) Integer masterLevelCode) {
-        AudioQualityLevel level = AudioQualityLevel.STANDARD;
+        AudioQualityLevel level = null;
         if (masterLevelCode != null) {
             try {
                 level = AudioQualityLevel.fromCode(masterLevelCode);
             } catch (IllegalArgumentException ignored) {
-                level = AudioQualityLevel.STANDARD;
+                level = null;
             }
         }
         return CustomResponse.success(musicAdminService.uploadMasterAndTranscode(id, file, level));
