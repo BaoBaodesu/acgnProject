@@ -202,6 +202,8 @@ const buildStaff = (detail) => {
 const mapAnimeBase = (base, meta) => {
     if (!base) return null
     const releaseDate = formatDate(base.releaseDate)
+    const seasonYear = releaseDate ? releaseDate.slice(0, 4) : ""
+    const seasonQuarter = calcQuarter(releaseDate)
     return {
         id: base.id,
         title: pickTitle(meta, base),
@@ -209,6 +211,8 @@ const mapAnimeBase = (base, meta) => {
         cover: meta?.coverUrl || PLACEHOLDER_COVER,
         releaseDate,
         date: releaseDate,
+        seasonYear,
+        seasonQuarter,
         region: base.region || "",
         type: base.type || "",
         statusCode: meta?.status ?? base.status ?? null,
@@ -430,7 +434,8 @@ export async function getAnimeList(params = {}) {
         return {
             ...mapAnimeBase(mergedBase, metas[idx]),
             // 下面这些用于后续弹窗编辑时可直接复用
-            summary: mergedDetail.summary || "",
+            summary: mergedDetail.summary || mergedBase.summary || "",
+            score: mergedDetail.score ?? mergedBase.score ?? null,
             tags: tagNames,
             tagObjects,
         }
