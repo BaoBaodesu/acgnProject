@@ -26,6 +26,20 @@ const normalizeList = (res) => {
   }
 }
 
+const normalizeCoverUrl = (value) => {
+  if (!value) return ''
+  if (typeof value === 'string') return value
+  if (typeof value.url === 'string') return value.url
+  if (typeof value.data === 'string') return value.data
+  if (value.data && typeof value.data.url === 'string') return value.data.url
+  if (value.response) {
+    if (typeof value.response === 'string') return value.response
+    if (typeof value.response.data === 'string') return value.response.data
+    if (value.response.data && typeof value.response.data.url === 'string') return value.response.data.url
+  }
+  return ''
+}
+
 export const fetchAdminTracks = (params = {}) =>
   request.get('/admin/music/tracks', { params }).then(normalizeList)
 
@@ -97,7 +111,7 @@ export const fetchAdminAlbums = (params = {}) =>
 export const createAdminAlbum = (payload) =>
   request.post('/admin/music/albums', {
     title: payload?.title ?? payload?.name ?? '',
-    coverUrl: payload?.coverUrl,
+    coverUrl: normalizeCoverUrl(payload?.coverUrl),
     description: payload?.description,
     artistName: payload?.artistName,
     label: payload?.label,
@@ -108,7 +122,7 @@ export const createAdminAlbum = (payload) =>
 export const updateAdminAlbum = (id, payload) =>
   request.put(`/admin/music/albums/${id}`, {
     title: payload?.title ?? payload?.name ?? '',
-    coverUrl: payload?.coverUrl,
+    coverUrl: normalizeCoverUrl(payload?.coverUrl),
     description: payload?.description,
     artistName: payload?.artistName,
     label: payload?.label,
