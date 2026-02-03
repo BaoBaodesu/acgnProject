@@ -522,6 +522,7 @@ import {
   fetchAdminPlaylists,
   fetchAdminTracks,
   fetchMusicTags,
+  normalizeCoverUrl,
   saveAdminPlaylistTracks,
   updateAdminAlbum,
   updateAdminPlaylist,
@@ -1242,7 +1243,7 @@ const saveAlbum = async () => {
   let coverUrl = albumForm.coverUrl
   if (albumForm.pendingCoverFile) {
     try {
-      coverUrl = await uploadMusicCover(albumForm.pendingCoverFile)
+      coverUrl = normalizeCoverUrl(await uploadMusicCover(albumForm.pendingCoverFile))
       albumForm.pendingCoverFile = null
     } catch (error) {
       console.error('封面上传失败', error)
@@ -1254,7 +1255,7 @@ const saveAlbum = async () => {
     title: trimmedTitle,
     artistName: normalizeArtistInput(albumForm.artistName),
     description: albumForm.description,
-    coverUrl: coverUrl,
+    coverUrl: normalizeCoverUrl(coverUrl),
     label: albumForm.tags?.length ? albumForm.tags.join(',') : '',
     trackIds: albumForm.trackIds,
     status: albumForm.status,
