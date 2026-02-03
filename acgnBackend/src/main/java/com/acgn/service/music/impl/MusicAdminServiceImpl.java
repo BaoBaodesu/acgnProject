@@ -677,7 +677,7 @@ public class MusicAdminServiceImpl implements MusicAdminService {
                 .filter(Objects::nonNull)
                 .distinct()
                 .collect(Collectors.toList());
-        contentTagService.replaceTags(contentId, ContentType.MUSIC.getCode(), ids);
+        contentTagService.replaceTagIds(contentId, ContentType.MUSIC.getCode(), ids);
     }
 
     private Map<Long, List<Long>> loadTagIdsMap(List<Long> contentIds) {

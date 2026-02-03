@@ -29,11 +29,11 @@ public class ContentTagServiceImpl extends ServiceImpl<ContentTagMapper, Content
                 .filter(Objects::nonNull)
                 .distinct()
                 .collect(Collectors.toList());
-        replaceTags(contentId, contentType, tagIds);
+        replaceTagIds(contentId, contentType, tagIds);
     }
 
     @Override
-    public void replaceTags(Long contentId, Integer contentType, List<Long> tagIds) {
+    public void replaceTagIds(Long contentId, Integer contentType, List<Long> tagIds) {
         LambdaQueryWrapper<ContentTag> removeWrapper = new LambdaQueryWrapper<ContentTag>()
                 .eq(ContentTag::getContentId, contentId)
                 .eq(ContentTag::getContentType, contentType);
