@@ -588,8 +588,13 @@ const playlistForm = reactive({
   trackIds: [],
   status: 0,
 })
+const normalizeCoverPreviewUrl = (url) => {
+  if (!url) return ''
+  if (url.startsWith('blob:') || url.startsWith('data:')) return url
+  return toAbsoluteUrl(url)
+}
 const playlistCoverModel = computed({
-  get: () => toAbsoluteUrl(playlistForm.coverUrl),
+  get: () => normalizeCoverPreviewUrl(playlistForm.coverUrl),
   set: (value) => {
     playlistForm.coverUrl = value
   },
@@ -617,7 +622,7 @@ const albumForm = reactive({
   status: 1,
 })
 const albumCoverModel = computed({
-  get: () => toAbsoluteUrl(albumForm.coverUrl),
+  get: () => normalizeCoverPreviewUrl(albumForm.coverUrl),
   set: (value) => {
     albumForm.coverUrl = value
   },
