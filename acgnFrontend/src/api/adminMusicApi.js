@@ -135,16 +135,22 @@ export const createAdminAlbum = (payload) =>
     trackIds: payload?.trackIds,
   }).then(unwrap)
 
-export const updateAdminAlbum = (id, payload) =>
-  request.put(`/admin/music/albums/${id}`, {
+export const updateAdminAlbum = (id, payload = {}) => {
+  const data = {
     title: payload?.title ?? payload?.name ?? '',
-    coverUrl: normalizeCoverUrl(payload?.coverUrl),
     description: payload?.description,
     artistName: payload?.artistName,
     label: payload?.label,
     status: payload?.status,
     trackIds: payload?.trackIds,
-  }).then(unwrap)
+  }
+
+  if (Object.prototype.hasOwnProperty.call(payload, 'coverUrl')) {
+    data.coverUrl = normalizeCoverUrl(payload.coverUrl)
+  }
+
+  return request.put(`/admin/music/albums/${id}`, data).then(unwrap)
+}
 
 export const deleteAdminAlbum = (id) =>
   request.delete(`/admin/music/albums/${id}`)
