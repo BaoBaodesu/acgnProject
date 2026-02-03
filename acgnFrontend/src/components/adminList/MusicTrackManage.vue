@@ -89,7 +89,11 @@
             <el-input v-model="trackForm.title" />
           </el-form-item>
           <el-form-item label="艺人">
-            <el-input v-model="trackForm.artistName" placeholder="多个艺人用 / 隔开" />
+            <el-input
+                v-model="trackForm.artistName"
+                placeholder="选择专辑后自动获取"
+                disabled
+            />
           </el-form-item>
           <el-form-item label="专辑">
             <el-select
@@ -107,8 +111,8 @@
               />
             </el-select>
           </el-form-item>
-          <el-form-item label="时长(秒)">
-            <el-input-number v-model="trackForm.durationSeconds" :min="0" style="width: 100%" />
+          <el-form-item label="时长">
+            <el-input :model-value="durationDisplay" placeholder="上传音源后自动获取" disabled />
           </el-form-item>
           <el-form-item label="状态">
             <el-select v-model="trackForm.status" placeholder="选择状态" style="width: 100%">
@@ -214,7 +218,7 @@
 </template>
 
 <script setup>
-import { onMounted, reactive, ref, computed } from 'vue'
+import { onMounted, reactive, ref, computed, watch } from 'vue'
 import { ElMessage, ElMessageBox } from 'element-plus'
 import { UploadFilled } from '@element-plus/icons-vue'
 import {
@@ -244,7 +248,7 @@ const trackForm = reactive({
   title: '',
   artistName: '',
   albumId: null,
-  durationSeconds: 0,
+  durationSeconds: null,
   description: '',
   status: 1,
   tagIds: [],
@@ -309,10 +313,26 @@ const formatDuration = (seconds) => {
   const secs = Math.floor(value % 60)
   return `${String(mins).padStart(2, '0')}:${String(secs).padStart(2, '0')}`
 }
+const durationDisplay = computed(() => formatDuration(trackForm.durationSeconds))
+const selectedAlbum = computed(() => albumOptions.value.find(album => album.id === trackForm.albumId))
 const getTagName = (id) => {
   const tag = tagOptions.value.find(t => t.id === id)
   return tag ? tag.name : `Tag#${id}`
 }
+
+watch(
+  () => trackForm.albumId,
+  (albumId) => {
+    if (!albumId) {
+      if (trackDialogMode.value === 'create') {
+        trackForm.artistName = ''
+      }
+      return
+    }
+    const album = albumOptions.value.find(item => item.id === albumId)
+    trackForm.artistName = album?.artistName || ''
+  },
+)
 
 // API 调用
 async function fetchTracks() {
@@ -351,6 +371,7 @@ async function refreshAlbumOptions() {
       id: item.id,
       title: item.title || item.name || '',
       coverUrl: item.coverUrl || item.cover || '',
+      artistName: item.artistName || '',
     })).filter(item => item.title)
   } catch (error) {
     console.error('加载专辑选项失败', error)
@@ -383,7 +404,7 @@ function openTrackDialog(row) {
       title: '',
       artistName: '',
       albumId: null,
-      durationSeconds: 0,
+      durationSeconds: null,
       description: '',
       status: 1,
       tagIds: [],
@@ -415,13 +436,14 @@ function removeTrackTag(id) {
 async function saveTrack() {
   trackSaving.value = true
   try {
-    const selectedAlbum = albumOptions.value.find(album => album.id === trackForm.albumId)
-    const coverUrl = selectedAlbum?.coverUrl || selectedAlbum?.cover || ''
+    const album = selectedAlbum.value
+    const coverUrl = album?.coverUrl || album?.cover || ''
+    const artistName = album?.artistName || trackForm.artistName
     const payload = {
       title: trackForm.title,
-      artistName: trackForm.artistName, // 保持原样，后端可能再次分割
+      artistName: artistName || undefined, // 由专辑艺人自动填充
       albumId: trackForm.albumId,
-      durationSeconds: trackForm.durationSeconds,
+      durationSeconds: trackForm.durationSeconds || undefined,
       coverUrl: coverUrl || undefined,
       description: trackForm.description,
       status: trackForm.status,

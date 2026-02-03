@@ -215,9 +215,14 @@ public class MusicAdminServiceImpl implements MusicAdminService {
             if (request.getAlbumId() != null || StringUtils.hasText(request.getAlbumName())) {
                 music.setAlbum(resolveAlbumName(request));
             }
-            if (StringUtils.hasText(request.getArtistName()) || !CollectionUtils.isEmpty(request.getArtistIds())) {
-                music.setArtist(resolveArtistName(request));
-            }
+        boolean shouldUpdateArtist = StringUtils.hasText(request.getArtistName())
+                || !CollectionUtils.isEmpty(request.getArtistIds());
+        if (!shouldUpdateArtist && (request.getAlbumId() != null || StringUtils.hasText(request.getAlbumName()))) {
+            shouldUpdateArtist = true;
+        }
+        if (shouldUpdateArtist) {
+            music.setArtist(resolveArtistName(request));
+        }
             if (request.getDurationSeconds() != null) {
                 music.setDurationSeconds(request.getDurationSeconds());
             }
@@ -689,6 +694,22 @@ public class MusicAdminServiceImpl implements MusicAdminService {
     private String resolveArtistName(TrackAdminSaveRequest request) {
         if (StringUtils.hasText(request.getArtistName())) {
             return request.getArtistName();
+        }
+        if (request.getAlbumId() != null) {
+            Album album = albumMapper.selectById(request.getAlbumId());
+            if (album != null && (album.getIsDeleted() == null || album.getIsDeleted() == 0)) {
+                if (StringUtils.hasText(album.getArtistName())) {
+                    return album.getArtistName();
+                }
+            }
+        }
+        if (StringUtils.hasText(request.getAlbumName())) {
+            Album album = albumMapper.selectOne(new QueryWrapper<Album>()
+                    .eq("title", request.getAlbumName())
+                    .eq("is_deleted", 0));
+            if (album != null && StringUtils.hasText(album.getArtistName())) {
+                return album.getArtistName();
+            }
         }
         if (CollectionUtils.isEmpty(request.getArtistIds())) {
             return null;
