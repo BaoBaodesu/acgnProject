@@ -462,12 +462,23 @@ public class MusicAdminServiceImpl implements MusicAdminService {
     }
 
     @Override
-    public void deletePlaylist(Long id) {
-        Playlist playlist = playlistMapper.selectById(id);
-        if (playlist != null) {
-            playlist.setIsDeleted(1);
-            playlistMapper.updateById(playlist);
+    @Transactional(rollbackFor = Exception.class)
+    public boolean deletePlaylist(Long id) {
+        if (id == null) {
+            return false;
         }
+        int affected = playlistMapper.logicDeletePlaylist(id);
+        return affected > 0;
+    }
+
+    @Override
+    @Transactional(rollbackFor = Exception.class)
+    public boolean deletePlaylistsBatch(List<Long> ids) {
+        if (ids == null || ids.isEmpty()) {
+            return true;
+        }
+        int affected = playlistMapper.logicDeletePlaylistsBatch(ids);
+        return affected > 0;
     }
 
     @Override
@@ -561,12 +572,23 @@ public class MusicAdminServiceImpl implements MusicAdminService {
     }
 
     @Override
-    public void deleteAlbum(Long id) {
-        Album album = albumMapper.selectById(id);
-        if (album != null) {
-            album.setIsDeleted(1);
-            albumMapper.updateById(album);
+    @Transactional(rollbackFor = Exception.class)
+    public boolean deleteAlbum(Long id) {
+        if (id == null) {
+            return false;
         }
+        int affected = albumMapper.logicDeleteAlbum(id);
+        return affected > 0;
+    }
+
+    @Override
+    @Transactional(rollbackFor = Exception.class)
+    public boolean deleteAlbumsBatch(List<Long> ids) {
+        if (ids == null || ids.isEmpty()) {
+            return true;
+        }
+        int affected = albumMapper.logicDeleteAlbumsBatch(ids);
+        return affected > 0;
     }
 
     @Override

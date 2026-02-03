@@ -18,4 +18,8 @@ public interface PlaylistMapper extends BaseMapper<Playlist> {
     List<PlaylistCardDto> selectLibraryPlaylists(@Param("limit") int limit);
 
     List<PlaylistCardDto> selectPlaylistsByKeyword(@Param("keyword") String keyword);
+
+    int logicDeletePlaylist(@Param("id") Long id);
+
+    int logicDeletePlaylistsBatch(@Param("ids") List<Long> ids);
 }

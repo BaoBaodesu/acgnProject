@@ -56,4 +56,16 @@ public class CustomResponse<T> {
     public static <T> CustomResponse<T> error(int code, String message) {
         return new CustomResponse<>(code, message, null);
     }
+
+    public static <T> CustomResponse<T> fail(int code, String message) {
+        CustomResponse<T> response = new CustomResponse<>();
+        response.setCode(code);
+        response.setMessage(message);
+        response.setData(null);
+        return response;
+    }
+
+    public static <T> CustomResponse<T> fail(String message) {
+        return fail(400, message);
+    }
 }
