@@ -10,6 +10,8 @@ public interface ContentTagService extends IService<ContentTag> {
 
     void replaceTags(Long contentId, Integer contentType, List<Tag> tags);
 
+    void replaceTags(Long contentId, Integer contentType, List<Long> tagIds);
+
     List<Tag> listTags(Long contentId, Integer contentType);
 
     void removeByTagId(Long tagId);
