@@ -1,17 +1,7 @@
 package com.acgn.service.music.impl;
 
 import com.acgn.common.ContentType;
-import com.acgn.dto.music.AlbumAdminDto;
-import com.acgn.dto.music.AlbumAdminQuery;
-import com.acgn.dto.music.AlbumAdminSaveRequest;
-import com.acgn.dto.music.MusicSourceDto;
-import com.acgn.dto.music.PlaylistAdminDto;
-import com.acgn.dto.music.PlaylistAdminQuery;
-import com.acgn.dto.music.PlaylistAdminSaveRequest;
-import com.acgn.dto.music.PlaylistTrackSaveItem;
-import com.acgn.dto.music.TrackAdminDto;
-import com.acgn.dto.music.TrackAdminQuery;
-import com.acgn.dto.music.TrackAdminSaveRequest;
+import com.acgn.dto.music.*;
 import com.acgn.entity.Album;
 import com.acgn.entity.Content;
 import com.acgn.entity.ContentStats;
@@ -89,7 +79,7 @@ public class MusicAdminServiceImpl implements MusicAdminService {
     private final TagMapper tagMapper;
     private final StorageService storageService;
 
-    @Value("${media.audio.store-dir:${user.home}/acgn/audio}")
+    @Value("${media.audio.store-dir:./FileData/music}")
     private String audioStoreDir;
 
     @Override
@@ -626,6 +616,66 @@ public class MusicAdminServiceImpl implements MusicAdminService {
         }
     }
 
+    @Override
+    public List<AlbumAdminDto> getAlbumTracks(Long albumId) {
+        if (albumId == null) {
+            return Collections.emptyList();
+        }
+        Album album = albumMapper.selectById(albumId);
+        if (album == null || album.getIsDeleted() != null && album.getIsDeleted() == 1) {
+            return Collections.emptyList();
+        }
+        List<TrackDto> tracks = musicMapper.selectTracksByAlbumId(albumId);
+        AlbumAdminDto dto = new AlbumAdminDto();
+        dto.setId(album.getId());
+        dto.setTitle(album.getTitle());
+        dto.setCoverUrl(album.getCoverUrl());
+        dto.setArtistName(album.getArtistName());
+        dto.setDescription(album.getDescription());
+        dto.setTags(parseTags(album.getLabel()));
+        dto.setStatus(album.getStatus());
+        dto.setTrackCount(tracks.size());
+        return Collections.singletonList(dto);
+    }
+
+    @Override
+    public void updateAlbumTrackOrder(Long albumId, List<Long> trackIds) {
+        if (albumId == null || CollectionUtils.isEmpty(trackIds)) {
+            return;
+        }
+        Album album = albumMapper.selectById(albumId);
+        if (album == null || album.getIsDeleted() != null && album.getIsDeleted() == 1) {
+            throw new IllegalArgumentException("专辑不存在");
+        }
+        String albumTitle = album.getTitle();
+        int sortOrder = 0;
+        for (Long trackId : trackIds) {
+            if (trackId == null) continue;
+            Music music = musicMapper.selectById(trackId);
+            if (music != null && Objects.equals(music.getAlbum(), albumTitle)) {
+                music.setAlbum(albumTitle);
+                musicMapper.updateById(music);
+            }
+            sortOrder++;
+        }
+    }
+
+    @Override
+    public void removeAlbumTrack(Long albumId, Long trackId) {
+        if (albumId == null || trackId == null) {
+            return;
+        }
+        Album album = albumMapper.selectById(albumId);
+        if (album == null || album.getIsDeleted() != null && album.getIsDeleted() == 1) {
+            return;
+        }
+        Music music = musicMapper.selectById(trackId);
+        if (music != null && Objects.equals(music.getAlbum(), album.getTitle())) {
+            music.setAlbum(null);
+            musicMapper.updateById(music);
+        }
+    }
+
     private PlaylistAdminDto toPlaylistAdmin(Playlist playlist, List<Long> trackIds) {
         PlaylistAdminDto dto = new PlaylistAdminDto();
         dto.setId(playlist.getId());
@@ -945,6 +995,39 @@ public class MusicAdminServiceImpl implements MusicAdminService {
                 music.setAlbum(null);
                 musicMapper.updateById(music);
             }
+        }
+    }
+
+    @Override
+    public List<MusicSourceDto> getTrackSources(Long trackId) {
+        if (trackId == null) {
+            return Collections.emptyList();
+        }
+        return musicMapper.selectTrackSources(trackId);
+    }
+
+    @Override
+    public void deleteTrackSource(Long sourceId) {
+        if (sourceId == null) {
+            return;
+        }
+        musicSourceMapper.deleteById(sourceId);
+    }
+
+    @Override
+    public void setTrackPrimarySource(Long trackId, Long sourceId) {
+        if (trackId == null || sourceId == null) {
+            return;
+        }
+        List<MusicSource> sources = musicSourceMapper.selectList(new QueryWrapper<MusicSource>()
+                .eq("content_id", trackId));
+        for (MusicSource source : sources) {
+            if (Objects.equals(source.getId(), sourceId)) {
+                source.setStatus(1);
+            } else {
+                source.setStatus(0);
+            }
+            musicSourceMapper.updateById(source);
         }
     }
 }

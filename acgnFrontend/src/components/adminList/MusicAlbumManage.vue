@@ -14,58 +14,103 @@
       <el-button type="success" @click="openAlbumDialog()">新增专辑</el-button>
     </div>
 
-    <el-table :data="albumList" border stripe v-loading="albumLoading">
-      <el-table-column prop="id" label="ID" width="90" />
-      <el-table-column label="封面" width="110" align="center">
+    <el-table
+        :data="albumList"
+        border
+        stripe
+        v-loading="albumLoading"
+        style="width: 100%; table-layout: fixed;"
+        row-key="id"
+    >
+      <el-table-column label="专辑信息" min-width="720">
         <template #default="{ row }">
-          <el-image
-              v-if="resolveAlbumCover(row)"
-              :src="resolveAlbumCover(row)"
-              fit="cover"
-              style="width: 72px; height: 72px; border-radius: 6px"
-              :preview-src-list="[resolveAlbumCover(row)]"
-              :preview-teleported="true"
-          />
-          <div v-else class="thumb-placeholder">暂无</div>
-        </template>
-      </el-table-column>
-      <el-table-column label="名称" min-width="180" show-overflow-tooltip>
-        <template #default="{ row }">
-          {{ row.name || row.title || '-' }}
-        </template>
-      </el-table-column>
-      <el-table-column label="艺人" min-width="160" show-overflow-tooltip>
-        <template #default="{ row }">
-          {{ formatArtistNames(row.artistName || row.artist) || '-' }}
-        </template>
-      </el-table-column>
-      <el-table-column label="歌曲数" width="120">
-        <template #default="{ row }">
-          {{ resolveTrackCount(row) }}
-        </template>
-      </el-table-column>
-      <el-table-column label="标签" min-width="160" show-overflow-tooltip>
-        <template #default="{ row }">
-          {{ resolveTagText(row) || '-' }}
-        </template>
-      </el-table-column>
-      <el-table-column label="状态" width="100">
-        <template #default="{ row }">
-          <el-tag :type="albumStatusTagType(row.status)">
-            {{ albumStatusLabelMap[row.status] || '未知' }}
-          </el-tag>
-        </template>
-      </el-table-column>
-      <el-table-column label="操作" width="240" fixed="right">
-        <template #default="{ row }">
-          <el-button type="primary" size="small" @click="openAlbumDialog(row)">编辑</el-button>
-          <el-button type="warning" size="small" @click="toggleAlbumStatus(row)">
-            {{ row.status === 1 ? '下架' : '上架' }}
-          </el-button>
-          <el-button type="danger" size="small" @click="handleAlbumDelete(row)">删除</el-button>
+          <div
+              class="admin-card-row"
+              :class="{ 'is-hover': hoverRowId === row.id }"
+              @mouseenter="hoverRowId = row.id"
+              @mouseleave="hoverRowId = null"
+          >
+            <!-- 1:1 封面 -->
+            <div class="admin-card-thumb admin-card-thumb-1x1">
+              <el-image
+                  v-if="resolveAlbumCover(row)"
+                  :src="resolveAlbumCover(row)"
+                  fit="cover"
+                  :preview-src-list="[resolveAlbumCover(row)]"
+                  :preview-teleported="true"
+              >
+                <template #error>
+                  <div class="admin-thumb-placeholder">无封面</div>
+                </template>
+              </el-image>
+              <div v-else class="admin-thumb-placeholder">无封面</div>
+            </div>
+
+            <!-- 信息区域 -->
+            <div class="admin-card-info">
+              <div class="admin-card-title-row">
+                <div class="admin-card-title" :title="row.title || row.name">
+                  {{ row.title || row.name || '未命名专辑' }}
+                </div>
+                <el-tag :type="albumStatusTagType(row.status)">
+                  {{ albumStatusLabelMap[row.status] || '未知' }}
+                </el-tag>
+              </div>
+
+              <div class="admin-card-meta">
+                <span>ID：{{ row.id }}</span>
+                <span>艺人：{{ formatArtistNames(row.artistName || row.artist) || '-' }}</span>
+                <span>歌曲数：{{ resolveTrackCount(row) }}</span>
+                <span v-if="resolveTagText(row)">标签：{{ resolveTagText(row) }}</span>
+              </div>
+
+              <!-- 操作按钮：同 ComicManage 的 hover 显示方式 -->
+              <div class="admin-card-action-bar" :class="{ 'is-visible': adminSettings.actionButtonMode === 'always' || hoverRowId === row.id }">
+                <div class="admin-card-action-buttons">
+                  <el-button
+                      class="admin-card-action-btn"
+                      type="primary"
+                      size="small"
+                      @click="openAlbumDialog(row)"
+                  >
+                    编辑信息
+                  </el-button>
+
+                  <el-button
+                      class="admin-card-action-btn"
+                      type="primary"
+                      size="small"
+                      @click="openAlbumTrackDialog(row)"
+                  >
+                    歌曲管理
+                  </el-button>
+
+                  <el-button
+                      class="admin-card-action-btn"
+                      type="primary"
+                      size="small"
+                      @click="toggleAlbumStatus(row)"
+                  >
+                    {{ row.status === 1 ? '下架' : '上架' }}
+                  </el-button>
+
+                  <el-button
+                      class="admin-card-delete-btn"
+                      size="small"
+                      type="danger"
+                      @click="handleAlbumDelete(row)"
+                  >
+                    删除
+                  </el-button>
+                </div>
+              </div>
+            </div>
+          </div>
         </template>
       </el-table-column>
     </el-table>
+
+
 
     <div class="pagination">
       <el-pagination
@@ -175,12 +220,22 @@
         </div>
       </template>
     </el-dialog>
+
+    <AlbumTrackManageDialog
+        v-model="albumTrackDialogVisible"
+        :album-id="albumTrackDialogAlbumId"
+        :album-title="albumTrackDialogAlbumTitle"
+        @changed="handleAlbumTracksChanged"
+    />
+
+
   </div>
 </template>
 
 <script setup>
 import { computed, onMounted, reactive, ref } from 'vue'
 import { ElMessage, ElMessageBox } from 'element-plus'
+import { useAdminSettings } from '@/js/adminSettings.js'
 import { toAbsoluteUrl } from '@/api/animeApi.js'
 import {
   createAdminAlbum,
@@ -193,7 +248,22 @@ import {
   uploadMusicCover,
 } from '@/api/adminMusicApi'
 import CoverUploadCropper from '../music/CoverUploadCropper.vue'
+import AlbumTrackManageDialog from '@/components/music/AlbumTrackManageDialog.vue'
 
+const { getSettings } = useAdminSettings()
+const adminSettings = getSettings()
+
+const albumTrackDialogVisible = ref(false)
+const albumTrackDialogAlbumId = ref(null)
+const albumTrackDialogAlbumTitle = ref('')
+
+function openAlbumTrackDialog(row) {
+  albumTrackDialogAlbumId.value = row.id
+  albumTrackDialogAlbumTitle.value = row.title || row.name || ''
+  albumTrackDialogVisible.value = true
+}
+
+const hoverRowId = ref(null)
 const albumKeyword = ref('')
 const albumList = ref([])
 const albumTotal = ref(0)
@@ -242,6 +312,10 @@ onMounted(() => {
   fetchTagOptions()
   refreshTrackOptions()
 })
+
+function handleAlbumTracksChanged() {
+  fetchAlbums()
+}
 
 function albumStatusTagType(status) {
   if (status === 1) return 'success'

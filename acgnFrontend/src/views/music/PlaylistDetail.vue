@@ -138,6 +138,7 @@ import {
   Music2
 } from 'lucide-vue-next';
 import { fetchPlaylistDetail } from '@/api/musicApi';
+import { toAbsoluteUrl } from '@/api/animeApi.js';
 
 // 引入子组件
 import TrackList from '@/components/music/TrackList.vue';
@@ -168,7 +169,7 @@ const mapTrack = (track) => ({
   artistName: track.primaryArtistName ?? track.artistName,
   albumName: track.albumTitle ?? track.albumName,
   duration: track.durationSeconds ?? track.duration,
-  coverUrl: track.coverUrl
+  coverUrl: toAbsoluteUrl(track.coverUrl)
 });
 
 const getPlaylistDetail = async (id) => {
@@ -181,7 +182,7 @@ const getPlaylistDetail = async (id) => {
         id: data?.id,
         title: data?.title,
         description: data?.description,
-        coverUrl: data?.coverUrl,
+        coverUrl: toAbsoluteUrl(data?.coverUrl),
         tags: data?.tags || [],
         trackCount: data?.trackCount,
         totalDurationText: formatDurationText(data?.totalDurationSeconds),

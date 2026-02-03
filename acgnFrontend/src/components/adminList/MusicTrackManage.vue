@@ -54,16 +54,20 @@
           </el-tag>
         </template>
       </el-table-column>
-      <el-table-column label="操作" width="320" fixed="right">
+      <el-table-column label="操作" width="360" fixed="right">
         <template #default="{ row }">
-          <el-button type="primary" size="small" @click="openTrackDialog(row)">编辑</el-button>
-          <el-button type="info" size="small" @click="openUploadDialog(row)">上传音源</el-button>
-          <el-button type="warning" size="small" @click="toggleTrackStatus(row)">
-            {{ row.status === 1 ? '下架' : '上架' }}
-          </el-button>
-          <el-button type="danger" size="small" @click="handleTrackDelete(row)">删除</el-button>
+          <el-space :size="8" wrap>
+            <el-button type="primary" size="small" @click="openTrackDialog(row)">编辑</el-button>
+            <el-button type="info" size="small" @click="openSourceDialog(row)">音源管理</el-button>
+            <el-button type="warning" size="small" @click="toggleTrackStatus(row)">
+              {{ row.status === 1 ? '下架' : '上架' }}
+            </el-button>
+            <el-button type="danger" size="small" @click="handleTrackDelete(row)">删除</el-button>
+          </el-space>
         </template>
       </el-table-column>
+
+
     </el-table>
 
     <div class="pagination">
@@ -96,20 +100,11 @@
             />
           </el-form-item>
           <el-form-item label="专辑">
-            <el-select
+            <AlbumSelectDialog
                 v-model="trackForm.albumId"
-                filterable
-                clearable
-                placeholder="选择专辑"
-                style="width: 100%"
-            >
-              <el-option
-                  v-for="album in albumOptions"
-                  :key="album.id"
-                  :label="album.title"
-                  :value="album.id"
-              />
-            </el-select>
+                :selected-label="selectedAlbumLabel"
+                @selected="onAlbumSelected"
+            />
           </el-form-item>
           <el-form-item label="时长">
             <el-input :model-value="durationDisplay" placeholder="上传音源后自动获取" disabled />
@@ -179,6 +174,14 @@
         <el-button type="primary" :loading="uploadLoading" @click="submitUpload">开始上传</el-button>
       </template>
     </el-dialog>
+
+    <TrackSourceManageDialog
+        v-model="sourceDialogVisible"
+        :track-id="sourceDialogTrackId"
+        :track-title="sourceDialogTrackTitle"
+        @changed="fetchTracks"
+    />
+
   </div>
 </template>
 
@@ -186,6 +189,7 @@
 import { onMounted, reactive, ref, computed, watch } from 'vue'
 import { ElMessage, ElMessageBox } from 'element-plus'
 import { UploadFilled } from '@element-plus/icons-vue'
+import AlbumSelectDialog from '@/components/music/AlbumSelect.vue'
 import {
   createAdminTrack,
   deleteAdminTrack,
@@ -194,6 +198,17 @@ import {
   updateAdminTrack,
   uploadTrackSource,
 } from '@/api/adminMusicApi'
+import TrackSourceManageDialog from '@/components/music/TrackSourceManageDialog.vue'
+
+const sourceDialogVisible = ref(false)
+const sourceDialogTrackId = ref(null)
+const sourceDialogTrackTitle = ref('')
+
+function openSourceDialog(row) {
+  sourceDialogTrackId.value = row.id
+  sourceDialogTrackTitle.value = row.title || row.name || ''
+  sourceDialogVisible.value = true
+}
 
 // 歌曲数据
 const trackKeyword = ref('')
@@ -212,6 +227,7 @@ const trackForm = reactive({
   title: '',
   artistName: '',
   albumId: null,
+  albumTitle: '',
   durationSeconds: null,
   description: '',
   status: 1,
@@ -278,6 +294,7 @@ const formatDuration = (seconds) => {
 }
 const durationDisplay = computed(() => formatDuration(trackForm.durationSeconds))
 const selectedAlbum = computed(() => albumOptions.value.find(album => album.id === trackForm.albumId))
+const selectedAlbumTitle = computed(() => selectedAlbum.value?.title || '')
 const albumTagNames = computed(() => {
   if (selectedAlbum.value?.tags?.length) {
     return selectedAlbum.value.tags
@@ -285,10 +302,37 @@ const albumTagNames = computed(() => {
   return trackForm.tagNames || []
 })
 
+const selectedAlbumLabel = computed(() => {
+  return selectedAlbum.value?.title || trackForm.albumTitle || ''
+})
+
+function onAlbumSelected(album) {
+  if (!album?.id) return
+
+  // 1) 缓存到 albumOptions，保证 selectedAlbum/albumTagNames/saveTrack 继续可用
+  const exists = albumOptions.value.some(a => a.id === album.id)
+  if (!exists) {
+    albumOptions.value.unshift({
+      id: album.id,
+      title: album.title || '',
+      coverUrl: album.coverUrl || '',
+      artistName: album.artistName || '',
+      tags: normalizeTagList(album.tags || []),
+    })
+  }
+
+  // 2) 同步显示标题、艺人、标签（你界面里标签是“展示用”，这里同步更直观）
+  trackForm.albumTitle = album.title || ''
+  trackForm.artistName = album.artistName || ''
+  trackForm.tagNames = Array.isArray(album.tags) ? album.tags.slice() : []
+}
+
+
 watch(
   () => trackForm.albumId,
   (albumId) => {
     if (!albumId) {
+      trackForm.albumTitle = ''
       if (trackDialogMode.value === 'create') {
         trackForm.artistName = ''
       }
@@ -296,6 +340,7 @@ watch(
     }
     const album = albumOptions.value.find(item => item.id === albumId)
     trackForm.artistName = album?.artistName || ''
+    trackForm.albumTitle = album?.title || trackForm.albumTitle
   },
 )
 
@@ -350,6 +395,7 @@ function openTrackDialog(row) {
       title: row.title || row.name || '',
       artistName: formatArtistNames(row.artistName || row.artistNames || row.artist || ''),
       albumId: matchedAlbum?.id ?? null,
+      albumTitle: albumTitle,
       durationSeconds: row.durationSeconds ?? row.duration ?? 0,
       description: row.description || row.summary || '',
       status: row.status ?? 1,
@@ -362,6 +408,7 @@ function openTrackDialog(row) {
       title: '',
       artistName: '',
       albumId: null,
+      albumTitle: '',
       durationSeconds: null,
       description: '',
       status: 1,

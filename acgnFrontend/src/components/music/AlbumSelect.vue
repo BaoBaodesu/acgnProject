@@ -1,0 +1,263 @@
+<template>
+  <div class="album-select">
+    <!-- 打开按钮 -->
+    <el-button class="album-select-btn" type="primary" @click="openDialog">
+      {{ buttonLabel }}
+    </el-button>
+
+    <!-- 弹窗 -->
+    <el-dialog
+        v-model="visible"
+        width="880px"
+        :show-close="false"
+        :close-on-click-modal="true"
+        @closed="resetSearch"
+    >
+      <!-- 头部 -->
+      <template #header>
+        <div class="dialog-header">
+          <h3>关联专辑</h3>
+          <el-button type="text" @click="visible = false">关闭</el-button>
+        </div>
+      </template>
+
+      <!-- 搜索栏 -->
+      <div class="search-bar">
+        <el-input
+            v-model="keyword"
+            placeholder="搜索专辑标题/艺人"
+            clearable
+            :prefix-icon="Search"
+            @keyup.enter="handleSearch"
+        />
+        <el-button style="margin-left: 8px" type="primary" @click="handleSearch">搜索</el-button>
+      </div>
+
+      <!-- 卡片展示区 -->
+      <div class="album-grid" v-loading="loading">
+        <div
+            v-for="album in albumList"
+            :key="album.id"
+            class="album-card"
+            @click="selectAlbum(album)"
+        >
+          <div class="cover-wrap">
+            <el-image
+                v-if="album.coverUrl"
+                :src="toAbsoluteUrl(album.coverUrl)"
+                fit="cover"
+                class="cover"
+                :preview-src-list="[toAbsoluteUrl(album.coverUrl)]"
+                :preview-teleported="true"
+            />
+            <div v-else class="cover placeholder">暂无封面</div>
+          </div>
+          <div class="meta">
+            <div class="title" :title="album.title">{{ album.title || '-' }}</div>
+            <div class="sub" :title="album.artistName">{{ album.artistName || '-' }}</div>
+          </div>
+        </div>
+
+        <div v-if="!loading && albumList.length === 0" class="empty">
+          暂无匹配专辑
+        </div>
+      </div>
+
+      <!-- 分页 -->
+      <div class="pagination" v-if="total > pageSize">
+        <el-pagination
+            layout="prev, pager, next, jumper"
+            background
+            :total="total"
+            :current-page="currentPage"
+            :page-size="pageSize"
+            @current-change="handlePageChange"
+        />
+      </div>
+    </el-dialog>
+  </div>
+</template>
+
+<script setup>
+import { computed, ref, watch } from 'vue'
+import { ElMessage } from 'element-plus'
+import { Search } from '@element-plus/icons-vue'
+import { toAbsoluteUrl } from '@/api/animeApi.js'
+import { fetchAdminAlbums } from '@/api/adminMusicApi'
+
+const props = defineProps({
+  modelValue: { type: [Number, String, null], default: null }, // v-model = albumId
+  selectedLabel: { type: String, default: '' },               // 父组件传入的已选标题（用于按钮显示）
+  buttonText: { type: String, default: '选择专辑' },
+  displaySelectedTitle: { type: Boolean, default: true },
+})
+
+const emit = defineEmits(['update:modelValue', 'selected'])
+
+const visible = ref(false)
+const keyword = ref('')
+const albumList = ref([])
+const loading = ref(false)
+
+const selectedAlbum = ref(null)
+
+// 分页
+const currentPage = ref(1)
+const pageSize = ref(8)
+const total = ref(0)
+
+const buttonLabel = computed(() => {
+  if (!props.displaySelectedTitle) return props.buttonText
+  if (selectedAlbum.value?.title) return selectedAlbum.value.title
+  if (props.selectedLabel) return props.selectedLabel
+  return props.buttonText
+})
+
+watch(
+    () => props.modelValue,
+    (val) => {
+      // 当父组件切换 albumId 时，如果当前已缓存列表里能匹配，就同步 selectedAlbum
+      if (!val) {
+        selectedAlbum.value = null
+        return
+      }
+      const hit = albumList.value.find(a => a.id === val)
+      if (hit) selectedAlbum.value = hit
+    },
+)
+
+// 打开弹窗
+function openDialog() {
+  visible.value = true
+  currentPage.value = 1
+  fetchAlbumList()
+}
+
+// 搜索
+function handleSearch() {
+  currentPage.value = 1
+  fetchAlbumList()
+}
+
+// 翻页
+function handlePageChange(page) {
+  currentPage.value = page
+  fetchAlbumList()
+}
+
+// 关闭时重置
+function resetSearch() {
+  keyword.value = ''
+  albumList.value = []
+  total.value = 0
+  currentPage.value = 1
+}
+
+// 获取专辑数据
+async function fetchAlbumList() {
+  loading.value = true
+  try {
+    const { items, total: totalCount } = await fetchAdminAlbums({
+      page: currentPage.value,
+      pageSize: pageSize.value,
+      keyword: keyword.value || undefined,
+    })
+    albumList.value = (items || []).map(a => ({
+      id: a.id,
+      title: a.title || a.name || '',
+      coverUrl: a.coverUrl || a.cover || '',
+      artistName: a.artistName || a.artist || '',
+    })).filter(a => a.title)
+    total.value = totalCount || albumList.value.length
+  } catch (err) {
+    console.error('加载专辑列表失败', err)
+    ElMessage.error('加载专辑失败')
+  } finally {
+    loading.value = false
+  }
+}
+
+// 选择专辑
+function selectAlbum(album) {
+  selectedAlbum.value = album
+  emit('update:modelValue', album.id)
+  emit('selected', album)
+  visible.value = false
+}
+</script>
+
+<style scoped>
+.album-select-btn {
+  width: 100%;
+  justify-content: flex-start;
+  height: 32px;
+  padding: 0 10px;
+  line-height: 32px;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+.dialog-header { display: flex; justify-content: space-between; align-items: center; padding: 0 8px; }
+.search-bar { display: flex; align-items: center; margin: 10px 0 20px; }
+
+.album-grid {
+  padding: 10px;
+  display: grid;
+  grid-template-columns: repeat(4, 1fr);
+  gap: 16px;
+  min-height: 320px;
+  max-height: 520px;
+  overflow-y: auto;
+}
+
+.album-card { cursor: pointer; border-radius: 10px; overflow: hidden; border: 1px solid #ebeef5; }
+.album-card:hover { transform: translateY(-2px); transition: 0.2s; }
+
+.cover-wrap {
+  width: 100%;
+  aspect-ratio: 1 / 1;
+  background: #f5f7fa;
+  border-bottom: 1px solid #ebeef5;
+  position: relative;
+  overflow: hidden;
+}
+
+/* el-image 外层撑满 */
+.cover-wrap :deep(.el-image) {
+  width: 100%;
+  height: 100%;
+  display: block;
+}
+
+/* el-image 内部 img 撑满并裁切 */
+.cover-wrap :deep(.el-image__inner) {
+  width: 100%;
+  height: 100%;
+  object-fit: cover;
+}
+
+/* 兜底：你原本 class="cover" 也保持 100% */
+.cover {
+  position: absolute;
+  inset: 0;
+  width: 100%;
+  height: 100%;
+}
+/* placeholder 也跟着正方形 */
+.cover.placeholder {
+  position: absolute;
+  inset: 0;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  color: #909399;
+  font-size: 12px;
+}
+
+.meta { padding: 10px 10px 12px; }
+.title { font-weight: 600; font-size: 14px; line-height: 18px; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.sub { margin-top: 6px; color: #909399; font-size: 12px; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+
+.empty { grid-column: 1 / -1; text-align: center; color: #999; padding: 40px 0; }
+.pagination { display: flex; justify-content: center; margin-top: 16px; }
+</style>

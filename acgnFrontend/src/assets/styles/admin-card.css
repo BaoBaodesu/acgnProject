@@ -61,6 +61,13 @@
     height: calc(140px * 1.414); /* ~254px */
 }
 
+/*正方形封面*/
+.admin-card-thumb-1x1 {
+    flex: 0 0 130px;
+    max-width: 130px;
+    height: calc(130px * 1/1);
+}
+
 /*信息文本区域*/
 .admin-card-info {
     flex: 1;

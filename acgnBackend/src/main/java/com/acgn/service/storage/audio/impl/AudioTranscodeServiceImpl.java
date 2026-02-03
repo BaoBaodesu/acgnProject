@@ -34,7 +34,7 @@ public class AudioTranscodeServiceImpl implements AudioTranscodeService {
 
     private final MusicSourceMapper musicSourceMapper;
 
-    @Value("${media.audio.store-dir:${user.home}/acgn/audio}")
+    @Value("${media.audio.store-dir:./FileData/music}")
     private String audioStoreDir;
 
     @Value("${media.audio.ffmpeg-path:ffmpeg}")
@@ -46,6 +46,9 @@ public class AudioTranscodeServiceImpl implements AudioTranscodeService {
         if (contentId == null || masterFile == null || masterLevel == null) {
             throw new IllegalArgumentException("contentId, masterFile and masterLevel must be provided");
         }
+
+        // 删除旧音源文件
+        deleteOldAudioFiles(contentId);
 
         musicSourceMapper.delete(new QueryWrapper<MusicSource>().eq("content_id", contentId));
         Path storePath = ensureStoreDir(contentId);
@@ -87,6 +90,25 @@ public class AudioTranscodeServiceImpl implements AudioTranscodeService {
         }
 
         return sources;
+    }
+
+    private void deleteOldAudioFiles(Long contentId) {
+        Path oldDir = Paths.get(audioStoreDir, String.valueOf(contentId));
+        if (Files.exists(oldDir)) {
+            try {
+                Files.walk(oldDir)
+                        .sorted((a, b) -> b.compareTo(a))
+                        .forEach(path -> {
+                            try {
+                                Files.delete(path);
+                            } catch (IOException e) {
+                                log.warn("删除旧音频文件失败: {}", path);
+                            }
+                        });
+            } catch (IOException e) {
+                log.warn("清理旧音频目录失败: {}", oldDir);
+            }
+        }
     }
 
     private Path ensureStoreDir(Long contentId) throws IOException {

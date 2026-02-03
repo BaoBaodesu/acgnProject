@@ -119,6 +119,7 @@ import { useRoute, useRouter } from 'vue-router';
 import { useMusicPlayerStore } from '@/stores/useMusicPlayerStore';
 import { SearchX, Music2, Disc, User } from 'lucide-vue-next';
 import { fetchAlbumDetail, fetchPlaylistDetail, searchMusic as searchMusicApi } from '@/api/musicApi';
+import { toAbsoluteUrl } from '@/api/animeApi.js';
 
 // 引入子组件
 import MusicSearchBar from '@/components/music/MusicSearchBar.vue';
@@ -161,14 +162,14 @@ const mapTrack = (track) => ({
   artistName: track.primaryArtistName ?? track.artistName,
   albumName: track.albumTitle ?? track.albumName,
   duration: track.durationSeconds ?? track.duration,
-  coverUrl: track.coverUrl
+  coverUrl: toAbsoluteUrl(track.coverUrl)
 });
 
 const mapPlaylist = (playlist) => ({
   id: playlist.id,
   title: playlist.title,
   description: playlist.description || playlist.tagText || (playlist.trackCount ? `${playlist.trackCount} 首歌` : ''),
-  coverUrl: playlist.coverUrl,
+  coverUrl: toAbsoluteUrl(playlist.coverUrl),
   type: 'playlist'
 });
 
@@ -176,7 +177,7 @@ const mapAlbum = (album) => ({
   id: album.id,
   title: album.title,
   description: [album.artistName, album.releaseDate].filter(Boolean).join(' • '),
-  coverUrl: album.coverUrl,
+  coverUrl: toAbsoluteUrl(album.coverUrl),
   type: 'album'
 });
 

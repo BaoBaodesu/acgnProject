@@ -7,8 +7,8 @@
       <!-- 背景模糊封面 -->
       <div class="absolute inset-0 overflow-hidden opacity-20">
         <img
-            v-if="track?.coverUrl"
-            :src="track.coverUrl"
+            v-if="trackCoverUrl"
+            :src="trackCoverUrl"
             class="w-full h-full object-cover scale-110 blur-3xl"
             alt="background"
         />
@@ -32,8 +32,8 @@
           <!-- 封面 -->
           <div class="relative w-full aspect-square max-w-md rounded-2xl overflow-hidden shadow-2xl bg-gray-800 group">
             <img
-                v-if="track?.coverUrl"
-                :src="track.coverUrl"
+                v-if="trackCoverUrl"
+                :src="trackCoverUrl"
                 :alt="track.title"
                 class="w-full h-full object-cover transition-transform duration-700 group-hover:scale-105"
             />
@@ -153,6 +153,7 @@ import {
   Volume1,
   VolumeX
 } from 'lucide-vue-next';
+import { toAbsoluteUrl } from '@/api/animeApi.js';
 
 const props = defineProps({
   visible: { type: Boolean, default: false },
@@ -173,6 +174,9 @@ const emit = defineEmits([
   'change-volume',
   'change-play-mode'
 ]);
+
+// 将相对路径转换为完整访问路径
+const trackCoverUrl = computed(() => toAbsoluteUrl(props.track?.coverUrl));
 
 const progressPercent = computed({
   get() { return props.duration ? (props.currentTime / props.duration) * 100 : 0; },

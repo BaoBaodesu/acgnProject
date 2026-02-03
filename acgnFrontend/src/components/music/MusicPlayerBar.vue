@@ -7,8 +7,8 @@
           @click="handleCoverClick"
       >
         <img
-            v-if="track?.coverUrl"
-            :src="track.coverUrl"
+            v-if="trackCoverUrl"
+            :src="trackCoverUrl"
             :alt="track.title"
             class="w-full h-full object-cover"
         />
@@ -162,6 +162,7 @@ import {
   ListMusic, Repeat, Repeat1, Shuffle,
   Music2, Maximize2
 } from 'lucide-vue-next';
+import { toAbsoluteUrl } from '@/api/animeApi.js';
 
 const props = defineProps({
   track: { type: Object, default: null },
@@ -178,6 +179,9 @@ const emit = defineEmits([
   'change-volume', 'change-play-mode',
   'toggle-queue-panel', 'toggle-fullscreen'
 ]);
+
+// 将相对路径转换为完整访问路径
+const trackCoverUrl = computed(() => toAbsoluteUrl(props.track?.coverUrl));
 
 const isDragging = ref(false);
 

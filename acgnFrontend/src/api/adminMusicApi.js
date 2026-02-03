@@ -88,6 +88,18 @@ export const uploadTrackSource = (id, file, masterLevel) => {
   return request.post(`/admin/music/tracks/${id}/sources`, formData).then(unwrap)
 }
 
+export function fetchAdminTrackSources(trackId) {
+  return request.get(`/admin/music/tracks/${trackId}/sources`).then(unwrap)
+}
+
+export function deleteAdminTrackSource(sourceId) {
+  return request.delete(`/admin/music/sources/${sourceId}`).then(unwrap)
+}
+
+export function setAdminTrackPrimarySource(trackId, sourceId) {
+  return request.put(`/admin/music/tracks/${trackId}/sources/${sourceId}/primary`).then(unwrap)
+}
+
 export const fetchAdminPlaylists = (params = {}) =>
   request.get('/admin/music/playlists', { params }).then(normalizeList)
 
@@ -176,4 +188,16 @@ export function uploadMusicCover(file) {
         method: 'POST',
         data: form,
     }).then(unwrap)
+}
+
+export function fetchAdminAlbumTracks(albumId) {
+    return request.get(`/admin/music/albums/${albumId}/tracks`).then(unwrap)
+}
+
+export function updateAdminAlbumTrackOrder(albumId, trackIds) {
+    return request.put(`/admin/music/albums/${albumId}/tracks/order`, trackIds).then(unwrap)
+}
+
+export function removeAdminAlbumTrack(albumId, trackId) {
+    return request.delete(`/admin/music/albums/${albumId}/tracks/${trackId}`).then(unwrap)
 }

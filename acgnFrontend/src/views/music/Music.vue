@@ -49,6 +49,7 @@ import { useRouter } from 'vue-router';
 import MusicSectionRow from '@/components/music/MusicSectionRow.vue';
 import { useMusicPlayerStore } from '@/stores/useMusicPlayerStore';
 import { fetchAlbumDetail, fetchMusicHome, fetchPlaylistDetail } from '@/api/musicApi';
+import { toAbsoluteUrl } from '@/api/animeApi.js';
 
 const router = useRouter();
 const playerStore = useMusicPlayerStore();
@@ -64,7 +65,7 @@ const mapTrack = (track) => ({
   title: track.title,
   artistName: track.primaryArtistName ?? track.artistName,
   albumName: track.albumTitle ?? track.albumName,
-  coverUrl: track.coverUrl,
+  coverUrl: toAbsoluteUrl(track.coverUrl),
   duration: track.durationSeconds ?? track.duration
 });
 
@@ -72,7 +73,7 @@ const mapTrackCard = (track, extra = {}) => ({
   id: track.contentId ?? track.id,
   title: track.title,
   description: [track.primaryArtistName, track.albumTitle].filter(Boolean).join(' • '),
-  coverUrl: track.coverUrl,
+  coverUrl: toAbsoluteUrl(track.coverUrl),
   type: 'track',
   track: mapTrack(track),
   ...extra
@@ -82,7 +83,7 @@ const mapPlaylistCard = (playlist) => ({
   id: playlist.id,
   title: playlist.title,
   description: playlist.description || playlist.tagText || (playlist.trackCount ? `${playlist.trackCount} 首歌` : ''),
-  coverUrl: playlist.coverUrl,
+  coverUrl: toAbsoluteUrl(playlist.coverUrl),
   type: 'playlist',
   badge: playlist.tagText || '',
   ratio: '4:5'

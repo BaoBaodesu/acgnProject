@@ -151,4 +151,38 @@ public class AdminMusicController {
     public CustomResponse<String> uploadMusicCover(@RequestPart("file") MultipartFile file) {
         return CustomResponse.success(musicAdminService.uploadCover(file));
     }
+
+    @GetMapping("/albums/{id:\\d+}/tracks")
+    public CustomResponse<List<AlbumAdminDto>> getAlbumTracks(@PathVariable Long id) {
+        return CustomResponse.success(musicAdminService.getAlbumTracks(id));
+    }
+
+    @PutMapping("/albums/{id:\\d+}/tracks/order")
+    public CustomResponse<Void> updateAlbumTrackOrder(@PathVariable Long id, @RequestBody List<Long> trackIds) {
+        musicAdminService.updateAlbumTrackOrder(id, trackIds);
+        return CustomResponse.success();
+    }
+
+    @DeleteMapping("/albums/{albumId:\\d+}/tracks/{trackId:\\d+}")
+    public CustomResponse<Void> removeAlbumTrack(@PathVariable Long albumId, @PathVariable Long trackId) {
+        musicAdminService.removeAlbumTrack(albumId, trackId);
+        return CustomResponse.success();
+    }
+
+    @GetMapping("/tracks/{trackId:\\d+}/sources")
+    public CustomResponse<List<MusicSourceDto>> getTrackSources(@PathVariable Long trackId) {
+        return CustomResponse.success(musicAdminService.getTrackSources(trackId));
+    }
+
+    @DeleteMapping("/sources/{sourceId:\\d+}")
+    public CustomResponse<Void> deleteTrackSource(@PathVariable Long sourceId) {
+        musicAdminService.deleteTrackSource(sourceId);
+        return CustomResponse.success();
+    }
+
+    @PutMapping("/tracks/{trackId:\\d+}/sources/{sourceId:\\d+}/primary")
+    public CustomResponse<Void> setTrackPrimarySource(@PathVariable Long trackId, @PathVariable Long sourceId) {
+        musicAdminService.setTrackPrimarySource(trackId, sourceId);
+        return CustomResponse.success();
+    }
 }

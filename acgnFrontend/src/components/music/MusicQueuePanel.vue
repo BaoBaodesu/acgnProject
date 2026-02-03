@@ -67,7 +67,7 @@
           <div class="relative w-10 h-10 rounded flex-shrink-0 overflow-hidden bg-gray-300 mr-3 shadow-sm group">
             <img
                 v-if="track.coverUrl"
-                :src="track.coverUrl"
+                :src="getCoverUrl(track.coverUrl)"
                 alt="cover"
                 class="w-full h-full object-cover"
             />
@@ -124,6 +124,7 @@ import {
   History,
   ListMusic
 } from 'lucide-vue-next';
+import { toAbsoluteUrl } from '@/api/animeApi.js';
 
 const props = defineProps({
   queue: {
@@ -185,6 +186,9 @@ const formatDuration = (seconds) => {
   const s = Math.floor(seconds % 60);
   return `${m}:${s.toString().padStart(2, '0')}`;
 };
+
+// 将相对路径转换为完整访问路径
+const getCoverUrl = (url) => toAbsoluteUrl(url);
 
 // 清空当前列表
 const handleClear = () => {

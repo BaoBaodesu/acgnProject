@@ -1,0 +1,183 @@
+<template>
+  <el-dialog
+      v-model="visible"
+      width="920px"
+      destroy-on-close
+      :close-on-click-modal="true"
+      @opened="onOpened"
+      @closed="onClosed"
+  >
+    <template #header>
+      <div class="dialog-header">
+        <h3>专辑歌曲管理</h3>
+        <el-button type="text" @click="visible = false">关闭</el-button>
+      </div>
+    </template>
+
+    <div class="toolbar">
+      <div class="title">{{ albumTitle || '-' }}</div>
+      <el-button type="primary" @click="openAddTrack">添加歌曲</el-button>
+    </div>
+
+    <el-table
+        ref="tableRef"
+        :data="trackList"
+        border
+        stripe
+        row-key="id"
+        v-loading="loading"
+    >
+      <el-table-column width="56" label="">
+        <template #default>
+          <span class="drag-handle">≡</span>
+        </template>
+      </el-table-column>
+
+      <el-table-column prop="title" label="标题" min-width="220" show-overflow-tooltip />
+      <el-table-column prop="artistName" label="艺人" min-width="180" show-overflow-tooltip />
+      <el-table-column prop="duration" label="时长" width="110" />
+
+      <el-table-column label="操作" width="180" fixed="right">
+        <template #default="{ row }">
+          <el-button size="small" type="danger" @click="removeTrack(row)">移除</el-button>
+        </template>
+      </el-table-column>
+    </el-table>
+
+    <div class="hint">
+      拖动左侧把手调整顺序，松开后会自动保存。
+    </div>
+  </el-dialog>
+</template>
+
+<script setup>
+import { computed, nextTick, ref, watch } from 'vue'
+import Sortable from 'sortablejs'
+import { ElMessage, ElMessageBox } from 'element-plus'
+
+// 你需要在 adminMusicApi 里补这些接口（下面第 4 节给）
+import { fetchAdminAlbumTracks, updateAdminAlbumTrackOrder, removeAdminAlbumTrack } from '@/api/adminMusicApi'
+
+const props = defineProps({
+  modelValue: { type: Boolean, default: false },
+  albumId: { type: [Number, String], default: null },
+  albumTitle: { type: String, default: '' },
+})
+const emit = defineEmits(['update:modelValue'])
+
+const visible = computed({
+  get: () => props.modelValue,
+  set: (v) => emit('update:modelValue', v),
+})
+
+const loading = ref(false)
+const trackList = ref([])
+const tableRef = ref(null)
+let sortable = null
+
+watch(
+    () => props.albumId,
+    () => {
+      if (visible.value) loadTracks()
+    },
+)
+
+async function onOpened() {
+  await loadTracks()
+  await initSortable()
+}
+
+function onClosed() {
+  trackList.value = []
+  destroySortable()
+}
+
+function destroySortable() {
+  if (sortable) {
+    sortable.destroy()
+    sortable = null
+  }
+}
+
+async function loadTracks() {
+  if (!props.albumId) return
+  loading.value = true
+  try {
+    const { items } = await fetchAdminAlbumTracks(props.albumId)
+    trackList.value = (items || []).map(t => ({
+      id: t.id,
+      title: t.title || t.name || '-',
+      artistName: t.artistName || '-',
+      duration: t.durationSeconds ? formatDuration(t.durationSeconds) : '-',
+    }))
+  } catch (e) {
+    ElMessage.error('加载专辑歌曲失败')
+  } finally {
+    loading.value = false
+  }
+}
+
+async function initSortable() {
+  await nextTick()
+  destroySortable()
+
+  const tbody = tableRef.value?.$el?.querySelector('.el-table__body-wrapper tbody')
+  if (!tbody) return
+
+  sortable = new Sortable(tbody, {
+    animation: 150,
+    handle: '.drag-handle',
+    onEnd: async (evt) => {
+      const { oldIndex, newIndex } = evt
+      if (oldIndex == null || newIndex == null || oldIndex === newIndex) return
+
+      const moved = trackList.value.splice(oldIndex, 1)[0]
+      trackList.value.splice(newIndex, 0, moved)
+
+      await saveOrder()
+    },
+  })
+}
+
+async function saveOrder() {
+  if (!props.albumId) return
+  try {
+    const orderedIds = trackList.value.map(t => t.id)
+    await updateAdminAlbumTrackOrder(props.albumId, orderedIds)
+    ElMessage.success('顺序已保存')
+  } catch (e) {
+    ElMessage.error('保存顺序失败')
+  }
+}
+
+async function removeTrack(row) {
+  if (!props.albumId) return
+  try {
+    await ElMessageBox.confirm(`确认从专辑移除歌曲「${row.title}」吗？`, '提示', { type: 'warning' })
+    await removeAdminAlbumTrack(props.albumId, row.id)
+    ElMessage.success('已移除')
+    await loadTracks()
+    await initSortable()
+  } catch (e) {}
+}
+
+function openAddTrack() {
+  ElMessage.info('这里建议复用你现有的“选择歌曲”弹窗组件，或做一个 TrackSelectDialog（实现方式和 AlbumSelect 类似）')
+}
+
+function formatDuration(seconds) {
+  const s = Number(seconds || 0)
+  if (s <= 0) return '-'
+  const m = Math.floor(s / 60)
+  const r = Math.floor(s % 60)
+  return `${String(m).padStart(2, '0')}:${String(r).padStart(2, '0')}`
+}
+</script>
+
+<style scoped>
+.dialog-header { display: flex; justify-content: space-between; align-items: center; padding: 0 8px; }
+.toolbar { display: flex; justify-content: space-between; align-items: center; margin: 10px 0 12px; }
+.toolbar .title { font-weight: 600; color: #303133; }
+.drag-handle { cursor: grab; user-select: none; font-size: 18px; color: #909399; padding: 0 6px; display: inline-block; }
+.hint { margin-top: 10px; color: #909399; font-size: 12px; }
+</style>

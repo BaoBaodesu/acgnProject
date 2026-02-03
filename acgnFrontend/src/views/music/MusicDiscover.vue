@@ -97,6 +97,7 @@ import { useRouter } from 'vue-router';
 import { useMusicPlayerStore } from '@/stores/useMusicPlayerStore';
 import { ChevronRight, Play } from 'lucide-vue-next';
 import { fetchMusicHome, fetchPlaylistDetail } from '@/api/musicApi';
+import { toAbsoluteUrl } from '@/api/animeApi.js';
 
 // 引入组件
 import MusicSectionRow from '@/components/music/MusicSectionRow.vue';
@@ -117,14 +118,14 @@ const mapTrack = (track) => ({
   artistName: track.primaryArtistName ?? track.artistName,
   albumName: track.albumTitle ?? track.albumName,
   duration: track.durationSeconds ?? track.duration,
-  coverUrl: track.coverUrl
+  coverUrl: toAbsoluteUrl(track.coverUrl)
 });
 
 const mapPlaylistCard = (playlist, badge = '') => ({
   id: playlist.id,
   title: playlist.title,
   description: playlist.description || playlist.tagText || (playlist.trackCount ? `${playlist.trackCount} 首歌` : ''),
-  coverUrl: playlist.coverUrl,
+  coverUrl: toAbsoluteUrl(playlist.coverUrl),
   type: 'playlist',
   badge,
   ratio: '4:5'

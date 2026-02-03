@@ -53,4 +53,16 @@ public interface MusicAdminService {
     boolean deleteAlbumsBatch(List<Long> ids);
 
     String uploadCover(MultipartFile file);
+
+    List<AlbumAdminDto> getAlbumTracks(Long albumId);
+
+    void updateAlbumTrackOrder(Long albumId, List<Long> trackIds);
+
+    void removeAlbumTrack(Long albumId, Long trackId);
+
+    List<MusicSourceDto> getTrackSources(Long trackId);
+
+    void deleteTrackSource(Long sourceId);
+
+    void setTrackPrimarySource(Long trackId, Long sourceId);
 }

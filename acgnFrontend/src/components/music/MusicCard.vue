@@ -11,9 +11,9 @@
       <!-- ratio = 4:5 时，使用：底层模糊 + 上层 1:1 封面 -->
       <template v-if="ratio === '4:5'">
         <!-- 底层模糊背景，撑满 4:5 区域 -->
-        <div v-if="coverUrl" class="absolute inset-0 overflow-hidden">
+        <div v-if="resolvedCoverUrl" class="absolute inset-0 overflow-hidden">
           <img
-              :src="coverUrl"
+              :src="resolvedCoverUrl"
               alt="Cover blur"
               class="w-full h-full object-cover scale-110 blur-2xl transform-gpu"
               loading="lazy"
@@ -25,8 +25,8 @@
         <div class="relative z-10 w-full h-full flex justify-center">
           <div class="w-full aspect-square">
             <img
-                v-if="coverUrl"
-                :src="coverUrl"
+                v-if="resolvedCoverUrl"
+                :src="resolvedCoverUrl"
                 alt="Cover"
                 class="w-full h-full object-cover rounded-lg transition-transform duration-500 ease-out group-hover:scale-105"
                 loading="lazy"
@@ -43,9 +43,9 @@
 
       <!-- 其它比例：保持原来的整图样式 -->
       <template v-else>
-        <div v-if="coverUrl" class="absolute inset-0 overflow-hidden">
+        <div v-if="resolvedCoverUrl" class="absolute inset-0 overflow-hidden">
           <img
-              :src="coverUrl"
+              :src="resolvedCoverUrl"
               alt="Cover blur"
               class="w-full h-full object-cover scale-110 blur-xl transform-gpu"
               loading="lazy"
@@ -54,8 +54,8 @@
         </div>
         <div class="relative z-10 w-full h-full">
           <img
-              v-if="coverUrl"
-              :src="coverUrl"
+              v-if="resolvedCoverUrl"
+              :src="resolvedCoverUrl"
               alt="Cover"
               class="w-full h-full object-cover transition-transform duration-500 ease-out group-hover:scale-105"
               loading="lazy"
@@ -109,6 +109,7 @@
 <script setup>
 import { computed } from 'vue';
 import { Play, Music } from 'lucide-vue-next';
+import { toAbsoluteUrl } from '@/api/animeApi.js';
 
 const props = defineProps({
   id: {
@@ -155,6 +156,9 @@ const ratioClassMap = {
 const coverRatioClass = computed(
     () => ratioClassMap[props.ratio] || ratioClassMap['1:1']
 );
+
+// 将相对路径转换为完整访问路径
+const resolvedCoverUrl = computed(() => toAbsoluteUrl(props.coverUrl));
 
 const handleClick = () => {
   emit('click', props.id);
