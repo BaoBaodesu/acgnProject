@@ -2,10 +2,8 @@
   <el-header
       style="background: #fff; padding: 0 20px; display: flex; justify-content: space-between; align-items: center;"
   >
-    <!-- 左侧标题 -->
     <h3>{{ pageTitle }}</h3>
 
-    <!-- 右侧管理员信息 -->
     <el-dropdown trigger="click">
       <span
           class="el-dropdown-link"
@@ -15,11 +13,11 @@
       </span>
       <template #dropdown>
         <el-dropdown-menu>
-          <el-dropdown-item @click="goHome">Home</el-dropdown-item>
+          <el-dropdown-item @click="goHome">主页</el-dropdown-item>
           <el-dropdown-item @click="goGithub">Github</el-dropdown-item>
           <el-dropdown-item @click="goDocs">Docs</el-dropdown-item>
           <el-dropdown-item divided @click="logout" style="color: red;"
-          >Log Out</el-dropdown-item
+          >注销登录</el-dropdown-item
           >
         </el-dropdown-menu>
       </template>
@@ -27,7 +25,6 @@
   </el-header>
 
   <el-container style="height: 100vh;">
-    <!-- 左侧菜单 -->
     <el-aside width="220px" style="background-color: #f5f5f5;">
       <el-menu
           :default-active="activeMenu"
@@ -35,7 +32,6 @@
           :router="true"
           unique-opened
       >
-        <!-- 首页管理 -->
         <el-sub-menu index="home">
           <template #title>
             <i class="el-icon-s-home"></i>
@@ -54,7 +50,6 @@
           <el-menu-item index="/admin/home/ranking">热门排行</el-menu-item>
         </el-sub-menu>
 
-        <!-- 用户管理 -->
         <el-sub-menu index="user">
           <template #title>
             <i class="el-icon-user"></i>
@@ -64,7 +59,6 @@
           <el-menu-item index="/admin/admins">管理员管理</el-menu-item>
         </el-sub-menu>
 
-        <!-- 视频管理 -->
         <el-sub-menu index="video">
           <template #title>
             <i class="el-icon-video-camera"></i>
@@ -74,7 +68,6 @@
           <el-menu-item index="/admin/videos/upload">上传视频</el-menu-item>
         </el-sub-menu>
 
-        <!-- 番剧管理 -->
         <el-sub-menu index="anime">
           <template #title>
             <i class="el-icon-film"></i>
@@ -84,7 +77,6 @@
           <el-menu-item index="/admin/anime/new-season">新番管理</el-menu-item>
         </el-sub-menu>
 
-        <!-- 漫画管理 -->
         <el-sub-menu index="comic">
           <template #title>
             <i class="el-icon-notebook-2"></i>
@@ -93,7 +85,6 @@
           <el-menu-item index="/admin/comics">漫画列表</el-menu-item>
         </el-sub-menu>
 
-        <!-- 游戏管理：这里挂我们新建的几个组件 -->
         <el-sub-menu index="game">
           <template #title>
             <i class="el-icon-s-help"></i>
@@ -105,16 +96,16 @@
           <el-menu-item index="/admin/games/home-config">首页游戏配置</el-menu-item>
         </el-sub-menu>
 
-        <!-- 音乐管理 -->
         <el-sub-menu index="music">
           <template #title>
             <i class="el-icon-headset"></i>
             <span>音乐管理</span>
           </template>
-          <el-menu-item index="/admin/music">歌曲/歌单/专辑</el-menu-item>
+          <el-menu-item index="/admin/music/albums">专辑管理</el-menu-item>
+          <el-menu-item index="/admin/music/tracks">歌曲管理</el-menu-item>
+          <el-menu-item index="/admin/music/playlists">歌单管理</el-menu-item>
         </el-sub-menu>
 
-        <!-- 小说管理 -->
         <el-sub-menu index="novel">
           <template #title>
             <i class="el-icon-reading"></i>
@@ -123,7 +114,6 @@
           <el-menu-item index="/admin/novels">小说列表</el-menu-item>
         </el-sub-menu>
 
-        <!-- 标签管理 -->
         <el-sub-menu index="tag">
           <template #title>
             <i class="el-icon-setting"></i>
@@ -132,7 +122,6 @@
           <el-menu-item index="/admin/tags">标签管理</el-menu-item>
         </el-sub-menu>
 
-        <!-- 系统设置 -->
         <el-sub-menu index="setting">
           <template #title>
             <i class="el-icon-setting"></i>
@@ -143,7 +132,6 @@
       </el-menu>
     </el-aside>
 
-    <!-- 右侧内容 -->
     <el-container>
       <el-main style="background: #fff;">
         <router-view />
@@ -171,6 +159,7 @@ const openMenus = computed(() => {
   if (route.path.startsWith('/admin/anime')) return ['anime']
   if (route.path.startsWith('/admin/comics')) return ['comic']
   if (route.path.startsWith('/admin/games')) return ['game']
+  // 音乐管理匹配逻辑：只要路径以 /admin/music 开头，就展开 music 菜单
   if (route.path.startsWith('/admin/music')) return ['music']
   if (route.path.startsWith('/admin/novels')) return ['novel']
   if (route.path.startsWith('/admin/tags')) return ['tag']

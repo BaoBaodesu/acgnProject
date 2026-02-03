@@ -10,6 +10,10 @@ export const useUserStore = defineStore("user", {
         isLoggedIn: (s) => !!s.user?.uid,
         avatarUrl: (s) => s.user?.avatar || "",
         nickname: (s) => s.user?.nickname || "",
+        isAdminOrSuper: (s) => {
+            const role = s.user?.role
+            return role === 1 || role === 2
+        },
     },
     actions: {
         // 从后端拉取，常用于登录后或手动刷新

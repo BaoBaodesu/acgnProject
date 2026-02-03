@@ -267,9 +267,7 @@
             />
           </el-select>
         </el-form-item>
-        <el-form-item label="时长(秒)">
-          <el-input-number v-model="trackForm.durationSeconds" :min="0" />
-        </el-form-item>
+        <!-- 时长由音源文件自动解析，暂不手动填写 -->
         <el-form-item label="标签">
           <div class="tag-select">
             <el-checkbox-group v-model="trackForm.tagIds">
@@ -531,7 +529,7 @@ import {
   uploadMusicCover,
   uploadTrackSource,
 } from '@/api/adminMusicApi'
-import CoverUploadCropper from './components/CoverUploadCropper.vue'
+import CoverUploadCropper from '../music/CoverUploadCropper.vue'
 
 const activeTab = ref('tracks')
 
@@ -956,6 +954,16 @@ const openTrackDialog = async (row) => {
   trackDialogVisible.value = true
   markTrackSnapshot()
 }
+
+// 监听专辑选择变化，自动获取艺人信息
+watch(() => trackForm.albumId, (newAlbumId) => {
+  if (trackDialogMode.value === 'create' && newAlbumId) {
+    const selectedAlbum = albumOptions.value.find(album => album.id === newAlbumId)
+    if (selectedAlbum?.artistName) {
+      trackForm.artistName = selectedAlbum.artistName
+    }
+  }
+})
 
 const saveTrack = async () => {
   trackSaving.value = true

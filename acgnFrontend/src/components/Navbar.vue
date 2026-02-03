@@ -92,6 +92,13 @@
               </ul>
 
               <!-- 底部：退出 -->
+              <div
+                  v-if="isAdminOrSuper"
+                  class="goManage-footer"
+                  @click="handleCommand('goManage')"
+              >
+                返回管理平台
+              </div>
               <div class="dropdown-footer" @click="handleCommand('logout')">
                 退出登录
               </div>
@@ -126,6 +133,7 @@ const defaultAvatar = new URL("@/assets/avatar.png", import.meta.url).href
 // 由 Pinia 驱动的状态
 const isLoggedIn = computed(() => userStore.isLoggedIn || !!getToken())
 const isVip = computed(() => userStore.user?.vip === 1)
+const isAdminOrSuper = computed(() => userStore.isAdminOrSuper)
 const username = computed(() => userStore.user?.nickname || userStore.user?.username || "")
 
 // 头像完整地址：支持 http/https 或相对路径拼 BASE_URL
@@ -178,6 +186,9 @@ const goUserProfile = () => {
 // 下拉菜单事件
 const handleCommand = async (command) => {
   switch (command) {
+    case "goManage":
+      router.push("/admin/home")
+      break
     case "logout":
       try {
         await ElMessageBox.confirm(
@@ -454,6 +465,8 @@ const handleSearch = () => {
   padding: 5px 8px;
   font-size: 12px;
   border: none;
+  color: #454545;
+  font-weight: bold;
   border-radius: 4px;
   cursor: pointer;
 }
@@ -461,7 +474,7 @@ const handleSearch = () => {
   background-color: #ffcc00;
 }
 .points-btn {
-  background-color: #f2f2f2;
+  background-color: #e3e3e3;
 }
 
 /* 菜单列表 */
@@ -473,6 +486,8 @@ const handleSearch = () => {
 .dropdown-list li {
   padding: 8px 15px;
   cursor: pointer;
+  font-weight: bold;
+  color: #454545;
 }
 .dropdown-list li:hover {
   background-color: #f5f5f5;
@@ -484,9 +499,21 @@ const handleSearch = () => {
   text-align: center;
   color: #d33;
   cursor: pointer;
+  font-weight: bold;
   border-top: 1px solid #eee;
 }
 .dropdown-footer:hover {
+  background-color: #f5f5f5;
+}
+.goManage-footer {
+  padding: 10px 15px;
+  text-align: center;
+  color: #3382dd;
+  cursor: pointer;
+  font-weight: bold;
+  border-top: 1px solid #eee;
+}
+.goManage-footer:hover {
   background-color: #f5f5f5;
 }
 </style>

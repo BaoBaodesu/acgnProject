@@ -7,17 +7,17 @@
 <script setup>
 import { computed, watch } from 'vue'
 import { useRoute, useRouter } from 'vue-router'
-import CarouselManagePanel from './sections/CarouselManagePanel.vue'
-import TodayAlbumManagePanel from './sections/TodayAlbumManagePanel.vue'
-import FortuneDateManagePanel from './sections/FortuneDateManagePanel.vue'
-import RecommendManagePanel from './sections/RecommendManagePanel.vue'
-import LatestManagePanel from './sections/LatestManagePanel.vue'
-import HotAnimeManagePanel from './sections/HotAnimeManagePanel.vue'
-import HotComicManagePanel from './sections/HotComicManagePanel.vue'
-import HotNovelManagePanel from './sections/HotNovelManagePanel.vue'
-import GameCenterManagePanel from './sections/GameCenterManagePanel.vue'
-import NewsManagePanel from './sections/NewsManagePanel.vue'
-import RankingManagePanel from './sections/RankingManagePanel.vue'
+import CarouselManagePanel from '../home/CarouselManagePanel.vue'
+import TodayAlbumManagePanel from '../home/TodayAlbumManagePanel.vue'
+import FortuneDateManagePanel from '../home/FortuneDateManagePanel.vue'
+import RecommendManagePanel from '../home/RecommendManagePanel.vue'
+import LatestManagePanel from '../home/LatestManagePanel.vue'
+import HotAnimeManagePanel from '../home/HotAnimeManagePanel.vue'
+import HotComicManagePanel from '../home/HotComicManagePanel.vue'
+import HotNovelManagePanel from '../home/HotNovelManagePanel.vue'
+import GameCenterManagePanel from '../home/GameCenterManagePanel.vue'
+import NewsManagePanel from '../home/NewsManagePanel.vue'
+import RankingManagePanel from '../home/RankingManagePanel.vue'
 
 const route = useRoute()
 const router = useRouter()
