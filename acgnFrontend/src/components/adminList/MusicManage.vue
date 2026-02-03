@@ -1146,17 +1146,16 @@ const handlePlaylistDelete = async (row) => {
     await ElMessageBox.confirm(`确认删除歌单「${row.name || row.title || row.id}」吗？`, '提示', {
       type: 'warning',
     })
-    const resp = await deleteAdminPlaylist(row.id)
-    if (resp?.code !== 200) {
-      throw new Error(resp?.message || '删除失败')
-    }
+    await deleteAdminPlaylist(row.id)
     ElMessage.success('歌单已删除')
-    fetchPlaylists()
   } catch (error) {
-    if (error !== 'cancel') {
-      console.error('删除歌单失败', error)
-      ElMessage.error(error?.message || '删除歌单失败')
+    if (error === 'cancel' || error === 'close') {
+      return
     }
+    console.error('删除歌单失败', error)
+    ElMessage.error(error?.message || '删除歌单失败')
+  } finally {
+    await fetchPlaylists()
   }
 }
 
@@ -1283,17 +1282,16 @@ const handleAlbumDelete = async (row) => {
     await ElMessageBox.confirm(`确认删除专辑「${row.name || row.title || row.id}」吗？`, '提示', {
       type: 'warning',
     })
-    const resp = await deleteAdminAlbum(row.id)
-    if (resp?.code !== 200) {
-      throw new Error(resp?.message || '删除失败')
-    }
+    await deleteAdminAlbum(row.id)
     ElMessage.success('专辑已删除')
-    fetchAlbums()
   } catch (error) {
-    if (error !== 'cancel') {
-      console.error('删除专辑失败', error)
-      ElMessage.error(error?.message || '删除专辑失败')
+    if (error === 'cancel' || error === 'close') {
+      return
     }
+    console.error('删除专辑失败', error)
+    ElMessage.error(error?.message || '删除专辑失败')
+  } finally {
+    await fetchAlbums()
   }
 }
 

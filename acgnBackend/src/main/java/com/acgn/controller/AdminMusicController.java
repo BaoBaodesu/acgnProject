@@ -109,7 +109,10 @@ public class AdminMusicController {
 
     @DeleteMapping("/playlists/{id:\\d+}")
     public CustomResponse<Void> deletePlaylist(@PathVariable Long id) {
-        musicAdminService.deletePlaylist(id);
+        boolean ok = musicAdminService.deletePlaylist(id);
+        if (!ok) {
+            return CustomResponse.fail(400, "删除失败：歌单不存在或已删除");
+        }
         return CustomResponse.success();
     }
 
@@ -137,7 +140,10 @@ public class AdminMusicController {
 
     @DeleteMapping("/albums/{id:\\d+}")
     public CustomResponse<Void> deleteAlbum(@PathVariable Long id) {
-        musicAdminService.deleteAlbum(id);
+        boolean ok = musicAdminService.deleteAlbum(id);
+        if (!ok) {
+            return CustomResponse.fail(400, "删除失败：专辑不存在或已删除");
+        }
         return CustomResponse.success();
     }
 

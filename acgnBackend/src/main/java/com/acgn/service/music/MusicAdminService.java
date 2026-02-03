@@ -3,7 +3,6 @@ package com.acgn.service.music;
 import com.acgn.dto.music.AlbumAdminDto;
 import com.acgn.dto.music.AlbumAdminQuery;
 import com.acgn.dto.music.AlbumAdminSaveRequest;
-import com.acgn.dto.music.IdListRequest;
 import com.acgn.dto.music.MusicSourceDto;
 import com.acgn.dto.music.PlaylistAdminDto;
 import com.acgn.dto.music.PlaylistAdminQuery;
@@ -37,7 +36,9 @@ public interface MusicAdminService {
 
     void updatePlaylist(Long id, PlaylistAdminSaveRequest request);
 
-    void deletePlaylist(Long id);
+    boolean deletePlaylist(Long id);
+
+    boolean deletePlaylistsBatch(List<Long> ids);
 
     void savePlaylistTracks(Long playlistId, List<PlaylistTrackSaveItem> items);
 
@@ -47,7 +48,9 @@ public interface MusicAdminService {
 
     void updateAlbum(Long id, AlbumAdminSaveRequest request);
 
-    void deleteAlbum(Long id);
+    boolean deleteAlbum(Long id);
+
+    boolean deleteAlbumsBatch(List<Long> ids);
 
     String uploadCover(MultipartFile file);
 }

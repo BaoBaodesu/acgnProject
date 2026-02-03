@@ -115,8 +115,13 @@ export const updateAdminPlaylist = (id, payload) =>
     trackIds: payload?.trackIds,
   }).then(unwrap)
 
-export const deleteAdminPlaylist = (id) =>
-  request.delete(`/admin/music/playlists/${id}`)
+export const deleteAdminPlaylist = async (id) => {
+  const res = await request.delete(`/admin/music/playlists/${id}`)
+  if (!res || res.code !== 200) {
+    throw new Error(res?.message || '删除歌单失败')
+  }
+  return res
+}
 
 export const saveAdminPlaylistTracks = (id, items) =>
   request.put(`/admin/music/playlists/${id}/tracks`, items).then(unwrap)
@@ -152,8 +157,13 @@ export const updateAdminAlbum = (id, payload = {}) => {
   return request.put(`/admin/music/albums/${id}`, data).then(unwrap)
 }
 
-export const deleteAdminAlbum = (id) =>
-  request.delete(`/admin/music/albums/${id}`)
+export const deleteAdminAlbum = async (id) => {
+  const res = await request.delete(`/admin/music/albums/${id}`)
+  if (!res || res.code !== 200) {
+    throw new Error(res?.message || '删除专辑失败')
+  }
+  return res
+}
 
 export const fetchMusicTags = () =>
   request.get('/tag').then(unwrap)
