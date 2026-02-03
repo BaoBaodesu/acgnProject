@@ -129,5 +129,5 @@ export function uploadMusicCover(file) {
         url: '/admin/music/cover/upload',
         method: 'POST',
         data: form,
-    })
+    }).then(unwrap)
 }

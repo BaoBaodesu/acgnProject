@@ -32,6 +32,7 @@ import com.acgn.mapper.PlaylistMapper;
 import com.acgn.mapper.PlaylistTrackMapper;
 import com.acgn.mapper.TagMapper;
 import com.acgn.service.music.MusicAdminService;
+import com.acgn.service.storage.StorageService;
 import com.acgn.service.storage.audio.AudioTranscodeService;
 import com.acgn.config.StorageProperties;
 import com.acgn.service.storage.local.LocalStorageService;
@@ -85,6 +86,7 @@ public class MusicAdminServiceImpl implements MusicAdminService {
     private final ContentTagService contentTagService;
     private final ContentTagMapper contentTagMapper;
     private final TagMapper tagMapper;
+    private final StorageService storageService;
 
     @Value("${media.audio.store-dir:${user.home}/acgn/audio}")
     private String audioStoreDir;
@@ -528,8 +530,13 @@ public class MusicAdminServiceImpl implements MusicAdminService {
             if (request.getTitle() != null) {
                 album.setTitle(request.getTitle());
             }
-            if (request.getCoverUrl() != null) {
+            if (request.getCoverUrl() != null && !request.getCoverUrl().equals(album.getCoverUrl())) {
+                String oldCoverUrl = album.getCoverUrl();
                 album.setCoverUrl(request.getCoverUrl());
+                albumMapper.updateById(album);
+                if (StringUtils.hasText(oldCoverUrl)) {
+                    storageService.deleteCoverByUrl(oldCoverUrl);
+                }
             }
             if (request.getArtistName() != null) {
                 album.setArtistName(request.getArtistName());
@@ -544,7 +551,9 @@ public class MusicAdminServiceImpl implements MusicAdminService {
                 album.setLabel(request.getLabel());
             }
             album.setStatus(request.getStatus() == null ? album.getStatus() : request.getStatus());
-            albumMapper.updateById(album);
+            if (request.getCoverUrl() == null) {
+                albumMapper.updateById(album);
+            }
             if (request.getTrackIds() != null) {
                 bindAlbumTracks(album, previousTitle, request.getTrackIds());
             }
