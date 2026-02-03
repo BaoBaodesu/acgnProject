@@ -672,20 +672,12 @@ public class MusicAdminServiceImpl implements MusicAdminService {
         if (contentId == null) {
             return;
         }
-        if (CollectionUtils.isEmpty(tagIds)) {
-            contentTagService.replaceTags(contentId, ContentType.MUSIC.getCode(), Collections.emptyList());
-            return;
-        }
-        List<Tag> tags = tagIds.stream()
+        List<Long> ids = (tagIds == null) ? Collections.emptyList()
+                : tagIds.stream()
                 .filter(Objects::nonNull)
                 .distinct()
-                .map(id -> {
-                    Tag tag = new Tag();
-                    tag.setId(id);
-                    return tag;
-                })
                 .collect(Collectors.toList());
-        contentTagService.replaceTags(contentId, ContentType.MUSIC.getCode(), tags);
+        contentTagService.replaceTagIds(contentId, ContentType.MUSIC.getCode(), ids);
     }
 
     private Map<Long, List<Long>> loadTagIdsMap(List<Long> contentIds) {

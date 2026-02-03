@@ -22,21 +22,34 @@ public class ContentTagServiceImpl extends ServiceImpl<ContentTagMapper, Content
 
     @Override
     public void replaceTags(Long contentId, Integer contentType, List<Tag> tags) {
+        List<Long> tagIds = (tags == null) ? Collections.emptyList()
+                : tags.stream()
+                .filter(Objects::nonNull)
+                .map(Tag::getId)
+                .filter(Objects::nonNull)
+                .distinct()
+                .collect(Collectors.toList());
+        replaceTagIds(contentId, contentType, tagIds);
+    }
+
+    @Override
+    public void replaceTagIds(Long contentId, Integer contentType, List<Long> tagIds) {
         LambdaQueryWrapper<ContentTag> removeWrapper = new LambdaQueryWrapper<ContentTag>()
                 .eq(ContentTag::getContentId, contentId)
                 .eq(ContentTag::getContentType, contentType);
         this.remove(removeWrapper);
 
-        if (CollectionUtils.isEmpty(tags)) {
+        if (CollectionUtils.isEmpty(tagIds)) {
             return;
         }
-        List<ContentTag> relations = tags.stream()
+        List<ContentTag> relations = tagIds.stream()
                 .filter(Objects::nonNull)
-                .map(tag -> {
+                .distinct()
+                .map(tagId -> {
                     ContentTag relation = new ContentTag();
                     relation.setContentId(contentId);
                     relation.setContentType(contentType);
-                    relation.setTagId(tag.getId());
+                    relation.setTagId(tagId);
                     return relation;
                 })
                 .collect(Collectors.toList());
