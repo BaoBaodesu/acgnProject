@@ -142,9 +142,6 @@
               <el-button size="small" @click="openTagSelectorDialog">选择标签</el-button>
             </div>
           </el-form-item>
-          <el-form-item label="描述" class="full">
-            <el-input v-model="trackForm.description" type="textarea" rows="3" />
-          </el-form-item>
         </div>
       </el-form>
       <template #footer>
