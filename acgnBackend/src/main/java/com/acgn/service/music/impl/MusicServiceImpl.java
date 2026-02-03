@@ -474,6 +474,9 @@ public class MusicServiceImpl implements MusicService {
         if ("FLAC".equalsIgnoreCase(source.getFormat())) {
             return AudioQualityLevel.LOSSLESS.getCode();
         }
+        if ("WAV".equalsIgnoreCase(source.getFormat()) || "AIFF".equalsIgnoreCase(source.getFormat())) {
+            return AudioQualityLevel.HIRES.getCode();
+        }
         return AudioQualityLevel.STANDARD.getCode();
     }
 
