@@ -59,6 +59,7 @@ import java.util.Arrays;
 import java.util.Collections;
 import java.util.HashSet;
 import java.util.List;
+import java.util.Locale;
 import java.util.Objects;
 import java.util.Map;
 import java.util.Set;
@@ -373,7 +374,7 @@ public class MusicAdminServiceImpl implements MusicAdminService {
         if (file == null || file.isEmpty()) {
             return Collections.emptyList();
         }
-        AudioQualityLevel resolvedLevel = masterLevel == null ? AudioQualityLevel.STANDARD : masterLevel;
+        AudioQualityLevel resolvedLevel = resolveMasterLevel(file, masterLevel);
         String originalFilename = file.getOriginalFilename();
         String suffix = ".tmp";
         if (originalFilename != null) {
@@ -387,13 +388,20 @@ public class MusicAdminServiceImpl implements MusicAdminService {
             temp = File.createTempFile("music-master-", suffix);
             file.transferTo(temp);
             List<MusicSource> sources = audioTranscodeService.generateSources(musicId, temp, resolvedLevel);
-            return sources.stream().map(s -> MusicSourceDto.builder()
-                    .id(s.getId())
-                    .format(s.getFormat())
-                    .bitrateKbps(s.getBitrateKbps())
-                    .url(s.getUrl())
-                    .sizeBytes(s.getSizeBytes())
-                    .build()).collect(Collectors.toList());
+            List<MusicSourceDto> result = new ArrayList<>();
+            for (int i = 0; i < sources.size(); i++) {
+                MusicSource s = sources.get(i);
+                AudioQualityLevel level = (i == 0) ? resolvedLevel : resolveQualityFromSource(s);
+                result.add(MusicSourceDto.builder()
+                        .id(s.getId())
+                        .format(s.getFormat())
+                        .bitrateKbps(s.getBitrateKbps())
+                        .url(s.getUrl())
+                        .sizeBytes(s.getSizeBytes())
+                        .qualityLevel(level == null ? null : level.getCode())
+                        .build());
+            }
+            return result;
         } catch (IOException e) {
             throw new RuntimeException(e);
         } finally {
@@ -652,12 +660,19 @@ public class MusicAdminServiceImpl implements MusicAdminService {
         dto.setContentId(content.getId());
         dto.setTitle(content.getTitle());
         dto.setCoverUrl(content.getCoverUrl());
+        List<Long> resolvedTagIds = tagIds == null ? Collections.emptyList() : tagIds;
+        List<String> resolvedTagNames = tagNames == null ? Collections.emptyList() : tagNames;
         if (music != null) {
             dto.setAlbumTitle(music.getAlbum());
             dto.setAlbumName(music.getAlbum());
             Album album = albumMap.get(music.getAlbum());
             if (album != null) {
                 dto.setAlbumId(album.getId());
+                List<String> albumTags = parseTags(album.getLabel());
+                if (!albumTags.isEmpty()) {
+                    resolvedTagNames = albumTags;
+                    resolvedTagIds = Collections.emptyList();
+                }
             }
             dto.setArtistNames(music.getArtist());
             dto.setArtistName(music.getArtist());
@@ -666,9 +681,51 @@ public class MusicAdminServiceImpl implements MusicAdminService {
         } else {
             dto.setStatus(content.getStatus());
         }
-        dto.setTagIds(tagIds);
-        dto.setTagNames(tagNames);
+        dto.setTagIds(resolvedTagIds);
+        dto.setTagNames(resolvedTagNames);
         return dto;
+    }
+
+    private AudioQualityLevel resolveMasterLevel(MultipartFile file, AudioQualityLevel requested) {
+        if (requested != null) {
+            return requested;
+        }
+        if (file == null) {
+            return AudioQualityLevel.STANDARD;
+        }
+        String filename = file.getOriginalFilename();
+        String contentType = file.getContentType();
+        String ext = StorageFileUtils.getExt(filename);
+        String name = filename == null ? "" : filename.toLowerCase(Locale.ROOT);
+        String type = contentType == null ? "" : contentType.toLowerCase(Locale.ROOT);
+        if (name.contains("hires") || name.contains("hi-res") || type.contains("audio/wav") || "wav".equals(ext) || "aiff".equals(ext)) {
+            return AudioQualityLevel.HIRES;
+        }
+        if (type.contains("flac") || "flac".equals(ext) || "ape".equals(ext) || "alac".equals(ext)) {
+            return AudioQualityLevel.LOSSLESS;
+        }
+        if (name.contains("320") || name.contains("256") || name.contains("high")) {
+            return AudioQualityLevel.HIGH;
+        }
+        return AudioQualityLevel.STANDARD;
+    }
+
+    private AudioQualityLevel resolveQualityFromSource(MusicSource source) {
+        if (source == null) {
+            return AudioQualityLevel.STANDARD;
+        }
+        if (source.getBitrateKbps() != null) {
+            if (source.getBitrateKbps() >= 256) {
+                return AudioQualityLevel.HIGH;
+            }
+            if (source.getBitrateKbps() <= 128) {
+                return AudioQualityLevel.STANDARD;
+            }
+        }
+        if ("FLAC".equalsIgnoreCase(source.getFormat())) {
+            return AudioQualityLevel.LOSSLESS;
+        }
+        return AudioQualityLevel.STANDARD;
     }
 
     private String resolveAlbumName(TrackAdminSaveRequest request) {

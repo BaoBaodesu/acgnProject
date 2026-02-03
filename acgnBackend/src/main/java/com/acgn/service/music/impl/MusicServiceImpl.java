@@ -24,6 +24,7 @@ import com.acgn.entity.MusicSource;
 import com.acgn.entity.Playlist;
 import com.acgn.entity.PlaylistTrack;
 import com.acgn.entity.UserAction;
+import com.acgn.entity.enums.AudioQualityLevel;
 import com.acgn.entity.enums.FavoriteFolderType;
 import com.acgn.mapper.AlbumMapper;
 import com.acgn.mapper.ContentMapper;
@@ -446,13 +447,37 @@ public class MusicServiceImpl implements MusicService {
     }
 
     private MusicSourceDto toSourceDto(MusicSource source) {
+        Integer qualityLevel = resolveQualityLevel(source);
         return MusicSourceDto.builder()
                 .id(source.getId())
                 .format(source.getFormat())
                 .bitrateKbps(source.getBitrateKbps())
                 .url(source.getUrl())
                 .sizeBytes(source.getSizeBytes())
+                .qualityLevel(qualityLevel)
                 .build();
+    }
+
+    private Integer resolveQualityLevel(MusicSource source) {
+        if (source == null) {
+            return null;
+        }
+        Integer bitrate = source.getBitrateKbps();
+        if (bitrate != null) {
+            if (bitrate >= 256) {
+                return AudioQualityLevel.HIGH.getCode();
+            }
+            if (bitrate <= 128) {
+                return AudioQualityLevel.STANDARD.getCode();
+            }
+        }
+        if ("FLAC".equalsIgnoreCase(source.getFormat())) {
+            return AudioQualityLevel.LOSSLESS.getCode();
+        }
+        if ("WAV".equalsIgnoreCase(source.getFormat()) || "AIFF".equalsIgnoreCase(source.getFormat())) {
+            return AudioQualityLevel.HIRES.getCode();
+        }
+        return AudioQualityLevel.STANDARD.getCode();
     }
 
     private List<String> parseTags(String text) {

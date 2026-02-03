@@ -111,14 +111,14 @@
           </el-form-item>
           <el-form-item label="标签" class="full">
             <div class="tag-selector">
-              <div class="selected-tags" v-if="tagSelectionIds.length">
+              <div class="selected-tags" v-if="tagSelection.length">
                 <el-tag
-                    v-for="tagId in tagSelectionIds"
-                    :key="tagId"
+                    v-for="tagName in tagSelection"
+                    :key="tagName"
                     closable
-                    @close="removeAlbumTag(tagId)"
+                    @close="removeAlbumTag(tagName)"
                 >
-                  {{ getTagName(tagId) }}
+                  {{ tagName }}
                 </el-tag>
               </div>
               <div class="selected-tags empty" v-else>
@@ -159,8 +159,8 @@
 
     <el-dialog v-model="tagSelectorVisible" title="选择标签" width="480px">
       <div class="tag-dialog-body">
-        <el-checkbox-group v-model="tempTagSelectionIds" :max="3" class="tag-checkbox-group">
-          <el-checkbox v-for="tag in tagOptions" :key="tag.id" :label="tag.id">
+        <el-checkbox-group v-model="tempTagSelection" :max="3" class="tag-checkbox-group">
+          <el-checkbox v-for="tag in tagOptions" :key="tag.id" :label="tag.name">
             {{ tag.name }}
           </el-checkbox>
         </el-checkbox-group>
@@ -217,8 +217,8 @@ const albumForm = reactive({
 
 const tagOptions = ref([])
 const tagSelectorVisible = ref(false)
-const tagSelectionIds = ref([])
-const tempTagSelectionIds = ref([])
+const tagSelection = ref([])
+const tempTagSelection = ref([])
 const trackOptions = ref([])
 
 const albumStatusOptions = [
@@ -263,10 +263,6 @@ const resolveTagText = (row) => {
   const list = parseTags(row?.tags || row?.tagNames || row?.label)
   return list.join('、')
 }
-function getTagName(id) {
-  const t = tagOptions.value.find(o => o.id === id)
-  return t ? t.name : id
-}
 const normalizeArtistList = (input) => {
   if (Array.isArray(input)) return input.map(item => String(item).trim()).filter(Boolean)
   if (typeof input !== 'string') return []
@@ -281,22 +277,9 @@ const normalizeArtistInput = (value) => {
   return list.join(' / ')
 }
 
-function syncTagsToIds(tagNames) {
-  const ids = []
-  const names = parseTags(tagNames)
-  names.forEach(name => {
-    const t = tagOptions.value.find(o => o.name === name)
-    if (t) ids.push(t.id)
-  })
-  tagSelectionIds.value = ids
-}
-function syncIdsToTags() {
-  const names = []
-  tagSelectionIds.value.forEach(id => {
-    const t = tagOptions.value.find(o => o.id === id)
-    if (t) names.push(t.name)
-  })
-  albumForm.tags = names
+function syncTagsToSelection(tagNames) {
+  tagSelection.value = parseTags(tagNames)
+  albumForm.tags = [...tagSelection.value]
 }
 
 async function fetchAlbums() {
@@ -343,7 +326,7 @@ function openAlbumDialog(row) {
       trackIds: Array.isArray(row.trackIds) ? row.trackIds.slice() : [],
       status: row.status ?? 1,
     })
-    syncTagsToIds(row.tags || row.label)
+    syncTagsToSelection(row.tags || row.label)
   } else {
     albumDialogMode.value = 'create'
     Object.assign(albumForm, {
@@ -357,23 +340,23 @@ function openAlbumDialog(row) {
       trackIds: [],
       status: 1,
     })
-    tagSelectionIds.value = []
+    tagSelection.value = []
   }
   albumDialogVisible.value = true
 }
 
 function openTagSelectorDialog() {
-  tempTagSelectionIds.value = [...tagSelectionIds.value]
+  tempTagSelection.value = [...tagSelection.value]
   tagSelectorVisible.value = true
 }
 function confirmTagSelection() {
-  tagSelectionIds.value = [...tempTagSelectionIds.value]
-  syncIdsToTags()
+  tagSelection.value = [...tempTagSelection.value]
+  albumForm.tags = [...tagSelection.value]
   tagSelectorVisible.value = false
 }
-function removeAlbumTag(id) {
-  tagSelectionIds.value = tagSelectionIds.value.filter(x => x !== id)
-  syncIdsToTags()
+function removeAlbumTag(name) {
+  tagSelection.value = tagSelection.value.filter(x => x !== name)
+  albumForm.tags = [...tagSelection.value]
 }
 
 async function saveAlbum() {

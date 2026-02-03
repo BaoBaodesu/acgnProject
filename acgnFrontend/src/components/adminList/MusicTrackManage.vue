@@ -126,20 +126,14 @@
           </el-form-item>
           <el-form-item label="标签" class="full">
             <div class="tag-selector">
-              <div class="selected-tags" v-if="trackForm.tagIds.length">
-                <el-tag
-                    v-for="tagId in trackForm.tagIds"
-                    :key="tagId"
-                    closable
-                    @close="removeTrackTag(tagId)"
-                >
-                  {{ getTagName(tagId) }}
+              <div class="selected-tags" v-if="albumTagNames.length">
+                <el-tag v-for="tagName in albumTagNames" :key="tagName">
+                  {{ tagName }}
                 </el-tag>
               </div>
               <div class="selected-tags empty" v-else>
-                <span class="placeholder">未选择标签</span>
+                <span class="placeholder">未关联专辑或专辑暂无标签</span>
               </div>
-              <el-button size="small" @click="openTagSelectorDialog">选择标签</el-button>
             </div>
           </el-form-item>
         </div>
@@ -147,30 +141,6 @@
       <template #footer>
         <el-button @click="requestTrackDialogClose">取消</el-button>
         <el-button type="primary" :loading="trackSaving" @click="saveTrack">保存</el-button>
-      </template>
-    </el-dialog>
-
-    <el-dialog
-        v-model="tagSelectorVisible"
-        title="选择标签"
-        width="480px"
-        :close-on-click-modal="false"
-    >
-      <div class="tag-dialog-body">
-        <el-checkbox-group v-model="tagSelection" :max="3" class="tag-checkbox-group">
-          <el-checkbox v-for="tag in tagOptions" :key="tag.id" :label="tag.id">
-            {{ tag.name }}
-          </el-checkbox>
-        </el-checkbox-group>
-      </div>
-      <template #footer>
-        <div class="tag-dialog-footer">
-          <span class="hint">最多选择 3 个标签</span>
-          <div class="actions">
-            <el-button @click="tagSelectorVisible = false">取消</el-button>
-            <el-button type="primary" @click="confirmTagSelection">确定</el-button>
-          </div>
-        </div>
       </template>
     </el-dialog>
 
@@ -186,9 +156,7 @@
       </div>
       <el-form label-width="110px" class="music-form">
         <el-form-item label="音质等级">
-          <el-select v-model="masterLevel" placeholder="音质">
-            <el-option v-for="option in masterLevelOptions" :key="option.value" :label="option.label" :value="option.value" />
-          </el-select>
+          <el-input :model-value="uploadQualityLabel" disabled />
         </el-form-item>
         <el-form-item label="音频文件">
           <el-upload
@@ -223,7 +191,6 @@ import {
   deleteAdminTrack,
   fetchAdminAlbums,
   fetchAdminTracks,
-  fetchMusicTags,
   updateAdminTrack,
   uploadTrackSource,
 } from '@/api/adminMusicApi'
@@ -248,27 +215,22 @@ const trackForm = reactive({
   durationSeconds: null,
   description: '',
   status: 1,
-  tagIds: [],
+  tagNames: [],
 })
 
 // 选项数据
 const albumOptions = ref([])
-const tagOptions = ref([])
-
-// 标签选择
-const tagSelectorVisible = ref(false)
-const tagSelection = ref([])
 
 // 上传状态
 const uploadDialogVisible = ref(false)
 const uploadTarget = ref(null)
-const masterLevel = ref(null)
-const masterLevelOptions = [
-  { label: '标准 (128k AAC)', value: 1 },
-  { label: '高品质 (256k AAC)', value: 2 },
-  { label: '无损 (FLAC)', value: 3 },
-  { label: 'Hi-Res', value: 4 },
-]
+const uploadQualityLabel = ref('自动识别')
+const qualityLabelMap = {
+  1: '标准 (128k AAC)',
+  2: '高品质 (256k AAC)',
+  3: '无损 (FLAC)',
+  4: 'Hi-Res',
+}
 const uploadLoading = ref(false)
 const uploadFileList = ref([])
 const uploadRef = ref(null)
@@ -289,12 +251,16 @@ function trackStatusTagType(status) {
 // 初始化
 onMounted(() => {
   fetchTracks()
-  fetchTagOptions()
   refreshAlbumOptions() // 预加载专辑用于下拉选择
 })
 
 // 辅助函数
 const normalizeArtistList = (input) => {
+  if (Array.isArray(input)) return input.map(item => String(item).trim()).filter(Boolean)
+  if (typeof input !== 'string') return []
+  return input.split(/[\\/|,，;；、]/).map(item => item.trim()).filter(Boolean)
+}
+const normalizeTagList = (input) => {
   if (Array.isArray(input)) return input.map(item => String(item).trim()).filter(Boolean)
   if (typeof input !== 'string') return []
   return input.split(/[\\/|,，;；、]/).map(item => item.trim()).filter(Boolean)
@@ -312,10 +278,12 @@ const formatDuration = (seconds) => {
 }
 const durationDisplay = computed(() => formatDuration(trackForm.durationSeconds))
 const selectedAlbum = computed(() => albumOptions.value.find(album => album.id === trackForm.albumId))
-const getTagName = (id) => {
-  const tag = tagOptions.value.find(t => t.id === id)
-  return tag ? tag.name : `Tag#${id}`
-}
+const albumTagNames = computed(() => {
+  if (selectedAlbum.value?.tags?.length) {
+    return selectedAlbum.value.tags
+  }
+  return trackForm.tagNames || []
+})
 
 watch(
   () => trackForm.albumId,
@@ -353,14 +321,6 @@ function resetTrackFilters() {
   trackPage.value = 1
   fetchTracks()
 }
-async function fetchTagOptions() {
-  try {
-    const tags = await fetchMusicTags()
-    tagOptions.value = Array.isArray(tags) ? tags : []
-  } catch (error) {
-    console.error('加载标签失败', error)
-  }
-}
 async function refreshAlbumOptions() {
   try {
     const { items } = await fetchAdminAlbums({ page: 1, pageSize: 200 })
@@ -369,6 +329,7 @@ async function refreshAlbumOptions() {
       title: item.title || item.name || '',
       coverUrl: item.coverUrl || item.cover || '',
       artistName: item.artistName || '',
+      tags: normalizeTagList(item.tags || item.label),
     })).filter(item => item.title)
   } catch (error) {
     console.error('加载专辑选项失败', error)
@@ -392,7 +353,7 @@ function openTrackDialog(row) {
       durationSeconds: row.durationSeconds ?? row.duration ?? 0,
       description: row.description || row.summary || '',
       status: row.status ?? 1,
-      tagIds: Array.isArray(row.tagIds) ? row.tagIds.slice() : [],
+      tagNames: Array.isArray(row.tagNames) ? row.tagNames.slice() : [],
     })
   } else {
     trackDialogMode.value = 'create'
@@ -404,7 +365,7 @@ function openTrackDialog(row) {
       durationSeconds: null,
       description: '',
       status: 1,
-      tagIds: [],
+      tagNames: [],
     })
   }
   trackDialogVisible.value = true
@@ -414,19 +375,6 @@ function handleTrackDialogBeforeClose(done) {
 }
 function requestTrackDialogClose() {
   trackDialogVisible.value = false
-}
-
-// 标签操作
-function openTagSelectorDialog() {
-  tagSelection.value = [...trackForm.tagIds]
-  tagSelectorVisible.value = true
-}
-function confirmTagSelection() {
-  trackForm.tagIds = [...tagSelection.value]
-  tagSelectorVisible.value = false
-}
-function removeTrackTag(id) {
-  trackForm.tagIds = trackForm.tagIds.filter(tid => tid !== id)
 }
 
 // 保存逻辑
@@ -444,7 +392,6 @@ async function saveTrack() {
       coverUrl: coverUrl || undefined,
       description: trackForm.description,
       status: trackForm.status,
-      tagIds: trackForm.tagIds,
     }
     if (trackDialogMode.value === 'create') {
       await createAdminTrack(payload)
@@ -479,7 +426,7 @@ async function toggleTrackStatus(row) {
 }
 function openUploadDialog(row) {
   uploadTarget.value = row
-  masterLevel.value = 1
+  uploadQualityLabel.value = '自动识别'
   uploadFileList.value = []
   uploadDialogVisible.value = true
 }
@@ -493,8 +440,13 @@ async function performUploadRequest(options) {
   if (!uploadTarget.value?.id) return
   uploadLoading.value = true
   try {
-    await uploadTrackSource(uploadTarget.value.id, options.file, masterLevel.value)
-    ElMessage.success('音源上传成功')
+    const sources = await uploadTrackSource(uploadTarget.value.id, options.file)
+    const masterLevelCode = Array.isArray(sources) && sources.length
+      ? sources[0]?.qualityLevel
+      : null
+    const levelLabel = masterLevelCode ? (qualityLabelMap[masterLevelCode] || '自动识别') : '自动识别'
+    uploadQualityLabel.value = levelLabel
+    ElMessage.success(`音源上传成功${levelLabel ? `（${levelLabel}）` : ''}`)
     uploadDialogVisible.value = false
   } catch (error) {
     ElMessage.error(error?.message || '音源上传失败')
