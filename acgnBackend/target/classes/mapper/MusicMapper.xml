@@ -22,7 +22,9 @@
                  LEFT JOIN content_stats s ON s.content_id = c.id AND s.content_type = 6
         WHERE c.content_type = 6
           AND c.is_deleted = 0
+          AND (c.status IS NULL OR c.status IN (0, 1))
           AND m.is_deleted = 0
+          AND (m.status IS NULL OR m.status IN (0, 1))
     </sql>
 
     <select id="selectNewReleases" resultType="com.acgn.dto.music.TrackDto">
@@ -90,6 +92,7 @@
             size_bytes  AS sizeBytes
         FROM music_source
         WHERE content_id = #{trackId}
+          AND status = 1
     </select>
 
     <select id="searchTracks" resultType="com.acgn.dto.music.TrackDto">
@@ -122,4 +125,41 @@
         AND m.album = (SELECT title FROM album WHERE id = #{albumId})
         ORDER BY c.create_time ASC
     </select>
+
+    <update id="logicDeleteTrack">
+        UPDATE content c
+        JOIN music m ON c.id = m.id
+        SET c.is_deleted = 1,
+            c.update_time = NOW(),
+            m.is_deleted = 1
+        WHERE c.id = #{id}
+          AND c.is_deleted = 0
+          AND m.is_deleted = 0
+    </update>
+
+    <update id="logicDeleteTracksBatch">
+        UPDATE content c
+        JOIN music m ON c.id = m.id
+        SET c.is_deleted = 1,
+            c.update_time = NOW(),
+            m.is_deleted = 1
+        WHERE c.id IN
+        <foreach collection="ids" item="id" open="(" separator="," close=")">
+            #{id}
+        </foreach>
+          AND c.is_deleted = 0
+          AND m.is_deleted = 0
+    </update>
+
+    <delete id="deleteSourcesByContentId">
+        DELETE FROM music_source WHERE content_id = #{id}
+    </delete>
+
+    <delete id="deleteSourcesByContentIds">
+        DELETE FROM music_source
+        WHERE content_id IN
+        <foreach collection="ids" item="id" open="(" separator="," close=")">
+            #{id}
+        </foreach>
+    </delete>
 </mapper>

@@ -363,7 +363,12 @@
           <el-input v-model="playlistForm.description" type="textarea" rows="3" />
         </el-form-item>
         <el-form-item label="封面链接">
-          <CoverUploadCropper v-model="playlistForm.coverUrl" />
+          <CoverUploadCropper
+            v-model="playlistForm.coverUrl"
+            :pending-file="playlistForm.pendingCoverFile"
+            defer-upload
+            @update:pending-file="val => playlistForm.pendingCoverFile = val"
+          />
         </el-form-item>
         <el-form-item label="标签">
           <el-select
@@ -441,7 +446,12 @@
           <el-input v-model="albumForm.description" type="textarea" rows="3" />
         </el-form-item>
         <el-form-item label="封面链接">
-          <CoverUploadCropper v-model="albumForm.coverUrl" />
+          <CoverUploadCropper
+            v-model="albumForm.coverUrl"
+            :pending-file="albumForm.pendingCoverFile"
+            defer-upload
+            @update:pending-file="val => albumForm.pendingCoverFile = val"
+          />
         </el-form-item>
         <el-form-item label="标签">
           <el-select
@@ -516,6 +526,7 @@ import {
   updateAdminAlbum,
   updateAdminPlaylist,
   updateAdminTrack,
+  uploadMusicCover,
   uploadTrackSource,
 } from '@/api/adminMusicApi'
 import CoverUploadCropper from './components/CoverUploadCropper.vue'
@@ -570,6 +581,7 @@ const playlistForm = reactive({
   name: '',
   description: '',
   coverUrl: '',
+  pendingCoverFile: null,
   tags: [],
   trackIds: [],
   status: 0,
@@ -591,6 +603,7 @@ const albumForm = reactive({
   artistName: '',
   description: '',
   coverUrl: '',
+  pendingCoverFile: null,
   tags: [],
   trackIds: [],
   status: 1,
@@ -1064,6 +1077,7 @@ const openPlaylistDialog = (row) => {
       name: row.name || row.title || '',
       description: row.description || row.summary || '',
       coverUrl: row.coverUrl || row.cover || '',
+      pendingCoverFile: null,
       tags: parseTags(row.tags || row.tagNames || row.tagText),
       trackIds: resolveTrackIds(row),
       status: row.status ?? playlistStatusOnline,
@@ -1075,6 +1089,7 @@ const openPlaylistDialog = (row) => {
       name: '',
       description: '',
       coverUrl: '',
+      pendingCoverFile: null,
       tags: [],
       trackIds: [],
       status: playlistStatusOnline,
@@ -1086,10 +1101,22 @@ const openPlaylistDialog = (row) => {
 }
 
 const savePlaylist = async () => {
+  // 如果有待上传的封面文件，先上传
+  let coverUrl = playlistForm.coverUrl
+  if (playlistForm.pendingCoverFile) {
+    try {
+      coverUrl = await uploadMusicCover(playlistForm.pendingCoverFile)
+      playlistForm.pendingCoverFile = null
+    } catch (error) {
+      console.error('封面上传失败', error)
+      ElMessage.error(error?.message || '封面上传失败')
+      return
+    }
+  }
   const payload = {
     name: playlistForm.name,
     description: playlistForm.description,
-    coverUrl: playlistForm.coverUrl,
+    coverUrl: coverUrl,
     tags: playlistForm.tags,
     trackIds: playlistForm.trackIds,
     status: playlistForm.status,
@@ -1174,6 +1201,7 @@ const openAlbumDialog = (row) => {
       artistName: formatArtistNames(row.artistName || row.artist || ''),
       description: row.description || row.summary || '',
       coverUrl: row.coverUrl || row.cover || '',
+      pendingCoverFile: null,
       tags: parseTags(row.tags || row.tagNames || row.label),
       trackIds: resolveTrackIds(row),
       status: row.status ?? albumStatusOnline,
@@ -1186,6 +1214,7 @@ const openAlbumDialog = (row) => {
       artistName: '',
       description: '',
       coverUrl: '',
+      pendingCoverFile: null,
       tags: [],
       trackIds: [],
       status: albumStatusOnline,
@@ -1209,11 +1238,23 @@ const saveAlbum = async () => {
       return
     }
   }
+  // 如果有待上传的封面文件，先上传
+  let coverUrl = albumForm.coverUrl
+  if (albumForm.pendingCoverFile) {
+    try {
+      coverUrl = await uploadMusicCover(albumForm.pendingCoverFile)
+      albumForm.pendingCoverFile = null
+    } catch (error) {
+      console.error('封面上传失败', error)
+      ElMessage.error(error?.message || '封面上传失败')
+      return
+    }
+  }
   const payload = {
     title: trimmedTitle,
     artistName: normalizeArtistInput(albumForm.artistName),
     description: albumForm.description,
-    coverUrl: albumForm.coverUrl,
+    coverUrl: coverUrl,
     label: albumForm.tags?.length ? albumForm.tags.join(',') : '',
     trackIds: albumForm.trackIds,
     status: albumForm.status,
