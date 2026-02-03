@@ -364,7 +364,7 @@
         </el-form-item>
         <el-form-item label="封面链接">
           <CoverUploadCropper
-            v-model="playlistForm.coverUrl"
+            v-model="playlistCoverModel"
             :pending-file="playlistForm.pendingCoverFile"
             defer-upload
             @update:pending-file="val => playlistForm.pendingCoverFile = val"
@@ -447,7 +447,7 @@
         </el-form-item>
         <el-form-item label="封面链接">
           <CoverUploadCropper
-            v-model="albumForm.coverUrl"
+            v-model="albumCoverModel"
             :pending-file="albumForm.pendingCoverFile"
             defer-upload
             @update:pending-file="val => albumForm.pendingCoverFile = val"
@@ -508,9 +508,10 @@
 </template>
 
 <script setup>
-import { onMounted, reactive, ref, watch } from 'vue'
+import { computed, onMounted, reactive, ref, watch } from 'vue'
 import { ElMessage, ElMessageBox } from 'element-plus'
 import { UploadFilled } from '@element-plus/icons-vue'
+import { toAbsoluteUrl } from '@/api/animeApi.js'
 import {
   createAdminAlbum,
   createAdminPlaylist,
@@ -587,6 +588,17 @@ const playlistForm = reactive({
   trackIds: [],
   status: 0,
 })
+const normalizeCoverPreviewUrl = (url) => {
+  if (!url) return ''
+  if (url.startsWith('blob:') || url.startsWith('data:')) return url
+  return toAbsoluteUrl(url)
+}
+const playlistCoverModel = computed({
+  get: () => normalizeCoverPreviewUrl(playlistForm.coverUrl),
+  set: (value) => {
+    playlistForm.coverUrl = value
+  },
+})
 
 const albumKeyword = ref('')
 const albumList = ref([])
@@ -608,6 +620,12 @@ const albumForm = reactive({
   tags: [],
   trackIds: [],
   status: 1,
+})
+const albumCoverModel = computed({
+  get: () => normalizeCoverPreviewUrl(albumForm.coverUrl),
+  set: (value) => {
+    albumForm.coverUrl = value
+  },
 })
 const albumRules = {
   title: [{ required: true, message: '请输入专辑标题', trigger: 'blur' }],
@@ -688,7 +706,7 @@ const markTrackSnapshot = () => { trackDialogSnapshot.value = buildTrackSnapshot
 const markPlaylistSnapshot = () => { playlistDialogSnapshot.value = buildPlaylistSnapshot() }
 const markAlbumSnapshot = () => { albumDialogSnapshot.value = buildAlbumSnapshot() }
 
-const resolveAlbumCover = (row) => row?.coverUrl || row?.cover || ''
+const resolveAlbumCover = (row) => toAbsoluteUrl(row?.coverUrl || row?.cover || '')
 
 const normalizeArtistList = (input) => {
   if (Array.isArray(input)) {
