@@ -189,7 +189,7 @@
       </div>
       <el-form label-width="110px" class="music-form">
         <el-form-item label="音质等级">
-          <el-select v-model="masterLevel" placeholder="选择音质等级">
+          <el-select v-model="masterLevel" placeholder="音质">
             <el-option v-for="option in masterLevelOptions" :key="option.value" :label="option.label" :value="option.value" />
           </el-select>
         </el-form-item>
