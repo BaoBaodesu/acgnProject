@@ -8,6 +8,7 @@ import com.acgn.dto.music.PlaylistAdminDto;
 import com.acgn.dto.music.PlaylistAdminQuery;
 import com.acgn.dto.music.PlaylistAdminSaveRequest;
 import com.acgn.dto.music.PlaylistTrackSaveItem;
+import com.acgn.dto.music.TrackDto;
 import com.acgn.dto.music.TrackAdminDto;
 import com.acgn.dto.music.TrackAdminQuery;
 import com.acgn.dto.music.TrackAdminSaveRequest;
@@ -54,11 +55,13 @@ public interface MusicAdminService {
 
     String uploadCover(MultipartFile file);
 
-    List<AlbumAdminDto> getAlbumTracks(Long albumId);
+    List<TrackDto> getAlbumTracks(Long albumId);
 
     void updateAlbumTrackOrder(Long albumId, List<Long> trackIds);
 
     void removeAlbumTrack(Long albumId, Long trackId);
+
+    void updateAlbumTracks(Long albumId, List<Long> trackIds);
 
     List<MusicSourceDto> getTrackSources(Long trackId);
 

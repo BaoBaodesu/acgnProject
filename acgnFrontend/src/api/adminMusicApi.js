@@ -89,7 +89,7 @@ export const uploadTrackSource = (id, file, masterLevel) => {
 }
 
 export function fetchAdminTrackSources(trackId) {
-  return request.get(`/admin/music/tracks/${trackId}/sources`).then(unwrap)
+  return request.get(`/admin/music/tracks/${trackId}/sources`).then(normalizeList)
 }
 
 export function deleteAdminTrackSource(sourceId) {
@@ -191,7 +191,11 @@ export function uploadMusicCover(file) {
 }
 
 export function fetchAdminAlbumTracks(albumId) {
-    return request.get(`/admin/music/albums/${albumId}/tracks`).then(unwrap)
+    return request.get(`/admin/music/albums/${albumId}/tracks`).then(normalizeList)
+}
+
+export function updateAdminAlbumTracks(albumId, trackIds) {
+    return request.put(`/admin/music/albums/${albumId}/tracks`, trackIds).then(unwrap)
 }
 
 export function updateAdminAlbumTrackOrder(albumId, trackIds) {

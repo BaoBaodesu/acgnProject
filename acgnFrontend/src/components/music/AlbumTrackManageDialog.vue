@@ -47,6 +47,39 @@
     <div class="hint">
       拖动左侧把手调整顺序，松开后会自动保存。
     </div>
+
+    <el-dialog v-model="addDialogVisible" title="添加歌曲" width="640px" destroy-on-close>
+      <div class="add-track-toolbar">
+        <el-input
+            v-model="addTrackKeyword"
+            placeholder="搜索歌曲/艺人"
+            clearable
+            @keyup.enter="loadAvailableTracks"
+        />
+        <el-button type="primary" @click="loadAvailableTracks">查询</el-button>
+      </div>
+      <el-select
+          v-model="selectedTrackIds"
+          multiple
+          filterable
+          collapse-tags
+          :max-collapse-tags="3"
+          placeholder="选择要添加的歌曲"
+          :loading="addTrackLoading"
+          style="width: 100%"
+      >
+        <el-option
+            v-for="track in addTrackOptions"
+            :key="track.id"
+            :label="track.label"
+            :value="track.id"
+        />
+      </el-select>
+      <template #footer>
+        <el-button @click="addDialogVisible = false">取消</el-button>
+        <el-button type="primary" :loading="addTrackSubmitting" @click="confirmAddTracks">确认添加</el-button>
+      </template>
+    </el-dialog>
   </el-dialog>
 </template>
 
@@ -56,7 +89,13 @@ import Sortable from 'sortablejs'
 import { ElMessage, ElMessageBox } from 'element-plus'
 
 // 你需要在 adminMusicApi 里补这些接口（下面第 4 节给）
-import { fetchAdminAlbumTracks, updateAdminAlbumTrackOrder, removeAdminAlbumTrack } from '@/api/adminMusicApi'
+import {
+  fetchAdminAlbumTracks,
+  updateAdminAlbumTrackOrder,
+  removeAdminAlbumTrack,
+  fetchAdminTracks,
+  updateAdminAlbumTracks,
+} from '@/api/adminMusicApi'
 
 const props = defineProps({
   modelValue: { type: Boolean, default: false },
@@ -74,6 +113,12 @@ const loading = ref(false)
 const trackList = ref([])
 const tableRef = ref(null)
 let sortable = null
+const addDialogVisible = ref(false)
+const addTrackKeyword = ref('')
+const addTrackOptions = ref([])
+const addTrackLoading = ref(false)
+const addTrackSubmitting = ref(false)
+const selectedTrackIds = ref([])
 
 watch(
     () => props.albumId,
@@ -105,9 +150,9 @@ async function loadTracks() {
   try {
     const { items } = await fetchAdminAlbumTracks(props.albumId)
     trackList.value = (items || []).map(t => ({
-      id: t.id,
+      id: t.id ?? t.contentId,
       title: t.title || t.name || '-',
-      artistName: t.artistName || '-',
+      artistName: t.artistName || t.primaryArtistName || t.artist || '-',
       duration: t.durationSeconds ? formatDuration(t.durationSeconds) : '-',
     }))
   } catch (e) {
@@ -162,7 +207,56 @@ async function removeTrack(row) {
 }
 
 function openAddTrack() {
-  ElMessage.info('这里建议复用你现有的“选择歌曲”弹窗组件，或做一个 TrackSelectDialog（实现方式和 AlbumSelect 类似）')
+  if (!props.albumId) return
+  addDialogVisible.value = true
+  selectedTrackIds.value = []
+  addTrackKeyword.value = ''
+  loadAvailableTracks()
+}
+
+async function loadAvailableTracks() {
+  addTrackLoading.value = true
+  try {
+    const { items } = await fetchAdminTracks({
+      keyword: addTrackKeyword.value,
+      pageNo: 1,
+      pageSize: 50,
+    })
+    const existingIds = new Set(trackList.value.map(t => t.id))
+    addTrackOptions.value = (items || [])
+      .filter(t => !existingIds.has(t.id))
+      .map(t => ({
+        id: t.id,
+        label: `${t.title || '未命名歌曲'}${t.artistName ? ` - ${t.artistName}` : ''}`,
+      }))
+  } catch (e) {
+    ElMessage.error('加载歌曲列表失败')
+  } finally {
+    addTrackLoading.value = false
+  }
+}
+
+async function confirmAddTracks() {
+  if (!props.albumId) return
+  if (!selectedTrackIds.value.length) {
+    return ElMessage.warning('请选择要添加的歌曲')
+  }
+  addTrackSubmitting.value = true
+  try {
+    const mergedIds = Array.from(new Set([
+      ...trackList.value.map(t => t.id),
+      ...selectedTrackIds.value,
+    ]))
+    await updateAdminAlbumTracks(props.albumId, mergedIds)
+    ElMessage.success('已添加歌曲')
+    addDialogVisible.value = false
+    await loadTracks()
+    await initSortable()
+  } catch (e) {
+    ElMessage.error('添加歌曲失败')
+  } finally {
+    addTrackSubmitting.value = false
+  }
 }
 
 function formatDuration(seconds) {
@@ -180,4 +274,5 @@ function formatDuration(seconds) {
 .toolbar .title { font-weight: 600; color: #303133; }
 .drag-handle { cursor: grab; user-select: none; font-size: 18px; color: #909399; padding: 0 6px; display: inline-block; }
 .hint { margin-top: 10px; color: #909399; font-size: 12px; }
+.add-track-toolbar { display: flex; gap: 10px; margin-bottom: 12px; }
 </style>

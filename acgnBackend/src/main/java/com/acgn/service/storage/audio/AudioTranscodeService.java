@@ -11,5 +11,6 @@ public interface AudioTranscodeService {
 
     List<MusicSource> generateSources(Long musicId,
                                       File masterFile,
-                                      AudioQualityLevel masterLevel) throws IOException;
+                                      AudioQualityLevel masterLevel,
+                                      String fileNameHint) throws IOException;
 }
