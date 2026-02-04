@@ -19,6 +19,7 @@
         :data="trackList"
         border
         stripe
+        row-key="id"
         v-loading="trackLoading"
     >
       <el-table-column prop="id" label="ID" width="90" />
@@ -205,7 +206,7 @@ const sourceDialogTrackId = ref(null)
 const sourceDialogTrackTitle = ref('')
 
 function openSourceDialog(row) {
-  sourceDialogTrackId.value = row.id
+  sourceDialogTrackId.value = row?.id != null ? String(row.id) : null
   sourceDialogTrackTitle.value = row.title || row.name || ''
   sourceDialogVisible.value = true
 }
@@ -310,10 +311,11 @@ function onAlbumSelected(album) {
   if (!album?.id) return
 
   // 1) 缓存到 albumOptions，保证 selectedAlbum/albumTagNames/saveTrack 继续可用
-  const exists = albumOptions.value.some(a => a.id === album.id)
+  const albumId = String(album.id)
+  const exists = albumOptions.value.some(a => a.id === albumId)
   if (!exists) {
     albumOptions.value.unshift({
-      id: album.id,
+      id: albumId,
       title: album.title || '',
       coverUrl: album.coverUrl || '',
       artistName: album.artistName || '',
@@ -322,6 +324,7 @@ function onAlbumSelected(album) {
   }
 
   // 2) 同步显示标题、艺人、标签（你界面里标签是“展示用”，这里同步更直观）
+  trackForm.albumId = albumId
   trackForm.albumTitle = album.title || ''
   trackForm.artistName = album.artistName || ''
   trackForm.tagNames = Array.isArray(album.tags) ? album.tags.slice() : []
@@ -370,7 +373,7 @@ async function refreshAlbumOptions() {
   try {
     const { items } = await fetchAdminAlbums({ page: 1, pageSize: 200 })
     albumOptions.value = items.map(item => ({
-      id: item.id,
+      id: String(item.id),
       title: item.title || item.name || '',
       coverUrl: item.coverUrl || item.cover || '',
       artistName: item.artistName || '',
@@ -387,14 +390,14 @@ function openTrackDialog(row) {
     trackDialogMode.value = 'edit'
     const albumTitle = row.albumName || row.albumTitle || row.album || ''
     const matchedAlbum = row.albumId
-        ? albumOptions.value.find(album => album.id === row.albumId)
+        ? albumOptions.value.find(album => album.id === String(row.albumId))
         : albumOptions.value.find(album => album.title === albumTitle)
 
     Object.assign(trackForm, {
-      id: row.id,
+      id: String(row.id),
       title: row.title || row.name || '',
       artistName: formatArtistNames(row.artistName || row.artistNames || row.artist || ''),
-      albumId: matchedAlbum?.id ?? null,
+      albumId: matchedAlbum?.id ?? (row.albumId != null ? String(row.albumId) : null),
       albumTitle: albumTitle,
       durationSeconds: row.durationSeconds ?? row.duration ?? 0,
       description: row.description || row.summary || '',

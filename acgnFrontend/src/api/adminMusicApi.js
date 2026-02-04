@@ -63,21 +63,26 @@ export const createAdminTrack = (payload) =>
   request.post('/admin/music/tracks', {
     title: payload?.title,
     coverUrl: payload?.coverUrl,
-    albumId: payload?.albumId,
+    albumId: payload?.albumId != null ? String(payload.albumId) : undefined,
     albumName: payload?.albumName,
-    artistIds: payload?.artistIds,
+    artistIds: Array.isArray(payload?.artistIds) ? payload.artistIds.map(id => String(id)) : undefined,
     artistName: payload?.artistName,
     durationSeconds: payload?.durationSeconds,
     description: payload?.description,
     status: payload?.status,
-    tagIds: payload?.tagIds,
+    tagIds: Array.isArray(payload?.tagIds) ? payload.tagIds.map(id => String(id)) : undefined,
   }).then(unwrap)
 
 export const updateAdminTrack = (id, payload) =>
-  request.put(`/admin/music/tracks/${id}`, payload).then(unwrap)
+  request.put(`/admin/music/tracks/${encodeURIComponent(String(id))}`, {
+    ...payload,
+    albumId: payload?.albumId != null ? String(payload.albumId) : payload?.albumId,
+    artistIds: Array.isArray(payload?.artistIds) ? payload.artistIds.map(value => String(value)) : payload?.artistIds,
+    tagIds: Array.isArray(payload?.tagIds) ? payload.tagIds.map(value => String(value)) : payload?.tagIds,
+  }).then(unwrap)
 
 export const deleteAdminTrack = (id) =>
-  request.delete(`/admin/music/tracks/${id}`)
+  request.delete(`/admin/music/tracks/${encodeURIComponent(String(id))}`)
 
 export const uploadTrackSource = (id, file, masterLevel) => {
   const formData = new FormData()
@@ -85,19 +90,19 @@ export const uploadTrackSource = (id, file, masterLevel) => {
   if (masterLevel !== undefined && masterLevel !== null && masterLevel !== '') {
     formData.append('masterLevel', masterLevel)
   }
-  return request.post(`/admin/music/tracks/${id}/sources`, formData).then(unwrap)
+  return request.post(`/admin/music/tracks/${encodeURIComponent(String(id))}/sources`, formData).then(unwrap)
 }
 
 export function fetchAdminTrackSources(trackId) {
-  return request.get(`/admin/music/tracks/${trackId}/sources`).then(normalizeList)
+  return request.get(`/admin/music/tracks/${encodeURIComponent(String(trackId))}/sources`).then(normalizeList)
 }
 
 export function deleteAdminTrackSource(sourceId) {
-  return request.delete(`/admin/music/sources/${sourceId}`).then(unwrap)
+  return request.delete(`/admin/music/sources/${encodeURIComponent(String(sourceId))}`).then(unwrap)
 }
 
 export function setAdminTrackPrimarySource(trackId, sourceId) {
-  return request.put(`/admin/music/tracks/${trackId}/sources/${sourceId}/primary`).then(unwrap)
+  return request.put(`/admin/music/tracks/${encodeURIComponent(String(trackId))}/sources/${encodeURIComponent(String(sourceId))}/primary`).then(unwrap)
 }
 
 export const fetchAdminPlaylists = (params = {}) =>
@@ -112,11 +117,11 @@ export const createAdminPlaylist = (payload) =>
     status: payload?.status,
     type: payload?.type,
     isPublic: payload?.isPublic,
-    trackIds: payload?.trackIds,
+    trackIds: Array.isArray(payload?.trackIds) ? payload.trackIds.map(id => String(id)) : undefined,
   }).then(unwrap)
 
 export const updateAdminPlaylist = (id, payload) =>
-  request.put(`/admin/music/playlists/${id}`, {
+  request.put(`/admin/music/playlists/${encodeURIComponent(String(id))}`, {
     title: payload?.title ?? payload?.name ?? '',
     coverUrl: payload?.coverUrl,
     description: payload?.description,
@@ -124,11 +129,11 @@ export const updateAdminPlaylist = (id, payload) =>
     status: payload?.status,
     type: payload?.type,
     isPublic: payload?.isPublic,
-    trackIds: payload?.trackIds,
+    trackIds: Array.isArray(payload?.trackIds) ? payload.trackIds.map(value => String(value)) : undefined,
   }).then(unwrap)
 
 export const deleteAdminPlaylist = async (id) => {
-  const res = await request.delete(`/admin/music/playlists/${id}`)
+  const res = await request.delete(`/admin/music/playlists/${encodeURIComponent(String(id))}`)
   if (!res || res.code !== 200) {
     throw new Error(res?.message || '删除歌单失败')
   }
@@ -136,7 +141,10 @@ export const deleteAdminPlaylist = async (id) => {
 }
 
 export const saveAdminPlaylistTracks = (id, items) =>
-  request.put(`/admin/music/playlists/${id}/tracks`, items).then(unwrap)
+  request.put(`/admin/music/playlists/${encodeURIComponent(String(id))}/tracks`, (items || []).map(item => ({
+    ...item,
+    contentId: item?.contentId != null ? String(item.contentId) : item?.contentId,
+  }))).then(unwrap)
 
 export const fetchAdminAlbums = (params = {}) =>
   request.get('/admin/music/albums', { params }).then(normalizeList)
@@ -149,7 +157,7 @@ export const createAdminAlbum = (payload) =>
     artistName: payload?.artistName,
     label: payload?.label,
     status: payload?.status,
-    trackIds: payload?.trackIds,
+    trackIds: Array.isArray(payload?.trackIds) ? payload.trackIds.map(id => String(id)) : undefined,
   }).then(unwrap)
 
 export const updateAdminAlbum = (id, payload = {}) => {
@@ -159,18 +167,18 @@ export const updateAdminAlbum = (id, payload = {}) => {
     artistName: payload?.artistName,
     label: payload?.label,
     status: payload?.status,
-    trackIds: payload?.trackIds,
+    trackIds: Array.isArray(payload?.trackIds) ? payload.trackIds.map(value => String(value)) : undefined,
   }
 
   if (Object.prototype.hasOwnProperty.call(payload, 'coverUrl')) {
     data.coverUrl = normalizeCoverUrl(payload.coverUrl)
   }
 
-  return request.put(`/admin/music/albums/${id}`, data).then(unwrap)
+  return request.put(`/admin/music/albums/${encodeURIComponent(String(id))}`, data).then(unwrap)
 }
 
 export const deleteAdminAlbum = async (id) => {
-  const res = await request.delete(`/admin/music/albums/${id}`)
+  const res = await request.delete(`/admin/music/albums/${encodeURIComponent(String(id))}`)
   if (!res || res.code !== 200) {
     throw new Error(res?.message || '删除专辑失败')
   }
@@ -191,7 +199,7 @@ export function uploadMusicCover(file) {
 }
 
 export function fetchAdminAlbumTracks(albumId) {
-    return request.get(`/admin/music/albums/${albumId}/tracks`).then(res => {
+    return request.get(`/admin/music/albums/${encodeURIComponent(String(albumId))}/tracks`).then(res => {
         const data = unwrap(res)
         if (Array.isArray(data)) {
             return { items: data, total: data.length }
@@ -201,13 +209,15 @@ export function fetchAdminAlbumTracks(albumId) {
 }
 
 export function updateAdminAlbumTracks(albumId, trackIds) {
-    return request.put(`/admin/music/albums/${albumId}/tracks`, trackIds).then(unwrap)
+    return request.put(`/admin/music/albums/${encodeURIComponent(String(albumId))}/tracks`, {
+        ids: (trackIds || []).map(value => String(value)),
+    }).then(unwrap)
 }
 
 export function updateAdminAlbumTrackOrder(albumId, trackIds) {
-    return request.put(`/admin/music/albums/${albumId}/tracks/order`, trackIds).then(unwrap)
+    return request.put(`/admin/music/albums/${encodeURIComponent(String(albumId))}/tracks/order`, (trackIds || []).map(value => String(value))).then(unwrap)
 }
 
 export function removeAdminAlbumTrack(albumId, trackId) {
-    return request.delete(`/admin/music/albums/${albumId}/tracks/${trackId}`).then(unwrap)
+    return request.delete(`/admin/music/albums/${encodeURIComponent(String(albumId))}/tracks/${encodeURIComponent(String(trackId))}`).then(unwrap)
 }
