@@ -521,8 +521,8 @@ public class MusicAdminServiceImpl implements MusicAdminService {
     }
 
     @Override
+    @Transactional(rollbackFor = Exception.class)
     public void savePlaylistTracks(Long playlistId, List<PlaylistTrackSaveItem> items) {
-        playlistTrackMapper.delete(new QueryWrapper<PlaylistTrack>().eq("playlist_id", playlistId));
         if (items != null) {
             for (PlaylistTrackSaveItem item : items) {
                 if (item == null || item.getContentId() == null) {
@@ -532,6 +532,11 @@ public class MusicAdminServiceImpl implements MusicAdminService {
                 if (content == null || (content.getIsDeleted() != null && content.getIsDeleted() == 1)) {
                     throw new IllegalArgumentException("歌单包含不存在的歌曲（可能是前端ID精度丢失）");
                 }
+            }
+        }
+        playlistTrackMapper.delete(new QueryWrapper<PlaylistTrack>().eq("playlist_id", playlistId));
+        if (items != null) {
+            for (PlaylistTrackSaveItem item : items) {
                 PlaylistTrack track = new PlaylistTrack();
                 track.setPlaylistId(playlistId);
                 track.setContentId(item.getContentId());
