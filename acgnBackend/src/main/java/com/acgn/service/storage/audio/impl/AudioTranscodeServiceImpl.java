@@ -42,7 +42,7 @@ public class AudioTranscodeServiceImpl implements AudioTranscodeService {
 
     @Override
     @Transactional
-    public List<MusicSource> generateSources(Long contentId, File masterFile, AudioQualityLevel masterLevel) throws IOException {
+    public List<MusicSource> generateSources(Long contentId, File masterFile, AudioQualityLevel masterLevel, String fileNameHint) throws IOException {
         if (contentId == null || masterFile == null || masterLevel == null) {
             throw new IllegalArgumentException("contentId, masterFile and masterLevel must be provided");
         }
@@ -55,7 +55,7 @@ public class AudioTranscodeServiceImpl implements AudioTranscodeService {
         List<MusicSource> sources = new ArrayList<>();
         Set<String> seen = new HashSet<>();
 
-        File masterStored = copyMasterIfNeeded(masterFile, storePath);
+        File masterStored = copyMasterIfNeeded(masterFile, storePath, fileNameHint);
         MusicSource masterSource = buildSourceFromFile(contentId, masterStored, masterLevel, null);
         musicSourceMapper.insert(masterSource);
         sources.add(masterSource);
@@ -117,10 +117,34 @@ public class AudioTranscodeServiceImpl implements AudioTranscodeService {
         return dir;
     }
 
-    private File copyMasterIfNeeded(File masterFile, Path storeDir) throws IOException {
-        Path target = storeDir.resolve(masterFile.getName());
+    private File copyMasterIfNeeded(File masterFile, Path storeDir, String fileNameHint) throws IOException {
+        String targetName = buildTargetFileName(masterFile.getName(), fileNameHint);
+        Path target = storeDir.resolve(targetName);
         Files.copy(masterFile.toPath(), target, StandardCopyOption.REPLACE_EXISTING);
         return target.toFile();
+    }
+
+    private String buildTargetFileName(String originalName, String fileNameHint) {
+        String ext = "";
+        if (StringUtils.hasText(originalName) && originalName.lastIndexOf('.') >= 0) {
+            ext = originalName.substring(originalName.lastIndexOf('.'));
+        }
+        String baseName = sanitizeBaseName(fileNameHint);
+        if (!StringUtils.hasText(baseName)) {
+            return StringUtils.hasText(originalName) ? originalName : ("audio" + ext);
+        }
+        return baseName + ext;
+    }
+
+    private String sanitizeBaseName(String value) {
+        if (!StringUtils.hasText(value)) {
+            return "";
+        }
+        String trimmed = value.trim();
+        if (!StringUtils.hasText(trimmed)) {
+            return "";
+        }
+        return trimmed.replaceAll("[\\\\/:*?\"<>|]+", "_");
     }
 
     private List<AudioQualityLevel> determineTargets(AudioQualityLevel masterLevel) {

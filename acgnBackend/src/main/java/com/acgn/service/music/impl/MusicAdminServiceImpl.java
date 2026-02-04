@@ -365,6 +365,7 @@ public class MusicAdminServiceImpl implements MusicAdminService {
             return Collections.emptyList();
         }
         AudioQualityLevel resolvedLevel = resolveMasterLevel(file, masterLevel);
+        String fileNameHint = buildAudioFileNameHint(musicId);
         String originalFilename = file.getOriginalFilename();
         String suffix = ".tmp";
         if (originalFilename != null) {
@@ -377,7 +378,7 @@ public class MusicAdminServiceImpl implements MusicAdminService {
         try {
             temp = File.createTempFile("music-master-", suffix);
             file.transferTo(temp);
-            List<MusicSource> sources = audioTranscodeService.generateSources(musicId, temp, resolvedLevel);
+            List<MusicSource> sources = audioTranscodeService.generateSources(musicId, temp, resolvedLevel, fileNameHint);
             List<MusicSourceDto> result = new ArrayList<>();
             for (int i = 0; i < sources.size(); i++) {
                 MusicSource s = sources.get(i);
@@ -617,7 +618,7 @@ public class MusicAdminServiceImpl implements MusicAdminService {
     }
 
     @Override
-    public List<AlbumAdminDto> getAlbumTracks(Long albumId) {
+    public List<TrackDto> getAlbumTracks(Long albumId) {
         if (albumId == null) {
             return Collections.emptyList();
         }
@@ -625,17 +626,7 @@ public class MusicAdminServiceImpl implements MusicAdminService {
         if (album == null || album.getIsDeleted() != null && album.getIsDeleted() == 1) {
             return Collections.emptyList();
         }
-        List<TrackDto> tracks = musicMapper.selectTracksByAlbumId(albumId);
-        AlbumAdminDto dto = new AlbumAdminDto();
-        dto.setId(album.getId());
-        dto.setTitle(album.getTitle());
-        dto.setCoverUrl(album.getCoverUrl());
-        dto.setArtistName(album.getArtistName());
-        dto.setDescription(album.getDescription());
-        dto.setTags(parseTags(album.getLabel()));
-        dto.setStatus(album.getStatus());
-        dto.setTrackCount(tracks.size());
-        return Collections.singletonList(dto);
+        return musicMapper.selectTracksByAlbumId(albumId);
     }
 
     @Override
@@ -674,6 +665,19 @@ public class MusicAdminServiceImpl implements MusicAdminService {
             music.setAlbum(null);
             musicMapper.updateById(music);
         }
+    }
+
+    @Override
+    @Transactional(rollbackFor = Exception.class)
+    public void updateAlbumTracks(Long albumId, List<Long> trackIds) {
+        if (albumId == null) {
+            return;
+        }
+        Album album = albumMapper.selectById(albumId);
+        if (album == null || album.getIsDeleted() != null && album.getIsDeleted() == 1) {
+            throw new IllegalArgumentException("专辑不存在");
+        }
+        bindAlbumTracks(album, null, trackIds);
     }
 
     private PlaylistAdminDto toPlaylistAdmin(Playlist playlist, List<Long> trackIds) {
@@ -957,6 +961,35 @@ public class MusicAdminServiceImpl implements MusicAdminService {
             }
         }
         return result;
+    }
+
+    private String buildAudioFileNameHint(Long musicId) {
+        if (musicId == null) {
+            return null;
+        }
+        Content content = contentMapper.selectById(musicId);
+        Music music = musicMapper.selectById(musicId);
+        String title = content != null && StringUtils.hasText(content.getTitle()) ? content.getTitle().trim() : "未命名歌曲";
+        String artist = normalizeArtistNames(music == null ? null : music.getArtist());
+        if (!StringUtils.hasText(artist)) {
+            artist = "未知艺人";
+        }
+        return artist + " - " + title;
+    }
+
+    private String normalizeArtistNames(String raw) {
+        if (!StringUtils.hasText(raw)) {
+            return "";
+        }
+        String[] parts = raw.split("[,，/|;；、]");
+        List<String> names = new ArrayList<>();
+        for (String part : parts) {
+            String trimmed = part == null ? "" : part.trim();
+            if (StringUtils.hasText(trimmed)) {
+                names.add(trimmed);
+            }
+        }
+        return String.join(", ", names);
     }
 
     private void bindAlbumTracks(Album album, String previousTitle, List<Long> trackIds) {

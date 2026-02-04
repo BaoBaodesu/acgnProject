@@ -4,13 +4,13 @@
 <mapper namespace="com.acgn.mapper.MusicMapper">
 
     <sql id="trackDtoColumns">
-        c.id,
+        c.id AS contentId,
         c.title,
-        m.artist,
-        m.album,
+        m.artist AS primaryArtistName,
+        m.album AS albumTitle,
         c.cover_url AS coverUrl,
         m.duration_seconds AS durationSeconds,
-        COALESCE(s.view_count, 0)    AS viewCount,
+        COALESCE(s.view_count, 0)    AS playCount,
         COALESCE(s.like_count, 0)    AS likeCount,
         COALESCE(s.collect_count, 0) AS collectCount,
         m.audio_url AS audioUrl

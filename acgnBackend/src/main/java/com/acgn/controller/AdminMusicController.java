@@ -13,6 +13,7 @@ import com.acgn.dto.music.PlaylistTrackSaveItem;
 import com.acgn.dto.music.TrackAdminDto;
 import com.acgn.dto.music.TrackAdminQuery;
 import com.acgn.dto.music.TrackAdminSaveRequest;
+import com.acgn.dto.music.TrackDto;
 import com.acgn.entity.enums.AudioQualityLevel;
 import com.acgn.service.music.MusicAdminService;
 import com.baomidou.mybatisplus.extension.plugins.pagination.Page;
@@ -153,8 +154,14 @@ public class AdminMusicController {
     }
 
     @GetMapping("/albums/{id:\\d+}/tracks")
-    public CustomResponse<List<AlbumAdminDto>> getAlbumTracks(@PathVariable Long id) {
+    public CustomResponse<List<TrackDto>> getAlbumTracks(@PathVariable Long id) {
         return CustomResponse.success(musicAdminService.getAlbumTracks(id));
+    }
+
+    @PutMapping("/albums/{id:\\d+}/tracks")
+    public CustomResponse<Void> updateAlbumTracks(@PathVariable Long id, @RequestBody List<Long> trackIds) {
+        musicAdminService.updateAlbumTracks(id, trackIds);
+        return CustomResponse.success();
     }
 
     @PutMapping("/albums/{id:\\d+}/tracks/order")
