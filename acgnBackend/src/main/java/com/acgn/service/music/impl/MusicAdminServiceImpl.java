@@ -377,7 +377,8 @@ public class MusicAdminServiceImpl implements MusicAdminService {
         try {
             temp = File.createTempFile("music-master-", suffix);
             file.transferTo(temp);
-            List<MusicSource> sources = audioTranscodeService.generateSources(musicId, temp, resolvedLevel);
+            String displayName = buildAudioDisplayName(musicId);
+            List<MusicSource> sources = audioTranscodeService.generateSources(musicId, temp, resolvedLevel, displayName);
             List<MusicSourceDto> result = new ArrayList<>();
             for (int i = 0; i < sources.size(); i++) {
                 MusicSource s = sources.get(i);
@@ -389,6 +390,7 @@ public class MusicAdminServiceImpl implements MusicAdminService {
                         .url(s.getUrl())
                         .sizeBytes(s.getSizeBytes())
                         .qualityLevel(level == null ? null : level.getCode())
+                        .status(s.getStatus())
                         .build());
             }
             return result;
@@ -617,7 +619,7 @@ public class MusicAdminServiceImpl implements MusicAdminService {
     }
 
     @Override
-    public List<AlbumAdminDto> getAlbumTracks(Long albumId) {
+    public List<TrackAdminDto> getAlbumTracks(Long albumId) {
         if (albumId == null) {
             return Collections.emptyList();
         }
@@ -625,17 +627,7 @@ public class MusicAdminServiceImpl implements MusicAdminService {
         if (album == null || album.getIsDeleted() != null && album.getIsDeleted() == 1) {
             return Collections.emptyList();
         }
-        List<TrackDto> tracks = musicMapper.selectTracksByAlbumId(albumId);
-        AlbumAdminDto dto = new AlbumAdminDto();
-        dto.setId(album.getId());
-        dto.setTitle(album.getTitle());
-        dto.setCoverUrl(album.getCoverUrl());
-        dto.setArtistName(album.getArtistName());
-        dto.setDescription(album.getDescription());
-        dto.setTags(parseTags(album.getLabel()));
-        dto.setStatus(album.getStatus());
-        dto.setTrackCount(tracks.size());
-        return Collections.singletonList(dto);
+        return musicMapper.selectAdminTracksByAlbumId(albumId);
     }
 
     @Override
@@ -652,7 +644,7 @@ public class MusicAdminServiceImpl implements MusicAdminService {
         for (Long trackId : trackIds) {
             if (trackId == null) continue;
             Music music = musicMapper.selectById(trackId);
-            if (music != null && Objects.equals(music.getAlbum(), albumTitle)) {
+            if (music != null) {
                 music.setAlbum(albumTitle);
                 musicMapper.updateById(music);
             }
@@ -776,6 +768,38 @@ public class MusicAdminServiceImpl implements MusicAdminService {
             return AudioQualityLevel.LOSSLESS;
         }
         return AudioQualityLevel.STANDARD;
+    }
+
+    private String buildAudioDisplayName(Long musicId) {
+        if (musicId == null) {
+            return "";
+        }
+        Music music = musicMapper.selectById(musicId);
+        Content content = contentMapper.selectById(musicId);
+        String title = content != null && StringUtils.hasText(content.getTitle()) ? content.getTitle().trim() : "未命名歌曲";
+        String artist = normalizeArtists(music == null ? null : music.getArtist());
+        if (!StringUtils.hasText(artist)) {
+            artist = "未知艺人";
+        }
+        return artist + " - " + title;
+    }
+
+    private String normalizeArtists(String input) {
+        if (!StringUtils.hasText(input)) {
+            return "";
+        }
+        String[] parts = input.split("[\\\\/|,，;；、]");
+        List<String> names = new ArrayList<>();
+        for (String part : parts) {
+            if (!StringUtils.hasText(part)) {
+                continue;
+            }
+            String trimmed = part.trim();
+            if (StringUtils.hasText(trimmed)) {
+                names.add(trimmed);
+            }
+        }
+        return String.join(", ", names);
     }
 
     private String resolveAlbumName(TrackAdminSaveRequest request) {
@@ -1003,7 +1027,22 @@ public class MusicAdminServiceImpl implements MusicAdminService {
         if (trackId == null) {
             return Collections.emptyList();
         }
-        return musicMapper.selectTrackSources(trackId);
+        List<MusicSource> sources = musicSourceMapper.selectList(new QueryWrapper<MusicSource>()
+                .eq("content_id", trackId));
+        if (CollectionUtils.isEmpty(sources)) {
+            return Collections.emptyList();
+        }
+        return sources.stream()
+                .map(source -> MusicSourceDto.builder()
+                        .id(source.getId())
+                        .format(source.getFormat())
+                        .bitrateKbps(source.getBitrateKbps())
+                        .url(source.getUrl())
+                        .sizeBytes(source.getSizeBytes())
+                        .qualityLevel(resolveQualityFromSource(source).getCode())
+                        .status(source.getStatus())
+                        .build())
+                .collect(Collectors.toList());
     }
 
     @Override

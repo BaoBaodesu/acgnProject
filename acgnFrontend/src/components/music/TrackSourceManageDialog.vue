@@ -83,11 +83,11 @@ async function loadSources() {
     const { items } = await fetchAdminTrackSources(props.trackId)
     sourceList.value = (items || []).map(s => ({
       id: s.id,
-      qualityLabel: s.qualityLabel || '-',
+      qualityLabel: resolveQualityLabel(s),
       format: s.format || '-',
       bitrateKbps: s.bitrateKbps ?? '-',
       sizeText: formatSize(s.sizeBytes),
-      statusLabel: s.statusLabel || '-',
+      statusLabel: resolveStatusLabel(s),
     }))
   } catch (e) {
     ElMessage.error('加载音源失败')
@@ -155,6 +155,29 @@ function formatSize(bytes) {
   if (mb < 1024) return `${mb.toFixed(1)} MB`
   const gb = mb / 1024
   return `${gb.toFixed(2)} GB`
+}
+
+function resolveQualityLabel(source) {
+  const qualityMap = {
+    1: '标准 (128k AAC)',
+    2: '高品质 (256k AAC)',
+    3: '无损 (FLAC)',
+    4: 'Hi-Res',
+  }
+  if (source?.qualityLevel && qualityMap[source.qualityLevel]) {
+    return qualityMap[source.qualityLevel]
+  }
+  if (source?.format) {
+    const bitrate = source?.bitrateKbps ? ` ${source.bitrateKbps}kbps` : ''
+    return `${String(source.format).toUpperCase()}${bitrate}`
+  }
+  return '-'
+}
+
+function resolveStatusLabel(source) {
+  if (source?.status === 1) return '主音源'
+  if (source?.status === 0) return '备用音源'
+  return '-'
 }
 </script>
 

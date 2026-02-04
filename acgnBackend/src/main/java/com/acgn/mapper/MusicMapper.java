@@ -1,6 +1,7 @@
 package com.acgn.mapper;
 
 import com.acgn.dto.music.MusicSourceDto;
+import com.acgn.dto.music.TrackAdminDto;
 import com.acgn.dto.music.TrackDetailDto;
 import com.acgn.dto.music.TrackDto;
 import com.acgn.entity.Music;
@@ -29,7 +30,7 @@ public interface MusicMapper extends BaseMapper<Music> {
 
     List<TrackDto> selectHotTracksByArtist(@Param("artistId") Long artistId, @Param("limit") int limit);
 
-    List<TrackDto> selectTracksByAlbumId(@Param("albumId") Long albumId);
+    List<TrackAdminDto> selectAdminTracksByAlbumId(@Param("albumId") Long albumId);
 
     int logicDeleteTrack(@Param("id") Long id);
 

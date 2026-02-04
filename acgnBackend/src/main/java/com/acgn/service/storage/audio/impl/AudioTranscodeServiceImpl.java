@@ -42,7 +42,7 @@ public class AudioTranscodeServiceImpl implements AudioTranscodeService {
 
     @Override
     @Transactional
-    public List<MusicSource> generateSources(Long contentId, File masterFile, AudioQualityLevel masterLevel) throws IOException {
+    public List<MusicSource> generateSources(Long contentId, File masterFile, AudioQualityLevel masterLevel, String displayName) throws IOException {
         if (contentId == null || masterFile == null || masterLevel == null) {
             throw new IllegalArgumentException("contentId, masterFile and masterLevel must be provided");
         }
@@ -55,7 +55,7 @@ public class AudioTranscodeServiceImpl implements AudioTranscodeService {
         List<MusicSource> sources = new ArrayList<>();
         Set<String> seen = new HashSet<>();
 
-        File masterStored = copyMasterIfNeeded(masterFile, storePath);
+        File masterStored = copyMasterIfNeeded(masterFile, storePath, displayName);
         MusicSource masterSource = buildSourceFromFile(contentId, masterStored, masterLevel, null);
         musicSourceMapper.insert(masterSource);
         sources.add(masterSource);
@@ -117,10 +117,55 @@ public class AudioTranscodeServiceImpl implements AudioTranscodeService {
         return dir;
     }
 
-    private File copyMasterIfNeeded(File masterFile, Path storeDir) throws IOException {
-        Path target = storeDir.resolve(masterFile.getName());
+    private File copyMasterIfNeeded(File masterFile, Path storeDir, String displayName) throws IOException {
+        String baseName = resolveBaseName(masterFile.getName(), displayName);
+        String extension = resolveExtension(masterFile.getName());
+        Path target = storeDir.resolve(baseName + extension);
         Files.copy(masterFile.toPath(), target, StandardCopyOption.REPLACE_EXISTING);
         return target.toFile();
+    }
+
+    private String resolveBaseName(String originalName, String displayName) {
+        String base = StringUtils.hasText(displayName) ? displayName.trim() : "";
+        if (!StringUtils.hasText(base)) {
+            base = stripExtension(originalName);
+        }
+        base = sanitizeFileName(base);
+        if (!StringUtils.hasText(base)) {
+            base = "audio";
+        }
+        return base;
+    }
+
+    private String stripExtension(String name) {
+        if (!StringUtils.hasText(name)) {
+            return "";
+        }
+        int dotIndex = name.lastIndexOf('.');
+        if (dotIndex > 0) {
+            return name.substring(0, dotIndex);
+        }
+        return name;
+    }
+
+    private String resolveExtension(String name) {
+        if (!StringUtils.hasText(name)) {
+            return "";
+        }
+        int dotIndex = name.lastIndexOf('.');
+        if (dotIndex >= 0 && dotIndex < name.length() - 1) {
+            return name.substring(dotIndex);
+        }
+        return "";
+    }
+
+    private String sanitizeFileName(String name) {
+        if (!StringUtils.hasText(name)) {
+            return "";
+        }
+        String cleaned = name.replaceAll("[\\\\/:*?\"<>|]+", "_").trim();
+        cleaned = cleaned.replaceAll("\\s+", " ");
+        return cleaned;
     }
 
     private List<AudioQualityLevel> determineTargets(AudioQualityLevel masterLevel) {

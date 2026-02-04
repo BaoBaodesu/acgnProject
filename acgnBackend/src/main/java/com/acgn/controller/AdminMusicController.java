@@ -153,7 +153,7 @@ public class AdminMusicController {
     }
 
     @GetMapping("/albums/{id:\\d+}/tracks")
-    public CustomResponse<List<AlbumAdminDto>> getAlbumTracks(@PathVariable Long id) {
+    public CustomResponse<List<TrackAdminDto>> getAlbumTracks(@PathVariable Long id) {
         return CustomResponse.success(musicAdminService.getAlbumTracks(id));
     }
 
