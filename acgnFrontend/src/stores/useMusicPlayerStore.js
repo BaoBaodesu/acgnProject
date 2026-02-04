@@ -10,10 +10,20 @@ const resolveAudioUrl = (url) => {
     return trimmedBase ? `${trimmedBase}${normalizedUrl}` : normalizedUrl;
 };
 
-const pickBestSource = (sources) => {
+const pickBestSource = (sources, preferredQualityLevel = null) => {
     if (!Array.isArray(sources) || sources.length === 0) return '';
+    if (preferredQualityLevel != null) {
+        const preferred = sources.find((item) => item?.qualityLevel === preferredQualityLevel && item?.url);
+        if (preferred?.url) return preferred.url;
+    }
     const sorted = [...sources].sort((a, b) => (b?.qualityLevel || 0) - (a?.qualityLevel || 0));
     return sorted.find((item) => item?.url)?.url || '';
+};
+
+const pickDurationFromSources = (sources) => {
+    if (!Array.isArray(sources) || sources.length === 0) return null;
+    const candidate = sources.find((item) => item?.durationSeconds != null);
+    return candidate?.durationSeconds ?? null;
 };
 
 let audioInstance = null;
@@ -92,6 +102,9 @@ export const useMusicPlayerStore = defineStore('musicPlayer', {
         /** @type {boolean} 全屏播放器是否打开 */
         isFullscreenPlayerOpen: false,
 
+        /** @type {number|null} 偏好的音质等级 */
+        preferredQualityLevel: null,
+
         playlists: []
     }),
 
@@ -132,16 +145,18 @@ export const useMusicPlayerStore = defineStore('musicPlayer', {
 
             const resolvedTrack = { ...normalizedTrack };
             if (!resolvedTrack.audioUrl) {
-                resolvedTrack.audioUrl = pickBestSource(track.sources);
+                resolvedTrack.audioUrl = pickBestSource(track.sources, this.preferredQualityLevel);
             }
+            resolvedTrack.duration = resolvedTrack.duration ?? pickDurationFromSources(track.sources);
             if (!resolvedTrack.audioUrl) {
                 const trackId = normalizedTrack.contentId ?? normalizedTrack.id;
                 if (trackId != null) {
                     try {
                         const detail = await fetchTrackDetail(trackId);
                         const data = detail?.data ?? detail;
-                        resolvedTrack.audioUrl = pickBestSource(data?.sources);
-                        resolvedTrack.duration = resolvedTrack.duration ?? data?.durationSeconds;
+                        resolvedTrack.sources = data?.sources || resolvedTrack.sources;
+                        resolvedTrack.audioUrl = pickBestSource(data?.sources, this.preferredQualityLevel);
+                        resolvedTrack.duration = resolvedTrack.duration ?? data?.durationSeconds ?? pickDurationFromSources(data?.sources);
                         resolvedTrack.title = resolvedTrack.title ?? data?.title;
                         resolvedTrack.artistName = resolvedTrack.artistName ?? data?.primaryArtistName;
                         resolvedTrack.albumName = resolvedTrack.albumName ?? data?.albumTitle;
@@ -181,6 +196,38 @@ export const useMusicPlayerStore = defineStore('musicPlayer', {
                 if (!exists) {
                     this.queue.push(resolvedTrack);
                 }
+            }
+        },
+
+        /**
+         * 切换音质
+         * @param {number|null} level - 音质等级
+         */
+        setQualityLevel(level) {
+            this.preferredQualityLevel = level;
+            if (!this.currentTrack) return;
+            const sources = this.currentTrack.sources || [];
+            const matchedSource = sources.find((item) => item?.qualityLevel === level);
+            const nextUrl = matchedSource?.url || pickBestSource(sources, level);
+            if (!nextUrl || nextUrl === this.currentTrack.audioUrl) return;
+            const nextDuration = matchedSource?.durationSeconds ?? pickDurationFromSources(sources);
+            const previousTime = this.currentTime;
+            const shouldPlay = this.isPlaying;
+
+            this.currentTrack = { ...this.currentTrack, audioUrl: nextUrl };
+            if (nextDuration != null) {
+                this.duration = nextDuration;
+            }
+
+            ensureAudio(this);
+            const resolvedUrl = resolveAudioUrl(nextUrl);
+            audioInstance.src = resolvedUrl;
+            audioInstance.currentTime = previousTime || 0;
+            audioInstance.volume = this.volume;
+            if (shouldPlay) {
+                audioInstance.play().catch(() => {
+                    this.isPlaying = false;
+                });
             }
         },
 

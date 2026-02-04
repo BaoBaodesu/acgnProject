@@ -379,6 +379,7 @@ public class MusicAdminServiceImpl implements MusicAdminService {
             temp = File.createTempFile("music-master-", suffix);
             file.transferTo(temp);
             List<MusicSource> sources = audioTranscodeService.generateSources(musicId, temp, resolvedLevel, fileNameHint);
+            syncMusicDurationIfNeeded(musicId, sources);
             List<MusicSourceDto> result = new ArrayList<>();
             for (int i = 0; i < sources.size(); i++) {
                 MusicSource s = sources.get(i);
@@ -389,6 +390,7 @@ public class MusicAdminServiceImpl implements MusicAdminService {
                         .bitrateKbps(s.getBitrateKbps())
                         .url(s.getUrl())
                         .sizeBytes(s.getSizeBytes())
+                        .durationSeconds(s.getDurationSeconds())
                         .qualityLevel(level == null ? null : level.getCode())
                         .build());
             }
@@ -399,6 +401,31 @@ public class MusicAdminServiceImpl implements MusicAdminService {
             if (temp != null && temp.exists()) {
                 temp.delete();
             }
+        }
+    }
+
+    private void syncMusicDurationIfNeeded(Long musicId, List<MusicSource> sources) {
+        if (musicId == null || CollectionUtils.isEmpty(sources)) {
+            return;
+        }
+        Integer durationSeconds = sources.stream()
+                .map(MusicSource::getDurationSeconds)
+                .filter(Objects::nonNull)
+                .findFirst()
+                .orElse(null);
+        if (durationSeconds == null || durationSeconds <= 0) {
+            return;
+        }
+        Music music = musicMapper.selectById(musicId);
+        if (music == null) {
+            return;
+        }
+        Integer existing = music.getDurationSeconds();
+        if (existing == null || existing <= 0) {
+            Music update = new Music();
+            update.setId(musicId);
+            update.setDurationSeconds(durationSeconds);
+            musicMapper.updateById(update);
         }
     }
 

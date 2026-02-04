@@ -91,6 +91,7 @@
             bitrate_kbps AS bitrateKbps,
             url,
             size_bytes  AS sizeBytes,
+            duration_seconds AS durationSeconds,
             quality_level AS qualityLevel,
             status AS isPrimary
         FROM music_source

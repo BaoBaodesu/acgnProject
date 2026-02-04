@@ -22,12 +22,14 @@
             :volume="playerStore.volume"
             :play-mode="playerStore.playMode"
             :is-queue-open="playerStore.isQueuePanelOpen"
+            :quality-level="playerStore.preferredQualityLevel"
             @toggle-play="handleTogglePlay"
             @next="handleNext"
             @prev="handlePrev"
             @seek="handleSeek"
             @change-volume="handleVolumeChange"
             @change-play-mode="handleModeChange"
+            @change-quality="handleQualityChange"
             @toggle-queue-panel="handleToggleQueue"
             @toggle-fullscreen="handleToggleFullscreen"
         />
@@ -123,6 +125,7 @@ const handlePrev = () => playerStore.playPrev();
 const handleSeek = (time) => playerStore.setProgress(time);
 const handleVolumeChange = (vol) => playerStore.setVolume(vol);
 const handleModeChange = (mode) => playerStore.setPlayMode(mode);
+const handleQualityChange = (level) => playerStore.setQualityLevel(level);
 const handleToggleQueue = () => playerStore.toggleQueuePanel();
 const handlePlayQueueItem = (item) => playerStore.play(item);
 
