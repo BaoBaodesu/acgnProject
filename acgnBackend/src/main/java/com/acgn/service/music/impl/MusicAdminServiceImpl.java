@@ -187,25 +187,33 @@ public class MusicAdminServiceImpl implements MusicAdminService {
     }
 
     @Override
+    @Transactional(rollbackFor = Exception.class)
     public void updateTrack(Long id, TrackAdminSaveRequest request) {
         Content content = contentMapper.selectById(id);
-        if (content != null) {
-            if (request.getTitle() != null) {
-                content.setTitle(request.getTitle());
-            }
-            if (request.getCoverUrl() != null) {
-                content.setCoverUrl(request.getCoverUrl());
-            }
-            if (request.getStatus() != null) {
-                content.setStatus(request.getStatus());
-            }
-            contentMapper.updateById(content);
+        if (content == null || (content.getIsDeleted() != null && content.getIsDeleted() == 1)) {
+            throw new IllegalArgumentException("歌曲不存在或已删除");
         }
+        if (!ContentType.isAnyOf(content.getContentType(), ContentType.MUSIC)) {
+            throw new IllegalArgumentException("内容类型不匹配");
+        }
+        if (StringUtils.hasText(request.getTitle())) {
+            content.setTitle(request.getTitle());
+        }
+        if (request.getCoverUrl() != null) {
+            content.setCoverUrl(request.getCoverUrl());
+        }
+        if (request.getStatus() != null) {
+            content.setStatus(request.getStatus());
+        }
+        contentMapper.updateById(content);
+
         Music music = musicMapper.selectById(id);
-        if (music != null) {
-            if (request.getAlbumId() != null || StringUtils.hasText(request.getAlbumName())) {
-                music.setAlbum(resolveAlbumName(request));
-            }
+        if (music == null || (music.getIsDeleted() != null && music.getIsDeleted() == 1)) {
+            throw new IllegalArgumentException("歌曲扩展信息不存在或已删除");
+        }
+        if (request.getAlbumId() != null || StringUtils.hasText(request.getAlbumName())) {
+            music.setAlbum(resolveAlbumName(request));
+        }
         boolean shouldUpdateArtist = StringUtils.hasText(request.getArtistName())
                 || !CollectionUtils.isEmpty(request.getArtistIds());
         if (!shouldUpdateArtist && (request.getAlbumId() != null || StringUtils.hasText(request.getAlbumName()))) {
@@ -214,14 +222,14 @@ public class MusicAdminServiceImpl implements MusicAdminService {
         if (shouldUpdateArtist) {
             music.setArtist(resolveArtistName(request));
         }
-            if (request.getDurationSeconds() != null) {
-                music.setDurationSeconds(request.getDurationSeconds());
-            }
-            if (request.getStatus() != null) {
-                music.setStatus(request.getStatus());
-            }
-            musicMapper.updateById(music);
+        if (request.getDurationSeconds() != null) {
+            music.setDurationSeconds(request.getDurationSeconds());
         }
+        if (request.getStatus() != null) {
+            music.setStatus(request.getStatus());
+        }
+        musicMapper.updateById(music);
+
         if (request.getTagIds() != null) {
             bindTrackTags(id, request.getTagIds());
         }
@@ -517,6 +525,13 @@ public class MusicAdminServiceImpl implements MusicAdminService {
         playlistTrackMapper.delete(new QueryWrapper<PlaylistTrack>().eq("playlist_id", playlistId));
         if (items != null) {
             for (PlaylistTrackSaveItem item : items) {
+                if (item == null || item.getContentId() == null) {
+                    throw new IllegalArgumentException("歌单歌曲ID不能为空");
+                }
+                Content content = contentMapper.selectById(item.getContentId());
+                if (content == null || (content.getIsDeleted() != null && content.getIsDeleted() == 1)) {
+                    throw new IllegalArgumentException("歌单包含不存在的歌曲（可能是前端ID精度丢失）");
+                }
                 PlaylistTrack track = new PlaylistTrack();
                 track.setPlaylistId(playlistId);
                 track.setContentId(item.getContentId());
@@ -1018,18 +1033,25 @@ public class MusicAdminServiceImpl implements MusicAdminService {
 
     private void bindAlbumTracks(Album album, String previousTitle, List<Long> trackIds) {
         if (album == null || !StringUtils.hasText(album.getTitle())) {
-            return;
+            throw new IllegalArgumentException("专辑不存在");
+        }
+        if (album.getIsDeleted() != null && album.getIsDeleted() == 1) {
+            throw new IllegalArgumentException("专辑不存在");
         }
         String albumTitle = album.getTitle();
-        Set<Long> targetIds = trackIds == null ? Collections.emptySet() : trackIds.stream()
+        List<Long> targetIds = trackIds == null ? Collections.emptyList() : trackIds.stream()
                 .filter(Objects::nonNull)
-                .collect(Collectors.toSet());
+                .distinct()
+                .collect(Collectors.toList());
 
         if (!targetIds.isEmpty()) {
             List<Music> targets = musicMapper.selectBatchIds(targetIds);
+            if (targets.size() != targetIds.size()) {
+                throw new IllegalArgumentException("部分歌曲不存在或ID不正确（可能是前端ID精度丢失）");
+            }
             for (Music music : targets) {
-                if (music == null) {
-                    continue;
+                if (music == null || (music.getIsDeleted() != null && music.getIsDeleted() == 1)) {
+                    throw new IllegalArgumentException("部分歌曲不存在或ID不正确（可能是前端ID精度丢失）");
                 }
                 music.setAlbum(albumTitle);
                 musicMapper.updateById(music);

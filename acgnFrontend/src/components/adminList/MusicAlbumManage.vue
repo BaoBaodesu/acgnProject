@@ -258,7 +258,7 @@ const albumTrackDialogAlbumId = ref(null)
 const albumTrackDialogAlbumTitle = ref('')
 
 function openAlbumTrackDialog(row) {
-  albumTrackDialogAlbumId.value = row.id
+  albumTrackDialogAlbumId.value = row?.id != null ? String(row.id) : null
   albumTrackDialogAlbumTitle.value = row.title || row.name || ''
   albumTrackDialogVisible.value = true
 }
@@ -380,7 +380,7 @@ async function refreshTrackOptions() {
   try {
     const { items } = await fetchAdminTracks({ page: 1, pageSize: 200 })
     trackOptions.value = items.map(item => ({
-      id: item.id,
+      id: String(item.id),
       label: `${item.title || '未命名'}${item.artistName ? ' - ' + item.artistName : ''}`,
     }))
   } catch (e) {}
@@ -390,14 +390,14 @@ function openAlbumDialog(row) {
   if (row) {
     albumDialogMode.value = 'edit'
     Object.assign(albumForm, {
-      id: row.id,
+      id: String(row.id),
       title: row.title || row.name || '',
       artistName: formatArtistNames(row.artistName || row.artist || ''),
       description: row.description || row.summary || '',
       coverUrl: row.coverUrl || row.cover || '',
       pendingCoverFile: null,
       tags: parseTags(row.tags || row.tagNames || row.label),
-      trackIds: Array.isArray(row.trackIds) ? row.trackIds.slice() : [],
+      trackIds: Array.isArray(row.trackIds) ? row.trackIds.map(id => String(id)) : [],
       status: row.status ?? 1,
     })
     syncTagsToSelection(row.tags || row.label)

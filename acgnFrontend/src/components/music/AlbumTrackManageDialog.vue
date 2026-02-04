@@ -149,7 +149,7 @@ async function loadTracks() {
   try {
     const { items } = await fetchAdminAlbumTracks(props.albumId)
     trackList.value = (items || []).map(t => ({
-      id: t.id ?? t.contentId,
+      id: String(t.id ?? t.contentId),
       title: t.title || t.name || '-',
       artistName: t.artistName || t.primaryArtistName || t.artist || '-',
       duration: t.durationSeconds ? formatDuration(t.durationSeconds) : '-',
@@ -223,9 +223,9 @@ async function loadAvailableTracks() {
     })
     const existingIds = new Set(trackList.value.map(t => t.id))
     addTrackOptions.value = (items || [])
-      .filter(t => !existingIds.has(t.id))
+      .filter(t => !existingIds.has(String(t.id)))
       .map(t => ({
-        id: t.id,
+        id: String(t.id),
         label: `${t.title || '未命名歌曲'}${t.artistName ? ` - ${t.artistName}` : ''}`,
       }))
   } catch (e) {
@@ -244,7 +244,7 @@ async function confirmAddTracks() {
   try {
     const mergedIds = Array.from(new Set([
       ...trackList.value.map(t => t.id),
-      ...selectedTrackIds.value,
+      ...selectedTrackIds.value.map(id => String(id)),
     ]))
     await updateAdminAlbumTracks(props.albumId, mergedIds)
     ElMessage.success('已添加歌曲')
