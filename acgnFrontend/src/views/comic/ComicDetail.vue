@@ -142,6 +142,7 @@ const interaction = ref({
 })
 
 const detailTags = computed(() => {
+  // 后端返回的 tags 字段可能是字符串（逗号分隔）或 tagList 数组
   const sources = [
     detail.value?.tags,
     detail.value?.tagList,

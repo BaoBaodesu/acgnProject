@@ -463,6 +463,37 @@ INSERT INTO `content_tag` VALUES (1994798692373442562,1986331984591712258,1),(19
 UNLOCK TABLES;
 
 --
+-- Table structure for table `content_weekly_schedule`
+--
+
+DROP TABLE IF EXISTS `content_weekly_schedule`;
+/*!40101 SET @saved_cs_client     = @@character_set_client */;
+/*!50503 SET character_set_client = utf8mb4 */;
+CREATE TABLE `content_weekly_schedule` (
+  `content_id` bigint unsigned NOT NULL COMMENT 'content.id',
+  `weekday` tinyint unsigned NOT NULL COMMENT '0周一..6周日',
+  `time_of_day` time DEFAULT NULL COMMENT '预计更新时间',
+  `status` tinyint unsigned NOT NULL DEFAULT '1' COMMENT '1启用 0停用',
+  `remark` varchar(255) DEFAULT NULL COMMENT '备注',
+  `create_time` datetime NOT NULL DEFAULT CURRENT_TIMESTAMP,
+  `update_time` datetime NOT NULL DEFAULT CURRENT_TIMESTAMP ON UPDATE CURRENT_TIMESTAMP,
+  PRIMARY KEY (`content_id`,`weekday`),
+  KEY `idx_weekday` (`weekday`,`time_of_day`,`content_id`),
+  CONSTRAINT `fk_cws_content` FOREIGN KEY (`content_id`) REFERENCES `content` (`id`),
+  CONSTRAINT `chk_cws_weekday` CHECK ((`weekday` between 0 and 6))
+) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_0900_ai_ci COMMENT='内容每周更新排期';
+/*!40101 SET character_set_client = @saved_cs_client */;
+
+--
+-- Dumping data for table `content_weekly_schedule`
+--
+
+LOCK TABLES `content_weekly_schedule` WRITE;
+/*!40000 ALTER TABLE `content_weekly_schedule` DISABLE KEYS */;
+/*!40000 ALTER TABLE `content_weekly_schedule` ENABLE KEYS */;
+UNLOCK TABLES;
+
+--
 -- Table structure for table `favorite_item`
 --
 
@@ -669,7 +700,7 @@ CREATE TABLE `music_source` (
 
 LOCK TABLES `music_source` WRITE;
 /*!40000 ALTER TABLE `music_source` DISABLE KEYS */;
-INSERT INTO `music_source` VALUES (2018932975602085890,2018716752805122049,'FLAC',NULL,'/audio/2018716752805122049/ChiliChill乐团, 三Z-STUDIO, HOYO-MiX - pinKing.flac',22204151,1,'2026-02-04 14:21:46',NULL,NULL),(2018932986255618049,2018716752805122049,'AAC',256,'/audio/2018716752805122049/ChiliChill乐团, 三Z-STUDIO, HOYO-MiX - pinKing_256.aac',6066752,1,'2026-02-04 14:21:49',NULL,NULL),(2018932993348186114,2018716752805122049,'AAC',128,'/audio/2018716752805122049/ChiliChill乐团, 三Z-STUDIO, HOYO-MiX - pinKing_128.aac',3067613,1,'2026-02-04 14:21:50',NULL,NULL);
+INSERT INTO `music_source` VALUES (2018932975602085890,2018716752805122049,'FLAC',NULL,'/audio/2018716752805122049/ChiliChill乐团, 三Z-STUDIO, HOYO-MiX - pinKing.flac',22204151,1,'2026-02-04 14:21:46',NULL,NULL),(2018932986255618049,2018716752805122049,'AAC',256,'/audio/2018716752805122049/ChiliChill乐团, 三Z-STUDIO, HOYO-MiX - pinKing_256.aac',6066752,0,'2026-02-04 14:21:49',NULL,NULL),(2018932993348186114,2018716752805122049,'AAC',128,'/audio/2018716752805122049/ChiliChill乐团, 三Z-STUDIO, HOYO-MiX - pinKing_128.aac',3067613,0,'2026-02-04 14:21:50',NULL,NULL);
 /*!40000 ALTER TABLE `music_source` ENABLE KEYS */;
 UNLOCK TABLES;
 
@@ -715,7 +746,7 @@ DROP TABLE IF EXISTS `novel`;
 /*!40101 SET @saved_cs_client     = @@character_set_client */;
 /*!50503 SET character_set_client = utf8mb4 */;
 CREATE TABLE `novel` (
-  `id` bigint unsigned NOT NULL,
+  `id` bigint unsigned NOT NULL COMMENT '= content.id',
   `title` varchar(256) NOT NULL,
   `author` varchar(128) DEFAULT NULL,
   `status` tinyint DEFAULT NULL,
@@ -729,7 +760,8 @@ CREATE TABLE `novel` (
   `create_time` datetime NOT NULL DEFAULT CURRENT_TIMESTAMP,
   `update_time` datetime NOT NULL DEFAULT CURRENT_TIMESTAMP ON UPDATE CURRENT_TIMESTAMP,
   `is_deleted` tinyint NOT NULL DEFAULT '0',
-  PRIMARY KEY (`id`)
+  PRIMARY KEY (`id`),
+  CONSTRAINT `fk_novel_content` FOREIGN KEY (`id`) REFERENCES `content` (`id`)
 ) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_0900_ai_ci COMMENT='轻小说主体';
 /*!40101 SET character_set_client = @saved_cs_client */;
 
@@ -1388,4 +1420,4 @@ UNLOCK TABLES;
 /*!40101 SET COLLATION_CONNECTION=@OLD_COLLATION_CONNECTION */;
 /*!40111 SET SQL_NOTES=@OLD_SQL_NOTES */;
 
--- Dump completed on 2026-02-04 14:50:01
+-- Dump completed on 2026-02-05  1:20:26
