@@ -17,7 +17,6 @@
       <template #header>
         <div class="dialog-header">
           <h3>关联专辑</h3>
-          <el-button type="text" @click="visible = false">关闭</el-button>
         </div>
       </template>
 

@@ -10,7 +10,6 @@
     <template #header>
       <div class="dialog-header">
         <h3>专辑歌曲管理</h3>
-        <el-button type="text" @click="visible = false">关闭</el-button>
       </div>
     </template>
 

@@ -30,6 +30,12 @@ public class MusicSource {
     @TableField("size_bytes")
     private Long sizeBytes;
 
+    @TableField("duration_seconds")
+    private Integer durationSeconds;
+
+    @TableField("quality_level")
+    private Integer qualityLevel;
+
     @TableField("status")
     private Integer status;
 

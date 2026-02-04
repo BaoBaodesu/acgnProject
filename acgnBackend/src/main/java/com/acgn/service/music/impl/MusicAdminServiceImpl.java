@@ -548,7 +548,6 @@ public class MusicAdminServiceImpl implements MusicAdminService {
             if (request.getCoverUrl() != null && !request.getCoverUrl().equals(album.getCoverUrl())) {
                 String oldCoverUrl = album.getCoverUrl();
                 album.setCoverUrl(request.getCoverUrl());
-                albumMapper.updateById(album);
                 if (StringUtils.hasText(oldCoverUrl)) {
                     storageService.deleteCoverByUrl(oldCoverUrl);
                 }
@@ -566,9 +565,7 @@ public class MusicAdminServiceImpl implements MusicAdminService {
                 album.setLabel(request.getLabel());
             }
             album.setStatus(request.getStatus() == null ? album.getStatus() : request.getStatus());
-            if (request.getCoverUrl() == null) {
-                albumMapper.updateById(album);
-            }
+            albumMapper.updateById(album);
             if (request.getTrackIds() != null) {
                 bindAlbumTracks(album, previousTitle, request.getTrackIds());
             }

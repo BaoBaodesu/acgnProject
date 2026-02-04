@@ -86,13 +86,16 @@
 
     <select id="selectTrackSources" resultType="com.acgn.dto.music.MusicSourceDto">
         SELECT
+            id,
             format,
             bitrate_kbps AS bitrateKbps,
             url,
-            size_bytes  AS sizeBytes
+            size_bytes  AS sizeBytes,
+            quality_level AS qualityLevel,
+            status AS isPrimary
         FROM music_source
         WHERE content_id = #{trackId}
-          AND status = 1
+          AND status != 2
     </select>
 
     <select id="searchTracks" resultType="com.acgn.dto.music.TrackDto">

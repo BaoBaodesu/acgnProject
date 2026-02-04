@@ -12,8 +12,10 @@ import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
 import org.springframework.util.StringUtils;
 
+import java.io.BufferedReader;
 import java.io.File;
 import java.io.IOException;
+import java.io.InputStreamReader;
 import java.nio.file.Files;
 import java.nio.file.Path;
 import java.nio.file.Paths;
@@ -25,6 +27,8 @@ import java.util.HashSet;
 import java.util.List;
 import java.util.Locale;
 import java.util.Set;
+import java.util.regex.Matcher;
+import java.util.regex.Pattern;
 import java.util.stream.Collectors;
 
 @Slf4j
@@ -212,9 +216,38 @@ public class AudioTranscodeServiceImpl implements AudioTranscodeService {
         source.setBitrateKbps(bitrate);
         source.setUrl(buildUrl(contentId, file.getName()));
         source.setSizeBytes(Files.size(file.toPath()));
+        source.setDurationSeconds(extractDurationSeconds(file));
+        source.setQualityLevel(level.getCode());
         source.setStatus(1);
         source.setCreateTime(LocalDateTime.now());
         return source;
+    }
+
+    private Integer extractDurationSeconds(File file) {
+        try {
+            ProcessBuilder pb = new ProcessBuilder(
+                    ffmpegPath, "-i", file.getAbsolutePath(),
+                    "-f", "null", "-"
+            );
+            pb.redirectErrorStream(true);
+            Process process = pb.start();
+            BufferedReader reader = new BufferedReader(new InputStreamReader(process.getInputStream()));
+            String line;
+            Pattern pattern = Pattern.compile("Duration: (\\d+):(\\d+):(\\d+\\.\\d+)");
+            while ((line = reader.readLine()) != null) {
+                Matcher m = pattern.matcher(line);
+                if (m.find()) {
+                    int hours = Integer.parseInt(m.group(1));
+                    int minutes = Integer.parseInt(m.group(2));
+                    double seconds = Double.parseDouble(m.group(3));
+                    return hours * 3600 + minutes * 60 + (int) seconds;
+                }
+            }
+            process.waitFor();
+        } catch (Exception e) {
+            log.warn("提取音频时长失败: {}", file.getName(), e);
+        }
+        return null;
     }
 
     private Integer resolveBitrate(AudioQualityLevel level) {

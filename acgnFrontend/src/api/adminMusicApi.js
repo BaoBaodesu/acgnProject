@@ -191,7 +191,13 @@ export function uploadMusicCover(file) {
 }
 
 export function fetchAdminAlbumTracks(albumId) {
-    return request.get(`/admin/music/albums/${albumId}/tracks`).then(normalizeList)
+    return request.get(`/admin/music/albums/${albumId}/tracks`).then(res => {
+        const data = unwrap(res)
+        if (Array.isArray(data)) {
+            return { items: data, total: data.length }
+        }
+        return { items: [], total: 0 }
+    })
 }
 
 export function updateAdminAlbumTracks(albumId, trackIds) {

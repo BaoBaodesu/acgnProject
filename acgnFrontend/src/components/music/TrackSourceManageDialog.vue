@@ -57,6 +57,13 @@ import {
   setAdminTrackPrimarySource,
 } from '@/api/adminMusicApi'
 
+const QUALITY_LABELS = {
+  0: '标准',
+  1: '高品质',
+  2: '无损',
+  3: 'Hi-Res'
+}
+
 const props = defineProps({
   modelValue: { type: Boolean, default: false },
   trackId: { type: [Number, String], default: null },
@@ -83,11 +90,11 @@ async function loadSources() {
     const { items } = await fetchAdminTrackSources(props.trackId)
     sourceList.value = (items || []).map(s => ({
       id: s.id,
-      qualityLabel: s.qualityLabel || '-',
+      qualityLabel: QUALITY_LABELS[s.qualityLevel] || s.qualityLevel || '-',
       format: s.format || '-',
       bitrateKbps: s.bitrateKbps ?? '-',
       sizeText: formatSize(s.sizeBytes),
-      statusLabel: s.statusLabel || '-',
+      statusLabel: s.isPrimary === 1 ? '主音源' : '普通',
     }))
   } catch (e) {
     ElMessage.error('加载音源失败')
