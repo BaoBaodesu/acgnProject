@@ -4,7 +4,7 @@ import com.acgn.common.CustomResponse;
 import com.acgn.dto.music.AlbumAdminDto;
 import com.acgn.dto.music.AlbumAdminQuery;
 import com.acgn.dto.music.AlbumAdminSaveRequest;
-import com.acgn.dto.music.IdListRequest;
+import com.acgn.dto.common.IdListStringRequest;
 import com.acgn.dto.music.MusicSourceDto;
 import com.acgn.dto.music.PlaylistAdminDto;
 import com.acgn.dto.music.PlaylistAdminQuery;
@@ -16,6 +16,7 @@ import com.acgn.dto.music.TrackAdminSaveRequest;
 import com.acgn.dto.music.TrackDto;
 import com.acgn.entity.enums.AudioQualityLevel;
 import com.acgn.service.music.MusicAdminService;
+import com.acgn.util.IdParseUtils;
 import com.baomidou.mybatisplus.extension.plugins.pagination.Page;
 import lombok.RequiredArgsConstructor;
 import org.springframework.http.MediaType;
@@ -63,16 +64,16 @@ public class AdminMusicController {
     public CustomResponse<Void> deleteTrack(@PathVariable Long id) {
         boolean deleted = musicAdminService.deleteTrack(id);
         if (!deleted) {
-            return CustomResponse.error("删除失败：记录不存在或已删除");
+            throw new IllegalArgumentException("删除失败：记录不存在或已删除（可能是前端ID精度丢失）");
         }
         return CustomResponse.success();
     }
 
     @DeleteMapping("/tracks")
-    public CustomResponse<Void> deleteTracksBatch(@RequestBody IdListRequest body) {
-        boolean deleted = musicAdminService.deleteTracksBatch(body.getIds());
+    public CustomResponse<Void> deleteTracksBatch(@RequestBody IdListStringRequest body) {
+        boolean deleted = musicAdminService.deleteTracksBatch(IdParseUtils.toLongList(body.getIds()));
         if (!deleted) {
-            return CustomResponse.error("删除失败：记录不存在或已删除");
+            throw new IllegalArgumentException("删除失败：记录不存在或已删除（可能是前端ID精度丢失）");
         }
         return CustomResponse.success();
     }
@@ -112,7 +113,7 @@ public class AdminMusicController {
     public CustomResponse<Void> deletePlaylist(@PathVariable Long id) {
         boolean ok = musicAdminService.deletePlaylist(id);
         if (!ok) {
-            return CustomResponse.fail(400, "删除失败：歌单不存在或已删除");
+            throw new IllegalArgumentException("删除失败：歌单不存在或已删除（可能是前端ID精度丢失）");
         }
         return CustomResponse.success();
     }
@@ -143,7 +144,7 @@ public class AdminMusicController {
     public CustomResponse<Void> deleteAlbum(@PathVariable Long id) {
         boolean ok = musicAdminService.deleteAlbum(id);
         if (!ok) {
-            return CustomResponse.fail(400, "删除失败：专辑不存在或已删除");
+            throw new IllegalArgumentException("删除失败：专辑不存在或已删除（可能是前端ID精度丢失）");
         }
         return CustomResponse.success();
     }
@@ -159,7 +160,8 @@ public class AdminMusicController {
     }
 
     @PutMapping("/albums/{id:\\d+}/tracks")
-    public CustomResponse<Void> updateAlbumTracks(@PathVariable Long id, @RequestBody List<Long> trackIds) {
+    public CustomResponse<Void> updateAlbumTracks(@PathVariable Long id, @RequestBody IdListStringRequest req) {
+        List<Long> trackIds = IdParseUtils.toLongList(req.getIds());
         musicAdminService.updateAlbumTracks(id, trackIds);
         return CustomResponse.success();
     }

@@ -21,6 +21,7 @@
           :data="trackList"
           border
           stripe
+          row-key="id"
           v-loading="trackLoading"
         >
           <el-table-column prop="id" label="ID" width="90" />
@@ -97,6 +98,7 @@
           :data="playlistList"
           border
           stripe
+          row-key="id"
           v-loading="playlistLoading"
         >
           <el-table-column prop="id" label="ID" width="90" />
@@ -167,6 +169,7 @@
           :data="albumList"
           border
           stripe
+          row-key="id"
           v-loading="albumLoading"
         >
           <el-table-column prop="id" label="ID" width="90" />
@@ -823,9 +826,9 @@ const resolveTrackCount = (row) => {
 }
 
 const resolveTrackIds = (row) => {
-  if (Array.isArray(row.trackIds)) return row.trackIds.slice()
-  if (Array.isArray(row.tracks)) return row.tracks.map(item => item.id).filter(Boolean)
-  if (Array.isArray(row.items)) return row.items.map(item => item.id).filter(Boolean)
+  if (Array.isArray(row.trackIds)) return row.trackIds.map(id => String(id))
+  if (Array.isArray(row.tracks)) return row.tracks.map(item => String(item.id)).filter(Boolean)
+  if (Array.isArray(row.items)) return row.items.map(item => String(item.id)).filter(Boolean)
   return []
 }
 
@@ -861,7 +864,7 @@ const refreshTrackOptions = async () => {
   try {
     const { items } = await fetchAdminTracks({ page: 1, pageNo: 1, pageNum: 1, pageSize: 200 })
     trackOptions.value = items.map(item => ({
-      id: item.id,
+      id: String(item.id),
       label: `${item.title || item.name || '未命名'}${item.artistName || item.artistNames || item.artist ? ` - ${item.artistName || item.artistNames || item.artist}` : ''}`,
     }))
   } catch (error) {
@@ -873,9 +876,10 @@ const refreshAlbumOptions = async () => {
   try {
     const { items } = await fetchAdminAlbums({ page: 1, pageNo: 1, pageNum: 1, pageSize: 200 })
     albumOptions.value = items.map(item => ({
-      id: item.id,
+      id: String(item.id),
       title: item.title || item.name || '',
       coverUrl: item.coverUrl || item.cover || '',
+      artistName: item.artistName || item.artist || '',
     })).filter(item => item.title)
   } catch (error) {
     console.error('加载专辑选项失败', error)
@@ -885,7 +889,9 @@ const refreshAlbumOptions = async () => {
 const fetchTagOptions = async () => {
   try {
     const tags = await fetchMusicTags()
-    tagOptions.value = Array.isArray(tags) ? tags : []
+    tagOptions.value = Array.isArray(tags)
+      ? tags.map(tag => ({ ...tag, id: tag?.id != null ? String(tag.id) : tag?.id }))
+      : []
   } catch (error) {
     console.error('加载标签失败', error)
   }
@@ -926,17 +932,17 @@ const openTrackDialog = async (row) => {
     trackDialogMode.value = 'edit'
     const albumTitle = row.albumName || row.albumTitle || row.album || ''
     const matchedAlbum = row.albumId
-      ? albumOptions.value.find(album => album.id === row.albumId)
+      ? albumOptions.value.find(album => album.id === String(row.albumId))
       : albumOptions.value.find(album => album.title === albumTitle)
     Object.assign(trackForm, {
-      id: row.id,
+      id: String(row.id),
       title: row.title || row.name || '',
       artistName: formatArtistNames(row.artistName || row.artistNames || row.artist || ''),
-      albumId: matchedAlbum?.id ?? null,
+      albumId: matchedAlbum?.id ?? (row.albumId != null ? String(row.albumId) : null),
       durationSeconds: row.durationSeconds ?? row.duration ?? 0,
       description: row.description || row.summary || '',
       status: row.status ?? trackStatusOnline,
-      tagIds: Array.isArray(row.tagIds) ? row.tagIds.slice() : [],
+      tagIds: Array.isArray(row.tagIds) ? row.tagIds.map(id => String(id)) : [],
     })
   } else {
     trackDialogMode.value = 'create'
@@ -1100,7 +1106,7 @@ const openPlaylistDialog = (row) => {
   if (row) {
     playlistDialogMode.value = 'edit'
     Object.assign(playlistForm, {
-      id: row.id,
+      id: String(row.id),
       name: row.name || row.title || '',
       description: row.description || row.summary || '',
       coverUrl: row.coverUrl || row.cover || '',
@@ -1222,7 +1228,7 @@ const openAlbumDialog = (row) => {
   if (row) {
     albumDialogMode.value = 'edit'
     Object.assign(albumForm, {
-      id: row.id,
+      id: String(row.id),
       title: row.title || row.name || '',
       artistName: formatArtistNames(row.artistName || row.artist || ''),
       description: row.description || row.summary || '',

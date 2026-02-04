@@ -19,6 +19,7 @@
         :data="playlistList"
         border
         stripe
+        row-key="id"
         v-loading="playlistLoading"
     >
       <el-table-column prop="id" label="ID" width="90" />
@@ -302,7 +303,7 @@ async function refreshTrackOptions() {
   try {
     const { items } = await fetchAdminTracks({ page: 1, pageSize: 200 })
     trackOptions.value = items.map(item => ({
-      id: item.id,
+      id: String(item.id),
       label: `${item.title || '未命名'}${item.artistName ? ' - ' + item.artistName : ''}`,
     }))
   } catch (e) {}
@@ -312,13 +313,13 @@ function openPlaylistDialog(row) {
   if (row) {
     playlistDialogMode.value = 'edit'
     Object.assign(playlistForm, {
-      id: row.id,
+      id: String(row.id),
       name: row.name || row.title || '',
       description: row.description || row.summary || '',
       coverUrl: row.coverUrl || row.cover || '',
       pendingCoverFile: null,
       tags: parseTags(row.tags),
-      trackIds: Array.isArray(row.trackIds) ? row.trackIds.slice() : [],
+      trackIds: Array.isArray(row.trackIds) ? row.trackIds.map(id => String(id)) : [],
       status: row.status ?? 0,
     })
     syncTagsToIds(row.tags)
