@@ -121,6 +121,19 @@
     </div>
 
     <div class="flex items-center justify-end w-[30%] min-w-[180px] gap-4">
+      <div v-if="qualityOptions.length" class="flex items-center gap-2 text-[12px] text-[#8e8e93]">
+        <span>音质</span>
+        <select
+            class="text-[12px] text-[#1c1c1e] bg-white/80 border border-[#d1d1d1] rounded-md px-2 py-1 focus:outline-none"
+            :value="qualityLevel ?? qualityOptions[0]?.value"
+            @change="onQualityChange"
+        >
+          <option v-for="item in qualityOptions" :key="item.value" :value="item.value">
+            {{ item.label }}
+          </option>
+        </select>
+      </div>
+
       <div class="flex items-center gap-2 group w-28">
         <button @click="emit('change-volume', volume === 0 ? 0.5 : 0)">
           <component :is="volumeIcon" class="w-5 h-5 text-[#8e8e93] group-hover:text-[#454545]" />
@@ -171,13 +184,15 @@ const props = defineProps({
   duration: { type: Number, default: 0 },
   playMode: { type: String, default: 'sequence' }, // sequence, repeat-one, shuffle
   volume: { type: Number, default: 0.8 },
-  isQueueOpen: { type: Boolean, default: false }
+  isQueueOpen: { type: Boolean, default: false },
+  qualityLevel: { type: Number, default: null }
 });
 
 const emit = defineEmits([
   'toggle-play', 'prev', 'next', 'seek',
   'change-volume', 'change-play-mode',
-  'toggle-queue-panel', 'toggle-fullscreen'
+  'toggle-queue-panel', 'toggle-fullscreen',
+  'change-quality'
 ]);
 
 // 将相对路径转换为完整访问路径
@@ -213,6 +228,28 @@ const volumeIcon = computed(() => {
   return Volume2;
 });
 
+const QUALITY_LABELS = {
+  1: '标准',
+  2: '高品质',
+  3: '无损',
+  4: 'Hi-Res'
+};
+
+const qualityOptions = computed(() => {
+  const sources = props.track?.sources || [];
+  const map = new Map();
+  sources.forEach((source) => {
+    if (source?.qualityLevel == null) return;
+    const label = QUALITY_LABELS[source.qualityLevel] || `音质${source.qualityLevel}`;
+    if (!map.has(source.qualityLevel)) {
+      map.set(source.qualityLevel, label);
+    }
+  });
+  return Array.from(map.entries())
+      .map(([value, label]) => ({ value, label }))
+      .sort((a, b) => a.value - b.value);
+});
+
 const handleCoverClick = () => {
   emit('toggle-fullscreen');
 };
@@ -233,5 +270,10 @@ const toggleRepeat = () => {
   } else {
     emit('change-play-mode', 'repeat-one');
   }
+};
+
+const onQualityChange = (event) => {
+  const value = Number(event.target.value);
+  emit('change-quality', Number.isNaN(value) ? null : value);
 };
 </script>

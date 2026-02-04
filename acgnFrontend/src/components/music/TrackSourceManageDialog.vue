@@ -16,6 +16,7 @@
       <el-table-column prop="format" label="格式" width="100" />
       <el-table-column prop="bitrateKbps" label="码率(kbps)" width="120" />
       <el-table-column prop="sizeText" label="大小" width="120" />
+      <el-table-column prop="durationText" label="时长" width="120" />
       <el-table-column prop="statusLabel" label="状态" width="110" />
       <el-table-column label="操作" width="220" fixed="right">
         <template #default="{ row }">
@@ -58,10 +59,10 @@ import {
 } from '@/api/adminMusicApi'
 
 const QUALITY_LABELS = {
-  0: '标准',
-  1: '高品质',
-  2: '无损',
-  3: 'Hi-Res'
+  1: '标准',
+  2: '高品质',
+  3: '无损',
+  4: 'Hi-Res'
 }
 
 const props = defineProps({
@@ -69,7 +70,7 @@ const props = defineProps({
   trackId: { type: [Number, String], default: null },
   trackTitle: { type: String, default: '' },
 })
-const emit = defineEmits(['update:modelValue'])
+const emit = defineEmits(['update:modelValue', 'changed'])
 
 const visible = computed({
   get: () => props.modelValue,
@@ -94,6 +95,7 @@ async function loadSources() {
       format: s.format || '-',
       bitrateKbps: s.bitrateKbps ?? '-',
       sizeText: formatSize(s.sizeBytes),
+      durationText: formatDuration(s.durationSeconds),
       statusLabel: s.isPrimary === 1 ? '主音源' : '普通',
     }))
   } catch (e) {
@@ -120,6 +122,7 @@ async function doUpload(options) {
     await uploadTrackSource(props.trackId, options.file)
     ElMessage.success('上传成功')
     await loadSources()
+    emit('changed')
     visible.value = false
   } catch (e) {
     ElMessage.error('上传失败')
@@ -139,6 +142,7 @@ async function removeSource(row) {
     await deleteAdminTrackSource(row.id)
     ElMessage.success('已删除')
     await loadSources()
+    emit('changed')
   } catch (e) {}
 }
 
@@ -147,9 +151,18 @@ async function setPrimary(row) {
     await setAdminTrackPrimarySource(props.trackId, row.id)
     ElMessage.success('已设置主音源')
     await loadSources()
+    emit('changed')
   } catch (e) {
     ElMessage.error('设置失败')
   }
+}
+
+function formatDuration(seconds) {
+  const total = Number(seconds || 0)
+  if (!total) return '-'
+  const mins = Math.floor(total / 60)
+  const secs = Math.floor(total % 60)
+  return `${mins}:${secs.toString().padStart(2, '0')}`
 }
 
 function formatSize(bytes) {

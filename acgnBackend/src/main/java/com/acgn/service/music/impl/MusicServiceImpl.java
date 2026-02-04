@@ -447,13 +447,14 @@ public class MusicServiceImpl implements MusicService {
     }
 
     private MusicSourceDto toSourceDto(MusicSource source) {
-        Integer qualityLevel = resolveQualityLevel(source);
+        Integer qualityLevel = source.getQualityLevel() != null ? source.getQualityLevel() : resolveQualityLevel(source);
         return MusicSourceDto.builder()
                 .id(source.getId())
                 .format(source.getFormat())
                 .bitrateKbps(source.getBitrateKbps())
                 .url(source.getUrl())
                 .sizeBytes(source.getSizeBytes())
+                .durationSeconds(source.getDurationSeconds())
                 .qualityLevel(qualityLevel)
                 .build();
     }
