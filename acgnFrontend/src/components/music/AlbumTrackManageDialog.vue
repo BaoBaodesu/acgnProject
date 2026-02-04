@@ -47,6 +47,38 @@
     <div class="hint">
       拖动左侧把手调整顺序，松开后会自动保存。
     </div>
+
+    <el-dialog v-model="addDialogVisible" title="添加歌曲" width="560px" append-to-body>
+      <div class="add-track-body">
+        <el-input
+            v-model="trackKeyword"
+            placeholder="搜索歌曲标题/艺人"
+            clearable
+            @input="loadTrackOptions"
+        />
+        <el-select
+            v-model="selectedTrackIds"
+            multiple
+            filterable
+            collapse-tags
+            :max-collapse-tags="4"
+            :loading="trackLoading"
+            placeholder="选择要添加的歌曲"
+            style="width: 100%; margin-top: 12px"
+        >
+          <el-option
+              v-for="track in trackOptions"
+              :key="track.id"
+              :label="track.label"
+              :value="track.id"
+          />
+        </el-select>
+      </div>
+      <template #footer>
+        <el-button @click="addDialogVisible = false">取消</el-button>
+        <el-button type="primary" :loading="savingTracks" @click="confirmAddTracks">确认添加</el-button>
+      </template>
+    </el-dialog>
   </el-dialog>
 </template>
 
@@ -56,14 +88,14 @@ import Sortable from 'sortablejs'
 import { ElMessage, ElMessageBox } from 'element-plus'
 
 // 你需要在 adminMusicApi 里补这些接口（下面第 4 节给）
-import { fetchAdminAlbumTracks, updateAdminAlbumTrackOrder, removeAdminAlbumTrack } from '@/api/adminMusicApi'
+import { fetchAdminAlbumTracks, fetchAdminTracks, updateAdminAlbumTrackOrder, removeAdminAlbumTrack } from '@/api/adminMusicApi'
 
 const props = defineProps({
   modelValue: { type: Boolean, default: false },
   albumId: { type: [Number, String], default: null },
   albumTitle: { type: String, default: '' },
 })
-const emit = defineEmits(['update:modelValue'])
+const emit = defineEmits(['update:modelValue', 'changed'])
 
 const visible = computed({
   get: () => props.modelValue,
@@ -74,6 +106,12 @@ const loading = ref(false)
 const trackList = ref([])
 const tableRef = ref(null)
 let sortable = null
+const addDialogVisible = ref(false)
+const trackOptions = ref([])
+const selectedTrackIds = ref([])
+const trackKeyword = ref('')
+const trackLoading = ref(false)
+const savingTracks = ref(false)
 
 watch(
     () => props.albumId,
@@ -105,9 +143,9 @@ async function loadTracks() {
   try {
     const { items } = await fetchAdminAlbumTracks(props.albumId)
     trackList.value = (items || []).map(t => ({
-      id: t.id,
+      id: t.id ?? t.contentId,
       title: t.title || t.name || '-',
-      artistName: t.artistName || '-',
+      artistName: t.artistName || t.artistNames || '-',
       duration: t.durationSeconds ? formatDuration(t.durationSeconds) : '-',
     }))
   } catch (e) {
@@ -145,6 +183,7 @@ async function saveOrder() {
     const orderedIds = trackList.value.map(t => t.id)
     await updateAdminAlbumTrackOrder(props.albumId, orderedIds)
     ElMessage.success('顺序已保存')
+    emit('changed')
   } catch (e) {
     ElMessage.error('保存顺序失败')
   }
@@ -158,11 +197,58 @@ async function removeTrack(row) {
     ElMessage.success('已移除')
     await loadTracks()
     await initSortable()
+    emit('changed')
   } catch (e) {}
 }
 
 function openAddTrack() {
-  ElMessage.info('这里建议复用你现有的“选择歌曲”弹窗组件，或做一个 TrackSelectDialog（实现方式和 AlbumSelect 类似）')
+  selectedTrackIds.value = trackList.value.map(item => item.id).filter(Boolean)
+  addDialogVisible.value = true
+  loadTrackOptions()
+}
+
+async function loadTrackOptions() {
+  if (!addDialogVisible.value) return
+  trackLoading.value = true
+  try {
+    const { items } = await fetchAdminTracks({
+      page: 1,
+      pageSize: 200,
+      keyword: trackKeyword.value || undefined,
+    })
+    trackOptions.value = (items || []).map(item => ({
+      id: item.id,
+      label: `${item.title || '未命名'}${item.artistName ? ' - ' + item.artistName : ''}`,
+    }))
+  } catch (e) {
+    ElMessage.error('加载歌曲列表失败')
+  } finally {
+    trackLoading.value = false
+  }
+}
+
+async function confirmAddTracks() {
+  if (!props.albumId) return
+  const existing = trackList.value.map(item => item.id)
+  const merged = Array.from(new Set([...existing, ...selectedTrackIds.value]))
+  if (!merged.length) {
+    return ElMessage.warning('请先选择歌曲')
+  }
+  savingTracks.value = true
+  try {
+    await updateAdminAlbumTrackOrder(props.albumId, merged)
+    ElMessage.success('歌曲已添加')
+    addDialogVisible.value = false
+    trackKeyword.value = ''
+    selectedTrackIds.value = []
+    await loadTracks()
+    await initSortable()
+    emit('changed')
+  } catch (e) {
+    ElMessage.error('添加歌曲失败')
+  } finally {
+    savingTracks.value = false
+  }
 }
 
 function formatDuration(seconds) {
@@ -180,4 +266,5 @@ function formatDuration(seconds) {
 .toolbar .title { font-weight: 600; color: #303133; }
 .drag-handle { cursor: grab; user-select: none; font-size: 18px; color: #909399; padding: 0 6px; display: inline-block; }
 .hint { margin-top: 10px; color: #909399; font-size: 12px; }
+.add-track-body { display: flex; flex-direction: column; gap: 8px; }
 </style>

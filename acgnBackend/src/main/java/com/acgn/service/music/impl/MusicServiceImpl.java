@@ -455,6 +455,7 @@ public class MusicServiceImpl implements MusicService {
                 .url(source.getUrl())
                 .sizeBytes(source.getSizeBytes())
                 .qualityLevel(qualityLevel)
+                .status(source.getStatus())
                 .build();
     }
 

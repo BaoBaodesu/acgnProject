@@ -86,13 +86,14 @@
 
     <select id="selectTrackSources" resultType="com.acgn.dto.music.MusicSourceDto">
         SELECT
+            id,
             format,
             bitrate_kbps AS bitrateKbps,
             url,
-            size_bytes  AS sizeBytes
+            size_bytes  AS sizeBytes,
+            status
         FROM music_source
         WHERE content_id = #{trackId}
-          AND status = 1
     </select>
 
     <select id="searchTracks" resultType="com.acgn.dto.music.TrackDto">
@@ -118,11 +119,21 @@
         LIMIT #{limit}
     </select>
 
-    <select id="selectTracksByAlbumId" resultType="com.acgn.dto.music.TrackDto">
+    <select id="selectAdminTracksByAlbumId" resultType="com.acgn.dto.music.TrackAdminDto">
         SELECT
-        <include refid="trackDtoColumns"/>
-        <include refid="trackJoins"/>
-        AND m.album = (SELECT title FROM album WHERE id = #{albumId})
+            c.id AS id,
+            c.id AS contentId,
+            c.title,
+            m.artist AS artistName,
+            m.duration_seconds AS durationSeconds
+        FROM content c
+                 JOIN music m ON c.id = m.id
+        WHERE c.content_type = 6
+          AND c.is_deleted = 0
+          AND (c.status IS NULL OR c.status IN (0, 1))
+          AND m.is_deleted = 0
+          AND (m.status IS NULL OR m.status IN (0, 1))
+          AND m.album = (SELECT title FROM album WHERE id = #{albumId})
         ORDER BY c.create_time ASC
     </select>
 
