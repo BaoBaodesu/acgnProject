@@ -541,7 +541,7 @@ class MusicControllerTest {
                 .format("MP3")
                 .bitrateKbps(320)
                 .sizeBytes(123456L)
-                .url("/music/" + id + ".mp3")
+                .url("/musics/" + id + ".mp3")
                 .build();
     }
 
