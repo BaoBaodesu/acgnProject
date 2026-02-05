@@ -666,6 +666,20 @@ export async function deleteAnime(id) {
     return res
 }
 
+export async function getAnimeWeeklySchedule(animeId) {
+    if (!animeId) return []
+    const res = await request.get(`/anime/${animeId}/weekly-schedule`)
+    const data = unwrap(res)
+    return Array.isArray(data) ? data : []
+}
+
+export async function updateAnimeWeeklySchedule(animeId, items) {
+    if (!animeId) throw new Error("缺少番剧ID")
+    return request.put(`/anime/${animeId}/weekly-schedule`, {
+        items: Array.isArray(items) ? items : [],
+    })
+}
+
 export async function createVideo(payload) {
     return request.post("/video", payload)
 }

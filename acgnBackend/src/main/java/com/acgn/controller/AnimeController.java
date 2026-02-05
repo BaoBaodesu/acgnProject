@@ -4,10 +4,16 @@ package com.acgn.controller;
 import com.baomidou.mybatisplus.extension.plugins.pagination.Page;
 import com.acgn.entity.Anime;
 import com.acgn.entity.AnimeDetail;
+import com.acgn.common.ContentType;
+import com.acgn.common.CustomResponse;
+import com.acgn.dto.schedule.WeeklyScheduleRequest;
+import com.acgn.entity.ContentWeeklySchedule;
 import com.acgn.entity.Tag;
 import com.acgn.entity.VideoEpisode;
 import com.acgn.entity.VideoMedia;
 import com.acgn.service.anime.AnimeService;
+import com.acgn.service.content.ContentService;
+import com.acgn.service.schedule.ContentWeeklyScheduleService;
 import com.acgn.service.video.VideoEpisodeService;
 import com.acgn.service.video.VideoMediaService;
 import lombok.Data;
@@ -30,6 +36,8 @@ public class AnimeController {
     private final AnimeService animeService;
     private final VideoEpisodeService episodeService;
     private final VideoMediaService mediaService;
+    private final ContentWeeklyScheduleService scheduleService;
+    private final ContentService contentService;
 
     // ============ CRUD ============
 
@@ -106,6 +114,21 @@ public class AnimeController {
     @DeleteMapping("/{id:\\d+}")
     public boolean delete(@PathVariable Long id) {
         return animeService.removeAll(id);
+    }
+
+    @GetMapping("/{id:\\d+}/weekly-schedule")
+    public CustomResponse<List<ContentWeeklySchedule>> weeklySchedule(@PathVariable Long id) {
+        return CustomResponse.success(scheduleService.listByContentId(id));
+    }
+
+    @PutMapping("/{id:\\d+}/weekly-schedule")
+    public CustomResponse<Boolean> saveWeeklySchedule(@PathVariable Long id,
+                                                      @RequestBody WeeklyScheduleRequest request) {
+        if (!contentService.isTypeIn(id, ContentType.ANIME)) {
+            return CustomResponse.error("番剧不存在");
+        }
+        boolean result = scheduleService.replaceSchedules(id, request == null ? null : request.getItems());
+        return CustomResponse.success(result);
     }
 
     // ============ Episodes / Media（原样保留） ============

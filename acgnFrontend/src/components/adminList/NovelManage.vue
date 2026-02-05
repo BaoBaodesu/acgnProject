@@ -154,6 +154,36 @@
             <el-option v-for="item in statusOptions" :key="item.value" :label="item.label" :value="item.value" />
           </el-select>
         </el-form-item>
+        <el-form-item label="更新计划" class="novel-form-full">
+          <div class="schedule-editor">
+            <div
+                v-for="(item, index) in novelForm.weeklySchedules"
+                :key="`novel-schedule-${index}`"
+                class="schedule-row"
+            >
+              <el-select v-model="item.weekday" placeholder="周几" style="width: 100px;">
+                <el-option
+                    v-for="opt in weekdayOptions"
+                    :key="opt.value"
+                    :label="opt.label"
+                    :value="opt.value"
+                />
+              </el-select>
+              <el-time-picker
+                  v-model="item.timeOfDay"
+                  placeholder="时间"
+                  value-format="HH:mm:ss"
+                  format="HH:mm"
+                  style="width: 120px;"
+              />
+              <el-switch v-model="item.status" :active-value="1" :inactive-value="0" />
+              <el-input v-model="item.remark" placeholder="备注" />
+              <el-button text type="danger" @click="removeScheduleRow(index)">移除</el-button>
+            </div>
+            <el-button size="small" @click="addScheduleRow">添加更新</el-button>
+            <div class="schedule-hint">配置每周更新日与预计更新时间。</div>
+          </div>
+        </el-form-item>
         <el-form-item label="简介" class="novel-form-full">
           <el-input v-model="novelForm.description" type="textarea" rows="4" />
         </el-form-item>
@@ -363,6 +393,8 @@ import {
   toAbsoluteUrl,
   updateChapter,
   updateNovel,
+  getNovelWeeklySchedule,
+  updateNovelWeeklySchedule,
 } from '@/api/novelApi.js'
 import { UploadFilled } from '@element-plus/icons-vue'
 import { listTags } from '@/api/tag.js'
@@ -394,6 +426,37 @@ const categoryOptions = [
   { label: '悬疑', value: '悬疑' },
   { label: '其他', value: '其他' },
 ]
+const weekdayOptions = [
+  { label: '周一', value: 0 },
+  { label: '周二', value: 1 },
+  { label: '周三', value: 2 },
+  { label: '周四', value: 3 },
+  { label: '周五', value: 4 },
+  { label: '周六', value: 5 },
+  { label: '周日', value: 6 },
+]
+
+function normalizeWeeklySchedules(items) {
+  if (!Array.isArray(items)) return []
+  return items.map(item => ({
+    weekday: item?.weekday ?? 0,
+    timeOfDay: item?.timeOfDay ?? '',
+    status: item?.status ?? 1,
+    remark: item?.remark ?? '',
+  }))
+}
+
+function addScheduleRow() {
+  novelForm.weeklySchedules = [
+    ...(Array.isArray(novelForm.weeklySchedules) ? novelForm.weeklySchedules : []),
+    { weekday: 0, timeOfDay: '', status: 1, remark: '' },
+  ]
+}
+
+function removeScheduleRow(index) {
+  if (!Array.isArray(novelForm.weeklySchedules)) return
+  novelForm.weeklySchedules = novelForm.weeklySchedules.filter((_, idx) => idx !== index)
+}
 const tagOptions = ref([])
 const tagLoading = ref(false)
 
@@ -409,6 +472,7 @@ const novelForm = reactive({
   status: 'ONGOING',
   description: '',
   coverUrl: '',
+  weeklySchedules: [],
 })
 
 const coverPreview = ref('')
@@ -552,9 +616,10 @@ function resetFilters() {
   fetchNovelList()
 }
 
-function openEditDialog(row) {
+async function openEditDialog(row) {
   if (row) {
     dialogMode.value = 'edit'
+    const schedules = await getNovelWeeklySchedule(row.id)
     Object.assign(novelForm, {
       id: row.id,
       title: row.title,
@@ -564,6 +629,7 @@ function openEditDialog(row) {
       status: row.status || 'ONGOING',
       description: row.raw?.description || row.description || '',
       coverUrl: row.coverUrl || '',
+      weeklySchedules: normalizeWeeklySchedules(schedules),
     })
     setCoverPreview(row.cover || row.coverUrl)
     mergeTagOptions(novelForm.tags)
@@ -578,6 +644,7 @@ function openEditDialog(row) {
       status: 'ONGOING',
       description: '',
       coverUrl: '',
+      weeklySchedules: [],
     })
     resetCoverState()
   }
@@ -675,12 +742,17 @@ async function saveNovelInfo() {
       coverUrl: novelForm.coverUrl,
     }
 
+    let targetId = novelForm.id
     if (dialogMode.value === 'create') {
-      await saveNovel(payload)
+      const res = await saveNovel(payload)
+      targetId = res?.data ?? res
       ElMessage.success('添加成功')
     } else {
       await updateNovel(novelForm.id, payload)
       ElMessage.success('更新成功')
+    }
+    if (targetId) {
+      await updateNovelWeeklySchedule(targetId, novelForm.weeklySchedules)
     }
     dialogVisible.value = false
     dialogSnapshot.value = ''
@@ -1194,5 +1266,23 @@ onBeforeUnmount(() => {
 .upload-icon {
   font-size: 32px;
   color: #409eff;
+}
+
+.schedule-editor {
+  display: flex;
+  flex-direction: column;
+  gap: 10px;
+}
+
+.schedule-row {
+  display: grid;
+  grid-template-columns: 100px 120px 80px minmax(120px, 1fr) auto;
+  gap: 10px;
+  align-items: center;
+}
+
+.schedule-hint {
+  font-size: 12px;
+  color: #909399;
 }
 </style>

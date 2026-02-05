@@ -160,6 +160,36 @@
                 @change="handleDateChange"
             />
           </el-form-item>
+          <el-form-item label="更新计划" class="full">
+            <div class="schedule-editor">
+              <div
+                  v-for="(item, index) in form.weeklySchedules"
+                  :key="`anime-schedule-${index}`"
+                  class="schedule-row"
+              >
+                <el-select v-model="item.weekday" placeholder="周几" style="width: 100px;">
+                  <el-option
+                      v-for="opt in weekdayOptions"
+                      :key="opt.value"
+                      :label="opt.label"
+                      :value="opt.value"
+                  />
+                </el-select>
+                <el-time-picker
+                    v-model="item.timeOfDay"
+                    placeholder="时间"
+                    value-format="HH:mm:ss"
+                    format="HH:mm"
+                    style="width: 120px;"
+                />
+                <el-switch v-model="item.status" :active-value="1" :inactive-value="0" />
+                <el-input v-model="item.remark" placeholder="备注" />
+                <el-button text type="danger" @click="removeScheduleRow(index)">移除</el-button>
+              </div>
+              <el-button size="small" @click="addScheduleRow">添加更新</el-button>
+              <div class="schedule-hint">支持配置每周更新日与预计更新时间。</div>
+            </div>
+          </el-form-item>
           <el-form-item label="导演">
             <el-input v-model="form.director" />
           </el-form-item>
@@ -273,7 +303,18 @@
 <script setup>
 import { computed, ref, reactive, watch, onBeforeUnmount } from 'vue'
 import { ElMessage, ElMessageBox } from 'element-plus'
-import { getAnimeList, getAnimeDetail, createAnime, updateAnime, deleteAnime, getContentMeta, uploadCover, toAbsoluteUrl } from '@/api/animeApi.js'
+import {
+  getAnimeList,
+  getAnimeDetail,
+  createAnime,
+  updateAnime,
+  deleteAnime,
+  getContentMeta,
+  uploadCover,
+  toAbsoluteUrl,
+  getAnimeWeeklySchedule,
+  updateAnimeWeeklySchedule,
+} from '@/api/animeApi.js'
 import { useAvatarCropper } from '@/js/useAvatarCropper.js'
 import dayjs from 'dayjs'
 import { listTags } from '@/api/tag.js'
@@ -320,6 +361,7 @@ const form = reactive({
   mainCharacters: '',
   mainCv: '',
   tagIds: [],
+  weeklySchedules: [],
 })
 
 const coverPreview = ref('')
@@ -364,6 +406,38 @@ const {
 function handleDateChange(val) {
   form.releaseDate = val ? dayjs(val).format("YYYY-MM-DD") : "";
   console.log("提交 releaseDate:", form.releaseDate);
+}
+
+const weekdayOptions = [
+  { label: '周一', value: 0 },
+  { label: '周二', value: 1 },
+  { label: '周三', value: 2 },
+  { label: '周四', value: 3 },
+  { label: '周五', value: 4 },
+  { label: '周六', value: 5 },
+  { label: '周日', value: 6 },
+]
+
+function normalizeWeeklySchedules(items) {
+  if (!Array.isArray(items)) return []
+  return items.map(item => ({
+    weekday: item?.weekday ?? 0,
+    timeOfDay: item?.timeOfDay ?? '',
+    status: item?.status ?? 1,
+    remark: item?.remark ?? '',
+  }))
+}
+
+function addScheduleRow() {
+  form.weeklySchedules = [
+    ...(Array.isArray(form.weeklySchedules) ? form.weeklySchedules : []),
+    { weekday: 0, timeOfDay: '', status: 1, remark: '' },
+  ]
+}
+
+function removeScheduleRow(index) {
+  if (!Array.isArray(form.weeklySchedules)) return
+  form.weeklySchedules = form.weeklySchedules.filter((_, idx) => idx !== index)
 }
 
 const buildDialogSnapshot = () => JSON.stringify({
@@ -632,6 +706,7 @@ async function openCreateDialog() {
     mainCharacters: '',
     mainCv: '',
     tagIds: [],
+    weeklySchedules: [],
   })
   resetCoverState()
   await ensureTagOptions()
@@ -643,9 +718,10 @@ async function openEditDialog(row) {
   dialogMode.value = 'edit'
   try {
     await ensureTagOptions()
-    const [detail, meta] = await Promise.all([
+    const [detail, meta, schedules] = await Promise.all([
       getAnimeDetail(row.id),
       getContentMeta(row.id),
+      getAnimeWeeklySchedule(row.id),
     ])
     mergeTagOptions([
       ...(detail?.tagObjects || []),
@@ -677,6 +753,7 @@ async function openEditDialog(row) {
           row?.tagObjects,
           Array.isArray(detail?.tags) ? detail.tags : undefined,
       ),
+      weeklySchedules: normalizeWeeklySchedules(schedules),
     })
     setCoverPreview(meta?.raw?.coverUrl || meta?.coverUrl || '')
     dialogVisible.value = true
@@ -787,13 +864,18 @@ async function saveAnime() {
     }
     console.log('提交 releaseDate:', form.releaseDate)
 
+    let targetId = form.id
     if (dialogMode.value === 'create') {
-      await createAnime(dto)          // POST /api/anime  { anime, detail, title, coverUrl, status }
+      targetId = await createAnime(dto)          // POST /api/anime  { anime, detail, title, coverUrl, status }
       ElMessage.success('添加成功')
     } else {
       // 更新时，很多后端接口仍然要求相同 DTO 结构；如果你的后端是 PUT /api/anime/{id} 也收 DTO，就传 dto
       await updateAnime(form.id, dto) // PUT /api/anime/{id}  { anime, detail, title, coverUrl, status }
       ElMessage.success('更新成功')
+    }
+
+    if (targetId) {
+      await updateAnimeWeeklySchedule(targetId, form.weeklySchedules)
     }
 
     dialogVisible.value = false
@@ -961,5 +1043,23 @@ fetchAnimes()
   background: #f5f7fa;
   border: 1px dashed #dcdfe6;
   border-radius: 6px;
+}
+
+.schedule-editor {
+  display: flex;
+  flex-direction: column;
+  gap: 10px;
+}
+
+.schedule-row {
+  display: grid;
+  grid-template-columns: 100px 120px 80px minmax(120px, 1fr) auto;
+  gap: 10px;
+  align-items: center;
+}
+
+.schedule-hint {
+  font-size: 12px;
+  color: #909399;
 }
 </style>
