@@ -995,8 +995,9 @@ const tagSelection = ref([])
 const tagMap = computed(() => {
   const map = new Map()
   tagOptions.value.forEach(tag => {
-    if (!tag || tag.id == null) return
-    map.set(tag.id, { id: tag.id, name: tag.name || '' })
+    const id = normalizeTagId(tag?.id)
+    if (id == null) return
+    map.set(id, { id, name: tag?.name || '' })
   })
   return map
 })
@@ -1015,7 +1016,7 @@ async function ensureTagOptions() {
     try {
       const list = await listTags()
       tagOptions.value = Array.isArray(list) ? list.map(item => ({
-        id: item.id ?? item.tagId ?? null,
+        id: normalizeTagId(item?.id ?? item?.tagId),
         name: item.name || item.tagName || '',
       })).filter(item => item.id != null) : []
       tagLoaded = true
@@ -1037,7 +1038,7 @@ function mergeTagOptions(list = []) {
   const existing = new Set(tagOptions.value.map(tag => tag.id))
   const additions = []
   list.forEach(tag => {
-    const id = tag?.id ?? tag?.tagId
+    const id = normalizeTagId(tag?.id ?? tag?.tagId)
     if (id == null || existing.has(id)) return
     existing.add(id)
     additions.push({
@@ -1054,9 +1055,8 @@ function extractTagIds(...sources) {
   const ids = []
   const seen = new Set()
   const push = (value) => {
-    if (value == null) return
-    const id = typeof value === 'string' ? Number(value) : value
-    if (!Number.isFinite(id) || seen.has(id)) return
+    const id = normalizeTagId(value)
+    if (id == null || seen.has(id)) return
     seen.add(id)
     ids.push(id)
   }
@@ -1080,6 +1080,15 @@ function extractTagIds(...sources) {
     }
   })
   return ids
+}
+
+function normalizeTagId(value) {
+  if (value == null) return null
+  if (typeof value === 'number') {
+    return Number.isFinite(value) ? String(value) : null
+  }
+  const text = String(value).trim()
+  return text || null
 }
 
 function resolveSelectedTags() {
