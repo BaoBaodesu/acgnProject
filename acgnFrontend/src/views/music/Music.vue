@@ -144,6 +144,7 @@ const handleCardClick = (item) => {
       router.push({ name: 'album-detail', params: { id: item.id } });
       break;
     case 'track':
+      // 如果是单曲，点击直接播放
       playerStore.play(item.track ?? mapTrack(item));
       break;
     default:
@@ -151,9 +152,10 @@ const handleCardClick = (item) => {
   }
 };
 
-// 处理卡片播放按钮点击 -> 直接播放
+// 处理播放按钮点击 -> 直接播放
 const handlePlayItem = async (item) => {
   if (!item) return;
+
   if (item.type === 'track') {
     playerStore.play(item.track ?? mapTrack(item));
     return;
@@ -165,6 +167,8 @@ const handlePlayItem = async (item) => {
       const data = response?.data ?? response;
       const tracks = (data?.tracks || []).map(mapTrack);
       if (tracks.length) {
+        // 设置顺序播放
+        playerStore.setPlayMode('sequence');
         playerStore.play(tracks[0], tracks);
       }
     } catch (error) {
@@ -179,6 +183,8 @@ const handlePlayItem = async (item) => {
       const data = response?.data ?? response;
       const tracks = (data?.tracks || []).map(mapTrack);
       if (tracks.length) {
+        // 设置顺序播放
+        playerStore.setPlayMode('sequence');
         playerStore.play(tracks[0], tracks);
       }
     } catch (error) {
@@ -186,5 +192,4 @@ const handlePlayItem = async (item) => {
     }
   }
 };
-
 </script>

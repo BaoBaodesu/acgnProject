@@ -233,6 +233,7 @@ const handleArtistClick = (artist) => {
 
 // 3. 跳转/播放专辑 (来自 MusicCard)
 const handleAlbumClick = (album) => {
+  // 点击卡片主体，进入详情页
   if (album.type === 'album') {
     router.push({ name: 'album-detail', params: { id: album.id } });
   } else if (album.type === 'playlist') {
@@ -249,6 +250,8 @@ const handlePlayAlbum = async (album) => {
     const data = response?.data ?? response;
     const tracks = (data?.tracks || []).map(mapTrack);
     if (tracks.length) {
+      // 设置顺序播放
+      playerStore.setPlayMode('sequence');
       playerStore.play(tracks[0], tracks);
     }
   } catch (error) {

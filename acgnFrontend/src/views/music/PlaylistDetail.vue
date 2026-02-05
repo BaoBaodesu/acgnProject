@@ -114,9 +114,10 @@
         <TrackList
             :tracks="playlistData.tracks"
             :show-header="true"
-            :sortable="true"
+            :sortable="false"
             :current-track-id="playerStore.currentTrack?.id"
             @play-track="handlePlayTrack"
+            @dblclick-track="handleDblClickTrack"
             @more-click="handleMoreClick"
         />
       </div>
@@ -223,32 +224,36 @@ const handlePlayAll = () => {
   playerStore.play(tracks[0], tracks);
 };
 
+
 // 随机播放
 const handleShufflePlay = () => {
   const { tracks } = playlistData.value;
   if (!tracks || tracks.length === 0) return;
 
-  // 深拷贝并打乱数组 (Fisher-Yates shuffle)
+  // 设置随机模式
+  playerStore.setPlayMode('shuffle');
+
+  // 打乱数组（Fisher-Yates shuffle）
   const shuffledTracks = [...tracks];
   for (let i = shuffledTracks.length - 1; i > 0; i--) {
     const j = Math.floor(Math.random() * (i + 1));
     [shuffledTracks[i], shuffledTracks[j]] = [shuffledTracks[j], shuffledTracks[i]];
   }
 
-  // 设置随机模式 (或者这里只负责打乱队列，模式依然可以是 sequence，取决于 Store 实现)
-  // 为了让 Store 知道我们在“随机播放”，这里显式设置模式
-  playerStore.setPlayMode('shuffle');
-
   // 播放打乱后列表的第一首
   playerStore.play(shuffledTracks[0], shuffledTracks);
 };
 
-// 播放单曲 (从列表中点击)
-const handlePlayTrack = ({ track, index }) => {
-  // 播放点击的歌曲，并将当前歌单设置为队列
-  // 注意：这里我们传入原始顺序的 tracks，
-  // 这样用户点击第三首时，下一首自然是第四首
-  playerStore.play(track, playlistData.value.tracks);
+// 单击歌曲行（不播放，仅用于显示）
+const handlePlayTrack = ({ track }) => {
+  // 保持原有行为，或者留空
+};
+
+// 双击歌曲行（播放该歌曲）
+const handleDblClickTrack = ({ track }) => {
+  const { tracks } = playlistData.value;
+  // 播放双击的歌曲，并将当前专辑/歌单设置为队列
+  playerStore.play(track, tracks);
 };
 
 // 收藏

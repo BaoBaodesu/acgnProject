@@ -164,9 +164,7 @@ const handleClick = () => {
   emit('click', props.id);
 };
 
-const handlePlay = (event) => {
-  // 阻止冒泡，避免触发进入详情页
-  event.stopPropagation();
+const handlePlay = () => {
   emit('play', props.id);
 };
 </script>

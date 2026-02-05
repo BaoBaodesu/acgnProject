@@ -227,7 +227,7 @@ export const useMusicPlayerStore = defineStore('musicPlayer', {
         /**
          * 播放下一首
          */
-        playNext({ autoTriggered = false } = {}) {
+        playNext() {
             if (!this.queue.length) return;
             if (!this.currentTrack) {
                 this.play(this.queue[0]);
@@ -238,32 +238,18 @@ export const useMusicPlayerStore = defineStore('musicPlayer', {
             let nextIndex = 0;
 
             if (this.playMode === 'shuffle') {
-                if (this.queue.length === 1) {
-                    nextIndex = 0;
-                } else {
-                    nextIndex = Math.floor(Math.random() * this.queue.length);
-                    while (nextIndex === currentIndex) {
-                        nextIndex = Math.floor(Math.random() * this.queue.length);
-                    }
-                }
-            } else if (this.playMode === 'sequence') {
-                nextIndex = currentIndex + 1;
-                if (nextIndex >= this.queue.length) {
-                    if (audioInstance) {
-                        audioInstance.pause();
-                    }
-                    this.isPlaying = false;
-                    this.currentTime = this.duration || this.currentTime;
-                    if (!autoTriggered) {
-                        this.currentTrack = this.queue[this.queue.length - 1] || this.currentTrack;
-                    }
-                    return;
+                // 随机模式：随机取一个非当前的索引
+                if (this.queue.length > 1) {
+                    const availableIndices = this.queue
+                        .map((_, idx) => idx)
+                        .filter(idx => idx !== currentIndex);
+                    nextIndex = availableIndices[Math.floor(Math.random() * availableIndices.length)];
                 }
             } else {
-                // loop 模式：列表循环
+                // 顺序模式或单曲循环模式（手动切歌时）
                 nextIndex = currentIndex + 1;
                 if (nextIndex >= this.queue.length) {
-                    nextIndex = 0;
+                    nextIndex = 0; // 循环到第一首
                 }
             }
 
@@ -432,20 +418,30 @@ export const useMusicPlayerStore = defineStore('musicPlayer', {
         },
 
         handleTrackEnded() {
-            if (!audioInstance || !this.currentTrack) {
-                this.isPlaying = false;
-                return;
-            }
-
             if (this.playMode === 'repeat-one') {
-                audioInstance.currentTime = 0;
-                audioInstance.play().catch(() => {
+                // 单曲循环：重播当前歌曲
+                if (audioInstance) {
+                    audioInstance.currentTime = 0;
+                    audioInstance.play().catch(() => {
+                        this.isPlaying = false;
+                    });
+                }
+            } else if (this.playMode === 'sequence') {
+                // 顺序播放：播放下一首，如果是最后一首则停止
+                const currentIndex = this.queue.findIndex(t => t.id === this.currentTrack?.id);
+                if (currentIndex !== -1 && currentIndex < this.queue.length - 1) {
+                    // 还有下一首，继续播放
+                    this.play(this.queue[currentIndex + 1]);
+                } else {
+                    // 已经是最后一首，停止播放
                     this.isPlaying = false;
-                });
-                return;
+                    this.currentTime = 0;
+                }
+            } else if (this.playMode === 'shuffle') {
+                // 随机播放：随机选择下一首（但避免重复当前歌曲）
+                this.playNext();
             }
+        },
 
-            this.playNext({ autoTriggered: true });
-        }
     }
 });
