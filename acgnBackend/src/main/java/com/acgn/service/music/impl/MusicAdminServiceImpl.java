@@ -79,7 +79,7 @@ public class MusicAdminServiceImpl implements MusicAdminService {
     private final TagMapper tagMapper;
     private final StorageService storageService;
 
-    @Value("${file.upload.audio-path:./FileData/music}")
+    @Value("${file.upload.audio-path:./FileData/musics}")
     private String audioStoreDir;
 
     @Override

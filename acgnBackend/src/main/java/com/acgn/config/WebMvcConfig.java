@@ -43,9 +43,9 @@ public class WebMvcConfig implements WebMvcConfigurer {
     private String comicAccessPath;      // e.g. /comics/**
 
     @Value("${file.upload.audio-path}")
-    private String audioPath;            // e.g. FileData/music/
+    private String audioPath;            // e.g. FileData/musics/
     @Value("${file.upload.audio-access-path}")
-    private String audioAccessPath;      // e.g. /music/**
+    private String audioAccessPath;      // e.g. /musics/**
 
 
     private final ObjectMapper objectMapper;
@@ -79,13 +79,13 @@ public class WebMvcConfig implements WebMvcConfigurer {
         // 头像不改
         registerStaticResource(registry, accessPath, avatarPath);
 
-        // 音乐：标准 /music/**
+        // 音乐：标准 /musics/**
         registerStaticResource(registry, audioAccessPath, audioPath);
 
         // 旧URL别名
         registerStaticResource(registry, "/video/**", storageProperties.getLocalRoot() + "/video", videoPath);
         registerStaticResource(registry, "/comic/**", storageProperties.getLocalRoot() + "/comic", comicPath);
-        registerStaticResource(registry, "/audio/**", audioPath);
+        registerStaticResource(registry, "/musics/**", audioPath);
 
         String publicPrefix = storageProperties.getPublicPrefix();
         if (publicPrefix != null && !publicPrefix.trim().isEmpty()) {
