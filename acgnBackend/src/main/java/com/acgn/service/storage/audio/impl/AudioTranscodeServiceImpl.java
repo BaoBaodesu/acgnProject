@@ -58,7 +58,7 @@ public class AudioTranscodeServiceImpl implements AudioTranscodeService {
         deleteOldAudioFiles(contentId);
 
         musicSourceMapper.delete(new QueryWrapper<MusicSource>().eq("content_id", contentId));
-        Path storePath = ensureStoreDir();
+        Path storePath = ensureStoreDir(contentId);
         List<MusicSource> sources = new ArrayList<>();
         Set<String> seen = new HashSet<>();
 
@@ -118,8 +118,8 @@ public class AudioTranscodeServiceImpl implements AudioTranscodeService {
         }
     }
 
-    private Path ensureStoreDir() throws IOException {
-        Path dir = Paths.get(audioStoreDir);
+    private Path ensureStoreDir(Long contentId) throws IOException {
+        Path dir = Paths.get(audioStoreDir, String.valueOf(contentId));
         Files.createDirectories(dir);
         return dir;
     }
@@ -217,7 +217,7 @@ public class AudioTranscodeServiceImpl implements AudioTranscodeService {
         source.setContentId(contentId);
         source.setFormat(resolveFormat(file.getName()));
         source.setBitrateKbps(bitrate);
-        source.setUrl(buildUrl(file.getName()));
+        source.setUrl(buildUrl(contentId, file.getName()));
         source.setSizeBytes(Files.size(file.toPath()));
         source.setDurationSeconds(extractDurationSeconds(file));
         source.setQualityLevel(level.getCode());
@@ -272,7 +272,7 @@ public class AudioTranscodeServiceImpl implements AudioTranscodeService {
         return ext.toUpperCase(Locale.ROOT);
     }
 
-    private String buildUrl(String fileName) {
+    private String buildUrl(Long contentId, String fileName) {
         String accessPrefix = audioAccessPath;
         if (!StringUtils.hasText(accessPrefix)) {
             accessPrefix = "/musics/**";
@@ -286,6 +286,6 @@ public class AudioTranscodeServiceImpl implements AudioTranscodeService {
         if (accessPrefix.endsWith("/")) {
             accessPrefix = accessPrefix.substring(0, accessPrefix.length() - 1);
         }
-        return accessPrefix + "/" + fileName;
+        return accessPrefix + "/" + contentId + "/" + fileName;
     }
 }
