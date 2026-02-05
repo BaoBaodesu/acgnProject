@@ -78,7 +78,7 @@
             @click="toggleRepeat"
             :class="[
               'p-1 transition-colors',
-              (playMode === 'repeat-one' || playMode === 'repeat-all') ? 'text-[#fa233b]' : 'text-[#9ca3af] hover:text-[#5e5e5e]'
+              (playMode === 'repeat-one' || playMode === 'loop') ? 'text-[#fa233b]' : 'text-[#9ca3af] hover:text-[#5e5e5e]'
             ]"
             title="循环播放"
         >
@@ -265,10 +265,12 @@ const toggleShuffle = () => {
 };
 
 const toggleRepeat = () => {
-  if (props.playMode === 'repeat-one') {
-    emit('change-play-mode', 'sequence');
-  } else {
+  if (props.playMode === 'sequence') {
+    emit('change-play-mode', 'loop');
+  } else if (props.playMode === 'loop') {
     emit('change-play-mode', 'repeat-one');
+  } else {
+    emit('change-play-mode', 'sequence');
   }
 };
 

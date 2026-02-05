@@ -66,7 +66,7 @@
 
     <!-- 全屏播放器 (新增) -->
     <FullscreenPlayer
-        :visible="isFullscreenPlayerOpen"
+        :visible="playerStore.isFullscreenPlayerOpen"
         :track="playerStore.currentTrack"
         :is-playing="playerStore.isPlaying"
         :current-time="playerStore.currentTime"
@@ -85,7 +85,7 @@
 </template>
 
 <script setup>
-import { computed, onMounted, ref } from 'vue';
+import { computed, onMounted } from 'vue';
 import { useRoute, useRouter } from 'vue-router';
 import { useMusicPlayerStore } from '@/stores/useMusicPlayerStore';
 
@@ -101,9 +101,6 @@ const playerStore = useMusicPlayerStore();
 const activeRouteName = computed(() => route.name);
 const activeLibrarySection = computed(() => route.query.section || 'recent');
 const playlists = computed(() => playerStore.playlists);
-
-// 全屏播放器状态 (新增)
-const isFullscreenPlayerOpen = ref(false);
 
 onMounted(() => {
   playerStore.loadPlaylists();
@@ -130,13 +127,9 @@ const handleToggleQueue = () => playerStore.toggleQueuePanel();
 const handlePlayQueueItem = (item) => playerStore.play(item);
 
 // 全屏播放器控制 (新增)
-const handleToggleFullscreen = () => {
-  isFullscreenPlayerOpen.value = !isFullscreenPlayerOpen.value;
-};
+const handleToggleFullscreen = () => playerStore.toggleFullscreenPlayer();
 
-const handleCloseFullscreen = () => {
-  isFullscreenPlayerOpen.value = false;
-};
+const handleCloseFullscreen = () => playerStore.closeFullscreenPlayer();
 </script>
 
 <style>

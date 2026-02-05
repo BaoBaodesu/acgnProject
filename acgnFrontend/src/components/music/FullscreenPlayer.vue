@@ -3,6 +3,7 @@
     <div
         v-if="visible"
         class="fixed inset-0 z-50 bg-gradient-to-br from-slate-900 via-gray-900 to-black flex items-center justify-center text-white overflow-hidden"
+        @click.self="handleClose"
     >
       <!-- 背景模糊封面 -->
       <div class="absolute inset-0 overflow-hidden opacity-20">
@@ -93,6 +94,7 @@
               <button @click="handleToggleMode" class="p-2 rounded-full hover:bg-white/10 transition-colors" :title="playMode">
                 <Repeat1 v-if="playMode === 'repeat-one'" class="w-5 h-5 text-red-500" />
                 <Shuffle v-else-if="playMode === 'shuffle'" class="w-5 h-5 text-red-500" />
+                <Repeat v-else-if="playMode === 'loop'" class="w-5 h-5 text-red-500" />
                 <Repeat v-else class="w-5 h-5 text-gray-400" />
               </button>
 
@@ -138,7 +140,7 @@
 </template>
 
 <script setup>
-import { computed, ref, watch } from 'vue';
+import { computed, ref, watch, onMounted, onBeforeUnmount } from 'vue';
 import {
   X,
   Music,
@@ -202,7 +204,7 @@ const formatTime = (seconds) => {
 };
 
 const handleToggleMode = () => {
-  const modes = ['sequence', 'repeat-one', 'shuffle'];
+  const modes = ['sequence', 'loop', 'repeat-one', 'shuffle'];
   const idx = modes.indexOf(props.playMode);
   emit('change-play-mode', modes[(idx + 1) % modes.length]);
 };
@@ -221,6 +223,21 @@ const lyrics = ref([
 ]);
 
 const activeLyricIndex = ref(0);
+
+
+const onKeydown = (event) => {
+  if (event.key === 'Escape' && props.visible) {
+    handleClose();
+  }
+};
+
+onMounted(() => {
+  window.addEventListener('keydown', onKeydown);
+});
+
+onBeforeUnmount(() => {
+  window.removeEventListener('keydown', onKeydown);
+});
 
 watch(() => props.currentTime, (time) => {
   const index = lyrics.value.findIndex((line, i) => {
