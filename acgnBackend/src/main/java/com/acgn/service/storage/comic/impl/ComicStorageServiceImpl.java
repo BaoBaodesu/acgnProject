@@ -232,6 +232,13 @@ public class ComicStorageServiceImpl implements ComicStorageService {
             deleteDirectoryRecursively(chapterDir);
             deleted = true;
         }
+        Path legacyBase = resolveComicBaseDirLegacy();
+        String segment = resolveChapterSegment(chapterNo, chapterId);
+        Path legacyDir = legacyBase.resolve(String.valueOf(contentId)).resolve(segment).toAbsolutePath().normalize();
+        if (!legacyDir.equals(chapterDir) && Files.exists(legacyDir)) {
+            deleteDirectoryRecursively(legacyDir);
+            deleted = true;
+        }
         if (chapterId != null) {
             try {
                 comicPageService.removeByChapter(chapterId);
@@ -319,6 +326,13 @@ public class ComicStorageServiceImpl implements ComicStorageService {
             deleteDirectoryRecursively(chapterDir);
         }
         Files.createDirectories(chapterDir);
+
+        Path legacyBase = resolveComicBaseDirLegacy();
+        String segment = resolveChapterSegment(chapterNo, chapterId);
+        Path legacyDir = legacyBase.resolve(String.valueOf(contentId)).resolve(segment).toAbsolutePath().normalize();
+        if (!legacyDir.equals(chapterDir) && Files.exists(legacyDir)) {
+            deleteDirectoryRecursively(legacyDir);
+        }
 
         ArchiveExtractionResult extraction = comicArchiveExtractor.extract(archiveFile, chapterDir, contentId, chapterNo, chapterId,
                 comicTitle, chapterTitle, overwrite);
@@ -464,6 +478,15 @@ public class ComicStorageServiceImpl implements ComicStorageService {
         if (!StringUtils.hasText(root)) {
             throw new IllegalStateException("未配置本地存储路径");
         }
+        return Paths.get(root).resolve("comics").toAbsolutePath().normalize();
+    }
+
+
+    private Path resolveComicBaseDirLegacy() {
+        String root = storageProperties.getLocalRoot();
+        if (!StringUtils.hasText(root)) {
+            throw new IllegalStateException("未配置本地存储路径");
+        }
         return Paths.get(root).resolve("comic").toAbsolutePath().normalize();
     }
 
@@ -602,12 +625,14 @@ public class ComicStorageServiceImpl implements ComicStorageService {
         String value = url.trim();
         if (value.startsWith("//")) value = value.substring(1);
         if (!value.startsWith("/")) value = "/" + value;
-        if (!value.startsWith(prefix)) {
-            return null;
+        if (value.startsWith(prefix)) {
+            String rel = value.substring(prefix.length()).replaceFirst("^/+", "");
+            return "/" + rel;
         }
-        String rel = value.substring(prefix.length());
-        rel = rel.replaceFirst("^/+", "");
-        return "/" + rel;
+        if (value.startsWith("/comics/") || value.startsWith("/comic/")) {
+            return value;
+        }
+        return null;
     }
 
 }

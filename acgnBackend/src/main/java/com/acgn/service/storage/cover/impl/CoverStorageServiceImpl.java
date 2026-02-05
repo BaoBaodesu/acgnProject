@@ -26,7 +26,7 @@ public class CoverStorageServiceImpl implements CoverStorageService {
         if (file == null || file.isEmpty()) {
             throw new IllegalArgumentException("上传文件为空");
         }
-        String categoryDir = StringUtils.hasText(category) ? category : "default";
+        String categoryDir = StringUtils.hasText(category) ? category.trim().toLowerCase() : "default";
 
         String hint = StringUtils.hasText(fileNameHint) ? fileNameHint : "cover";
         String ext = StorageFileUtils.getExt(file.getOriginalFilename());
@@ -34,7 +34,8 @@ public class CoverStorageServiceImpl implements CoverStorageService {
         String stamp = DateTimeFormatter.ofPattern("yyyyMMddHHmmss").format(LocalDateTime.now());
         String safe = stamp + "_" + StorageFileUtils.sanitizeForFileName(hint, "cover") + "." + ext;
 
-        String relativePath = localStorageService.save(file, "cover/" + categoryDir, safe);
+        String idSegment = contentId == null ? "0" : String.valueOf(contentId);
+        String relativePath = localStorageService.save(file, "covers/" + categoryDir + "/" + idSegment, safe);
 
         return StoragePathUtils.normalizeUrl(storageProperties.getPublicPrefix(), relativePath);
     }
@@ -60,11 +61,13 @@ public class CoverStorageServiceImpl implements CoverStorageService {
         String u = url.trim();
         if (u.startsWith("//")) u = u.substring(1);
         if (!u.startsWith("/")) u = "/" + u;
-        if (!u.startsWith(prefix)) {
-            return null;
+        if (u.startsWith(prefix)) {
+            String rel = u.substring(prefix.length()).replaceFirst("^/+", "");
+            return "/" + rel;
         }
-        String rel = u.substring(prefix.length());
-        rel = rel.replaceFirst("^/+", "");
-        return "/" + rel;
+        if (u.startsWith("/covers/") || u.startsWith("/images/covers/") || u.startsWith("/cocers/")) {
+            return u;
+        }
+        return null;
     }
 }
