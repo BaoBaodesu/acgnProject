@@ -39,14 +39,7 @@ const ensureAudio = (store) => {
         store.duration = audioInstance.duration || store.duration;
     });
     audioInstance.addEventListener('ended', () => {
-        if (store.playMode === 'repeat-one') {
-            audioInstance.currentTime = 0;
-            audioInstance.play().catch(() => {
-                store.isPlaying = false;
-            });
-        } else {
-            store.playNext();
-        }
+        store.handleTrackEnded();
     });
     audioInstance.addEventListener('play', () => {
         store.isPlaying = true;
@@ -84,7 +77,7 @@ export const useMusicPlayerStore = defineStore('musicPlayer', {
         /** @type {boolean} 是否正在播放 */
         isPlaying: false,
 
-        /** @type {'sequence' | 'repeat-one' | 'shuffle'} 播放模式: 顺序 | 单曲循环 | 随机 */
+        /** @type {'sequence' | 'loop' | 'repeat-one' | 'shuffle'} 播放模式: 顺序 | 列表循环 | 单曲循环 | 随机 */
         playMode: 'sequence',
 
         /** @type {number} 当前播放进度(秒) */
@@ -234,7 +227,7 @@ export const useMusicPlayerStore = defineStore('musicPlayer', {
         /**
          * 播放下一首
          */
-        playNext() {
+        playNext({ autoTriggered = false } = {}) {
             if (!this.queue.length) return;
             if (!this.currentTrack) {
                 this.play(this.queue[0]);
@@ -245,13 +238,30 @@ export const useMusicPlayerStore = defineStore('musicPlayer', {
             let nextIndex = 0;
 
             if (this.playMode === 'shuffle') {
-                // 随机模式：随机取一个非当前的索引
-                // 简单实现：完全随机，实际项目中通常会维护一个 shuffle list
-                nextIndex = Math.floor(Math.random() * this.queue.length);
-            } else {
-                // 顺序模式 或 单曲循环模式(手动切歌时通常忽略单曲循环，直接切下一首)
+                if (this.queue.length === 1) {
+                    nextIndex = 0;
+                } else {
+                    nextIndex = Math.floor(Math.random() * this.queue.length);
+                    while (nextIndex === currentIndex) {
+                        nextIndex = Math.floor(Math.random() * this.queue.length);
+                    }
+                }
+            } else if (this.playMode === 'sequence') {
                 nextIndex = currentIndex + 1;
-                // 列表循环
+                if (nextIndex >= this.queue.length) {
+                    if (audioInstance) {
+                        audioInstance.pause();
+                    }
+                    this.isPlaying = false;
+                    this.currentTime = this.duration || this.currentTime;
+                    if (!autoTriggered) {
+                        this.currentTrack = this.queue[this.queue.length - 1] || this.currentTrack;
+                    }
+                    return;
+                }
+            } else {
+                // loop 模式：列表循环
+                nextIndex = currentIndex + 1;
                 if (nextIndex >= this.queue.length) {
                     nextIndex = 0;
                 }
@@ -284,6 +294,11 @@ export const useMusicPlayerStore = defineStore('musicPlayer', {
 
             if (this.playMode === 'shuffle') {
                 prevIndex = Math.floor(Math.random() * this.queue.length);
+            } else if (this.playMode === 'sequence') {
+                prevIndex = currentIndex - 1;
+                if (prevIndex < 0) {
+                    prevIndex = 0;
+                }
             } else {
                 prevIndex = currentIndex - 1;
                 if (prevIndex < 0) {
@@ -337,10 +352,11 @@ export const useMusicPlayerStore = defineStore('musicPlayer', {
 
         /**
          * 设置播放模式
-         * @param {'sequence' | 'repeat-one' | 'shuffle'} mode
+         * @param {'sequence' | 'loop' | 'repeat-one' | 'shuffle'} mode
          */
         setPlayMode(mode) {
-            this.playMode = mode;
+            const allowedModes = ['sequence', 'loop', 'repeat-one', 'shuffle'];
+            this.playMode = allowedModes.includes(mode) ? mode : 'sequence';
         },
 
         /**
@@ -413,6 +429,23 @@ export const useMusicPlayerStore = defineStore('musicPlayer', {
          */
         closeFullscreenPlayer() {
             this.isFullscreenPlayerOpen = false;
+        },
+
+        handleTrackEnded() {
+            if (!audioInstance || !this.currentTrack) {
+                this.isPlaying = false;
+                return;
+            }
+
+            if (this.playMode === 'repeat-one') {
+                audioInstance.currentTime = 0;
+                audioInstance.play().catch(() => {
+                    this.isPlaying = false;
+                });
+                return;
+            }
+
+            this.playNext({ autoTriggered: true });
         }
     }
 });

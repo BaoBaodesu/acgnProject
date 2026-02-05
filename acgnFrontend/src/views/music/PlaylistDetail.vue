@@ -36,7 +36,7 @@
           <div class="flex flex-col flex-1 min-w-0 space-y-4">
 
             <div>
-              <div class="text-xs font-bold text-red-600 uppercase tracking-wider mb-2">Playlist</div>
+              <div class="text-xs font-bold text-red-600 uppercase tracking-wider mb-2">{{ pageTypeLabel }}</div>
               <h1 class="text-3xl md:text-5xl font-black text-gray-900 tracking-tight leading-tight mb-2">
                 {{ playlistData.playlist.title }}
               </h1>
@@ -126,7 +126,7 @@
 </template>
 
 <script setup>
-import { ref, watch } from 'vue';
+import { computed, ref, watch } from 'vue';
 import { useRoute } from 'vue-router';
 import { useMusicPlayerStore } from '@/stores/useMusicPlayerStore';
 import {
@@ -137,7 +137,7 @@ import {
   Clock,
   Music2
 } from 'lucide-vue-next';
-import { fetchPlaylistDetail } from '@/api/musicApi';
+import { fetchAlbumDetail, fetchPlaylistDetail } from '@/api/musicApi';
 import { toAbsoluteUrl } from '@/api/animeApi.js';
 
 // 引入子组件
@@ -172,10 +172,14 @@ const mapTrack = (track) => ({
   coverUrl: toAbsoluteUrl(track.coverUrl)
 });
 
+const pageTypeLabel = computed(() => (route.name === 'album-detail' ? 'Album' : 'Playlist'));
+
 const getPlaylistDetail = async (id) => {
   loading.value = true;
   try {
-    const response = await fetchPlaylistDetail(id);
+    const response = route.name === 'album-detail'
+      ? await fetchAlbumDetail(id)
+      : await fetchPlaylistDetail(id);
     const data = response?.data ?? response;
     playlistData.value = {
       playlist: {
@@ -184,7 +188,7 @@ const getPlaylistDetail = async (id) => {
         description: data?.description,
         coverUrl: toAbsoluteUrl(data?.coverUrl),
         tags: data?.tags || [],
-        trackCount: data?.trackCount,
+        trackCount: data?.trackCount ?? (data?.tracks || []).length,
         totalDurationText: formatDurationText(data?.totalDurationSeconds),
         updatedAt: data?.updatedAt
       },
