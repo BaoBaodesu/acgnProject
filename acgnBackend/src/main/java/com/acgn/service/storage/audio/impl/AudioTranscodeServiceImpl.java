@@ -100,7 +100,7 @@ public class AudioTranscodeServiceImpl implements AudioTranscodeService {
     }
 
     private void deleteOldAudioFiles(Long contentId) {
-        Path oldDir = Paths.get(audioStoreDir, String.valueOf(contentId));
+        Path oldDir = buildTrackAudioDir(contentId);
         if (Files.exists(oldDir)) {
             try {
                 Files.walk(oldDir)
@@ -119,9 +119,29 @@ public class AudioTranscodeServiceImpl implements AudioTranscodeService {
     }
 
     private Path ensureStoreDir(Long contentId) throws IOException {
-        Path dir = Paths.get(audioStoreDir, String.valueOf(contentId));
+        Path dir = buildTrackAudioDir(contentId);
         Files.createDirectories(dir);
         return dir;
+    }
+
+    private Path buildTrackAudioDir(Long contentId) {
+        String normalizedDir = normalizeAudioStoreDir(audioStoreDir);
+        return Paths.get(normalizedDir, String.valueOf(contentId));
+    }
+
+    private String normalizeAudioStoreDir(String rawDir) {
+        String dir = StringUtils.hasText(rawDir) ? rawDir.trim() : "./FileData/musics";
+        String unixStyle = dir.replace("\\", "/");
+        if (unixStyle.endsWith("/music") || unixStyle.contains("/music/")) {
+            unixStyle = unixStyle.replace("/music/", "/musics/");
+            if (unixStyle.endsWith("/music")) {
+                unixStyle = unixStyle.substring(0, unixStyle.length() - "/music".length()) + "/musics";
+            }
+        }
+        if (unixStyle.endsWith("/")) {
+            unixStyle = unixStyle.substring(0, unixStyle.length() - 1);
+        }
+        return unixStyle;
     }
 
     private File copyMasterIfNeeded(File masterFile, Path storeDir, String fileNameHint) throws IOException {
@@ -276,6 +296,10 @@ public class AudioTranscodeServiceImpl implements AudioTranscodeService {
         String accessPrefix = audioAccessPath;
         if (!StringUtils.hasText(accessPrefix)) {
             accessPrefix = "/musics/**";
+        }
+        accessPrefix = accessPrefix.replace("/music/", "/musics/");
+        if (accessPrefix.endsWith("/music/**")) {
+            accessPrefix = accessPrefix.substring(0, accessPrefix.length() - "/music/**".length()) + "/musics/**";
         }
         if (accessPrefix.endsWith("/**")) {
             accessPrefix = accessPrefix.substring(0, accessPrefix.length() - 3);

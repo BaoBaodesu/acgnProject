@@ -1087,7 +1087,20 @@ public class MusicAdminServiceImpl implements MusicAdminService {
         if (trackId == null) {
             return Collections.emptyList();
         }
-        return musicMapper.selectTrackSources(trackId);
+        return musicMapper.selectTrackSources(trackId).stream()
+                .peek(source -> source.setUrl(normalizeMusicSourceUrl(source.getUrl())))
+                .collect(Collectors.toList());
+    }
+
+    private String normalizeMusicSourceUrl(String rawUrl) {
+        if (!StringUtils.hasText(rawUrl)) {
+            return rawUrl;
+        }
+        String normalized = rawUrl.replace("/music/", "/musics/");
+        if ("/music".equals(normalized)) {
+            return "/musics";
+        }
+        return normalized;
     }
 
     @Override

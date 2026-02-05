@@ -43,6 +43,7 @@ import com.baomidou.mybatisplus.core.conditions.query.QueryWrapper;
 import com.baomidou.mybatisplus.extension.plugins.pagination.Page;
 import lombok.RequiredArgsConstructor;
 import org.springframework.stereotype.Service;
+import org.springframework.util.StringUtils;
 import org.springframework.util.CollectionUtils;
 
 import java.time.LocalDateTime;
@@ -452,11 +453,22 @@ public class MusicServiceImpl implements MusicService {
                 .id(source.getId())
                 .format(source.getFormat())
                 .bitrateKbps(source.getBitrateKbps())
-                .url(source.getUrl())
+                .url(normalizeMusicSourceUrl(source.getUrl()))
                 .sizeBytes(source.getSizeBytes())
                 .durationSeconds(source.getDurationSeconds())
                 .qualityLevel(qualityLevel)
                 .build();
+    }
+
+    private String normalizeMusicSourceUrl(String rawUrl) {
+        if (!StringUtils.hasText(rawUrl)) {
+            return rawUrl;
+        }
+        String normalized = rawUrl.replace("/music/", "/musics/");
+        if ("/music".equals(normalized)) {
+            return "/musics";
+        }
+        return normalized;
     }
 
     private Integer resolveQualityLevel(MusicSource source) {
