@@ -6,6 +6,7 @@ import com.fasterxml.jackson.datatype.jsr310.JavaTimeModule;
 import org.springframework.beans.factory.annotation.Value;
 import org.springframework.context.annotation.Configuration;
 import org.springframework.web.servlet.config.annotation.ResourceHandlerRegistry;
+import org.springframework.web.servlet.config.annotation.ResourceHandlerRegistration;
 import org.springframework.web.servlet.config.annotation.WebMvcConfigurer;
 
 import javax.annotation.PostConstruct;
@@ -30,6 +31,11 @@ public class WebMvcConfig implements WebMvcConfigurer {
     private String videoPath;            // e.g. FileData/videos/
     @Value("${file.upload.video-access-path}")
     private String videoAccessPath;      // e.g. /videos/**
+
+    @Value("${file.upload.anime-path:FileData/animes/}")
+    private String animePath;            // e.g. FileData/animes/
+    @Value("${file.upload.anime-access-path:/animes/**}")
+    private String animeAccessPath;      // e.g. /animes/**
 
     @Value("${file.upload.comic-path}")
     private String comicPath;            // e.g. FileData/comics/
@@ -59,11 +65,27 @@ public class WebMvcConfig implements WebMvcConfigurer {
     @Override
     public void addResourceHandlers(ResourceHandlerRegistry registry) {
         // 使用配置值进行注册（不再硬编码）
-        registerStaticResource(registry, videoAccessPath, videoPath);
-        registerStaticResource(registry, coverAccessPath, coverPath);
-        registerStaticResource(registry, accessPath,     avatarPath);
-        registerStaticResource(registry, comicAccessPath, comicPath);
+        // 标准目录（复数）
+        registerStaticResource(registry, animeAccessPath, animePath);
+        registerStaticResource(registry, videoAccessPath, videoPath, storageProperties.getLocalRoot() + "/video");
+        registerStaticResource(registry, comicAccessPath, comicPath, storageProperties.getLocalRoot() + "/comic");
+
+        // 封面：标准 covers + 兼容旧 images/covers + 兼容可能的拼写 cocers
+        registerStaticResource(registry, coverAccessPath,
+                coverPath,
+                "FileData/images/covers/",
+                storageProperties.getLocalRoot() + "/cocers");
+
+        // 头像不改
+        registerStaticResource(registry, accessPath, avatarPath);
+
+        // 音乐：标准 /music/**
         registerStaticResource(registry, audioAccessPath, audioPath);
+
+        // 旧URL别名
+        registerStaticResource(registry, "/video/**", storageProperties.getLocalRoot() + "/video", videoPath);
+        registerStaticResource(registry, "/comic/**", storageProperties.getLocalRoot() + "/comic", comicPath);
+        registerStaticResource(registry, "/audio/**", audioPath);
 
         String publicPrefix = storageProperties.getPublicPrefix();
         if (publicPrefix != null && !publicPrefix.trim().isEmpty()) {
@@ -80,41 +102,41 @@ public class WebMvcConfig implements WebMvcConfigurer {
      */
     private void registerStaticResource(ResourceHandlerRegistry registry,
                                         String accessPattern,
-                                        String basePath) {
-        System.out.println("开始配置静态资源: " + accessPattern + " -> " + basePath);
+                                        String... basePaths) {
+        System.out.println("开始配置静态资源: " + accessPattern);
 
-        if (accessPattern == null || basePath == null) return;
+        if (accessPattern == null || basePaths == null || basePaths.length == 0) return;
         String pattern = accessPattern.trim();
-        String pathStr = basePath.trim();
-        if (pattern.isEmpty() || pathStr.isEmpty()) return;
+        if (pattern.isEmpty()) return;
 
-        // 将相对路径转为绝对路径，并规范化
-        Path abs = Paths.get(pathStr).toAbsolutePath().normalize();
-
-        // "FileData" 同级的目录结构）。
-        if (!Files.exists(abs)) {
-            Path projectRoot = Paths.get("").toAbsolutePath().getParent();
-            if (projectRoot != null) {
-                Path sibling = projectRoot.resolve(pathStr).normalize();
-                if (Files.exists(sibling)) {
-                    abs = sibling;
-                }
-            }
-        }
-
-        // 注意：addResourceHandler 接受的模式可直接使用 "/xxx/**"
-        // addResourceLocations 要求以 "file:" 协议开头，末尾保留 "/" 方便拼接静态资源
-        String location = "file:" + abs.toString().replace("\\", "/") + "/";
-
+        ResourceHandlerRegistration registration = registry.addResourceHandler(pattern);
 
         // 添加详细的路径调试信息
         System.out.println("当前工作目录: " + Paths.get("").toAbsolutePath());
-        System.out.println("解析后的绝对路径: " + abs);
-        System.out.println("路径是否存在: " + Files.exists(abs));
-        System.out.println("最终资源位置: " + location);
 
-        registry.addResourceHandler(pattern)
-                .addResourceLocations(location);
+        for (String basePath : basePaths) {
+            if (basePath == null) continue;
+            String pathStr = basePath.trim();
+            if (pathStr.isEmpty()) continue;
+
+            Path abs = Paths.get(pathStr).toAbsolutePath().normalize();
+
+            if (!Files.exists(abs)) {
+                Path projectRoot = Paths.get("").toAbsolutePath().getParent();
+                if (projectRoot != null) {
+                    Path sibling = projectRoot.resolve(pathStr).normalize();
+                    if (Files.exists(sibling)) {
+                        abs = sibling;
+                    }
+                }
+            }
+
+            String location = "file:" + abs.toString().replace("\\", "/") + "/";
+            System.out.println("解析后的绝对路径: " + abs);
+            System.out.println("路径是否存在: " + Files.exists(abs));
+            System.out.println("最终资源位置: " + location);
+            registration.addResourceLocations(location);
+        }
 
         System.out.println("静态资源映射完成");
     }

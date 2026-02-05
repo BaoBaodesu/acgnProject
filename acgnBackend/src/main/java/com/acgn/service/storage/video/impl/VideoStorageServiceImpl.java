@@ -58,7 +58,7 @@ public class VideoStorageServiceImpl implements VideoStorageService {
                 : null;
 
         Path base = Paths.get(storageProperties.getLocalRoot()).toAbsolutePath().normalize();
-        Path dir = base.resolve("video")
+        Path dir = base.resolve("videos")
                 .resolve(String.valueOf(contentId))
                 .resolve("ep" + episodeNo)
                 .resolve(LocalDate.now().format(DATE_FORMATTER));
@@ -104,6 +104,16 @@ public class VideoStorageServiceImpl implements VideoStorageService {
                 .eq(VideoEpisode::getContentId, contentId)
                 .eq(VideoEpisode::getEpNo, episodeNo)
                 .oneOpt().map(VideoEpisode::getId).orElse(null);
+
+        videoMediaService.lambdaQuery()
+                .eq(VideoMedia::getContentId, contentId)
+                .eq(VideoMedia::getEpisodeId, episodeId)
+                .eq(VideoMedia::getQuality, q)
+                .list()
+                .stream()
+                .map(VideoMedia::getUrl)
+                .filter(StringUtils::hasText)
+                .forEach(this::deleteByUrl);
 
         videoMediaService.remove(new LambdaQueryWrapper<VideoMedia>()
                 .eq(VideoMedia::getContentId, contentId)
@@ -168,7 +178,7 @@ public class VideoStorageServiceImpl implements VideoStorageService {
                 .eq(VideoMedia::getContentId, contentId));
 
         Path base = Paths.get(storageProperties.getLocalRoot()).toAbsolutePath().normalize();
-        Path dir = base.resolve("video").resolve(String.valueOf(contentId)).normalize();
+        Path dir = base.resolve("videos").resolve(String.valueOf(contentId)).normalize();
 
         if (!dir.startsWith(base)) {
             return false;
@@ -185,6 +195,18 @@ public class VideoStorageServiceImpl implements VideoStorageService {
                 } catch (IOException ignored) {
                 }
             });
+            Path legacy = base.resolve("video").resolve(String.valueOf(contentId)).normalize();
+            if (legacy.startsWith(base) && Files.exists(legacy)) {
+                try (Stream<Path> walk2 = Files.walk(legacy)) {
+                    walk2.sorted(Comparator.reverseOrder()).forEach(p -> {
+                        try {
+                            Files.deleteIfExists(p);
+                        } catch (IOException ignored) {
+                        }
+                    });
+                } catch (IOException ignored) {
+                }
+            }
             return true;
         } catch (IOException e) {
             return false;
@@ -246,11 +268,13 @@ public class VideoStorageServiceImpl implements VideoStorageService {
         String value = url.trim();
         if (value.startsWith("//")) value = value.substring(1);
         if (!value.startsWith("/")) value = "/" + value;
-        if (!value.startsWith(prefix)) {
-            return null;
+        if (value.startsWith(prefix)) {
+            String rel = value.substring(prefix.length()).replaceFirst("^/+", "");
+            return "/" + rel;
         }
-        String rel = value.substring(prefix.length());
-        rel = rel.replaceFirst("^/+", "");
-        return "/" + rel;
+        if (value.startsWith("/videos/") || value.startsWith("/video/")) {
+            return value;
+        }
+        return null;
     }
 }

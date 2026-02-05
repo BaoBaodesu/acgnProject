@@ -188,7 +188,14 @@ public class VideoController {
         if (p == null) return null;
         String s = p.replace("\\", "/");
         int i = s.lastIndexOf("/videos/");
-        if (i >= 0) s = s.substring(i);
+        if (i >= 0) {
+            s = s.substring(i);
+        } else {
+            int j = s.lastIndexOf("/video/");
+            if (j >= 0) {
+                s = "/videos/" + s.substring(j + "/video/".length());
+            }
+        }
         if (!s.startsWith("/")) s = "/" + s;
         return s;
     }
