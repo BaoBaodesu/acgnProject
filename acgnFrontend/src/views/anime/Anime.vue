@@ -87,7 +87,8 @@ import FollowAnime from "@/components/anime/FollowAnime.vue"
 import AnimeRankList from "@/components/anime/AnimeRankList.vue"
 import NewSeasonAnime from "@/components/anime/NewSeasonAnime.vue"
 import AnimeList from "@/views/anime/AnimeList.vue"
-import { getAnimeList, getAnimeEpisodes, getSeasonAnimeConfig } from "@/api/animeApi.js"
+import { getAnimeList, getSeasonAnimeConfig, toAbsoluteUrl } from "@/api/animeApi.js"
+import { getWeeklySchedule } from "@/api/scheduleApi.js"
 import { toIdString } from "@/js/id"
 
 // ========== 路由 ==========
@@ -109,6 +110,7 @@ const goEpisode = (animeId, episode) => {
 
 // ========== 基础常量 ==========
 const WEEK_MAP = ["周日", "周一", "周二", "周三", "周四", "周五", "周六"]
+const WEEKDAY_LABELS = ["周一", "周二", "周三", "周四", "周五", "周六", "周日"]
 const FALLBACK_DAY = "最新更新"
 
 // ========== 响应式数据（统一从后端填充，初始兜底为空） ==========
@@ -184,46 +186,40 @@ const fallbackSchedule = (items) =>
       episodes: Array.isArray(item.episodes) ? item.episodes : [],
     }))
 
-async function buildSchedule(items) {
-  const tasks = items.map(async (item) => {
-    let chapters = []
-    try {
-      const { items: list } = await getComicChapters(item.id)
-      chapters = Array.isArray(list) ? list : []
-    } catch (error) {
-      console.warn(`获取漫画 ${item.id} 章节失败`, error)
-    }
+function buildSchedule(items) {
+  return items.map(item => ({
+    id: item.id,
+    title: item.title,
+    cover: item.cover,
+    day: inferScheduleDay(item),
+    episodes: Array.isArray(item.episodes) ? item.episodes : [],
+  }))
+}
 
-    const sorted = chapters.slice().sort((a, b) => (b.chapterNo ?? 0) - (a.chapterNo ?? 0))
-    const top = sorted[0] || null
-
-    return {
-      id: item.id,
-      title: item.title,
-      cover: item.cover,
-      day: inferScheduleDay(item),
-      latestChapter: top
-          ? {
-            id: top.id,
-            chapterNo: top.chapterNo,
-            title: top.title,
-          }
-          : null,
-    }
-  })
-  return Promise.all(tasks)
+function mapScheduleFromBackend(items) {
+  return items.map(item => ({
+    id: item.contentId || item.id,
+    title: item.title || "",
+    cover: toAbsoluteUrl(item.coverUrl || ""),
+    day: WEEKDAY_LABELS[item.weekday] ?? FALLBACK_DAY,
+    timeOfDay: item.timeOfDay || "",
+  }))
 }
 // ========== 加载数据 ==========
 async function loadData() {
   isLoading.value = true
   loadError.value = ""
   try {
-    const [animeRes, seasonConfig] = await Promise.all([
+    const [animeRes, seasonConfig, weeklySchedule] = await Promise.all([
       getAnimeList({ page: 1, pageSize: 40 }),
       getSeasonAnimeConfig().catch((error) => {
         console.warn("加载新番配置失败", error)
         return null
-      })
+      }),
+      getWeeklySchedule({ type: "anime" }).catch((error) => {
+        console.warn("加载番剧更新表失败", error)
+        return []
+      }),
     ])
     const items = animeRes.items
     const fallbackSeasonCards = buildSeasonCards(items)
@@ -246,7 +242,10 @@ async function loadData() {
       animeList.value = fallbackSeasonCards
     }
 
-    scheduleList.value = await buildSchedule(items.slice(0, 14))
+    const scheduleItems = Array.isArray(weeklySchedule) ? weeklySchedule : []
+    scheduleList.value = scheduleItems.length
+        ? mapScheduleFromBackend(scheduleItems)
+        : buildSchedule(items.slice(0, 14))
     myFollowList.value = buildFollowList(items)
     newRank.value = buildRankList(items.slice(0, 10))
     hotRank.value = buildRankList([...items].reverse().slice(0, 10))

@@ -184,6 +184,20 @@ export async function getNovelChapterContent(chapterId) {
     }
 }
 
+export async function getNovelWeeklySchedule(novelId) {
+    if (!novelId) return []
+    const res = await request.get(`/novel/${novelId}/weekly-schedule`)
+    const data = unwrap(res)
+    return Array.isArray(data) ? data : []
+}
+
+export async function updateNovelWeeklySchedule(novelId, items) {
+    if (!novelId) throw new Error("缺少小说ID")
+    return request.post(`/novel/${novelId}/weekly-schedule`, {
+        items: Array.isArray(items) ? items : [],
+    })
+}
+
 export const resolveCoverUrl = (coverUrl) => toAbsoluteUrl(coverUrl)
 
 export function saveNovel(payload) {

@@ -1,13 +1,18 @@
 package com.acgn.controller;
 
+import com.acgn.common.ContentType;
 import com.acgn.common.CustomResponse;
+import com.acgn.dto.schedule.WeeklyScheduleRequest;
+import com.acgn.entity.ContentWeeklySchedule;
 import com.acgn.entity.Novel;
 import com.acgn.entity.NovelChapter;
+import com.acgn.service.content.ContentService;
 import com.acgn.service.novel.NovelChapterService;
 import com.acgn.service.novel.NovelImportService;
 import com.acgn.service.novel.NovelService;
 import com.acgn.service.novel.dto.NovelImportOptions;
 import com.acgn.service.novel.dto.NovelImportResult;
+import com.acgn.service.schedule.ContentWeeklyScheduleService;
 import com.baomidou.mybatisplus.extension.plugins.pagination.Page;
 import com.fasterxml.jackson.databind.ObjectMapper;
 import lombok.Data;
@@ -29,6 +34,8 @@ public class NovelController {
     private final NovelService novelService;
     private final NovelChapterService chapterService;
     private final NovelImportService importService;
+    private final ContentWeeklyScheduleService scheduleService;
+    private final ContentService contentService;
     private final ObjectMapper objectMapper;
 
     @GetMapping("/page")
@@ -97,6 +104,21 @@ public class NovelController {
         opts.setNovelId(id);
         NovelImportResult result = importService.importFromFile(file, opts);
         return CustomResponse.success("导入完成", result);
+    }
+
+    @GetMapping("/{id:\\d+}/weekly-schedule")
+    public CustomResponse<List<ContentWeeklySchedule>> weeklySchedule(@PathVariable Long id) {
+        return CustomResponse.success(scheduleService.listByContentId(id));
+    }
+
+    @PostMapping("/{id:\\d+}/weekly-schedule")
+    public CustomResponse<Boolean> saveWeeklySchedule(@PathVariable Long id,
+                                                      @RequestBody WeeklyScheduleRequest request) {
+        if (!contentService.isTypeIn(id, ContentType.NOVEL)) {
+            return CustomResponse.error("小说不存在");
+        }
+        boolean result = scheduleService.replaceSchedules(id, request == null ? null : request.getItems());
+        return CustomResponse.success(result);
     }
 
     private NovelImportOptions resolveImportOptions(String options) {

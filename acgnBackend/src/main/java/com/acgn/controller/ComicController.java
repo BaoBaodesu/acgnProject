@@ -1,16 +1,19 @@
 package com.acgn.controller;
 
-import com.acgn.common.CustomResponse;
 import com.acgn.common.ContentType;
+import com.acgn.common.CustomResponse;
+import com.acgn.dto.schedule.WeeklyScheduleRequest;
 import com.acgn.entity.Comic;
 import com.acgn.entity.ComicChapter;
 import com.acgn.entity.ComicPage;
 import com.acgn.entity.Content;
+import com.acgn.entity.ContentWeeklySchedule;
 import com.acgn.entity.Tag;
 import com.acgn.service.comic.ComicChapterService;
 import com.acgn.service.comic.ComicPageService;
 import com.acgn.service.comic.ComicService;
 import com.acgn.service.content.ContentService;
+import com.acgn.service.schedule.ContentWeeklyScheduleService;
 import com.acgn.service.storage.StorageService;
 import com.acgn.service.tag.ContentTagService;
 import com.acgn.service.storage.dto.ComicArchiveResult;
@@ -80,6 +83,7 @@ public class ComicController {
     private final ContentService contentService;
     private final StorageService storageService;
     private final ContentTagService contentTagService;
+    private final ContentWeeklyScheduleService scheduleService;
 
     private final ConcurrentMap<String, UploadTask> uploadTasks = new ConcurrentHashMap<>();
 
@@ -138,6 +142,23 @@ public class ComicController {
             throw new IllegalArgumentException("漫画更新失败");
         }
         return CustomResponse.success("更新成功", buildComicDetail(comicId));
+    }
+
+    @Operation(summary = "获取漫画每周更新表")
+    @GetMapping("/{comicId:\\d+}/weekly-schedule")
+    public CustomResponse<List<ContentWeeklySchedule>> getWeeklySchedule(@PathVariable Long comicId) {
+        return CustomResponse.success(scheduleService.listByContentId(comicId));
+    }
+
+    @Operation(summary = "更新漫画每周更新表")
+    @PutMapping("/{comicId:\\d+}/weekly-schedule")
+    public CustomResponse<Boolean> saveWeeklySchedule(@PathVariable Long comicId,
+                                                      @RequestBody WeeklyScheduleRequest request) {
+        if (!contentService.isTypeIn(comicId, ContentType.COMIC)) {
+            return CustomResponse.error("漫画不存在");
+        }
+        boolean result = scheduleService.replaceSchedules(comicId, request == null ? null : request.getItems());
+        return CustomResponse.success(result);
     }
 
     @Operation(summary = "获取漫画详情")

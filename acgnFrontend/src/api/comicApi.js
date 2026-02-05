@@ -132,6 +132,20 @@ export async function getComicList(params = {}) {
     }
 }
 
+export async function getComicWeeklySchedule(comicId) {
+    if (!comicId) return []
+    const res = await request.get(`/comics/${comicId}/weekly-schedule`)
+    const data = unwrap(res)
+    return Array.isArray(data) ? data : []
+}
+
+export async function updateComicWeeklySchedule(comicId, items) {
+    if (!comicId) throw new Error("缺少漫画ID")
+    return request.put(`/comics/${comicId}/weekly-schedule`, {
+        items: Array.isArray(items) ? items : [],
+    })
+}
+
 export async function getComicDetail(comicId) {
     if (!comicId) throw new Error("缺少漫画ID")
     const res = await request.get(`/comics/${comicId}`)

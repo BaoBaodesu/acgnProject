@@ -1,7 +1,8 @@
 // src/stores/comicStore.js
 import { defineStore } from 'pinia'
 import { ref, computed } from 'vue'
-import { getComicList, getComicChapters } from '@/api/comicApi.js'
+import { getComicList, getComicChapters, toAbsoluteUrl } from '@/api/comicApi.js'
+import { getWeeklySchedule } from '@/api/scheduleApi.js'
 
 export const useComicStore = defineStore('comic', () => {
     // State
@@ -30,7 +31,11 @@ export const useComicStore = defineStore('comic', () => {
         if (isLoading.value) return
         isLoading.value = true
         try {
-            const { items } = await getComicList({ page: 1, pageSize: 40 })
+            const [comicRes, weeklySchedule] = await Promise.all([
+                getComicList({ page: 1, pageSize: 40 }),
+                getWeeklySchedule({ type: 'comic' }).catch(() => []),
+            ])
+            const items = comicRes.items
 
             // 处理新作逻辑
             comicList.value = items.slice(0, 8).map(i => ({
@@ -44,8 +49,20 @@ export const useComicStore = defineStore('comic', () => {
             newRank.value = items.slice(0, 10)
             hotRank.value = [...items].reverse().slice(0, 10)
 
-            // 处理更新表 (并发处理章节获取)
-            const scheduleTasks = items.slice(0, 14).map(async (item) => {
+            const WEEKDAY_LABELS = ["周一", "周二", "周三", "周四", "周五", "周六", "周日"]
+            const scheduleSource = Array.isArray(weeklySchedule) && weeklySchedule.length
+                ? weeklySchedule.map(item => ({
+                    id: item.contentId || item.id,
+                    title: item.title || "",
+                    cover: toAbsoluteUrl(item.coverUrl || ""),
+                    day: WEEKDAY_LABELS[item.weekday] || FALLBACK_DAY,
+                }))
+                : items.slice(0, 14).map(item => ({
+                    ...item,
+                    day: inferScheduleDay(item),
+                }))
+
+            const scheduleTasks = scheduleSource.map(async (item) => {
                 let chapters = []
                 try {
                     const res = await getComicChapters(item.id)
@@ -54,8 +71,7 @@ export const useComicStore = defineStore('comic', () => {
 
                 return {
                     ...item,
-                    day: inferScheduleDay(item),
-                    latestChapters: chapters.sort((a, b) => (b.chapterNo || 0) - (a.chapterNo || 0)).slice(0, 4) // 只取前4章，避免UI拥挤
+                    latestChapters: chapters.sort((a, b) => (b.chapterNo || 0) - (a.chapterNo || 0)).slice(0, 4)
                 }
             })
 
