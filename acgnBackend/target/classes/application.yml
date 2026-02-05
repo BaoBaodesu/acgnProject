@@ -69,6 +69,8 @@ file:
     comic-path: FileData/comics/
     comic-access-path: /comics/**
     novel-raw-path: FileData/novel/raw/
+    audio-path: FileData/music/
+    audio-access-path: /music/**
     ffmpeg-path: ffmpeg
     ffprobe-path: ffprobe
     transcode-thread-pool-size: 2

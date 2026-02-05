@@ -55,7 +55,7 @@ public class AudioTranscodeServiceImpl implements AudioTranscodeService {
         deleteOldAudioFiles(contentId);
 
         musicSourceMapper.delete(new QueryWrapper<MusicSource>().eq("content_id", contentId));
-        Path storePath = ensureStoreDir(contentId);
+        Path storePath = ensureStoreDir();
         List<MusicSource> sources = new ArrayList<>();
         Set<String> seen = new HashSet<>();
 
@@ -115,8 +115,8 @@ public class AudioTranscodeServiceImpl implements AudioTranscodeService {
         }
     }
 
-    private Path ensureStoreDir(Long contentId) throws IOException {
-        Path dir = Paths.get(audioStoreDir, String.valueOf(contentId));
+    private Path ensureStoreDir() throws IOException {
+        Path dir = Paths.get(audioStoreDir);
         Files.createDirectories(dir);
         return dir;
     }
@@ -214,7 +214,7 @@ public class AudioTranscodeServiceImpl implements AudioTranscodeService {
         source.setContentId(contentId);
         source.setFormat(resolveFormat(file.getName()));
         source.setBitrateKbps(bitrate);
-        source.setUrl(buildUrl(contentId, file.getName()));
+        source.setUrl(buildUrl(file.getName()));
         source.setSizeBytes(Files.size(file.toPath()));
         source.setDurationSeconds(extractDurationSeconds(file));
         source.setQualityLevel(level.getCode());
@@ -269,7 +269,7 @@ public class AudioTranscodeServiceImpl implements AudioTranscodeService {
         return ext.toUpperCase(Locale.ROOT);
     }
 
-    private String buildUrl(Long contentId, String fileName) {
-        return "/audio/" + contentId + "/" + fileName;
+    private String buildUrl(String fileName) {
+        return "/music/" + fileName;
     }
 }
