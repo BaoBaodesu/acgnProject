@@ -246,10 +246,12 @@ export const useMusicPlayerStore = defineStore('musicPlayer', {
                     nextIndex = availableIndices[Math.floor(Math.random() * availableIndices.length)];
                 }
             } else {
-                // 顺序模式或单曲循环模式（手动切歌时）
+                // 顺序模式或循环模式（手动切歌时）
                 nextIndex = currentIndex + 1;
                 if (nextIndex >= this.queue.length) {
-                    nextIndex = 0; // 循环到第一首
+                    // loop 和 sequence 模式下播放完最后一首停止
+                    // 手动切歌时保持在最后一首，不循环
+                    nextIndex = currentIndex;
                 }
             }
 
