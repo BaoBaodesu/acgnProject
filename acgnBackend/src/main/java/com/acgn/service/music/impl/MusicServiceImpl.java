@@ -57,6 +57,7 @@ import java.util.stream.Collectors;
 public class MusicServiceImpl implements MusicService {
 
     private static final int STATUS_OFFLINE = 2;
+    private static final int STATUS_ONLINE = 1;
     private static final int PLAYLIST_STATUS_OFFLINE = 1;
 
     private final ContentMapper contentMapper;
@@ -177,7 +178,7 @@ public class MusicServiceImpl implements MusicService {
     public AlbumDetailDto getAlbumDetail(Long albumId, Long currentUserId) {
         Album album = albumMapper.selectById(albumId);
         if (album == null || Objects.equals(album.getIsDeleted(), 1)
-                || Objects.equals(album.getStatus(), STATUS_OFFLINE)) {
+                || !Objects.equals(album.getStatus(), STATUS_ONLINE)) {
             throw new RuntimeException("Album not found");
         }
         List<Music> albumTracks = musicMapper.selectList(new QueryWrapper<Music>().eq("album_id", albumId));
