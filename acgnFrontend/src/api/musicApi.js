@@ -58,12 +58,19 @@ export function fetchTrackLyrics(trackId) {
 }
 
 // 新增：我的歌单（用于“添加到歌单”的选择）
-export const fetchMyPlaylists = () => request.get('/music/my/playlists')
-export const createMyPlaylist = (data) => request.post('/music/my/playlists', data)
+export const fetchMyPlaylists = () => request.get('/music/playlists/my')
+export const createMyPlaylist = (data) => request.post('/music/playlists/my', data)
 export const addTracksToPlaylist = (playlistId, ids) =>
-    request.post(`/music/my/playlists/${playlistId}/tracks`, { ids })
+    request.post(`/music/playlists/${playlistId}/tracks`, { ids })
 
 // 新增：资料库/喜爱
 export const addTracksToLibrary = (ids) => request.post('/music/library/tracks', { ids })
-export const favoriteTracks = (ids) => request.post('/music/library/favorites', { ids })
+export const favoriteTracks = (ids) => request.post('/music/tracks/favorite', { ids })
 
+export const uploadPlaylistCover = (file) => {
+  const formData = new FormData();
+  formData.append('file', file);
+  return request.post('/music/playlists/cover', formData, {
+    headers: { 'Content-Type': 'multipart/form-data' }
+  });
+};

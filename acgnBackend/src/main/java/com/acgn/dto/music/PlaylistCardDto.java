@@ -19,6 +19,8 @@ public class PlaylistCardDto {
 
     private String description;
 
+    private Integer type;
+
     private Integer trackCount;
 
     private Long viewCount;

@@ -85,6 +85,25 @@
           </div>
         </div>
 
+        <!-- Section: 播放列表 -->
+        <div v-else-if="activeSection === 'playlists'" class="animate-fade-in">
+          <div
+              v-if="myPlaylists.length"
+              class="grid grid-cols-2 md:grid-cols-3 lg:grid-cols-4 xl:grid-cols-5 2xl:grid-cols-6 gap-6"
+          >
+            <MusicCard
+                v-for="playlist in myPlaylists"
+                :key="playlist.id"
+                v-bind="playlist"
+                @click="handleAlbumClick(playlist)"
+                @play="handlePlayAlbum(playlist)"
+            />
+          </div>
+          <div v-else class="text-gray-400 py-10 text-center">
+            内容为空
+          </div>
+        </div>
+
       </div>
 
     </div>
@@ -96,7 +115,7 @@ import { ref, onMounted, watch } from 'vue';
 import { useRouter, useRoute } from 'vue-router';
 import { useMusicPlayerStore } from '@/stores/useMusicPlayerStore';
 import { Plus } from 'lucide-vue-next';
-import { fetchAlbumDetail, fetchMusicLibrary, fetchPlaylistDetail } from '@/api/musicApi';
+import { fetchAlbumDetail, fetchMusicLibrary, fetchMyPlaylists, fetchPlaylistDetail } from '@/api/musicApi';
 
 // 引入子组件
 import LibraryTabs from '@/components/music/LibraryTabs.vue';
@@ -109,7 +128,7 @@ const route = useRoute();
 const playerStore = useMusicPlayerStore();
 
 // 状态管理
-const validSections = ['recent', 'artists', 'albums'];
+const validSections = ['recent', 'artists', 'albums', 'playlists'];
 const activeSection = ref('recent'); // 'recent' | 'artists' | 'albums' | 'tracks'
 const loading = ref(true);
 const libraryData = ref({
@@ -117,6 +136,7 @@ const libraryData = ref({
   artists: [],
   albums: [],
 });
+const myPlaylists = ref([]);
 
 const mapTrack = (track) => ({
   id: track.contentId ?? track.id,
@@ -176,8 +196,19 @@ const getLibraryData = async () => {
   }
 };
 
+const loadMyPlaylists = async () => {
+  try {
+    const response = await fetchMyPlaylists();
+    const data = resolvePayload(response);
+    myPlaylists.value = Array.isArray(data) ? data.map(mapPlaylistCard) : [];
+  } catch (error) {
+    myPlaylists.value = [];
+  }
+};
+
 onMounted(() => {
   getLibraryData();
+  loadMyPlaylists();
 });
 
 watch(
@@ -200,6 +231,9 @@ watch(
         delete nextQuery.section;
       }
       router.replace({ name: 'music-library', query: nextQuery });
+      if (section === 'playlists') {
+        loadMyPlaylists();
+      }
     }
 );
 

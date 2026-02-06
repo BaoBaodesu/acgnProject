@@ -44,7 +44,7 @@
           @play="onPlay(track, index)"
           @pause="onPause(track, index)"
           @dblclick="onDblClick(track, index)"
-          @more-click="onMoreClick"
+          @more-click="onMoreClick($event, index)"
       />
 
       <div v-if="tracks.length === 0" class="py-10 text-center text-gray-400 text-sm">
@@ -105,13 +105,10 @@ const onDblClick = (track, index) => {
   emit('dblclick-track', { track, index });
 };
 
-const onMoreClick = (payload) => {
-
-  const track = payload?.track;
+const onMoreClick = (payload, index) => {
+  const track = payload?.track ?? props.tracks[index];
   const event = payload?.event;
-  const index = track ? props.tracks.findIndex(t => (t.id ?? t.contentId) === (track.id ?? track.contentId)) : -1;
-
-  emit('more-click', { track, event, index });
+  emit('more-click', { track, index, event });
 };
 
 </script>
