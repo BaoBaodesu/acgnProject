@@ -42,6 +42,11 @@
         @dblclick-track="handleDblClickTrack"
       />
     </div>
+
+    <div v-else class="flex flex-col items-center justify-center h-64 text-gray-400">
+      <div class="text-base font-medium">{{ errorMessage || '暂无专辑内容' }}</div>
+      <div class="mt-2 text-sm">请返回上一页或稍后再试</div>
+    </div>
   </div>
 </template>
 
@@ -58,6 +63,7 @@ const route = useRoute();
 const playerStore = useMusicPlayerStore();
 const loading = ref(false);
 const album = ref(null);
+const errorMessage = ref('');
 
 const mapTrack = (track) => ({
   id: track.contentId ?? track.id,
@@ -69,12 +75,23 @@ const mapTrack = (track) => ({
   coverUrl: toAbsoluteUrl(track.coverUrl)
 });
 
+const resolvePayload = (response) => response?.data?.data ?? response?.data ?? response;
+
 const loadAlbumDetail = async (id) => {
   if (!id) return;
   loading.value = true;
+  errorMessage.value = '';
   try {
     const res = await getAlbumDetail(id);
-    const data = res?.data ?? res;
+    if (res?.code && res.code !== 200) {
+      throw new Error(res?.message || '获取专辑失败');
+    }
+    const data = resolvePayload(res);
+    if (!data) {
+      album.value = null;
+      errorMessage.value = '未找到专辑内容';
+      return;
+    }
     album.value = {
       id: data?.id,
       title: data?.title,
@@ -82,6 +99,13 @@ const loadAlbumDetail = async (id) => {
       coverUrl: toAbsoluteUrl(data?.coverUrl),
       tracks: (data?.tracks || []).map(mapTrack)
     };
+    if (!album.value?.id) {
+      errorMessage.value = '未找到专辑内容';
+      album.value = null;
+    }
+  } catch (error) {
+    album.value = null;
+    errorMessage.value = error?.message || '加载专辑失败';
   } finally {
     loading.value = false;
   }

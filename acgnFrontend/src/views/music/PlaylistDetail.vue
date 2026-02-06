@@ -123,6 +123,11 @@
       </div>
 
     </div>
+
+    <div v-else class="flex flex-col items-center justify-center h-64 text-gray-400">
+      <div class="text-base font-medium">{{ errorMessage || '暂无歌单内容' }}</div>
+      <div class="mt-2 text-sm">请返回上一页或稍后再试</div>
+    </div>
   </div>
 </template>
 
@@ -151,6 +156,7 @@ const playerStore = useMusicPlayerStore();
 const loading = ref(true);
 const playlistData = ref(null); // { playlist, tracks }
 const isFavorite = ref(false);
+const errorMessage = ref('');
 
 const formatDurationText = (seconds) => {
   if (!seconds || Number.isNaN(Number(seconds))) return '-:-';
@@ -175,13 +181,24 @@ const mapTrack = (track) => ({
 
 const pageTypeLabel = computed(() => (route.name === 'musicAlbumDetail' ? 'Album' : 'Playlist'));
 
+const resolvePayload = (response) => response?.data?.data ?? response?.data ?? response;
+
 const getPlaylistDetail = async (id) => {
   loading.value = true;
+  errorMessage.value = '';
   try {
     const response = route.name === 'musicAlbumDetail'
       ? await fetchAlbumDetail(id)
       : await fetchPlaylistDetail(id);
-    const data = response?.data ?? response;
+    if (response?.code && response.code !== 200) {
+      throw new Error(response?.message || '获取歌单失败');
+    }
+    const data = resolvePayload(response);
+    if (!data) {
+      playlistData.value = null;
+      errorMessage.value = '未找到歌单内容';
+      return;
+    }
     playlistData.value = {
       playlist: {
         id: data?.id,
@@ -195,8 +212,13 @@ const getPlaylistDetail = async (id) => {
       },
       tracks: (data?.tracks || []).map(mapTrack)
     };
+    if (!playlistData.value?.playlist?.id) {
+      playlistData.value = null;
+      errorMessage.value = '未找到歌单内容';
+    }
   } catch (error) {
     playlistData.value = null;
+    errorMessage.value = error?.message || '加载歌单失败';
   } finally {
     loading.value = false;
   }
