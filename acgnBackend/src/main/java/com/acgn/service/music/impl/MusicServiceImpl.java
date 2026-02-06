@@ -59,6 +59,8 @@ public class MusicServiceImpl implements MusicService {
     private static final int STATUS_OFFLINE = 2;
     private static final int STATUS_ONLINE = 1;
     private static final int PLAYLIST_STATUS_OFFLINE = 1;
+    private static final int PLAYLIST_TYPE_MY = 1;
+    private static final int PLAYLIST_TYPE_SPECIAL = 2;
 
     private final ContentMapper contentMapper;
     private final MusicMapper musicMapper;
@@ -155,25 +157,28 @@ public class MusicServiceImpl implements MusicService {
     @Override
     public List<PlaylistCardDto> listMyPlaylists(Long currentUserId) {
         if (currentUserId == null) return Collections.emptyList();
+        ensureFavoriteSongsPlaylist(currentUserId);
         List<Playlist> list = playlistMapper.selectList(new QueryWrapper<Playlist>()
                 .eq("owner_id", currentUserId)
-                .eq("type", 1)
+                .in("type", PLAYLIST_TYPE_MY, PLAYLIST_TYPE_SPECIAL)
                 .eq("is_deleted", 0)
                 .orderByDesc("update_time"));
         return list.stream().map(this::toPlaylistCard).collect(Collectors.toList());
     }
 
     @Override
-    public Long createMyPlaylist(Long currentUserId, String title) {
+    public Long createMyPlaylist(Long currentUserId, String title, String coverUrl, String description, Boolean isPublic) {
         if (currentUserId == null) return null;
         if (title == null || title.trim().isEmpty()) {
             throw new RuntimeException("title required");
         }
         Playlist p = new Playlist();
         p.setTitle(title.trim());
+        p.setCoverUrl(coverUrl);
+        p.setDescription(description);
         p.setOwnerId(currentUserId);
-        p.setType(1);
-        p.setIsPublic(0);
+        p.setType(PLAYLIST_TYPE_MY);
+        p.setIsPublic(Boolean.TRUE.equals(isPublic) ? 1 : 0);
         p.setStatus(0);
         playlistMapper.insert(p);
         return p.getId();
@@ -266,7 +271,7 @@ public class MusicServiceImpl implements MusicService {
     private Long ensureFavoriteSongsPlaylist(Long uid) {
         Playlist exist = playlistMapper.selectOne(new QueryWrapper<Playlist>()
                 .eq("owner_id", uid)
-                .eq("type", 1)
+                .eq("type", PLAYLIST_TYPE_SPECIAL)
                 .eq("is_deleted", 0)
                 .eq("title", "喜爱歌曲")
                 .last("limit 1"));
@@ -276,7 +281,7 @@ public class MusicServiceImpl implements MusicService {
         p.setTitle("喜爱歌曲");
         p.setDescription("系统自动创建");
         p.setOwnerId(uid);
-        p.setType(1);
+        p.setType(PLAYLIST_TYPE_SPECIAL);
         p.setIsPublic(0);
         p.setStatus(0);
         playlistMapper.insert(p);
@@ -575,6 +580,7 @@ public class MusicServiceImpl implements MusicService {
         dto.setTitle(playlist.getTitle());
         dto.setCoverUrl(playlist.getCoverUrl());
         dto.setDescription(playlist.getDescription());
+        dto.setType(playlist.getType());
         dto.setTrackCount(null);
         dto.setViewCount(playlist.getPlayCount());
         dto.setTagText(playlist.getTagText());

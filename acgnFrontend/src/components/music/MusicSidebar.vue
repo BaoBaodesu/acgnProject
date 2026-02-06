@@ -51,23 +51,125 @@
         </ul>
       </nav>
 
-      <div v-if="playlists && playlists.length > 0">
-        <h3 class="px-3 mb-2 text-xs font-semibold text-gray-400 uppercase tracking-wider">
-          播放列表
-        </h3>
-        <ul class="space-y-0.5 pb-4">
+      <div>
+        <div class="px-3 mb-2 flex items-center justify-between">
+          <h3 class="text-xs font-semibold text-gray-400 uppercase tracking-wider">
+            播放列表
+          </h3>
+          <div class="flex items-center space-x-1">
+            <button
+                class="p-1 rounded-md text-gray-400 hover:text-gray-600 hover:bg-gray-200/60 transition"
+                title="新建播放列表"
+                @click.stop="openCreateDialog"
+            >
+              <Plus class="w-4 h-4" />
+            </button>
+            <button
+                class="p-1 rounded-md text-gray-400 hover:text-gray-600 hover:bg-gray-200/60 transition"
+                :title="isPlaylistExpanded ? '折叠' : '展开'"
+                @click.stop="isPlaylistExpanded = !isPlaylistExpanded"
+            >
+              <ChevronDown v-if="isPlaylistExpanded" class="w-4 h-4" />
+              <ChevronRight v-else class="w-4 h-4" />
+            </button>
+          </div>
+        </div>
+        <ul v-if="isPlaylistExpanded" class="space-y-0.5 pb-4">
           <li
-              v-for="list in playlists"
+              @click="handleAllPlaylists"
+              class="flex items-center px-3 py-2 rounded-md cursor-pointer hover:bg-gray-200/40 text-gray-600 transition-colors duration-200 text-[0.95rem] group"
+          >
+            <ListMusic class="w-5 h-5 mr-3 stroke-[2] text-gray-400 group-hover:text-gray-500" />
+            <span class="truncate">所有播放列表</span>
+          </li>
+          <li
+              class="flex items-center px-3 py-2 rounded-md cursor-pointer hover:bg-gray-200/40 text-gray-600 transition-colors duration-200 text-[0.95rem] group"
+              @click="handleFavoritePlaylist"
+          >
+            <Heart class="w-5 h-5 mr-3 stroke-[2] text-gray-400 group-hover:text-gray-500" />
+            <span class="truncate">喜爱歌曲</span>
+          </li>
+          <li
+              v-for="list in filteredPlaylists"
               :key="list.id"
               @click="handlePlaylistClick(list)"
               class="flex items-center px-3 py-2 rounded-md cursor-pointer hover:bg-gray-200/40 text-gray-600 transition-colors duration-200 text-[0.95rem] group"
           >
             <ListMusic class="w-5 h-5 mr-3 stroke-[2] text-gray-400 group-hover:text-gray-500" />
-            <span class="truncate">{{ list.name }}</span>
+            <span class="truncate">{{ list.title || list.name }}</span>
+          </li>
+          <li v-if="filteredPlaylists.length === 0" class="px-3 py-2 text-xs text-gray-400">
+            暂无自建播放列表
           </li>
         </ul>
       </div>
 
+    </div>
+
+    <div
+        v-if="isCreateDialogOpen"
+        class="fixed inset-0 z-50 flex items-center justify-center bg-black/40 px-4"
+    >
+      <div class="w-full max-w-md rounded-xl bg-white shadow-xl">
+        <div class="px-5 py-4 border-b border-gray-100 flex items-center justify-between">
+          <h2 class="text-lg font-semibold text-gray-900">新建播放列表</h2>
+          <button class="p-1 text-gray-400 hover:text-gray-600" @click="closeCreateDialog">
+            <X class="w-4 h-4" />
+          </button>
+        </div>
+        <div class="px-5 py-4 space-y-4">
+          <div>
+            <label class="block text-sm font-medium text-gray-700 mb-1">
+              标题 <span class="text-red-500">*</span>
+            </label>
+            <input
+                v-model="createForm.title"
+                type="text"
+                placeholder="请输入播放列表名称"
+                class="w-full rounded-md border border-gray-200 px-3 py-2 text-sm focus:border-red-400 focus:outline-none focus:ring-2 focus:ring-red-100"
+            />
+          </div>
+          <div>
+            <label class="block text-sm font-medium text-gray-700 mb-1">封面（可选）</label>
+            <div class="flex items-center space-x-3">
+              <div class="w-16 h-16 rounded-lg bg-gray-100 overflow-hidden flex items-center justify-center text-gray-400">
+                <img v-if="coverPreview" :src="coverPreview" alt="封面预览" class="w-full h-full object-cover" />
+                <Image v-else class="w-6 h-6" />
+              </div>
+              <div class="flex flex-col space-y-2">
+                <input type="file" accept="image/*" @change="handleCoverChange" />
+                <button
+                    v-if="createForm.coverFile"
+                    class="inline-flex items-center text-xs text-red-500 hover:text-red-600"
+                    :disabled="coverUploading"
+                    @click="handleUploadCover"
+                >
+                  <span v-if="coverUploading">上传中...</span>
+                  <span v-else>上传封面</span>
+                </button>
+              </div>
+            </div>
+          </div>
+          <div v-if="createError" class="text-sm text-red-500">
+            {{ createError }}
+          </div>
+        </div>
+        <div class="px-5 py-4 border-t border-gray-100 flex items-center justify-end space-x-2">
+          <button
+              class="px-4 py-2 text-sm rounded-md border border-gray-200 text-gray-600 hover:bg-gray-50"
+              @click="closeCreateDialog"
+          >
+            取消
+          </button>
+          <button
+              class="px-4 py-2 text-sm rounded-md bg-red-500 text-white hover:bg-red-600 disabled:opacity-60"
+              :disabled="isSubmitting"
+              @click="handleCreatePlaylist"
+          >
+            {{ isSubmitting ? '创建中...' : '创建' }}
+          </button>
+        </div>
+      </div>
     </div>
   </aside>
 </template>
@@ -81,8 +183,16 @@ import {
   User,
   Music,
   ListMusic,
-  Disc
+  Disc,
+  Plus,
+  ChevronDown,
+  ChevronRight,
+  Heart,
+  X,
+  Image
 } from 'lucide-vue-next';
+import { computed, onMounted, ref, watch } from 'vue';
+import { createMyPlaylist, fetchMyPlaylists, uploadPlaylistCover } from '@/api/musicApi';
 
 // 定义 Props
 const props = defineProps({
@@ -102,6 +212,41 @@ const props = defineProps({
 
 // 定义 Emits
 const emit = defineEmits(['navigate', 'select-playlist']);
+
+const isPlaylistExpanded = ref(true);
+const isCreateDialogOpen = ref(false);
+const isSubmitting = ref(false);
+const coverUploading = ref(false);
+const createError = ref('');
+const localPlaylists = ref([]);
+const createForm = ref({
+  title: '',
+  coverFile: null,
+  coverUrl: ''
+});
+const coverPreview = ref('');
+
+const resolvePayload = (resp) => resp?.data?.data ?? resp?.data ?? resp;
+
+const normalizePlaylists = (lists) => (Array.isArray(lists) ? lists : []).map((item) => ({
+  ...item,
+  id: item.id ?? item.playlistId,
+  title: item.title ?? item.name ?? '未命名歌单',
+  type: item.type ?? item.playlistType
+}));
+
+const resolvedPlaylists = computed(() => {
+  const source = props.playlists?.length ? props.playlists : localPlaylists.value;
+  return normalizePlaylists(source);
+});
+
+const favoritePlaylist = computed(() =>
+    resolvedPlaylists.value.find((item) => item.type === 2 || item.title === '喜爱歌曲')
+);
+
+const filteredPlaylists = computed(() =>
+    resolvedPlaylists.value.filter((item) => item.type !== 2 && item.title !== '喜爱歌曲')
+);
 
 // 导航菜单数据配置
 const mainNavItems = [
@@ -126,9 +271,109 @@ const handleNavigate = (item) => {
   emit('navigate', target);
 };
 
+const handleAllPlaylists = () => {
+  emit('navigate', { name: 'music-library', query: { section: 'playlists' } });
+};
+
+const handleFavoritePlaylist = () => {
+  if (favoritePlaylist.value?.id != null) {
+    emit('select-playlist', favoritePlaylist.value);
+  }
+};
+
 // 处理播放列表点击
 const handlePlaylistClick = (playlist) => {
   emit('select-playlist', playlist);
 };
-</script>
 
+const fetchPlaylists = async () => {
+  try {
+    const response = await fetchMyPlaylists();
+    const data = resolvePayload(response);
+    localPlaylists.value = Array.isArray(data) ? data : [];
+  } catch (error) {
+    localPlaylists.value = [];
+  }
+};
+
+const openCreateDialog = () => {
+  createError.value = '';
+  isCreateDialogOpen.value = true;
+};
+
+const closeCreateDialog = () => {
+  isCreateDialogOpen.value = false;
+  createError.value = '';
+  createForm.value = { title: '', coverFile: null, coverUrl: '' };
+  if (coverPreview.value) {
+    URL.revokeObjectURL(coverPreview.value);
+  }
+  coverPreview.value = '';
+};
+
+const handleCoverChange = (event) => {
+  const file = event.target.files?.[0];
+  if (!file) return;
+  if (coverPreview.value) {
+    URL.revokeObjectURL(coverPreview.value);
+  }
+  createForm.value.coverFile = file;
+  createForm.value.coverUrl = '';
+  coverPreview.value = URL.createObjectURL(file);
+};
+
+const handleUploadCover = async () => {
+  if (!createForm.value.coverFile) return;
+  coverUploading.value = true;
+  createError.value = '';
+  try {
+    const response = await uploadPlaylistCover(createForm.value.coverFile);
+    const data = resolvePayload(response);
+    createForm.value.coverUrl = data;
+  } catch (error) {
+    createError.value = '封面上传失败，请重试';
+  } finally {
+    coverUploading.value = false;
+  }
+};
+
+const handleCreatePlaylist = async () => {
+  if (!createForm.value.title.trim()) {
+    createError.value = '标题不能为空';
+    return;
+  }
+  isSubmitting.value = true;
+  createError.value = '';
+  try {
+    if (createForm.value.coverFile && !createForm.value.coverUrl) {
+      await handleUploadCover();
+    }
+    await createMyPlaylist({
+      title: createForm.value.title.trim(),
+      coverUrl: createForm.value.coverUrl || undefined
+    });
+    await fetchPlaylists();
+    closeCreateDialog();
+  } catch (error) {
+    createError.value = '创建失败，请稍后再试';
+  } finally {
+    isSubmitting.value = false;
+  }
+};
+
+onMounted(async () => {
+  if (!props.playlists || props.playlists.length === 0) {
+    await fetchPlaylists();
+  }
+});
+
+watch(
+    () => props.playlists,
+    (next) => {
+      if (Array.isArray(next) && next.length) {
+        localPlaylists.value = next;
+      }
+    },
+    { deep: true }
+);
+</script>
