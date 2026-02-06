@@ -60,7 +60,7 @@
 
       <button
           class="hidden group-hover:block p-1 text-gray-400 hover:text-gray-800 rounded-full hover:bg-gray-200 transition-colors"
-          @click.stop="emitMore($event)"
+          @click.stop="handleMore($event)"
           title="更多操作"
       >
         <MoreHorizontal class="w-4 h-4" />
@@ -98,10 +98,7 @@ const props = defineProps({
 });
 
 
-const emit = defineEmits(['play', 'pause', 'more-click', 'dblclick'])
-const emitMore = (e) => {
-  emit('more-click', { track: props.track, event: e })
-}
+const emit = defineEmits(['play', 'pause', 'more-click', 'dblclick']);
 
 // 格式化时长
 const formattedDuration = computed(() => {
@@ -131,4 +128,3 @@ const handleMore = (e) => {
 };
 
 </script>
-

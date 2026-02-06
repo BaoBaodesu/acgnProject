@@ -1,5 +1,5 @@
 import { defineStore } from 'pinia';
-import { fetchMyFavoritePlaylists, fetchTrackDetail } from '@/api/musicApi';
+import { fetchMyPlaylists, fetchTrackDetail } from '@/api/musicApi';
 
 const resolveAudioUrl = (url) => {
     if (!url) return '';
@@ -104,15 +104,19 @@ export const useMusicPlayerStore = defineStore('musicPlayer', {
     }),
 
     actions: {
-        async loadPlaylists(pageNo = 1, pageSize = 20) {
+        async loadPlaylists() {
             try {
-                const response = await fetchMyFavoritePlaylists(pageNo, pageSize);
+                const response = await fetchMyPlaylists();
                 const data = response?.data ?? response;
                 const records = data?.records || data?.items || data?.list || data || [];
                 this.playlists = Array.isArray(records)
                     ? records.map((item) => ({
                         id: item.id ?? item.playlistId,
+                        title: item.title ?? item.name ?? '未命名歌单',
                         name: item.title ?? item.name ?? '未命名歌单',
+                        type: item.type ?? item.playlistType,
+                        coverUrl: item.coverUrl,
+                        description: item.description,
                         shortName: item.shortName ?? item.short_name ?? undefined
                     }))
                     : [];

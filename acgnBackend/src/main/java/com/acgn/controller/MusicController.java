@@ -13,7 +13,9 @@ import com.acgn.dto.music.PlaylistCardDto;
 import com.acgn.dto.music.PlaylistDetailDto;
 import com.acgn.dto.music.TrackDetailDto;
 import com.acgn.service.music.MusicService;
+import com.acgn.service.storage.StorageService;
 import lombok.RequiredArgsConstructor;
+import org.springframework.http.MediaType;
 import org.springframework.web.bind.annotation.GetMapping;
 import org.springframework.web.bind.annotation.PathVariable;
 import org.springframework.web.bind.annotation.PostMapping;
@@ -21,7 +23,10 @@ import org.springframework.web.bind.annotation.RequestBody;
 import org.springframework.web.bind.annotation.RequestMapping;
 import org.springframework.web.bind.annotation.RequestParam;
 import org.springframework.web.bind.annotation.RestController;
+import org.springframework.web.bind.annotation.RequestPart;
+import org.springframework.web.multipart.MultipartFile;
 
+import java.io.IOException;
 import java.util.List;
 
 @RestController
@@ -31,6 +36,7 @@ public class MusicController {
 
     private final MusicService musicService;
     private final LoginUserProvider loginUserProvider;
+    private final StorageService storageService;
 
     @GetMapping
     public CustomResponse<MusicHomeDto> home() {
@@ -108,7 +114,7 @@ public class MusicController {
         return CustomResponse.success();
     }
 
-    @GetMapping("/my/playlists")
+    @GetMapping("/playlists/my")
     public CustomResponse<List<PlaylistCardDto>> myPlaylists() {
         Long userId = getCurrentUserIdOrNull();
         if (userId == null) {
@@ -117,17 +123,20 @@ public class MusicController {
         return CustomResponse.success(musicService.listMyPlaylists(userId));
     }
 
-    @PostMapping("/my/playlists")
+    @PostMapping("/playlists/my")
     public CustomResponse<Long> createMyPlaylist(@RequestBody CreatePlaylistRequest request) {
         Long userId = getCurrentUserIdOrNull();
         if (userId == null) {
             return CustomResponse.success(null);
         }
         String title = request == null ? null : request.getTitle();
-        return CustomResponse.success(musicService.createMyPlaylist(userId, title));
+        String coverUrl = request == null ? null : request.getCoverUrl();
+        String description = request == null ? null : request.getDescription();
+        Boolean isPublic = request == null ? null : request.getIsPublic();
+        return CustomResponse.success(musicService.createMyPlaylist(userId, title, coverUrl, description, isPublic));
     }
 
-    @PostMapping("/my/playlists/{id:\\d+}/tracks")
+    @PostMapping("/playlists/{id:\\d+}/tracks")
     public CustomResponse<Integer> addTracksToPlaylist(@PathVariable("id") Long id, @RequestBody IdsRequest request) {
         Long userId = getCurrentUserIdOrNull();
         if (userId == null) {
@@ -147,7 +156,7 @@ public class MusicController {
         return CustomResponse.success(musicService.addTracksToLibrary(userId, ids));
     }
 
-    @PostMapping("/library/favorites")
+    @PostMapping("/tracks/favorite")
     public CustomResponse<Boolean> favoriteTracks(@RequestBody IdsRequest request) {
         Long userId = getCurrentUserIdOrNull();
         if (userId == null) {
@@ -157,10 +166,33 @@ public class MusicController {
         return CustomResponse.success(musicService.favoriteTracks(userId, ids));
     }
 
+    @PostMapping(value = "/playlists/cover", consumes = MediaType.MULTIPART_FORM_DATA_VALUE)
+    public CustomResponse<String> uploadPlaylistCover(@RequestPart("file") MultipartFile file,
+                                                      @RequestParam(value = "title", required = false) String title) {
+        if (file == null || file.isEmpty()) {
+            return CustomResponse.error("上传文件为空");
+        }
+        try {
+            String url = storageService.saveCover(file, "music-playlist", null, title);
+            return CustomResponse.success("上传成功", url);
+        } catch (IOException e) {
+            return CustomResponse.error("上传失败: " + e.getMessage());
+        }
+    }
+
     private static class CreatePlaylistRequest {
         private String title;
+        private String coverUrl;
+        private String description;
+        private Boolean isPublic;
         public String getTitle() { return title; }
         public void setTitle(String title) { this.title = title; }
+        public String getCoverUrl() { return coverUrl; }
+        public void setCoverUrl(String coverUrl) { this.coverUrl = coverUrl; }
+        public String getDescription() { return description; }
+        public void setDescription(String description) { this.description = description; }
+        public Boolean getIsPublic() { return isPublic; }
+        public void setIsPublic(Boolean isPublic) { this.isPublic = isPublic; }
     }
 
     private static class IdsRequest {
