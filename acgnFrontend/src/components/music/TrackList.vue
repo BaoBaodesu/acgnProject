@@ -77,7 +77,7 @@ const props = defineProps({
   }
 });
 
-const emit = defineEmits(['play-track', 'more-click', 'sort-change']);
+const emit = defineEmits(['play-track', 'dblclick-track', 'more-click', 'sort-change']);
 
 // 处理排序点击
 const handleSort = (field) => {
@@ -92,12 +92,10 @@ const onPlay = (track, index) => {
 };
 
 const onDblClick = (track, index) => {
-  // 双击也是播放
-  emit('play-track', { track, index });
+  emit('dblclick-track', { track, index });
 };
 
 const onMoreClick = (track, index) => {
   emit('more-click', { track, index });
 };
 </script>
-

@@ -791,6 +791,7 @@ public class MusicAdminServiceImpl implements MusicAdminService {
         AlbumAdminDto dto = new AlbumAdminDto();
         dto.setId(album.getId());
         dto.setTitle(album.getTitle());
+        dto.setName(album.getTitle());
         dto.setCoverUrl(album.getCoverUrl());
         dto.setArtistName(album.getArtistName());
         dto.setDescription(album.getDescription());

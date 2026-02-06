@@ -268,7 +268,9 @@ const handleShufflePlay = () => {
 
 // 单击歌曲行（不播放，仅用于显示）
 const handlePlayTrack = ({ track }) => {
-  // 保持原有行为，或者留空
+  const { tracks } = playlistData.value;
+  if (!tracks || !tracks.length) return;
+  playerStore.play(track, tracks);
 };
 
 // 双击歌曲行（播放该歌曲）
