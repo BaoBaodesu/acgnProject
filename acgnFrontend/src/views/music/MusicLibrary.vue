@@ -102,6 +102,7 @@ import { fetchAlbumDetail, fetchMusicLibrary, fetchPlaylistDetail } from '@/api/
 import LibraryTabs from '@/components/music/LibraryTabs.vue';
 import MusicCard from '@/components/music/MusicCard.vue';
 import ArtistCard from '@/components/music/ArtistCard.vue';
+import { toAbsoluteUrl } from '@/api/animeApi.js';
 
 const router = useRouter();
 const route = useRoute();
@@ -131,7 +132,7 @@ const mapAlbumCard = (album) => ({
   id: album.id,
   title: album.title,
   description: [album.artistName, album.releaseDate].filter(Boolean).join(' • '),
-  coverUrl: album.coverUrl,
+  coverUrl: toAbsoluteUrl(album.coverUrl),
   type: 'album'
 });
 
@@ -139,15 +140,18 @@ const mapPlaylistCard = (playlist) => ({
   id: playlist.id,
   title: playlist.title,
   description: playlist.description || playlist.tagText || (playlist.trackCount ? `${playlist.trackCount} 首歌` : ''),
-  coverUrl: playlist.coverUrl,
+  coverUrl: toAbsoluteUrl(playlist.coverUrl),
   type: 'playlist'
 });
+
+
+const resolvePayload = (resp) => resp?.data?.data ?? resp?.data ?? resp;
 
 const getLibraryData = async () => {
   loading.value = true;
   try {
     const response = await fetchMusicLibrary();
-    const data = response?.data ?? response;
+    const data = resolvePayload(response);
     const recentPlaylists = (data?.recentPlaylists || []).map(mapPlaylistCard);
     const recentAlbums = (data?.recentAlbums || []).map(mapAlbumCard);
     libraryData.value = {
@@ -198,6 +202,16 @@ watch(
       router.replace({ name: 'music-library', query: nextQuery });
     }
 );
+
+watch(
+    () => route.name,
+    (name) => {
+      if (name === 'music-library') {
+        getLibraryData();
+      }
+    }
+);
+
 
 // ----------------------------------------------------------------
 // 交互处理

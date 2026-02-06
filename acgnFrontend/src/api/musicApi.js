@@ -56,3 +56,14 @@ export function recordPlayProgress(contentId, pos) {
 export function fetchTrackLyrics(trackId) {
     return request.get(`/music/tracks/${trackId}/lyrics`);
 }
+
+// 新增：我的歌单（用于“添加到歌单”的选择）
+export const fetchMyPlaylists = () => request.get('/music/my/playlists')
+export const createMyPlaylist = (data) => request.post('/music/my/playlists', data)
+export const addTracksToPlaylist = (playlistId, ids) =>
+    request.post(`/music/my/playlists/${playlistId}/tracks`, { ids })
+
+// 新增：资料库/喜爱
+export const addTracksToLibrary = (ids) => request.post('/music/library/tracks', { ids })
+export const favoriteTracks = (ids) => request.post('/music/library/favorites', { ids })
+

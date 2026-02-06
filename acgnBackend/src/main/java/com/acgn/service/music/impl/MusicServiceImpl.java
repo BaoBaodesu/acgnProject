@@ -98,14 +98,22 @@ public class MusicServiceImpl implements MusicService {
         int trackLimit = 50;
         int artistLimit = 12;
 
-        List<PlaylistCardDto> recentPlaylists = defaultList(playlistMapper.selectLibraryPlaylists(recentLimit));
+        List<PlaylistCardDto> recentPlaylists = Collections.emptyList();
+        if (currentUserId != null) {
+            recentPlaylists = defaultList(fetchRecentFavoritePlaylists(currentUserId, recentLimit));
+        }
+
         List<AlbumCardDto> recentAlbums = defaultList(albumMapper.selectLibraryAlbums(currentUserId));
         if (recentAlbums.size() > recentLimit) {
             recentAlbums = recentAlbums.subList(0, recentLimit);
         }
+
         List<ArtistDto> artists = defaultList(personMapper.selectLibraryArtists(artistLimit));
         List<AlbumCardDto> albums = defaultList(albumMapper.selectLibraryAlbums(currentUserId));
-        List<TrackDto> tracks = defaultList(musicMapper.selectNewReleases(trackLimit));
+
+        List<TrackDto> tracks = currentUserId == null
+                ? Collections.emptyList()
+                : defaultList(buildLibraryTracks(currentUserId, trackLimit));
 
         return MusicLibraryDto.builder()
                 .recentPlaylists(recentPlaylists)
@@ -115,6 +123,183 @@ public class MusicServiceImpl implements MusicService {
                 .tracks(tracks)
                 .build();
     }
+
+    private List<PlaylistCardDto> fetchRecentFavoritePlaylists(Long uid, int limit) {
+        long favoriteId = buildFavoriteId(uid, FavoriteFolderType.MUSIC);
+        Page<FavoriteItem> page = favoriteItemMapper.selectPageByFavoriteId(new Page<>(1, limit), favoriteId, ContentType.MUSIC.getCode());
+        if (page == null || CollectionUtils.isEmpty(page.getRecords())) {
+            return Collections.emptyList();
+        }
+        List<Long> playlistIds = page.getRecords().stream()
+                .map(FavoriteItem::getTargetId)
+                .filter(Objects::nonNull)
+                .collect(Collectors.toList());
+        if (CollectionUtils.isEmpty(playlistIds)) {
+            return Collections.emptyList();
+        }
+        List<Playlist> playlists = playlistMapper.selectBatchIds(playlistIds);
+        return mapPlaylistCardsByOrder(playlistIds, playlists);
+    }
+
+    private List<TrackDto> buildLibraryTracks(Long uid, int limit) {
+        List<UserAction> actions = userActionMapper.selectList(new QueryWrapper<UserAction>()
+                .eq("uid", uid)
+                .eq("content_type", 6)
+                .eq("action", 3)
+                .orderByDesc("created_at")
+                .last("limit " + limit));
+        List<Long> ids = actions.stream().map(UserAction::getContentId).collect(Collectors.toList());
+        return buildTracksByContentIds(ids);
+    }
+
+    @Override
+    public List<PlaylistCardDto> listMyPlaylists(Long currentUserId) {
+        if (currentUserId == null) return Collections.emptyList();
+        List<Playlist> list = playlistMapper.selectList(new QueryWrapper<Playlist>()
+                .eq("owner_id", currentUserId)
+                .eq("type", 1)
+                .eq("is_deleted", 0)
+                .orderByDesc("update_time"));
+        return list.stream().map(this::toPlaylistCard).collect(Collectors.toList());
+    }
+
+    @Override
+    public Long createMyPlaylist(Long currentUserId, String title) {
+        if (currentUserId == null) return null;
+        if (title == null || title.trim().isEmpty()) {
+            throw new RuntimeException("title required");
+        }
+        Playlist p = new Playlist();
+        p.setTitle(title.trim());
+        p.setOwnerId(currentUserId);
+        p.setType(1);
+        p.setIsPublic(0);
+        p.setStatus(0);
+        playlistMapper.insert(p);
+        return p.getId();
+    }
+
+    @Override
+    public int addTracksToPlaylist(Long currentUserId, Long playlistId, List<Long> contentIds) {
+        if (currentUserId == null || playlistId == null || CollectionUtils.isEmpty(contentIds)) return 0;
+
+        Playlist playlist = playlistMapper.selectById(playlistId);
+        if (playlist == null || Objects.equals(playlist.getIsDeleted(), 1) || !Objects.equals(playlist.getOwnerId(), currentUserId)) {
+            throw new RuntimeException("playlist not found");
+        }
+
+        PlaylistTrack last = playlistTrackMapper.selectOne(new QueryWrapper<PlaylistTrack>()
+                .eq("playlist_id", playlistId)
+                .orderByDesc("sort_order")
+                .last("limit 1"));
+        int sort = last == null || last.getSortOrder() == null ? 1 : (last.getSortOrder() + 1);
+
+        int added = 0;
+        for (Long cid : contentIds) {
+            if (cid == null) continue;
+
+            Integer exists = playlistTrackMapper.selectCount(new QueryWrapper<PlaylistTrack>()
+                    .eq("playlist_id", playlistId)
+                    .eq("content_id", cid));
+            if (exists != null && exists > 0) {
+                continue;
+            }
+
+            PlaylistTrack pt = new PlaylistTrack();
+            pt.setPlaylistId(playlistId);
+            pt.setContentId(cid);
+            pt.setSortOrder(sort++);
+            try {
+                playlistTrackMapper.insert(pt);
+                added++;
+            } catch (org.springframework.dao.DuplicateKeyException ex) {
+                // uq_playlist_track 命中：说明已经在歌单里了，按幂等处理即可
+            }
+
+        }
+        return added;
+    }
+
+    @Override
+    public boolean addTracksToLibrary(Long currentUserId, List<Long> contentIds) {
+        if (currentUserId == null || CollectionUtils.isEmpty(contentIds)) return false;
+        boolean any = false;
+        for (Long cid : contentIds) {
+            if (cid == null) continue;
+
+            Integer exists = userActionMapper.selectCount(new QueryWrapper<UserAction>()
+                    .eq("uid", currentUserId)
+                    .eq("content_id", cid)
+                    .eq("content_type", 6)
+                    .eq("action", 3));
+            if (exists != null && exists > 0) {
+                continue;
+            }
+
+            UserAction action = new UserAction();
+            action.setUid(currentUserId);
+            action.setContentId(cid);
+            action.setContentType(6);
+            action.setAction(3);
+            action.setValue(0L);
+            action.setCreatedAt(LocalDateTime.now());
+            userActionMapper.insert(action);
+
+            incrementCollect(cid);
+            any = true;
+        }
+        return any;
+    }
+
+    @Override
+    public boolean favoriteTracks(Long currentUserId, List<Long> contentIds) {
+        if (currentUserId == null || CollectionUtils.isEmpty(contentIds)) return false;
+
+        // Apple Music 逻辑：喜爱 = 加入喜爱歌曲播放列表 + 自动加入资料库:contentReference[oaicite:1]{index=1}
+        addTracksToLibrary(currentUserId, contentIds);
+
+        Long favPlaylistId = ensureFavoriteSongsPlaylist(currentUserId);
+        addTracksToPlaylist(currentUserId, favPlaylistId, contentIds);
+        return true;
+    }
+
+    private Long ensureFavoriteSongsPlaylist(Long uid) {
+        Playlist exist = playlistMapper.selectOne(new QueryWrapper<Playlist>()
+                .eq("owner_id", uid)
+                .eq("type", 1)
+                .eq("is_deleted", 0)
+                .eq("title", "喜爱歌曲")
+                .last("limit 1"));
+        if (exist != null) return exist.getId();
+
+        Playlist p = new Playlist();
+        p.setTitle("喜爱歌曲");
+        p.setDescription("系统自动创建");
+        p.setOwnerId(uid);
+        p.setType(1);
+        p.setIsPublic(0);
+        p.setStatus(0);
+        playlistMapper.insert(p);
+        return p.getId();
+    }
+
+    private void incrementCollect(Long contentId) {
+        ContentStats stats = contentStatsMapper.selectById(contentId);
+        if (stats == null) {
+            stats = new ContentStats();
+            stats.setContentId(contentId);
+            stats.setContentType(6);
+            stats.setCollectCount(1L);
+            stats.setLastFlushTime(LocalDateTime.now());
+            contentStatsMapper.insert(stats);
+        } else {
+            Long cur = stats.getCollectCount() == null ? 0L : stats.getCollectCount();
+            stats.setCollectCount(cur + 1);
+            stats.setLastFlushTime(LocalDateTime.now());
+            contentStatsMapper.updateById(stats);
+        }
+    }
+
 
     @Override
     public PlaylistDetailDto getPlaylistDetail(Long playlistId, Long currentUserId) {

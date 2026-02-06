@@ -22,6 +22,8 @@ import org.springframework.web.bind.annotation.RequestMapping;
 import org.springframework.web.bind.annotation.RequestParam;
 import org.springframework.web.bind.annotation.RestController;
 
+import java.util.List;
+
 @RestController
 @RequestMapping("/music")
 @RequiredArgsConstructor
@@ -104,6 +106,67 @@ public class MusicController {
         Long userId = getCurrentUserIdOrNull();
         musicService.recordPlayProgress(contentId, userId, pos);
         return CustomResponse.success();
+    }
+
+    @GetMapping("/my/playlists")
+    public CustomResponse<List<PlaylistCardDto>> myPlaylists() {
+        Long userId = getCurrentUserIdOrNull();
+        if (userId == null) {
+            return CustomResponse.success(java.util.Collections.emptyList());
+        }
+        return CustomResponse.success(musicService.listMyPlaylists(userId));
+    }
+
+    @PostMapping("/my/playlists")
+    public CustomResponse<Long> createMyPlaylist(@RequestBody CreatePlaylistRequest request) {
+        Long userId = getCurrentUserIdOrNull();
+        if (userId == null) {
+            return CustomResponse.success(null);
+        }
+        String title = request == null ? null : request.getTitle();
+        return CustomResponse.success(musicService.createMyPlaylist(userId, title));
+    }
+
+    @PostMapping("/my/playlists/{id:\\d+}/tracks")
+    public CustomResponse<Integer> addTracksToPlaylist(@PathVariable("id") Long id, @RequestBody IdsRequest request) {
+        Long userId = getCurrentUserIdOrNull();
+        if (userId == null) {
+            return CustomResponse.success(0);
+        }
+        List<Long> ids = request == null ? null : request.getIds();
+        return CustomResponse.success(musicService.addTracksToPlaylist(userId, id, ids));
+    }
+
+    @PostMapping("/library/tracks")
+    public CustomResponse<Boolean> addTracksToLibrary(@RequestBody IdsRequest request) {
+        Long userId = getCurrentUserIdOrNull();
+        if (userId == null) {
+            return CustomResponse.success(false);
+        }
+        List<Long> ids = request == null ? null : request.getIds();
+        return CustomResponse.success(musicService.addTracksToLibrary(userId, ids));
+    }
+
+    @PostMapping("/library/favorites")
+    public CustomResponse<Boolean> favoriteTracks(@RequestBody IdsRequest request) {
+        Long userId = getCurrentUserIdOrNull();
+        if (userId == null) {
+            return CustomResponse.success(false);
+        }
+        List<Long> ids = request == null ? null : request.getIds();
+        return CustomResponse.success(musicService.favoriteTracks(userId, ids));
+    }
+
+    private static class CreatePlaylistRequest {
+        private String title;
+        public String getTitle() { return title; }
+        public void setTitle(String title) { this.title = title; }
+    }
+
+    private static class IdsRequest {
+        private List<Long> ids;
+        public List<Long> getIds() { return ids; }
+        public void setIds(List<Long> ids) { this.ids = ids; }
     }
 
     private static class FavoriteRequest {

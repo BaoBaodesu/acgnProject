@@ -11,6 +11,8 @@ import com.acgn.dto.music.PlaylistCardDto;
 import com.acgn.dto.music.PlaylistDetailDto;
 import com.acgn.dto.music.TrackDetailDto;
 
+import java.util.List;
+
 public interface MusicService {
 
     MusicHomeDto getHome(Long currentUserId);
@@ -34,4 +36,11 @@ public interface MusicService {
     PageResult<PlaylistCardDto> pageMyFavoritePlaylists(Long currentUserId, int pageNo, int pageSize);
 
     boolean toggleFavoritePlaylist(Long currentUserId, Long playlistId, boolean favorite);
+
+    List<PlaylistCardDto> listMyPlaylists(Long currentUserId);
+    Long createMyPlaylist(Long currentUserId, String title);
+    int addTracksToPlaylist(Long currentUserId, Long playlistId, List<Long> contentIds);
+
+    boolean addTracksToLibrary(Long currentUserId, List<Long> contentIds);
+    boolean favoriteTracks(Long currentUserId, List<Long> contentIds);
 }
