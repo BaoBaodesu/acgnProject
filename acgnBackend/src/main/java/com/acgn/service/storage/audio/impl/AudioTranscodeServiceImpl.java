@@ -38,10 +38,10 @@ public class AudioTranscodeServiceImpl implements AudioTranscodeService {
 
     private final MusicSourceMapper musicSourceMapper;
 
-    @Value("${file.upload.audio-path:./FileData/musics}")
+    @Value("${file.upload.audio-path:./FileData/music}")
     private String audioStoreDir;
 
-    @Value("${file.upload.audio-access-path:/musics/**}")
+    @Value("${file.upload.audio-access-path:/music/**}")
     private String audioAccessPath;
 
     @Value("${media.audio.ffmpeg-path:ffmpeg}")
@@ -275,7 +275,7 @@ public class AudioTranscodeServiceImpl implements AudioTranscodeService {
     private String buildUrl(Long contentId, String fileName) {
         String accessPrefix = audioAccessPath;
         if (!StringUtils.hasText(accessPrefix)) {
-            accessPrefix = "/musics/**";
+            accessPrefix = "/music/**";
         }
         if (accessPrefix.endsWith("/**")) {
             accessPrefix = accessPrefix.substring(0, accessPrefix.length() - 3);

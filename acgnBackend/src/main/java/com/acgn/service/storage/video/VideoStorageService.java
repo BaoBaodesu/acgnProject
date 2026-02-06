@@ -14,4 +14,7 @@ public interface VideoStorageService {
                      Integer durationSeconds) throws IOException;
 
     boolean deleteVideosByContentId(Long contentId);
+
+    boolean deleteVideosByEpisodeId(Long episodeId);
 }
+

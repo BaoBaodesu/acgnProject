@@ -1,7 +1,5 @@
 <template>
   <div class="w-full min-h-full pb-20 bg-white">
-
-    <!-- Header -->
     <div class="px-8 pt-8 pb-4 border-b border-gray-100/50 sticky top-0 bg-white/95 backdrop-blur z-10">
       <h1 class="text-3xl font-bold text-gray-900 tracking-tight">发现</h1>
     </div>
@@ -10,6 +8,7 @@
       <div class="animate-spin rounded-full h-8 w-8 border-b-2 border-red-600"></div>
     </div>
 
+<<<<<<< HEAD
     <div v-else-if="discoverData" class="space-y-4">
 
       <!-- 区块 1: 新专辑 (Album Cards) -->
@@ -59,20 +58,56 @@
           <h2 class="text-xl font-bold text-gray-900 tracking-tight">推荐艺人</h2>
           <button @click="handleViewMore('推荐艺人')" class="group flex items-center text-sm font-medium text-red-500 hover:text-red-600 transition-colors">
             查看全部 <ChevronRight class="w-4 h-4 ml-0.5" />
+=======
+    <div v-else class="space-y-4">
+      <section v-if="discoverData.newAlbums.length" class="flex flex-col py-6 border-b border-gray-100/50">
+        <div class="flex items-end justify-between px-8 mb-5">
+          <h2 class="text-xl font-bold text-gray-900 tracking-tight">新专辑</h2>
+          <button
+            @click="handleViewMore('新专辑')"
+            class="group flex items-center text-sm font-medium text-red-500 hover:text-red-600 transition-colors"
+          >
+            查看全部
+            <ChevronRight class="w-4 h-4 ml-0.5" />
+>>>>>>> b39c2ff0d164a1288ef24460e48f80bb9b84163f
           </button>
         </div>
 
-        <div class="flex overflow-x-auto overflow-y-hidden px-8 pb-8 space-x-6 snap-x snap-mandatory">
-          <ArtistCard
-              v-for="artist in discoverData.recommendArtists"
-              :key="artist.id"
-              :artist="artist"
-              class="flex-shrink-0 snap-start"
-              @click="handleArtistClick"
+        <div class="px-8 grid grid-cols-2 sm:grid-cols-3 lg:grid-cols-4 xl:grid-cols-6 gap-5">
+          <MusicCard
+            v-for="album in discoverData.newAlbums"
+            :key="album.id"
+            v-bind="album"
+            @click="handleAlbumClick"
+            @play="handleAlbumPlay"
           />
         </div>
       </section>
 
+      <MusicSectionRow
+        v-if="discoverData.topCharts.length"
+        title="排行榜"
+        subtitle="全球热榜实时更新"
+        :items="discoverData.topCharts"
+        @card-click="handlePlaylistClick"
+        @play-item="handlePlaylistPlay"
+      />
+
+      <MusicSectionRow
+        v-if="discoverData.hotPlaylists.length"
+        title="热门歌单"
+        subtitle="编辑精选 mood playlist"
+        :items="discoverData.hotPlaylists"
+        @card-click="handlePlaylistClick"
+        @play-item="handlePlaylistPlay"
+      />
+
+      <MusicSectionRow
+        v-if="discoverData.recommendArtists.length"
+        title="推荐艺人"
+        :items="discoverData.recommendArtists"
+        @card-click="handleArtistClick"
+      />
     </div>
   </div>
 </template>
@@ -80,47 +115,72 @@
 <script setup>
 import { ref, onMounted } from 'vue';
 import { useRouter } from 'vue-router';
-import { useMusicPlayerStore } from '@/stores/useMusicPlayerStore';
-import { ChevronRight, Play } from 'lucide-vue-next';
-import { fetchMusicHome, fetchPlaylistDetail } from '@/api/musicApi';
-import { toAbsoluteUrl } from '@/api/animeApi.js';
-
-// 引入组件
+import { ChevronRightIcon as ChevronRight } from '@heroicons/vue/24/outline';
+import MusicCard from '@/components/music/MusicCard.vue';
 import MusicSectionRow from '@/components/music/MusicSectionRow.vue';
+<<<<<<< HEAD
 import ArtistCard from '@/components/music/ArtistCard.vue';
 import { fetchMusicHome, fetchMusicLibrary, fetchAlbumDetail, fetchPlaylistDetail } from '@/api/musicApi';
+=======
+import { useMusicPlayerStore } from '@/stores/useMusicPlayerStore';
+import { fetchMusicHome, fetchMusicLibrary, fetchAlbumDetail, fetchPlaylistDetail } from '@/api/musicApi';
+import { toAbsoluteUrl } from '@/api/animeApi.js';
+>>>>>>> b39c2ff0d164a1288ef24460e48f80bb9b84163f
 
 const router = useRouter();
 const playerStore = useMusicPlayerStore();
 
-// 状态
 const loading = ref(true);
-const discoverData = ref(null);
+const discoverData = ref({
+  newAlbums: [],
+  topCharts: [],
+  hotPlaylists: [],
+  recommendArtists: []
+});
 
-// ----------------------------------------------------------------
 const mapTrack = (track) => ({
   id: track.contentId ?? track.id,
   contentId: track.contentId ?? track.id,
   title: track.title,
   artistName: track.primaryArtistName ?? track.artistName,
   albumName: track.albumTitle ?? track.albumName,
-  duration: track.durationSeconds ?? track.duration,
-  coverUrl: toAbsoluteUrl(track.coverUrl)
+  coverUrl: toAbsoluteUrl(track.coverUrl),
+  duration: track.durationSeconds ?? track.duration
 });
 
-const mapPlaylistCard = (playlist, badge = '') => ({
+const mapAlbumCard = (album) => ({
+  id: album.id,
+  title: album.title,
+  description: album.artistName || '',
+  coverUrl: toAbsoluteUrl(album.coverUrl),
+  type: 'album',
+  badge: album.releaseDate || '',
+  ratio: '4:5'
+});
+
+const mapPlaylistCard = (playlist, badgeOverride) => ({
   id: playlist.id,
   title: playlist.title,
   description: playlist.description || playlist.tagText || (playlist.trackCount ? `${playlist.trackCount} 首歌` : ''),
   coverUrl: toAbsoluteUrl(playlist.coverUrl),
   type: 'playlist',
-  badge,
+  badge: badgeOverride || playlist.tagText || '',
   ratio: '4:5'
+});
+
+const mapArtistCard = (artist) => ({
+  id: artist.id,
+  title: artist.name,
+  description: artist.description || artist.region || '',
+  coverUrl: toAbsoluteUrl(artist.avatarUrl || artist.coverUrl),
+  type: 'artist',
+  ratio: '1:1'
 });
 
 const getDiscoverData = async () => {
   loading.value = true;
   try {
+<<<<<<< HEAD
     const [homeRes, libRes] = await Promise.all([
       fetchMusicHome().catch(() => ({})),
       fetchMusicLibrary().catch(() => ({})),
@@ -136,6 +196,18 @@ const getDiscoverData = async () => {
       topCharts: recommendPlaylists.map((item) => mapPlaylistCard(item, 'Top')),
       hotPlaylists: recommendPlaylists.map((item) => mapPlaylistCard(item, 'Hot')),
       recommendArtists: [],
+=======
+    const [homeResponse, libraryResponse] = await Promise.all([fetchMusicHome(), fetchMusicLibrary()]);
+    const homeData = homeResponse?.data ?? homeResponse;
+    const libraryData = libraryResponse?.data ?? libraryResponse;
+    const recommendPlaylists = homeData?.recommendPlaylists || [];
+
+    discoverData.value = {
+      newAlbums: (libraryData?.recentAlbums || libraryData?.albums || []).map(mapAlbumCard),
+      topCharts: recommendPlaylists.map((item) => mapPlaylistCard(item, 'Top')),
+      hotPlaylists: recommendPlaylists.map((item) => mapPlaylistCard(item, 'Hot')),
+      recommendArtists: (libraryData?.artists || []).map(mapArtistCard)
+>>>>>>> b39c2ff0d164a1288ef24460e48f80bb9b84163f
     };
   } catch (error) {
     discoverData.value = {
@@ -153,6 +225,7 @@ onMounted(() => {
   getDiscoverData();
 });
 
+<<<<<<< HEAD
 const mapAlbumCard = (album) => ({
   id: album.id,
   title: album.title,
@@ -179,6 +252,19 @@ const handleAlbumCardClick = (album) => {
 const handleAlbumPlay = async (album) => {
   try {
     const response = await fetchAlbumDetail(album.id);
+=======
+const handleViewMore = (section) => {
+  // 暂不实现跳转
+};
+
+const handleAlbumClick = (item) => {
+  router.push({ name: 'musicAlbumDetail', params: { id: item.id } });
+};
+
+const handleAlbumPlay = async (item) => {
+  try {
+    const response = await fetchAlbumDetail(item.id);
+>>>>>>> b39c2ff0d164a1288ef24460e48f80bb9b84163f
     const data = response?.data ?? response;
     const tracks = (data?.tracks || []).map(mapTrack);
     if (tracks.length) {
@@ -189,12 +275,10 @@ const handleAlbumPlay = async (album) => {
   }
 };
 
-// 2/3. 歌单/排行榜点击跳转
 const handlePlaylistClick = (item) => {
   router.push({ name: 'playlist-detail', params: { id: item.id } });
 };
 
-// 2/3. 歌单快速播放
 const handlePlaylistPlay = async (item) => {
   try {
     const response = await fetchPlaylistDetail(item.id);
@@ -208,19 +292,7 @@ const handlePlaylistPlay = async (item) => {
   }
 };
 
-// 4. 艺人点击跳转
-const handleArtistClick = (artist) => {
-  router.push({ name: 'artist-detail', params: { id: artist.id } });
+const handleArtistClick = (item) => {
+  router.push({ name: 'artist-detail', params: { id: item.id } });
 };
-
 </script>
-
-<style scoped>
-.scrollbar-hide::-webkit-scrollbar {
-  display: none;
-}
-.scrollbar-hide {
-  -ms-overflow-style: none;
-  scrollbar-width: none;
-}
-</style>

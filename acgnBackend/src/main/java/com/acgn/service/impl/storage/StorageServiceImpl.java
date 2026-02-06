@@ -67,4 +67,10 @@ public class StorageServiceImpl implements StorageService {
     public boolean deleteVideosByContentId(Long contentId) {
         return videoStorageService.deleteVideosByContentId(contentId);
     }
+
+    @Override
+    public boolean deleteVideosByEpisodeId(Long episodeId) {
+        return videoStorageService.deleteVideosByEpisodeId(episodeId);
+    }
 }
+
