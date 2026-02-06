@@ -98,7 +98,9 @@ export const useMusicPlayerStore = defineStore('musicPlayer', {
         /** @type {number|null} 偏好的音质等级 */
         preferredQualityLevel: null,
 
-        playlists: []
+        playlists: [],
+
+        playContext: null
     }),
 
     actions: {
@@ -190,6 +192,47 @@ export const useMusicPlayerStore = defineStore('musicPlayer', {
                     this.queue.push(resolvedTrack);
                 }
             }
+        },
+
+
+        async playQueue(tracks, startIndex = 0, context = null) {
+            const normalizedQueue = Array.isArray(tracks)
+                ? tracks.map((item) => ({ ...item, id: item?.id ?? item?.contentId }))
+                : [];
+            this.queue = normalizedQueue;
+            this.playContext = context;
+
+            if (!this.queue.length) {
+                this.currentTrack = null;
+                this.isPlaying = false;
+                return;
+            }
+
+            const idx = Math.max(0, Math.min(startIndex, this.queue.length - 1));
+            const track = this.queue[idx];
+
+            if (typeof this.playTrack === 'function') {
+                await this.playTrack(track);
+                return;
+            }
+            if (typeof this.playAt === 'function') {
+                await this.playAt(idx);
+                return;
+            }
+            if (typeof this.setCurrentTrack === 'function') {
+                this.setCurrentTrack(track);
+                if (typeof this.play === 'function') {
+                    await this.play();
+                }
+                return;
+            }
+            if (typeof this.play === 'function') {
+                await this.play(track, this.queue);
+                return;
+            }
+
+            if ('currentTrack' in this) this.currentTrack = track;
+            if ('isPlaying' in this) this.isPlaying = true;
         },
 
         /**

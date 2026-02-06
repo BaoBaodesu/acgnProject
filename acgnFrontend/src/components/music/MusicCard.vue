@@ -1,12 +1,10 @@
 <template>
-  <div
-      class="group flex flex-col w-44 cursor-pointer"
-      @click="handleClick"
-  >
+  <div class="group flex flex-col w-44">
     <!-- 封面区域 -->
     <div
-        class="relative w-full mb-3 overflow-hidden rounded-lg bg-gray-200 shadow-sm transition-shadow duration-300 group-hover:shadow-md"
+        class="relative w-full mb-3 overflow-hidden rounded-lg bg-gray-200 shadow-sm transition-shadow duration-300 group-hover:shadow-md cursor-pointer"
         :class="coverRatioClass"
+        @click="goDetail"
     >
       <!-- ratio = 4:5 时，使用：底层模糊 + 上层 1:1 封面 -->
       <template v-if="ratio === '4:5'">
@@ -76,9 +74,10 @@
 
       <!-- 播放按钮 -->
       <button
-          @click="handlePlay"
+          v-if="showCoverButton"
+          @click.stop="handleCoverButtonClick"
           class="absolute bottom-3 right-3 z-30 w-10 h-10 bg-red-500/90 text-white rounded-full flex items-center justify-center shadow-lg opacity-0 translate-y-2 scale-90 transition-all duration-300 group-hover:opacity-100 group-hover:translate-y-0 group-hover:scale-100 hover:!bg-red-600 hover:!scale-110 focus:outline-none backdrop-blur-sm"
-          title="播放"
+          :title="props.type === 'album' ? '进入详情' : '播放'"
       >
         <Play class="w-5 h-5 fill-current ml-0.5" />
       </button>
@@ -108,6 +107,7 @@
 
 <script setup>
 import { computed } from 'vue';
+import { useRouter } from 'vue-router';
 import { Play, Music } from 'lucide-vue-next';
 import { toAbsoluteUrl } from '@/api/animeApi.js';
 
@@ -144,6 +144,7 @@ const props = defineProps({
 });
 
 const emit = defineEmits(['click', 'play']);
+const router = useRouter();
 
 const ratioClassMap = {
   '1:1': 'aspect-square',
@@ -159,12 +160,29 @@ const coverRatioClass = computed(
 
 // 将相对路径转换为完整访问路径
 const resolvedCoverUrl = computed(() => toAbsoluteUrl(props.coverUrl));
+const showCoverButton = computed(() => true);
 
-const handleClick = () => {
+const goDetail = () => {
+  if (props.type === 'album') {
+    router.push({ name: 'musicAlbumDetail', params: { id: String(props.id) } });
+    return;
+  }
+  if (props.type === 'playlist') {
+    router.push({ name: 'playlist-detail', params: { id: String(props.id) } });
+    return;
+  }
+  if (props.type === 'artist') {
+    router.push({ name: 'artist-detail', params: { id: String(props.id) } });
+    return;
+  }
   emit('click', props.id);
 };
 
-const handlePlay = () => {
+const handleCoverButtonClick = () => {
+  if (props.type === 'album') {
+    goDetail();
+    return;
+  }
   emit('play', props.id);
 };
 </script>

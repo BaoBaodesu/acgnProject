@@ -141,7 +141,7 @@ const handleCardClick = (item) => {
       router.push({ name: 'artist-detail', params: { id: item.id } });
       break;
     case 'album':
-      router.push({ name: 'album-detail', params: { id: item.id } });
+      router.push({ name: 'musicAlbumDetail', params: { id: item.id } });
       break;
     case 'track':
       // 如果是单曲，点击直接播放

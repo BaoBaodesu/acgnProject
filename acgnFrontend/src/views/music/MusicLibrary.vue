@@ -235,7 +235,7 @@ const handleArtistClick = (artist) => {
 const handleAlbumClick = (album) => {
   // 点击卡片主体，进入详情页
   if (album.type === 'album') {
-    router.push({ name: 'album-detail', params: { id: album.id } });
+    router.push({ name: 'musicAlbumDetail', params: { id: album.id } });
   } else if (album.type === 'playlist') {
     router.push({ name: 'playlist-detail', params: { id: album.id } });
   }

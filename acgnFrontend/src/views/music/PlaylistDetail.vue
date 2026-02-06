@@ -173,12 +173,12 @@ const mapTrack = (track) => ({
   coverUrl: toAbsoluteUrl(track.coverUrl)
 });
 
-const pageTypeLabel = computed(() => (route.name === 'album-detail' ? 'Album' : 'Playlist'));
+const pageTypeLabel = computed(() => (route.name === 'musicAlbumDetail' ? 'Album' : 'Playlist'));
 
 const getPlaylistDetail = async (id) => {
   loading.value = true;
   try {
-    const response = route.name === 'album-detail'
+    const response = route.name === 'musicAlbumDetail'
       ? await fetchAlbumDetail(id)
       : await fetchPlaylistDetail(id);
     const data = response?.data ?? response;
