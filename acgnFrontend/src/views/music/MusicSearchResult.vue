@@ -244,7 +244,7 @@ const handlePlayTrack = ({ track }) => {
 // 跳转歌单/专辑
 const handlePlaylistClick = (item) => {
   if (item.type === 'album') {
-    router.push({ name: 'album-detail', params: { id: item.id } });
+    router.push({ name: 'musicAlbumDetail', params: { id: item.id } });
   } else {
     router.push({ name: 'playlist-detail', params: { id: item.id } });
   }

@@ -246,7 +246,7 @@ const toggleFollow = () => {
 
 // 跳转专辑详情
 const handleAlbumClick = (album) => {
-  router.push({ name: 'album-detail', params: { id: album.id } });
+  router.push({ name: 'musicAlbumDetail', params: { id: album.id } });
 };
 
 // 播放专辑 (Mock)

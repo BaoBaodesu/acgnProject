@@ -24,6 +24,10 @@ export function fetchPlaylistDetail(id) {
   return request.get(`/music/playlists/${id}`);
 }
 
+
+export function getAlbumDetail(id) {
+  return request.get(`/music/albums/${id}`);
+}
 export function fetchAlbumDetail(id) {
   return request.get(`/music/albums/${id}`);
 }
