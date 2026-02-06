@@ -45,13 +45,13 @@
     {
       "name": "file.upload.comic-access-path",
       "type": "java.lang.String",
-      "description": "\/comics\/**",
+      "description": "\/comic\/**",
       "sourceType": "com.acgn.config.FileUploadProperties"
     },
     {
       "name": "file.upload.comic-path",
       "type": "java.lang.String",
-      "description": "file:FileData\/comics\/",
+      "description": "file:FileData\/comic\/",
       "sourceType": "com.acgn.config.FileUploadProperties"
     },
     {
@@ -99,13 +99,13 @@
     {
       "name": "file.upload.video-access-path",
       "type": "java.lang.String",
-      "description": "\/videos\/**",
+      "description": "\/video\/**",
       "sourceType": "com.acgn.config.FileUploadProperties"
     },
     {
       "name": "file.upload.video-path",
       "type": "java.lang.String",
-      "description": "file:FileData\/videos\/",
+      "description": "file:FileData\/video\/",
       "sourceType": "com.acgn.config.FileUploadProperties"
     }
   ],

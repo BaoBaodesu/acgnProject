@@ -62,12 +62,14 @@ file:
   upload:
     avatar-path: FileData/images/assets/
     access-path: /avatars/**
-    cover-path: FileData/images/covers/
+    cover-path: FileData/covers/
     cover-access-path: /covers/**
-    video-path: FileData/videos/
-    video-access-path: /videos/**
-    comic-path: FileData/comics/
-    comic-access-path: /comics/**
+    anime-path: FileData/anime/
+    anime-access-path: /anime/**
+    video-path: FileData/video/
+    video-access-path: /video/**
+    comic-path: FileData/comic/
+    comic-access-path: /comic/**
     novel-raw-path: FileData/novel/raw/
     audio-path: FileData/music/
     audio-access-path: /music/**
