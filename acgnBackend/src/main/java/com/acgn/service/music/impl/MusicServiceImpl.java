@@ -177,11 +177,12 @@ public class MusicServiceImpl implements MusicService {
     @Override
     public AlbumDetailDto getAlbumDetail(Long albumId, Long currentUserId) {
         Album album = albumMapper.selectById(albumId);
-        if (album == null || Objects.equals(album.getIsDeleted(), 1)
-                || !Objects.equals(album.getStatus(), STATUS_ONLINE)) {
+        if (album == null || Objects.equals(album.getIsDeleted(), 1)) {
             throw new RuntimeException("Album not found");
         }
-        List<Music> albumTracks = musicMapper.selectList(new QueryWrapper<Music>().eq("album_id", albumId));
+        List<Music> albumTracks = musicMapper.selectList(new QueryWrapper<Music>()
+                .eq("album", album.getTitle())
+                .eq("is_deleted", 0));
         List<Long> ids = albumTracks.stream().map(Music::getId).collect(Collectors.toList());
         List<TrackDto> tracks = buildTracksByContentIds(ids);
         int totalDuration = tracks.stream().filter(t -> t.getDurationSeconds() != null)
