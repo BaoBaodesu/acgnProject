@@ -375,7 +375,7 @@ public class ComicController {
                                               @PathVariable Long chapterId,
                                               @PathVariable Long pageId) {
         requireChapter(comicId, chapterId);
-        return CustomResponse.success(pageService.removePage(pageId));
+        return CustomResponse.success(storageService.deleteComicPage(pageId));
     }
 
     @Operation(summary = "获取页面列表")

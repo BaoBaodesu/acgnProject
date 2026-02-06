@@ -31,4 +31,6 @@ public interface ComicStorageService {
                                            String chapterTitle) throws IOException;
 
     boolean deleteComicAssets(Long contentId, Integer chapterNo, Long chapterId) throws IOException;
+
+    boolean deleteComicPage(Long pageId);
 }
