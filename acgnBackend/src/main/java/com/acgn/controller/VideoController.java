@@ -103,6 +103,11 @@ public class VideoController {
 
     @DeleteMapping("/episodes/{episodeId:\\d+}")
     public boolean deleteEpisode(@PathVariable Long episodeId) {
+        VideoEpisode episode = episodeService.getById(episodeId);
+        if (episode == null) {
+            return false;
+        }
+        storageService.deleteVideosByEpisodeId(episodeId);
         return episodeService.removeById(episodeId);
     }
 
@@ -187,13 +192,13 @@ public class VideoController {
     private String toWebVideoPath(String p) {
         if (p == null) return null;
         String s = p.replace("\\", "/");
-        int i = s.lastIndexOf("/videos/");
+        int i = s.lastIndexOf("/video/");
         if (i >= 0) {
             s = s.substring(i);
         } else {
-            int j = s.lastIndexOf("/video/");
+            int j = s.lastIndexOf("/videos/");
             if (j >= 0) {
-                s = "/videos/" + s.substring(j + "/video/".length());
+                s = "/video/" + s.substring(j + "/videos/".length());
             }
         }
         if (!s.startsWith("/")) s = "/" + s;

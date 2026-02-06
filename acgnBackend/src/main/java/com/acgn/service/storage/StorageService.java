@@ -26,7 +26,7 @@ public interface StorageService {
                      String fileNameHint) throws IOException;
 
     /**
-     * 保存视频文件。返回可外部访问的相对 URL（例如 /videos/...）
+     * 保存视频文件。返回可外部访问的相对 URL（例如 /video/...）
      * @param file        上传文件（视频）
      * @param animeId     内容ID（沿用你现有命名；实际可用作 contentId）
      * @param animeTitle  标题（用于生成文件名）
@@ -93,4 +93,13 @@ public interface StorageService {
      * @return 是否尝试了物理删除
      */
     boolean deleteVideosByContentId(Long contentId);
+
+    /**
+     * 根据分集ID删除对应视频媒资文件。
+     *
+     * @param episodeId 分集ID
+     * @return 是否尝试了物理删除
+     */
+    boolean deleteVideosByEpisodeId(Long episodeId);
 }
+

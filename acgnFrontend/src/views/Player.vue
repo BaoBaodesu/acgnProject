@@ -601,7 +601,7 @@ function buildDownloadUrl(rawUrl) {
   if (!rawUrl || typeof window === 'undefined') return rawUrl || ''
   try {
     const base = new URL(rawUrl, window.location.origin)
-    if (base.pathname.startsWith('/videos/') && !base.searchParams.has('download')) {
+    if (base.pathname.startsWith('/video/') && !base.searchParams.has('download')) {
       base.searchParams.set('download', '1')
     }
     return base.toString()

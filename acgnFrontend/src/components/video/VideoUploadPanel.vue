@@ -303,7 +303,7 @@ async function handleUpload() {
     // 兼容你后端的 CustomResponse<T> 返回结构
     if (res && (res.code === 200 || res.code === 0)) {
       progress.value = 100;
-      resultUrl.value = res.data; // 形如 /videos/{contentId}/ep{n}/xxx.mp4
+      resultUrl.value = res.data; // 形如 /video/{contentId}/ep{n}/xxx.mp4
       ElMessage.success(res.message || "上传成功");
     } else {
       throw new Error(res?.message || "上传失败");

@@ -19,14 +19,14 @@ public class FileUploadProperties {
     /** /covers/** */
     private String coverAccessPath;
 
-    /** file:FileData/videos/ */
+    /** file:FileData/video/ */
     private String videoPath;
-    /** /videos/** */
+    /** /video/** */
     private String videoAccessPath;
 
-    /** file:FileData/comics/ */
+    /** file:FileData/comic/ */
     private String comicPath;
-    /** /comics/** */
+    /** /comic/** */
     private String comicAccessPath;
 
     /** file:FileData/novel/raw/ */

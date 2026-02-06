@@ -16,6 +16,7 @@ import com.acgn.service.video.VideoMediaService;
 import lombok.RequiredArgsConstructor;
 import lombok.extern.slf4j.Slf4j;
 import org.springframework.stereotype.Service;
+import org.springframework.transaction.annotation.Transactional;
 import org.springframework.util.StringUtils;
 import org.springframework.web.multipart.MultipartFile;
 
@@ -58,7 +59,7 @@ public class VideoStorageServiceImpl implements VideoStorageService {
                 : null;
 
         Path base = Paths.get(storageProperties.getLocalRoot()).toAbsolutePath().normalize();
-        Path dir = base.resolve("videos")
+        Path dir = base.resolve("video")
                 .resolve(String.valueOf(contentId))
                 .resolve("ep" + episodeNo)
                 .resolve(LocalDate.now().format(DATE_FORMATTER));
@@ -178,7 +179,7 @@ public class VideoStorageServiceImpl implements VideoStorageService {
                 .eq(VideoMedia::getContentId, contentId));
 
         Path base = Paths.get(storageProperties.getLocalRoot()).toAbsolutePath().normalize();
-        Path dir = base.resolve("videos").resolve(String.valueOf(contentId)).normalize();
+        Path dir = base.resolve("video").resolve(String.valueOf(contentId)).normalize();
 
         if (!dir.startsWith(base)) {
             return false;
@@ -207,6 +208,61 @@ public class VideoStorageServiceImpl implements VideoStorageService {
                 } catch (IOException ignored) {
                 }
             }
+            return true;
+        } catch (IOException e) {
+            return false;
+        }
+    }
+
+    @Override
+    @Transactional(rollbackFor = Exception.class)
+    public boolean deleteVideosByEpisodeId(Long episodeId) {
+        if (episodeId == null) {
+            return false;
+        }
+        VideoEpisode episode = episodeService.getById(episodeId);
+        if (episode == null) {
+            return false;
+        }
+
+        Long contentId = episode.getContentId();
+        Integer epNo = episode.getEpNo();
+        boolean deleted = false;
+
+        videoMediaService.lambdaQuery()
+                .eq(VideoMedia::getEpisodeId, episodeId)
+                .list()
+                .stream()
+                .map(VideoMedia::getUrl)
+                .filter(StringUtils::hasText)
+                .forEach(this::deleteByUrl);
+
+        deleted = videoMediaService.remove(new LambdaQueryWrapper<VideoMedia>()
+                .eq(VideoMedia::getEpisodeId, episodeId)) || deleted;
+
+        if (contentId != null && epNo != null) {
+            Path base = Paths.get(storageProperties.getLocalRoot()).toAbsolutePath().normalize();
+            Path dir = base.resolve("video").resolve(String.valueOf(contentId)).resolve("ep" + epNo).normalize();
+            deleted = deleteDirIfExists(base, dir) || deleted;
+
+            Path legacyDir = base.resolve("videos").resolve(String.valueOf(contentId)).resolve("ep" + epNo).normalize();
+            deleted = deleteDirIfExists(base, legacyDir) || deleted;
+        }
+
+        return deleted;
+    }
+
+    private boolean deleteDirIfExists(Path base, Path dir) {
+        if (dir == null || !dir.startsWith(base) || !Files.exists(dir)) {
+            return false;
+        }
+        try (Stream<Path> walk = Files.walk(dir)) {
+            walk.sorted(Comparator.reverseOrder()).forEach(path -> {
+                try {
+                    Files.deleteIfExists(path);
+                } catch (IOException ignored) {
+                }
+            });
             return true;
         } catch (IOException e) {
             return false;
@@ -272,7 +328,7 @@ public class VideoStorageServiceImpl implements VideoStorageService {
             String rel = value.substring(prefix.length()).replaceFirst("^/+", "");
             return "/" + rel;
         }
-        if (value.startsWith("/videos/") || value.startsWith("/video/")) {
+        if (value.startsWith("/video/") || value.startsWith("/videos/")) {
             return value;
         }
         return null;
