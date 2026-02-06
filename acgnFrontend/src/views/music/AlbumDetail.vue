@@ -39,6 +39,7 @@
         :show-header="true"
         :sortable="false"
         :current-track-id="playerStore.currentTrack?.id"
+        @play-track="handlePlayTrack"
         @dblclick-track="handleDblClickTrack"
       />
     </div>
@@ -121,6 +122,12 @@ function playAlbumFirst() {
 }
 
 function handleDblClickTrack({ track }) {
+  const idx = album.value?.tracks?.findIndex((item) => item.id === track?.id) ?? -1;
+  if (idx < 0) return;
+  playerStore.playQueue(album.value.tracks, idx, { sourceType: 'album', sourceId: album.value.id });
+}
+
+function handlePlayTrack({ track }) {
   const idx = album.value?.tracks?.findIndex((item) => item.id === track?.id) ?? -1;
   if (idx < 0) return;
   playerStore.playQueue(album.value.tracks, idx, { sourceType: 'album', sourceId: album.value.id });

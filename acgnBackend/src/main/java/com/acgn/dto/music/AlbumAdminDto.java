@@ -8,6 +8,7 @@ import java.util.List;
 public class AlbumAdminDto {
     private Long id;
     private String title;
+    private String name;
     private String coverUrl;
     private String artistName;
     private String description;
