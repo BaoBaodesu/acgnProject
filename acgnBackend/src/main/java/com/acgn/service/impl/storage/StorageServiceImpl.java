@@ -59,6 +59,11 @@ public class StorageServiceImpl implements StorageService {
     }
 
     @Override
+    public boolean deleteComicPage(Long pageId) {
+        return comicStorageService.deleteComicPage(pageId);
+    }
+
+    @Override
     public boolean deleteCoverByUrl(String coverUrl) {
         return coverStorageService.deleteCoverByUrl(coverUrl);
     }
@@ -73,4 +78,3 @@ public class StorageServiceImpl implements StorageService {
         return videoStorageService.deleteVideosByEpisodeId(episodeId);
     }
 }
-
