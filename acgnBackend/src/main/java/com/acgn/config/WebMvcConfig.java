@@ -28,24 +28,24 @@ public class WebMvcConfig implements WebMvcConfigurer {
     private String coverAccessPath;      // e.g. /covers/**
 
     @Value("${file.upload.video-path}")
-    private String videoPath;            // e.g. FileData/videos/
+    private String videoPath;            // e.g. FileData/video/
     @Value("${file.upload.video-access-path}")
-    private String videoAccessPath;      // e.g. /videos/**
+    private String videoAccessPath;      // e.g. /video/**
 
-    @Value("${file.upload.anime-path:FileData/animes/}")
-    private String animePath;            // e.g. FileData/animes/
-    @Value("${file.upload.anime-access-path:/animes/**}")
-    private String animeAccessPath;      // e.g. /animes/**
+    @Value("${file.upload.anime-path:FileData/anime/}")
+    private String animePath;            // e.g. FileData/anime/
+    @Value("${file.upload.anime-access-path:/anime/**}")
+    private String animeAccessPath;      // e.g. /anime/**
 
     @Value("${file.upload.comic-path}")
-    private String comicPath;            // e.g. FileData/comics/
+    private String comicPath;            // e.g. FileData/comic/
     @Value("${file.upload.comic-access-path}")
-    private String comicAccessPath;      // e.g. /comics/**
+    private String comicAccessPath;      // e.g. /comic/**
 
     @Value("${file.upload.audio-path}")
-    private String audioPath;            // e.g. FileData/musics/
+    private String audioPath;            // e.g. FileData/music/
     @Value("${file.upload.audio-access-path}")
-    private String audioAccessPath;      // e.g. /musics/**
+    private String audioAccessPath;      // e.g. /music/**
 
 
     private final ObjectMapper objectMapper;
@@ -79,13 +79,19 @@ public class WebMvcConfig implements WebMvcConfigurer {
         // 头像不改
         registerStaticResource(registry, accessPath, avatarPath);
 
-        // 音乐：标准 /musics/**
+        // 音乐：标准 /music/**
         registerStaticResource(registry, audioAccessPath, audioPath);
 
-        // 旧URL别名
+        // 旧URL别名（兼容历史复数路径）
+        registerStaticResource(registry, "/animes/**", animePath);
+        registerStaticResource(registry, "/videos/**", storageProperties.getLocalRoot() + "/video", videoPath);
+        registerStaticResource(registry, "/comics/**", storageProperties.getLocalRoot() + "/comic", comicPath);
+        registerStaticResource(registry, "/musics/**", audioPath);
+
+        // 单数标准别名
         registerStaticResource(registry, "/video/**", storageProperties.getLocalRoot() + "/video", videoPath);
         registerStaticResource(registry, "/comic/**", storageProperties.getLocalRoot() + "/comic", comicPath);
-        registerStaticResource(registry, "/musics/**", audioPath);
+        registerStaticResource(registry, "/music/**", audioPath);
 
         String publicPrefix = storageProperties.getPublicPrefix();
         if (publicPrefix != null && !publicPrefix.trim().isEmpty()) {
@@ -95,7 +101,7 @@ public class WebMvcConfig implements WebMvcConfigurer {
     }
 
     /**
-     * 将形如 "/videos/**" 的访问模式映射到本地目录（相对/绝对都可）
+     * 将形如 "/video/**" 的访问模式映射到本地目录（相对/绝对都可）
      * @param registry      Spring MVC 资源注册器
      * @param accessPattern 访问模式（支持以 /** 结尾）
      * @param basePath      本地基础目录（相对或绝对路径均可）

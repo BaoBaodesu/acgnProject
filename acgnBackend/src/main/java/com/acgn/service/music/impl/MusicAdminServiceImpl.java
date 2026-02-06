@@ -79,7 +79,7 @@ public class MusicAdminServiceImpl implements MusicAdminService {
     private final TagMapper tagMapper;
     private final StorageService storageService;
 
-    @Value("${file.upload.audio-path:./FileData/musics}")
+    @Value("${file.upload.audio-path:./FileData/music}")
     private String audioStoreDir;
 
     @Override
@@ -296,13 +296,22 @@ public class MusicAdminServiceImpl implements MusicAdminService {
     }
 
     private boolean physicalDeleteTracks(List<Long> ids) {
+        if (CollectionUtils.isEmpty(ids)) {
+            return false;
+        }
+        List<String> sourceUrls = musicSourceMapper.selectList(new QueryWrapper<MusicSource>().in("content_id", ids))
+                .stream()
+                .map(MusicSource::getUrl)
+                .filter(StringUtils::hasText)
+                .collect(Collectors.toList());
+
         int contentAffected = contentMapper.deleteBatchIds(ids);
         int musicAffected = musicMapper.deleteBatchIds(ids);
         if (contentAffected == 0 && musicAffected == 0) {
             return false;
         }
         cleanupTrackRelations(ids);
-        deleteAudioFiles(ids);
+        deleteAudioFiles(ids, sourceUrls);
         return true;
     }
 
@@ -339,7 +348,10 @@ public class MusicAdminServiceImpl implements MusicAdminService {
         musicSourceMapper.update(update, new QueryWrapper<MusicSource>().eq("content_id", id));
     }
 
-    private void deleteAudioFiles(List<Long> ids) {
+    private void deleteAudioFiles(List<Long> ids, List<String> sourceUrls) {
+        if (!CollectionUtils.isEmpty(sourceUrls)) {
+            sourceUrls.forEach(this::deleteAudioByUrlQuietly);
+        }
         if (CollectionUtils.isEmpty(ids)) {
             return;
         }
@@ -365,6 +377,43 @@ public class MusicAdminServiceImpl implements MusicAdminService {
                 throw new RuntimeException(ex);
             }
         }
+    }
+
+    private void deleteAudioByUrlQuietly(String url) {
+        String relative = resolveAudioRelativePath(url);
+        if (!StringUtils.hasText(relative)) {
+            return;
+        }
+        try {
+            localStorageService.delete(relative);
+        } catch (IOException ignored) {
+        }
+    }
+
+    private String resolveAudioRelativePath(String url) {
+        if (!StringUtils.hasText(url)) {
+            return null;
+        }
+        String value = url.trim().replace("\\", "/");
+        if (!value.startsWith("/")) {
+            value = "/" + value;
+        }
+        String normalized = value;
+        int q = normalized.indexOf('?');
+        if (q >= 0) {
+            normalized = normalized.substring(0, q);
+        }
+
+        String[] prefixes = {"/music/", "/musics/", "/media/music/", "/media/musics/"};
+        for (String prefix : prefixes) {
+            if (normalized.startsWith(prefix)) {
+                String rel = normalized.substring(prefix.length());
+                if (StringUtils.hasText(rel)) {
+                    return "/music/" + rel;
+                }
+            }
+        }
+        return null;
     }
 
     @Override
@@ -1095,7 +1144,12 @@ public class MusicAdminServiceImpl implements MusicAdminService {
         if (sourceId == null) {
             return;
         }
+        MusicSource source = musicSourceMapper.selectById(sourceId);
+        if (source == null) {
+            return;
+        }
         musicSourceMapper.deleteById(sourceId);
+        deleteAudioByUrlQuietly(source.getUrl());
     }
 
     @Override

@@ -227,17 +227,35 @@ public class ComicStorageServiceImpl implements ComicStorageService {
             deleted = true;
         }
 
-        Path chapterDir = resolveComicChapterDir(contentId, chapterNo, chapterId);
-        if (Files.exists(chapterDir)) {
-            deleteDirectoryRecursively(chapterDir);
-            deleted = true;
-        }
+        Path comicBase = resolveComicBaseDir();
         Path legacyBase = resolveComicBaseDirLegacy();
-        String segment = resolveChapterSegment(chapterNo, chapterId);
-        Path legacyDir = legacyBase.resolve(String.valueOf(contentId)).resolve(segment).toAbsolutePath().normalize();
-        if (!legacyDir.equals(chapterDir) && Files.exists(legacyDir)) {
-            deleteDirectoryRecursively(legacyDir);
-            deleted = true;
+
+        if (chapterNo != null) {
+            String noSeg = String.valueOf(chapterNo);
+            Path chapterDirByNo = comicBase.resolve(String.valueOf(contentId)).resolve(noSeg).toAbsolutePath().normalize();
+            if (Files.exists(chapterDirByNo)) {
+                deleteDirectoryRecursively(chapterDirByNo);
+                deleted = true;
+            }
+            Path legacyDirByNo = legacyBase.resolve(String.valueOf(contentId)).resolve(noSeg).toAbsolutePath().normalize();
+            if (!legacyDirByNo.equals(chapterDirByNo) && Files.exists(legacyDirByNo)) {
+                deleteDirectoryRecursively(legacyDirByNo);
+                deleted = true;
+            }
+        }
+
+        if (chapterId != null) {
+            String idSeg = String.valueOf(chapterId);
+            Path chapterDirById = comicBase.resolve(String.valueOf(contentId)).resolve(idSeg).toAbsolutePath().normalize();
+            if (Files.exists(chapterDirById)) {
+                deleteDirectoryRecursively(chapterDirById);
+                deleted = true;
+            }
+            Path legacyDirById = legacyBase.resolve(String.valueOf(contentId)).resolve(idSeg).toAbsolutePath().normalize();
+            if (!legacyDirById.equals(chapterDirById) && Files.exists(legacyDirById)) {
+                deleteDirectoryRecursively(legacyDirById);
+                deleted = true;
+            }
         }
         if (chapterId != null) {
             try {
@@ -478,7 +496,7 @@ public class ComicStorageServiceImpl implements ComicStorageService {
         if (!StringUtils.hasText(root)) {
             throw new IllegalStateException("未配置本地存储路径");
         }
-        return Paths.get(root).resolve("comics").toAbsolutePath().normalize();
+        return Paths.get(root).resolve("comic").toAbsolutePath().normalize();
     }
 
 
@@ -629,7 +647,7 @@ public class ComicStorageServiceImpl implements ComicStorageService {
             String rel = value.substring(prefix.length()).replaceFirst("^/+", "");
             return "/" + rel;
         }
-        if (value.startsWith("/comics/") || value.startsWith("/comic/")) {
+        if (value.startsWith("/comic/") || value.startsWith("/comics/")) {
             return value;
         }
         return null;

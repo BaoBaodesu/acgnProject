@@ -771,5 +771,5 @@ export async function uploadVideoFile({ file, animeId, episodeNo, quality, durat
         },
     })
     const data = unwrap(res)
-    return { code: 200, message: "OK", data }  // data 应该是 /videos/... 的相对路径
+    return { code: 200, message: "OK", data }  // data 应该是 /video/... 的相对路径
 }

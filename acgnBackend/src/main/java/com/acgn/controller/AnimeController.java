@@ -180,7 +180,7 @@ public class AnimeController {
         info.setQuality(media.getQuality() == null ? "默认" : media.getQuality().toUpperCase());
         info.setCodec(media.getCodec());
         info.setBitrateKbps(media.getBitrateKbps());
-        // URL 统一成 /videos/... 的 Web 相对路径（避免历史绝对磁盘路径）
+        // URL 统一成 /video/... 的 Web 相对路径（避免历史绝对磁盘路径）
         info.setUrl(toWebVideoPath(media.getUrl()));
         info.setSizeBytes(media.getSizeBytes());
         info.setStatus(media.getStatus());
@@ -188,12 +188,17 @@ public class AnimeController {
         return info;
     }
 
-    /** 把历史里的磁盘路径统一裁成 /videos/... 相对 Web 路径 */
+    /** 把历史里的磁盘路径统一裁成 /video/... 相对 Web 路径 */
     private String toWebVideoPath(String p) {
         if (p == null) return null;
         String s = p.replace("\\", "/");
-        int i = s.lastIndexOf("/videos/");
-        if (i >= 0) s = s.substring(i);
+        int i = s.lastIndexOf("/video/");
+        if (i >= 0) {
+            s = s.substring(i);
+        } else {
+            int j = s.lastIndexOf("/videos/");
+            if (j >= 0) s = "/video/" + s.substring(j + "/videos/".length());
+        }
         if (!s.startsWith("/")) s = "/" + s;
         return s;
     }
