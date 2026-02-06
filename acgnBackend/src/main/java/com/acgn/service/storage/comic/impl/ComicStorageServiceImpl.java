@@ -268,6 +268,21 @@ public class ComicStorageServiceImpl implements ComicStorageService {
         return deleted;
     }
 
+    @Override
+    public boolean deleteComicPage(Long pageId) {
+        if (pageId == null) {
+            return false;
+        }
+        ComicPage page = comicPageService.getById(pageId);
+        if (page == null) {
+            return false;
+        }
+        if (StringUtils.hasText(page.getImageUrl())) {
+            deleteByUrl(page.getImageUrl());
+        }
+        return comicPageService.removePage(pageId);
+    }
+
     private CompletableFuture<ComicArchiveResult> processComicArchive(MultipartFile archive,
                                                                       Long contentId,
                                                                       Integer chapterNo,

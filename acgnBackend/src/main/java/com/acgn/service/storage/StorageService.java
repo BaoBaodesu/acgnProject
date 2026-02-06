@@ -80,6 +80,11 @@ public interface StorageService {
      * 删除漫画章节目录。
      */
     boolean deleteComicAssets(Long contentId, Integer chapterNo, Long chapterId) throws IOException;
+
+    /**
+     * 删除漫画单页（含物理文件与数据记录）。
+     */
+    boolean deleteComicPage(Long pageId);
     /**
      * 根据对外访问 URL 删除封面物理文件。
      * 仅处理位于 cover 访问前缀下的 URL，返回是否执行了物理删除。
@@ -102,4 +107,3 @@ public interface StorageService {
      */
     boolean deleteVideosByEpisodeId(Long episodeId);
 }
-

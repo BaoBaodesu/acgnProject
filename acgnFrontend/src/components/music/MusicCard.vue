@@ -78,6 +78,7 @@
           @click.stop="handleCoverButtonClick"
           class="absolute bottom-3 right-3 z-30 w-10 h-10 bg-red-500/90 text-white rounded-full flex items-center justify-center shadow-lg opacity-0 translate-y-2 scale-90 transition-all duration-300 group-hover:opacity-100 group-hover:translate-y-0 group-hover:scale-100 hover:!bg-red-600 hover:!scale-110 focus:outline-none backdrop-blur-sm"
           :title="props.type === 'album' ? '进入详情' : '播放'"
+          style="cursor: pointer;"
       >
         <Play class="w-5 h-5 fill-current ml-0.5" />
       </button>
