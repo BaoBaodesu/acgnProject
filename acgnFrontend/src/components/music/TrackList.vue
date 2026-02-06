@@ -40,7 +40,9 @@
           :track="track"
           :index="index"
           :active="currentTrackId === track.id"
+          :is-playing="props.isPlaying && currentTrackId === track.id"
           @play="onPlay(track, index)"
+          @pause="onPause(track, index)"
           @dblclick="onDblClick(track, index)"
           @more-click="onMoreClick"
       />
@@ -74,10 +76,14 @@ const props = defineProps({
   currentTrackId: {
     type: [String, Number],
     default: null
+  },
+  isPlaying: {
+    type: Boolean,
+    default: false
   }
 });
 
-const emit = defineEmits(['play-track', 'dblclick-track', 'more-click', 'sort-change']);
+const emit = defineEmits(['play-track', 'pause-track', 'dblclick-track', 'more-click', 'sort-change']);
 
 // 处理排序点击
 const handleSort = (field) => {
@@ -89,6 +95,10 @@ const handleSort = (field) => {
 // 事件转发
 const onPlay = (track, index) => {
   emit('play-track', { track, index });
+};
+
+const onPause = (track, index) => {
+  emit('pause-track', { track, index });
 };
 
 const onDblClick = (track, index) => {

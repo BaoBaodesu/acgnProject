@@ -64,7 +64,9 @@
           :show-header="true"
           :sortable="false"
           :current-track-id="playerStore.currentTrack?.id"
+          :is-playing="playerStore.isPlaying"
           @play-track="handlePlayTrack"
+          @pause-track="handlePauseTrack"
           @dblclick-track="handleDblClickTrack"
           @more-click="handleMoreClick"
       />
@@ -151,9 +153,21 @@
         </div>
 
         <div class="mt-4 flex justify-end gap-2">
-          <button class="px-4 py-2 rounded-xl border border-gray-200" @click="qualityPickerOpen=false">取消</button>
-          <button class="px-4 py-2 rounded-xl bg-gray-900 text-white" @click="doDownload">下载</button>
+          <button
+              class="px-4 py-2 rounded-xl border border-gray-200 cursor-pointer"
+              @click="qualityPickerOpen=false"
+          >
+            取消
+          </button>
+
+          <button
+              class="px-4 py-2 rounded-xl bg-gray-900 text-white cursor-pointer"
+              @click="doDownload"
+          >
+            下载
+          </button>
         </div>
+
       </div>
     </div>
   </teleport>
@@ -200,7 +214,6 @@ const qualityOptions = [
   { value: 0, label: '标准' },
   { value: 1, label: '高品质' },
   { value: 2, label: '无损' },
-  { value: 3, label: 'Hi-Res' },
 ];
 
 
@@ -269,6 +282,10 @@ function handlePlayTrack({ track }) {
   const idx = album.value?.tracks?.findIndex((item) => item.id === track?.id) ?? -1;
   if (idx < 0) return;
   playerStore.playQueue(album.value.tracks, idx, { sourceType: 'album', sourceId: album.value.id });
+}
+
+function handlePauseTrack() {
+  playerStore.pause();
 }
 const handleAddPage = async () => {
   if (!album.value?.tracks?.length) return;

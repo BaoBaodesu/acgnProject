@@ -7,12 +7,18 @@
 
     <div class="w-10 flex-none flex items-center justify-center mr-2 text-sm text-gray-400 font-medium">
 
-      <div v-if="active" class="flex items-center justify-center text-red-600">
-        <div class="hidden group-hover:block cursor-pointer" @click="handlePlay">
-          <Play class="w-4 h-4 fill-current" />
+      <div v-if="active" class="flex items-center justify-center text-red-600 relative">
+        <!-- 正在播放时：悬停显示暂停按钮 -->
+        <div v-if="isPlaying" class="hidden group-hover:block cursor-pointer" @click="handlePause">
+          <Pause class="w-4 h-4 fill-current" />
         </div>
-        <div class="block group-hover:hidden">
+        <!-- 正在播放动画 -->
+        <div :class="{ 'block group-hover:hidden': isPlaying, 'block': !isPlaying }">
           <AudioLines class="w-4 h-4 animate-pulse" />
+        </div>
+        <!-- 未播放时悬停显示播放按钮 -->
+        <div v-if="!isPlaying" class="hidden group-hover:block cursor-pointer" @click="handlePlay">
+          <Play class="w-4 h-4 fill-current" />
         </div>
       </div>
 
@@ -21,7 +27,7 @@
           {{ showIndex ? index + 1 : '' }}
         </span>
         <button
-            class="hidden group-hover:flex items-center justify-center text-gray-800 hover:text-red-600 transition-colors"
+            class="hidden group-hover:flex items-center justify-center text-gray-800 hover:text-red-600 transition-colors cursor-pointer"
             @click="handlePlay"
             title="播放"
         >
@@ -92,7 +98,7 @@ const props = defineProps({
 });
 
 
-const emit = defineEmits(['play', 'more-click', 'dblclick'])
+const emit = defineEmits(['play', 'pause', 'more-click', 'dblclick'])
 const emitMore = (e) => {
   emit('more-click', { track: props.track, event: e })
 }
@@ -108,6 +114,11 @@ const formattedDuration = computed(() => {
 const handlePlay = (e) => {
   e.stopPropagation();
   emit('play', props.track);
+};
+
+const handlePause = (e) => {
+  e.stopPropagation();
+  emit('pause', props.track);
 };
 
 const handleDblClick = () => {
