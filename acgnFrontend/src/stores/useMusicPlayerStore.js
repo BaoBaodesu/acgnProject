@@ -1,5 +1,8 @@
 import { defineStore } from 'pinia';
-import { fetchMyFavoritePlaylists, fetchTrackDetail } from '@/api/musicApi';
+import { ElMessage } from 'element-plus';
+import router from '@/router';
+import { isTokenValid } from '@/js/auth';
+import { fetchMyFavoritePlaylists, fetchTrackDetail, recordPlay } from '@/api/musicApi';
 
 const resolveAudioUrl = (url) => {
     if (!url) return '';
@@ -127,6 +130,13 @@ export const useMusicPlayerStore = defineStore('musicPlayer', {
          */
         async play(track, newQueue = null) {
             if (!track) return;
+
+            if (!isTokenValid()) {
+                ElMessage.warning('请先登录后再播放音乐');
+                await router.push({ name: 'LoginRegister', query: { redirect: router.currentRoute.value.fullPath } });
+                return;
+            }
+
             ensureAudio(this);
 
             const normalizedTrack = { ...track, id: track.id ?? track.contentId };
@@ -164,6 +174,13 @@ export const useMusicPlayerStore = defineStore('musicPlayer', {
 
             this.currentTrack = resolvedTrack;
             this.isPlaying = true;
+
+            const trackId = resolvedTrack.contentId ?? resolvedTrack.id;
+            if (trackId != null) {
+                recordPlay(trackId, 0).catch(() => {
+                    // ignore record errors
+                });
+            }
 
             // 重置进度
             this.currentTime = 0;

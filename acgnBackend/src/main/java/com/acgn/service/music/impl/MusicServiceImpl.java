@@ -328,9 +328,15 @@ public class MusicServiceImpl implements MusicService {
         List<UserAction> actions = userActionMapper.selectList(new QueryWrapper<UserAction>()
                 .eq("uid", userId)
                 .eq("content_type", 6)
+                .eq("action", 1)
                 .orderByDesc("created_at")
-                .last("limit 5"));
-        List<Long> ids = actions.stream().map(UserAction::getContentId).collect(Collectors.toList());
+                .last("limit 30"));
+        List<Long> ids = actions.stream()
+                .map(UserAction::getContentId)
+                .filter(Objects::nonNull)
+                .distinct()
+                .limit(5)
+                .collect(Collectors.toList());
         return buildTracksByContentIds(ids);
     }
 
@@ -373,10 +379,22 @@ public class MusicServiceImpl implements MusicService {
             return null;
         }
         ContentStats stats = contentStatsMapper.selectById(contentId);
+        String coverUrl = content.getCoverUrl();
+        if ((coverUrl == null || coverUrl.trim().isEmpty()) && music != null
+                && music.getAlbum() != null && !music.getAlbum().trim().isEmpty()) {
+            Album album = albumMapper.selectOne(new QueryWrapper<Album>()
+                    .eq("title", music.getAlbum())
+                    .eq("is_deleted", 0)
+                    .last("limit 1"));
+            if (album != null) {
+                coverUrl = album.getCoverUrl();
+            }
+        }
+
         return TrackDto.builder()
                 .contentId(content.getId())
                 .title(content.getTitle())
-                .coverUrl(content.getCoverUrl())
+                .coverUrl(coverUrl)
                 .albumTitle(music == null ? null : music.getAlbum())
                 .primaryArtistName(music == null ? null : music.getArtist())
                 .durationSeconds(music == null ? null : music.getDurationSeconds())

@@ -95,7 +95,7 @@ const recentPlayedItems = computed(() => {
       id: track.id ?? track.contentId,
       title: track.title,
       description: [track.artistName, track.albumName].filter(Boolean).join(' • '),
-      coverUrl: track.coverUrl,
+      coverUrl: toAbsoluteUrl(track.coverUrl),
       type: 'track',
       track
     }));
