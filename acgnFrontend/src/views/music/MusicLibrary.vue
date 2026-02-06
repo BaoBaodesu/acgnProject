@@ -85,21 +85,6 @@
           </div>
         </div>
 
-        <!-- Section: 歌曲 -->
-        <div v-else-if="activeSection === 'tracks'" class="animate-fade-in">
-          <TrackList
-              v-if="libraryData.tracks.length"
-              :tracks="libraryData.tracks"
-              :show-header="true"
-              :sortable="true"
-              :current-track-id="playerStore.currentTrack?.id"
-              @play-track="handlePlayTrack"
-          />
-          <div v-else class="text-gray-400 py-10 text-center">
-            内容为空
-          </div>
-        </div>
-
       </div>
 
     </div>
@@ -117,21 +102,19 @@ import { fetchAlbumDetail, fetchMusicLibrary, fetchPlaylistDetail } from '@/api/
 import LibraryTabs from '@/components/music/LibraryTabs.vue';
 import MusicCard from '@/components/music/MusicCard.vue';
 import ArtistCard from '@/components/music/ArtistCard.vue';
-import TrackList from '@/components/music/TrackList.vue';
 
 const router = useRouter();
 const route = useRoute();
 const playerStore = useMusicPlayerStore();
 
 // 状态管理
-const validSections = ['recent', 'artists', 'albums', 'tracks'];
+const validSections = ['recent', 'artists', 'albums'];
 const activeSection = ref('recent'); // 'recent' | 'artists' | 'albums' | 'tracks'
 const loading = ref(true);
 const libraryData = ref({
   recent: [],
   artists: [],
   albums: [],
-  tracks: []
 });
 
 const mapTrack = (track) => ({
@@ -173,10 +156,9 @@ const getLibraryData = async () => {
         id: artist.id,
         name: artist.name,
         description: artist.description,
-        avatarUrl: artist.avatarUrl
+        avatarUrl: artist.avatarUrl,
       })),
       albums: (data?.albums || []).map(mapAlbumCard),
-      tracks: (data?.tracks || []).map(mapTrack)
     };
   } catch (error) {
     libraryData.value = {
@@ -220,11 +202,6 @@ watch(
 // ----------------------------------------------------------------
 // 交互处理
 // ----------------------------------------------------------------
-
-// 1. 播放歌曲 (来自 TrackList)
-const handlePlayTrack = ({ track }) => {
-  playerStore.play(track, libraryData.value.tracks);
-};
 
 // 2. 跳转艺人详情
 const handleArtistClick = (artist) => {

@@ -24,17 +24,17 @@
       />
 
       <MusicSectionRow
-          title="最新发行"
-          subtitle="本周新碟上架"
-          :items="newReleases"
+          title="热门专辑"
+          subtitle="大家都在听的专辑"
+          :items="hotAlbums"
           @card-click="handleCardClick"
           @play-item="handlePlayItem"
       />
 
       <MusicSectionRow
-          title="热门歌曲"
-          subtitle="正在流行的旋律"
-          :items="hotTracks"
+          title="推荐歌单"
+          subtitle="编辑精选歌单"
+          :items="hotPlaylists"
           @card-click="handleCardClick"
           @play-item="handlePlayItem"
       />
@@ -48,16 +48,18 @@ import { computed, onMounted, ref } from 'vue';
 import { useRouter } from 'vue-router';
 import MusicSectionRow from '@/components/music/MusicSectionRow.vue';
 import { useMusicPlayerStore } from '@/stores/useMusicPlayerStore';
-import { fetchAlbumDetail, fetchMusicHome, fetchPlaylistDetail } from '@/api/musicApi';
+import { fetchAlbumDetail, fetchMusicHome, fetchMusicLibrary, fetchPlaylistDetail } from '@/api/musicApi';
 import { toAbsoluteUrl } from '@/api/animeApi.js';
 
 const router = useRouter();
 const playerStore = useMusicPlayerStore();
 
 const recommendedPlaylists = ref([]);
-const newReleases = ref([]);
-const hotTracks = ref([]);
+const hotAlbums = ref([]);
+const hotPlaylists = ref([]);
 const recentPlayedFallback = ref([]);
+
+// ---------- 映射工具 ----------
 
 const mapTrack = (track) => ({
   id: track.contentId ?? track.id,
@@ -66,17 +68,7 @@ const mapTrack = (track) => ({
   artistName: track.primaryArtistName ?? track.artistName,
   albumName: track.albumTitle ?? track.albumName,
   coverUrl: toAbsoluteUrl(track.coverUrl),
-  duration: track.durationSeconds ?? track.duration
-});
-
-const mapTrackCard = (track, extra = {}) => ({
-  id: track.contentId ?? track.id,
-  title: track.title,
-  description: [track.primaryArtistName, track.albumTitle].filter(Boolean).join(' • '),
-  coverUrl: toAbsoluteUrl(track.coverUrl),
-  type: 'track',
-  track: mapTrack(track),
-  ...extra
+  duration: track.durationSeconds ?? track.duration,
 });
 
 const mapPlaylistCard = (playlist) => ({
@@ -86,41 +78,63 @@ const mapPlaylistCard = (playlist) => ({
   coverUrl: toAbsoluteUrl(playlist.coverUrl),
   type: 'playlist',
   badge: playlist.tagText || '',
-  ratio: '4:5'
+  ratio: '4:5',
 });
 
+const mapAlbumCard = (album) => ({
+  id: album.id,
+  title: album.title,
+  description: [album.artistName, album.releaseDate].filter(Boolean).join(' · '),
+  coverUrl: toAbsoluteUrl(album.coverUrl),
+  type: 'album',
+});
+
+// ---------- 最近播放（仍按历史记录走，但只取专辑/歌单维度，兜底用专辑列表） ----------
+
 const recentPlayedItems = computed(() => {
+  // 历史记录暂时保留，后续可按需转为专辑维度
   if (playerStore.history.length) {
-    return playerStore.history.map((track) => ({
+    return playerStore.history.slice(0, 10).map((track) => ({
       id: track.id ?? track.contentId,
-      title: track.title,
-      description: [track.artistName, track.albumName].filter(Boolean).join(' • '),
+      title: track.albumName || track.title,
+      description: track.artistName || '',
       coverUrl: track.coverUrl,
-      type: 'track',
-      track
+      type: 'album',
     }));
   }
   return recentPlayedFallback.value;
 });
 
-// ----------------------------------------------------------------
-// 交互逻辑
-// ----------------------------------------------------------------
+// ---------- 数据加载 ----------
 
 const loadHome = async () => {
   try {
-    const response = await fetchMusicHome();
-    const data = response?.data ?? response;
-    recommendedPlaylists.value = (data?.recommendPlaylists || []).map(mapPlaylistCard);
-    newReleases.value = (data?.newTracks || []).map((track) =>
-        mapTrackCard(track, { badge: 'New' })
-    );
-    hotTracks.value = (data?.hotTracks || []).map(mapTrackCard);
-    recentPlayedFallback.value = (data?.recentPlayed || []).map(mapTrackCard);
+    // 同时拉首页推荐 + 资料库（获取专辑列表）
+    const [homeRes, libRes] = await Promise.all([
+      fetchMusicHome().catch(() => ({})),
+      fetchMusicLibrary().catch(() => ({})),
+    ]);
+
+    const homeData = homeRes?.data ?? homeRes ?? {};
+    const libData = libRes?.data ?? libRes ?? {};
+
+    // 推荐歌单
+    recommendedPlaylists.value = (homeData.recommendPlaylists || []).map(mapPlaylistCard);
+
+    // 热门专辑（优先从 library 拿 albums，兜底取 recentAlbums）
+    const albums = libData.albums || libData.recentAlbums || [];
+    hotAlbums.value = albums.map(mapAlbumCard);
+
+    // 推荐歌单（第二行，可以和首页推荐去重或用不同源）
+    const playlists = libData.recentPlaylists || homeData.recommendPlaylists || [];
+    hotPlaylists.value = playlists.map(mapPlaylistCard);
+
+    // 兜底最近播放
+    recentPlayedFallback.value = albums.slice(0, 6).map(mapAlbumCard);
   } catch (error) {
     recommendedPlaylists.value = [];
-    newReleases.value = [];
-    hotTracks.value = [];
+    hotAlbums.value = [];
+    hotPlaylists.value = [];
     recentPlayedFallback.value = [];
   }
 };
@@ -129,67 +143,32 @@ onMounted(() => {
   loadHome();
 });
 
-// 处理卡片点击 -> 导航
-const handleCardClick = (item) => {
-  console.log('Navigate to:', item.type, item.id);
+// ---------- 交互 ----------
 
-  switch (item.type) {
-    case 'playlist':
-      router.push({ name: 'playlist-detail', params: { id: item.id } });
-      break;
-    case 'artist':
-      router.push({ name: 'artist-detail', params: { id: item.id } });
-      break;
-    case 'album':
-      router.push({ name: 'musicAlbumDetail', params: { id: item.id } });
-      break;
-    case 'track':
-      // 如果是单曲，点击直接播放
-      playerStore.play(item.track ?? mapTrack(item));
-      break;
-    default:
-      console.warn('Unknown item type:', item.type);
+const handleCardClick = (item) => {
+  if (item.type === 'playlist') {
+    router.push({ name: 'playlist-detail', params: { id: item.id } });
+  } else if (item.type === 'album') {
+    router.push({ name: 'musicAlbumDetail', params: { id: item.id } });
+  } else if (item.type === 'artist') {
+    router.push({ name: 'artist-detail', params: { id: item.id } });
   }
 };
 
-// 处理播放按钮点击 -> 直接播放
 const handlePlayItem = async (item) => {
   if (!item) return;
-
-  if (item.type === 'track') {
-    playerStore.play(item.track ?? mapTrack(item));
-    return;
-  }
-
-  if (item.type === 'playlist') {
-    try {
-      const response = await fetchPlaylistDetail(item.id);
-      const data = response?.data ?? response;
-      const tracks = (data?.tracks || []).map(mapTrack);
-      if (tracks.length) {
-        // 设置顺序播放
-        playerStore.setPlayMode('sequence');
-        playerStore.play(tracks[0], tracks);
-      }
-    } catch (error) {
-      // ignore
+  try {
+    const response = item.type === 'album'
+        ? await fetchAlbumDetail(item.id)
+        : await fetchPlaylistDetail(item.id);
+    const data = response?.data ?? response;
+    const tracks = (data?.tracks || []).map(mapTrack);
+    if (tracks.length) {
+      playerStore.setPlayMode('sequence');
+      playerStore.play(tracks[0], tracks);
     }
-    return;
-  }
-
-  if (item.type === 'album') {
-    try {
-      const response = await fetchAlbumDetail(item.id);
-      const data = response?.data ?? response;
-      const tracks = (data?.tracks || []).map(mapTrack);
-      if (tracks.length) {
-        // 设置顺序播放
-        playerStore.setPlayMode('sequence');
-        playerStore.play(tracks[0], tracks);
-      }
-    } catch (error) {
-      // ignore
-    }
+  } catch (error) {
+    // ignore
   }
 };
 </script>

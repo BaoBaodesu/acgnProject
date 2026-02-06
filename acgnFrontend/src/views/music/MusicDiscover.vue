@@ -12,40 +12,26 @@
 
     <div v-else-if="discoverData" class="space-y-4">
 
-      <!-- 区块 1: 新歌速递 (Track Cards) -->
-      <!-- 由于 MusicSectionRow 主要适配 MusicCard，这里手动实现横向滚动以适配歌曲展示 -->
-      <section v-if="discoverData.newTracks.length" class="flex flex-col py-6 border-b border-gray-100/50">
+      <!-- 区块 1: 新专辑 (Album Cards) -->
+      <section v-if="discoverData.newAlbums.length" class="flex flex-col py-6 border-b border-gray-100/50">
         <div class="flex items-end justify-between px-8 mb-5">
-          <h2 class="text-xl font-bold text-gray-900 tracking-tight">新歌速递</h2>
-          <button @click="handleViewMore('新歌速递')" class="group flex items-center text-sm font-medium text-red-500 hover:text-red-600 transition-colors">
+          <h2 class="text-xl font-bold text-gray-900 tracking-tight">新专辑</h2>
+          <button @click="handleViewMore('新专辑')" class="group flex items-center text-sm font-medium text-red-500 hover:text-red-600 transition-colors">
             查看全部 <ChevronRight class="w-4 h-4 ml-0.5" />
           </button>
         </div>
 
-        <div class="flex overflow-x-auto overflow-y-hidden px-8 pb-4 space-x-4 snap-x snap-mandatory">
-          <div
-              v-for="track in discoverData.newTracks"
-              :key="track.id"
-              class="flex-shrink-0 w-64 snap-start group cursor-pointer"
-              @click="handlePlayNewTrack(track)"
-          >
-            <!-- 封面图 + 播放按钮 -->
-            <div class="relative aspect-video w-full mb-2 overflow-hidden rounded-lg bg-gray-200">
-              <img :src="track.coverUrl" class="w-full h-full object-cover transition-transform duration-500 group-hover:scale-105" />
-              <div class="absolute inset-0 bg-black/10 group-hover:bg-black/20 transition-colors"></div>
-              <div class="absolute bottom-2 right-2 w-8 h-8 bg-red-600 text-white rounded-full flex items-center justify-center opacity-0 translate-y-2 group-hover:opacity-100 group-hover:translate-y-0 transition-all shadow-lg">
-                <Play class="w-4 h-4 fill-current ml-0.5" />
-              </div>
-            </div>
-            <!-- 信息 -->
-            <div>
-              <h3 class="text-sm font-bold text-gray-900 truncate group-hover:text-red-600 transition-colors">{{ track.title }}</h3>
-              <p class="text-xs text-gray-500 truncate">{{ track.artistName }}</p>
-            </div>
-          </div>
+        <div class="flex overflow-x-auto overflow-y-hidden px-8 pb-4 space-x-5 snap-x snap-mandatory scrollbar-hide">
+          <MusicCard
+              v-for="album in discoverData.newAlbums"
+              :key="album.id"
+              v-bind="album"
+              class="flex-shrink-0 w-44 snap-start"
+              @click="handleAlbumCardClick(album)"
+              @play="handleAlbumPlay(album)"
+          />
         </div>
       </section>
-
       <!-- 区块 2: 排行榜 (使用 MusicSectionRow) -->
       <MusicSectionRow
           v-if="discoverData.topCharts.length"
@@ -102,6 +88,7 @@ import { toAbsoluteUrl } from '@/api/animeApi.js';
 // 引入组件
 import MusicSectionRow from '@/components/music/MusicSectionRow.vue';
 import ArtistCard from '@/components/music/ArtistCard.vue';
+import { fetchMusicHome, fetchMusicLibrary, fetchAlbumDetail, fetchPlaylistDetail } from '@/api/musicApi';
 
 const router = useRouter();
 const playerStore = useMusicPlayerStore();
@@ -134,21 +121,28 @@ const mapPlaylistCard = (playlist, badge = '') => ({
 const getDiscoverData = async () => {
   loading.value = true;
   try {
-    const response = await fetchMusicHome();
-    const data = response?.data ?? response;
-    const recommendPlaylists = data?.recommendPlaylists || [];
+    const [homeRes, libRes] = await Promise.all([
+      fetchMusicHome().catch(() => ({})),
+      fetchMusicLibrary().catch(() => ({})),
+    ]);
+    const homeData = homeRes?.data ?? homeRes ?? {};
+    const libData = libRes?.data ?? libRes ?? {};
+
+    const recommendPlaylists = homeData.recommendPlaylists || [];
+    const albums = libData.albums || libData.recentAlbums || [];
+
     discoverData.value = {
-      newTracks: (data?.newTracks || []).map(mapTrack),
+      newAlbums: albums.map(mapAlbumCard),
       topCharts: recommendPlaylists.map((item) => mapPlaylistCard(item, 'Top')),
       hotPlaylists: recommendPlaylists.map((item) => mapPlaylistCard(item, 'Hot')),
-      recommendArtists: []
+      recommendArtists: [],
     };
   } catch (error) {
     discoverData.value = {
-      newTracks: [],
+      newAlbums: [],
       topCharts: [],
       hotPlaylists: [],
-      recommendArtists: []
+      recommendArtists: [],
     };
   } finally {
     loading.value = false;
@@ -157,6 +151,14 @@ const getDiscoverData = async () => {
 
 onMounted(() => {
   getDiscoverData();
+});
+
+const mapAlbumCard = (album) => ({
+  id: album.id,
+  title: album.title,
+  description: [album.artistName, album.releaseDate].filter(Boolean).join(' · '),
+  coverUrl: toAbsoluteUrl(album.coverUrl),
+  type: 'album',
 });
 
 // ----------------------------------------------------------------
@@ -168,9 +170,23 @@ const handleViewMore = (title) => {
   console.log(`View more: ${title} - TODO: Navigate to category page`);
 };
 
-// 1. 新歌点击播放
-const handlePlayNewTrack = (track) => {
-  playerStore.play(track, discoverData.value.newTracks);
+// 点击专辑卡片 -> 进入详情
+const handleAlbumCardClick = (album) => {
+  router.push({ name: 'musicAlbumDetail', params: { id: album.id } });
+};
+
+// 点击专辑播放图标 -> 播放第一首
+const handleAlbumPlay = async (album) => {
+  try {
+    const response = await fetchAlbumDetail(album.id);
+    const data = response?.data ?? response;
+    const tracks = (data?.tracks || []).map(mapTrack);
+    if (tracks.length) {
+      playerStore.play(tracks[0], tracks);
+    }
+  } catch (error) {
+    // ignore
+  }
 };
 
 // 2/3. 歌单/排行榜点击跳转

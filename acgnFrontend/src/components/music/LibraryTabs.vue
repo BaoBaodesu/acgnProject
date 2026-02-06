@@ -30,7 +30,6 @@ const tabs = [
   { key: 'recent', label: '最近添加' },
   { key: 'artists', label: '艺人' },
   { key: 'albums', label: '专辑' },
-  { key: 'tracks', label: '歌曲' }
 ];
 
 const handleSelect = (key) => {

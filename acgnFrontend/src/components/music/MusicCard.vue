@@ -179,10 +179,6 @@ const goDetail = () => {
 };
 
 const handleCoverButtonClick = () => {
-  if (props.type === 'album') {
-    goDetail();
-    return;
-  }
   emit('play', props.id);
 };
 </script>
