@@ -106,71 +106,125 @@
 
     </div>
 
-    <div
-        v-if="isCreateDialogOpen"
-        class="fixed inset-0 z-50 flex items-center justify-center bg-black/40 px-4"
-    >
-      <div class="w-full max-w-md rounded-xl bg-white shadow-xl">
-        <div class="px-5 py-4 border-b border-gray-100 flex items-center justify-between">
-          <h2 class="text-lg font-semibold text-gray-900">新建播放列表</h2>
-          <button class="p-1 text-gray-400 hover:text-gray-600" @click="closeCreateDialog">
-            <X class="w-4 h-4" />
-          </button>
-        </div>
-        <div class="px-5 py-4 space-y-4">
-          <div>
-            <label class="block text-sm font-medium text-gray-700 mb-1">
-              标题 <span class="text-red-500">*</span>
-            </label>
-            <input
-                v-model="createForm.title"
-                type="text"
-                placeholder="请输入播放列表名称"
-                class="w-full rounded-md border border-gray-200 px-3 py-2 text-sm focus:border-red-400 focus:outline-none focus:ring-2 focus:ring-red-100"
-            />
+    <teleport to="body">
+      <div
+          v-if="isCreateDialogOpen"
+          class="fixed inset-0 z-[9999] bg-black/40 flex items-center justify-center px-4"
+          @click="closeCreateDialog"
+      >
+        <div class="w-full max-w-md rounded-xl bg-white shadow-xl" @click.stop>
+          <div class="px-5 py-4 border-b border-gray-100 flex items-center justify-between">
+            <h2 class="text-lg font-semibold text-gray-900">新建播放列表</h2>
+            <button class="p-1 text-gray-400 hover:text-gray-600" @click="closeCreateDialog">
+              <X class="w-4 h-4" />
+            </button>
           </div>
-          <div>
-            <label class="block text-sm font-medium text-gray-700 mb-1">封面（可选）</label>
-            <div class="flex items-center space-x-3">
-              <div class="w-16 h-16 rounded-lg bg-gray-100 overflow-hidden flex items-center justify-center text-gray-400">
-                <img v-if="coverPreview" :src="coverPreview" alt="封面预览" class="w-full h-full object-cover" />
-                <Image v-else class="w-6 h-6" />
-              </div>
-              <div class="flex flex-col space-y-2">
-                <input type="file" accept="image/*" @change="handleCoverChange" />
-                <button
-                    v-if="createForm.coverFile"
-                    class="inline-flex items-center text-xs text-red-500 hover:text-red-600"
-                    :disabled="coverUploading"
-                    @click="handleUploadCover"
+          <div class="px-5 py-4 space-y-4">
+            <div>
+              <label class="block text-sm font-medium text-gray-700 mb-1">
+                标题 <span class="text-red-500">*</span>
+              </label>
+              <input
+                  v-model="createForm.title"
+                  type="text"
+                  placeholder="请输入播放列表名称"
+                  class="w-full rounded-md border border-gray-200 px-3 py-2 text-sm focus:border-red-400 focus:outline-none focus:ring-2 focus:ring-red-100"
+              />
+            </div>
+            <div>
+              <label class="block text-sm font-medium text-gray-700 mb-2">封面（可选）</label>
+
+              <div class="flex flex-col items-center">
+                <!-- Apple Music 风格封面框（可点击 + 可拖拽） -->
+                <div
+                    class="w-44 h-44 rounded-2xl border-2 border-dashed transition
+             flex items-center justify-center overflow-hidden bg-gray-50
+             cursor-pointer select-none"
+                    :class="dragActive
+        ? 'border-gray-500 bg-gray-100'
+        : 'border-gray-300 hover:border-gray-400 hover:bg-gray-100/60'"
+                    @click="triggerCoverPick"
+                    @dragenter.prevent="onDragEnter"
+                    @dragover.prevent="onDragOver"
+                    @dragleave.prevent="onDragLeave"
+                    @drop.prevent="onDrop"
                 >
-                  <span v-if="coverUploading">上传中...</span>
-                  <span v-else>上传封面</span>
-                </button>
+                  <img
+                      v-if="coverPreview"
+                      :src="coverPreview"
+                      alt="封面预览"
+                      class="w-full h-full object-cover"
+                  />
+
+                  <div v-else class="flex flex-col items-center justify-center">
+                    <div
+                        class="w-10 h-10 rounded-full bg-gray-200 text-gray-600
+                 flex items-center justify-center text-xl"
+                    >
+                      +
+                    </div>
+                    <div class="mt-2 text-xs text-gray-500">
+                      点击或拖拽图片到此处
+                    </div>
+                  </div>
+                </div>
+
+                <!-- 隐藏的 input -->
+                <input
+                    ref="coverInputRef"
+                    type="file"
+                    accept="image/*"
+                    class="hidden"
+                    @change="handleCoverChange"
+                />
+
+                <!-- 下面按钮区（可选） -->
+                <div class="mt-3 flex items-center gap-2">
+                  <button
+                      v-if="createForm.coverFile"
+                      type="button"
+                      class="px-3 py-2 text-sm rounded-xl border border-gray-200 hover:bg-gray-50 cursor-pointer disabled:cursor-not-allowed disabled:opacity-60"
+                      :disabled="coverUploading"
+                      @click="handleUploadCover"
+                  >
+                    {{ coverUploading ? '上传中...' : '上传封面' }}
+                  </button>
+
+                  <button
+                      v-if="createForm.coverFile || coverPreview"
+                      type="button"
+                      class="px-3 py-2 text-sm rounded-xl border border-gray-200 hover:bg-gray-50 cursor-pointer"
+                      @click="clearCover"
+                  >
+                    清除封面
+                  </button>
+                </div>
               </div>
             </div>
+
+            <div v-if="createError" class="text-sm text-red-500">
+              {{ createError }}
+            </div>
           </div>
-          <div v-if="createError" class="text-sm text-red-500">
-            {{ createError }}
+          <div class="px-5 py-4 border-t border-gray-100 flex items-center justify-center gap-3">
+            <button
+                class="px-6 py-2 text-sm rounded-md border border-gray-200 text-gray-600 hover:bg-gray-50 cursor-pointer"
+                @click="closeCreateDialog"
+            >
+              取消
+            </button>
+
+            <button
+                class="px-6 py-2 text-sm rounded-md bg-red-500 text-white hover:bg-red-600 disabled:opacity-60 disabled:cursor-not-allowed cursor-pointer"
+                :disabled="isSubmitting"
+                @click="handleCreatePlaylist"
+            >
+              {{ isSubmitting ? '创建中...' : '创建' }}
+            </button>
           </div>
-        </div>
-        <div class="px-5 py-4 border-t border-gray-100 flex items-center justify-end space-x-2">
-          <button
-              class="px-4 py-2 text-sm rounded-md border border-gray-200 text-gray-600 hover:bg-gray-50"
-              @click="closeCreateDialog"
-          >
-            取消
-          </button>
-          <button
-              class="px-4 py-2 text-sm rounded-md bg-red-500 text-white hover:bg-red-600 disabled:opacity-60"
-              :disabled="isSubmitting"
-              @click="handleCreatePlaylist"
-          >
-            {{ isSubmitting ? '创建中...' : '创建' }}
-          </button>
         </div>
       </div>
-    </div>
+    </teleport>
   </aside>
 </template>
 

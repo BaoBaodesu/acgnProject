@@ -638,6 +638,49 @@ LOCK TABLES `home_cache_snapshot` WRITE;
 UNLOCK TABLES;
 
 --
+-- Table structure for table `home_carousel_item`
+--
+
+DROP TABLE IF EXISTS `home_carousel_item`;
+/*!40101 SET @saved_cs_client     = @@character_set_client */;
+/*!50503 SET character_set_client = utf8mb4 */;
+CREATE TABLE `home_carousel_item` (
+  `id` bigint unsigned NOT NULL AUTO_INCREMENT COMMENT '主键',
+  `config_id` bigint unsigned NOT NULL COMMENT '关联home_page_config.id',
+  `image_type` tinyint unsigned NOT NULL DEFAULT '1' COMMENT '图片来源:1自定义上传 2使用内容封面',
+  `custom_image_url` varchar(512) DEFAULT NULL COMMENT '自定义上传图片URL',
+  `content_id` bigint unsigned DEFAULT NULL COMMENT '关联内容ID(image_type=2时)',
+  `content_type` tinyint unsigned DEFAULT NULL COMMENT '内容类型:1番剧 2视频等',
+  `title` varchar(255) NOT NULL COMMENT '轮播标题',
+  `subtitle` varchar(255) DEFAULT NULL COMMENT '副标题/推荐理由',
+  `badge_text` varchar(20) DEFAULT NULL COMMENT '角标文字:NEW/HOT/独家等',
+  `badge_color` varchar(20) DEFAULT NULL COMMENT '角标颜色:#FF6699',
+  `link_type` tinyint unsigned NOT NULL DEFAULT '1' COMMENT '链接类型:1站内内容 2站内路由 3外部链接',
+  `link_target` varchar(512) NOT NULL COMMENT '跳转目标',
+  `sort_order` int NOT NULL DEFAULT '0' COMMENT '排序',
+  `enabled` tinyint(1) NOT NULL DEFAULT '1' COMMENT '是否启用',
+  `start_time` datetime DEFAULT NULL COMMENT '开始展示时间',
+  `end_time` datetime DEFAULT NULL COMMENT '结束展示时间',
+  `click_count` int NOT NULL DEFAULT '0' COMMENT '点击次数',
+  `exposure_count` int NOT NULL DEFAULT '0' COMMENT '曝光次数',
+  `created_at` datetime NOT NULL DEFAULT CURRENT_TIMESTAMP COMMENT '创建时间',
+  `updated_at` datetime NOT NULL DEFAULT CURRENT_TIMESTAMP ON UPDATE CURRENT_TIMESTAMP COMMENT '更新时间',
+  PRIMARY KEY (`id`),
+  KEY `idx_config_sort` (`config_id`,`sort_order`),
+  KEY `idx_enabled_time` (`enabled`,`start_time`,`end_time`)
+) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_0900_ai_ci COMMENT='首页轮播图配置';
+/*!40101 SET character_set_client = @saved_cs_client */;
+
+--
+-- Dumping data for table `home_carousel_item`
+--
+
+LOCK TABLES `home_carousel_item` WRITE;
+/*!40000 ALTER TABLE `home_carousel_item` DISABLE KEYS */;
+/*!40000 ALTER TABLE `home_carousel_item` ENABLE KEYS */;
+UNLOCK TABLES;
+
+--
 -- Table structure for table `home_config_history`
 --
 
@@ -1559,4 +1602,4 @@ UNLOCK TABLES;
 /*!40101 SET COLLATION_CONNECTION=@OLD_COLLATION_CONNECTION */;
 /*!40111 SET SQL_NOTES=@OLD_SQL_NOTES */;
 
--- Dump completed on 2026-02-07  0:30:07
+-- Dump completed on 2026-02-07 16:09:48
