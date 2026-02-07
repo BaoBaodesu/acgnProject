@@ -16,6 +16,7 @@
       />
 
       <MusicSectionRow
+          v-if="showRecentPlayed"
           title="最近播放"
           subtitle="快速回到你热爱的节奏"
           :items="recentPlayedItems"
@@ -44,12 +45,13 @@
 </template>
 
 <script setup>
-import { computed, onMounted, ref } from 'vue';
+import { computed, onBeforeUnmount, onMounted, ref } from 'vue';
 import { useRouter } from 'vue-router';
 import MusicSectionRow from '@/components/music/MusicSectionRow.vue';
 import { useMusicPlayerStore } from '@/stores/useMusicPlayerStore';
 import { fetchAlbumDetail, fetchMusicHome, fetchMusicLibrary, fetchPlaylistDetail } from '@/api/musicApi';
 import { toAbsoluteUrl } from '@/api/animeApi.js';
+import { isTokenValid } from '@/js/auth';
 
 const router = useRouter();
 const playerStore = useMusicPlayerStore();
@@ -58,6 +60,12 @@ const recommendedPlaylists = ref([]);
 const hotAlbums = ref([]);
 const hotPlaylists = ref([]);
 const recentPlayedFallback = ref([]);
+const isLoggedIn = ref(isTokenValid());
+const showRecentPlayed = computed(() => isLoggedIn.value);
+
+const syncLoginState = () => {
+  isLoggedIn.value = isTokenValid();
+};
 
 // ---------- 映射工具 ----------
 
@@ -92,6 +100,9 @@ const mapAlbumCard = (album) => ({
 // ---------- 最近播放（仍按历史记录走，但只取专辑/歌单维度，兜底用专辑列表） ----------
 
 const recentPlayedItems = computed(() => {
+  if (!isLoggedIn.value) {
+    return [];
+  }
   // 历史记录暂时保留，后续可按需转为专辑维度
   if (playerStore.history.length) {
     return playerStore.history.slice(0, 10).map((track) => ({
@@ -140,7 +151,13 @@ const loadHome = async () => {
 };
 
 onMounted(() => {
+  syncLoginState();
+  window.addEventListener('storage', syncLoginState);
   loadHome();
+});
+
+onBeforeUnmount(() => {
+  window.removeEventListener('storage', syncLoginState);
 });
 
 // ---------- 交互 ----------
