@@ -1,5 +1,6 @@
 package com.acgn.dto.music;
 
+import java.time.LocalDate;
 import lombok.AllArgsConstructor;
 import lombok.Builder;
 import lombok.Data;
@@ -18,4 +19,10 @@ public class ArtistDto {
     private String avatarUrl;
 
     private String description;
+
+    private LocalDate birthDate;
+
+    private String nationality;
+
+    private String type;
 }
