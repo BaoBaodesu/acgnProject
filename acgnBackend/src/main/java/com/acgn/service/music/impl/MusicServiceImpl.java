@@ -5,7 +5,6 @@ import com.acgn.dto.PageResult;
 import com.acgn.dto.music.AlbumDetailDto;
 import com.acgn.dto.music.AlbumCardDto;
 import com.acgn.dto.music.ArtistDetailDto;
-import com.acgn.dto.music.ArtistDto;
 import com.acgn.dto.music.MusicHomeDto;
 import com.acgn.dto.music.MusicLibraryDto;
 import com.acgn.dto.music.MusicSearchQuery;
@@ -15,6 +14,7 @@ import com.acgn.dto.music.PlaylistCardDto;
 import com.acgn.dto.music.PlaylistDetailDto;
 import com.acgn.dto.music.TrackDetailDto;
 import com.acgn.dto.music.TrackDto;
+import com.acgn.dto.music.ArtistDto;
 import com.acgn.entity.Album;
 import com.acgn.entity.Content;
 import com.acgn.entity.ContentStats;
@@ -493,7 +493,7 @@ public class MusicServiceImpl implements MusicService {
 
     @Override
     public ArtistDetailDto getArtistDetail(Long artistId, Long currentUserId) {
-        ArtistDto artist = personMapper.selectArtistDetail(artistId);
+        ArtistDto artist = personMapper.getById(artistId);
         if (artist == null) {
             throw new RuntimeException("Artist not found");
         }
@@ -567,7 +567,7 @@ public class MusicServiceImpl implements MusicService {
             tracks = buildTracksByContentIds(ids);
             playlists = playlistMapper.selectPlaylistsByKeyword(keyword);
             albums = albumMapper.selectAlbumsByKeyword(keyword);
-            artists = personMapper.selectArtistsByKeyword(keyword);
+            artists = personMapper.search(keyword, 20);
         }
         return MusicSearchResultDto.builder()
                 .tracks(defaultList(tracks))
