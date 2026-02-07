@@ -161,7 +161,6 @@ public class MusicServiceImpl implements MusicService {
         List<Playlist> list = playlistMapper.selectList(new QueryWrapper<Playlist>()
                 .eq("owner_id", currentUserId)
                 .in("type", PLAYLIST_TYPE_MY, PLAYLIST_TYPE_SPECIAL)
-                .eq("is_deleted", 0)
                 .orderByDesc("update_time"));
         return list.stream().map(this::toPlaylistCard).collect(Collectors.toList());
     }
@@ -189,7 +188,7 @@ public class MusicServiceImpl implements MusicService {
         if (currentUserId == null || playlistId == null || CollectionUtils.isEmpty(contentIds)) return 0;
 
         Playlist playlist = playlistMapper.selectById(playlistId);
-        if (playlist == null || Objects.equals(playlist.getIsDeleted(), 1) || !Objects.equals(playlist.getOwnerId(), currentUserId)) {
+        if (playlist == null || !Objects.equals(playlist.getOwnerId(), currentUserId)) {
             throw new RuntimeException("playlist not found");
         }
 
@@ -269,10 +268,18 @@ public class MusicServiceImpl implements MusicService {
     }
 
     private Long ensureFavoriteSongsPlaylist(Long uid) {
+        // 优先按 short_name='favorite' 查询
+        Playlist existByShortName = playlistMapper.selectOne(new QueryWrapper<Playlist>()
+                .eq("owner_id", uid)
+                .eq("short_name", "favorite"));
+        if (existByShortName != null) {
+            return existByShortName.getId();
+        }
+
+        // 兼容老数据：type=2 AND title='喜爱歌曲'
         List<Playlist> exist = playlistMapper.selectList(new QueryWrapper<Playlist>()
                 .eq("owner_id", uid)
                 .eq("type", PLAYLIST_TYPE_SPECIAL)
-                .eq("is_deleted", 0)
                 .eq("title", "喜爱歌曲"));
         if (!CollectionUtils.isEmpty(exist)) {
             Playlist primary = exist.stream()
@@ -304,18 +311,31 @@ public class MusicServiceImpl implements MusicService {
                 if (!duplicates.isEmpty()) {
                     mergeFavoritePlaylists(primary, duplicates);
                 }
+                // 补齐 short_name
+                primary.setShortName("favorite");
+                playlistMapper.updateById(primary);
                 return primary.getId();
             }
         }
 
+        // 创建新的喜爱歌单，写入 short_name
         Playlist p = new Playlist();
         p.setTitle("喜爱歌曲");
         p.setDescription("系统自动创建");
         p.setOwnerId(uid);
         p.setType(PLAYLIST_TYPE_SPECIAL);
+        p.setShortName("favorite");
         p.setIsPublic(0);
         p.setStatus(0);
-        playlistMapper.insert(p);
+        try {
+            playlistMapper.insert(p);
+        } catch (org.springframework.dao.DuplicateKeyException ex) {
+            // 并发场景：可能已被其他线程创建，重新查询
+            Playlist retry = playlistMapper.selectOne(new QueryWrapper<Playlist>()
+                    .eq("owner_id", uid)
+                    .eq("short_name", "favorite"));
+            return retry != null ? retry.getId() : null;
+        }
         return p.getId();
     }
 
@@ -386,8 +406,7 @@ public class MusicServiceImpl implements MusicService {
     @Override
     public PlaylistDetailDto getPlaylistDetail(Long playlistId, Long currentUserId) {
         Playlist playlist = playlistMapper.selectById(playlistId);
-        if (playlist == null || Objects.equals(playlist.getIsDeleted(), 1)
-                || Objects.equals(playlist.getStatus(), PLAYLIST_STATUS_OFFLINE)) {
+        if (playlist == null || Objects.equals(playlist.getStatus(), PLAYLIST_STATUS_OFFLINE)) {
             throw new RuntimeException("Playlist not found");
         }
         List<PlaylistTrack> mappings = playlistTrackMapper.selectList(new QueryWrapper<PlaylistTrack>()
@@ -672,7 +691,7 @@ public class MusicServiceImpl implements MusicService {
         }
         return orderedIds.stream()
                 .map(id -> playlists.stream()
-                        .filter(p -> Objects.equals(p.getId(), id) && !Objects.equals(p.getIsDeleted(), 1))
+                        .filter(p -> Objects.equals(p.getId(), id))
                         .findFirst()
                         .orElse(null))
                 .filter(Objects::nonNull)

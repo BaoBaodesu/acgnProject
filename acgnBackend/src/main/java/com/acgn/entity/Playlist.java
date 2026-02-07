@@ -54,4 +54,7 @@ public class Playlist {
 
     @TableField(exist = false)
     private String ownerName;
+
+    @TableField("short_name")
+    private String shortName;
 }
