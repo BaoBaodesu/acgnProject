@@ -1,18 +1,11 @@
 package com.acgn.controller.admin;
 
-import com.acgn.common.CustomResponse;
-import com.acgn.dto.HomePageConfigDTO;
-import com.acgn.dto.PageResult;
-import com.acgn.dto.HomePageContentSummary;
+import com.acgn.common.Result;
+import com.acgn.dto.HomeConfigDTO;
 import com.acgn.service.portal.HomePageConfigService;
-import java.util.HashMap;
-import java.util.Map;
-import javax.validation.Valid;
-import javax.validation.constraints.Min;
-import lombok.Data;
 import lombok.RequiredArgsConstructor;
-import org.springframework.validation.annotation.Validated;
 import org.springframework.web.bind.annotation.GetMapping;
+import org.springframework.web.bind.annotation.PathVariable;
 import org.springframework.web.bind.annotation.PostMapping;
 import org.springframework.web.bind.annotation.PutMapping;
 import org.springframework.web.bind.annotation.RequestBody;
@@ -23,48 +16,60 @@ import org.springframework.web.bind.annotation.RestController;
 @RestController
 @RequestMapping("/admin/home")
 @RequiredArgsConstructor
-@Validated
 public class HomeAdminController {
 
     private final HomePageConfigService homePageConfigService;
 
     @GetMapping("/config")
-    public CustomResponse<HomePageConfigDTO> getConfig() {
-        HomePageConfigDTO config = homePageConfigService.initConfig();
-        if (config == null) {
-            config = new HomePageConfigDTO();
-            config.setPayload(new HashMap<>());
-        }
-        return CustomResponse.success(config);
+    public Result getConfig() {
+        return Result.success(homePageConfigService.getDraftConfig());
     }
 
     @PostMapping("/config/init")
-    public CustomResponse<HomePageConfigDTO> initConfig() {
-        return CustomResponse.success(homePageConfigService.initConfig());
+    public Result initConfig() {
+        return Result.success(homePageConfigService.initConfig());
     }
 
     @PutMapping("/config")
-    public CustomResponse<HomePageConfigDTO> saveDraft(@Valid @RequestBody SaveConfigRequest request) {
-        return CustomResponse.success(homePageConfigService.saveDraft(request.getPayload()));
+    public Result saveDraft(@RequestBody HomeConfigDTO dto) {
+        return Result.success(homePageConfigService.saveDraft(dto));
     }
 
     @PostMapping("/publish")
-    public CustomResponse<HomePageConfigDTO> publish(@Valid @RequestBody SaveConfigRequest request) {
-        return CustomResponse.success(homePageConfigService.publish(request.getPayload()));
+    public Result publishConfig(@RequestBody HomeConfigDTO dto) {
+        return Result.success(homePageConfigService.publishConfig(dto));
     }
 
     @GetMapping("/content/search")
-    public CustomResponse<PageResult<HomePageContentSummary>> searchContent(
+    public Result searchContent(
             @RequestParam(required = false) Integer type,
             @RequestParam(required = false) String keyword,
-            @RequestParam(defaultValue = "1") @Min(1) int page,
-            @RequestParam(defaultValue = "10") @Min(1) int pageSize
-    ) {
-        return CustomResponse.success(homePageConfigService.searchContent(type, keyword, page, pageSize));
+            @RequestParam(defaultValue = "1") Integer page,
+            @RequestParam(defaultValue = "10") Integer pageSize) {
+        return homePageConfigService.searchContent(type, keyword, page, pageSize);
     }
 
-    @Data
-    public static class SaveConfigRequest {
-        private Map<String, Object> payload;
+    @GetMapping("/config/history")
+    public Result getConfigHistory(
+            @RequestParam(defaultValue = "1") Integer page,
+            @RequestParam(defaultValue = "10") Integer pageSize) {
+        return homePageConfigService.getConfigHistory(page, pageSize);
+    }
+
+    @PostMapping("/config/rollback/{historyId}")
+    public Result rollbackToVersion(@PathVariable Long historyId) {
+        return Result.success(homePageConfigService.rollbackToHistory(historyId));
+    }
+
+    @PostMapping("/cache/refresh/{sectionKey}")
+    public Result refreshSectionCache(@PathVariable String sectionKey) {
+        homePageConfigService.refreshSectionCache(sectionKey);
+        return Result.success("缓存已刷新");
+    }
+
+    @PostMapping("/cache/refresh-all")
+    public Result refreshAllCache() {
+        homePageConfigService.refreshAllCache();
+        return Result.success("全部缓存已刷新");
     }
 }

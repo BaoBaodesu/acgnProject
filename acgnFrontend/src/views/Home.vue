@@ -1,5 +1,35 @@
 <template>
   <div class="min-h-screen bg-gray-50 font-sans text-gray-800">
+    <div
+      v-if="loading && !loaded"
+      class="fixed inset-0 z-50 flex items-center justify-center bg-white/80 backdrop-blur-sm"
+    >
+      <div class="text-center">
+        <div class="inline-block w-16 h-16 border-4 border-blue-500 border-t-transparent rounded-full animate-spin"></div>
+        <p class="mt-4 text-gray-600 text-lg">加载首页数据中...</p>
+      </div>
+    </div>
+
+    <div
+      v-if="error && !loading"
+      class="fixed top-20 left-1/2 -translate-x-1/2 z-50 max-w-md"
+    >
+      <div class="bg-red-50 border border-red-200 rounded-lg p-4 shadow-lg">
+        <div class="flex items-start gap-3">
+          <div class="flex-1">
+            <h3 class="text-red-800 font-medium">加载失败</h3>
+            <p class="text-red-600 text-sm mt-1">{{ error }}</p>
+            <button
+              @click="refreshHomeData"
+              class="mt-2 text-sm text-red-700 hover:text-red-900 underline"
+            >
+              点击重试
+            </button>
+          </div>
+        </div>
+      </div>
+    </div>
+
     <main class="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8 py-8 space-y-8">
       <!-- 顶部：轮播 + 今日专辑 + 小组件 -->
       <section class="grid grid-cols-1 lg:grid-cols-12 gap-6">
@@ -14,10 +44,10 @@
             >
               <div
                   class="relative w-full h-full cursor-pointer"
-                  @click="goToDetail(item.link)"
+                  @click="goToDetail(item.link || item.linkTarget)"
               >
                 <img
-                    :src="item.image"
+                    :src="item.image || item.coverUrl || item.customImageUrl"
                     class="w-full h-full object-cover"
                 />
                 <div
@@ -26,7 +56,7 @@
                   <p
                       class="text-white text-xl font-bold tracking-wide"
                   >
-                    {{ item.summary }}
+                    {{ item.summary || item.title }}
                   </p>
                 </div>
               </div>
@@ -49,7 +79,7 @@
               class="relative w-full aspect-square rounded-xl overflow-hidden group mb-4"
           >
             <img
-                :src="todayAlbum.cover"
+                :src="todayAlbum?.cover || todayAlbum?.coverUrl"
                 class="w-full h-full object-cover transition-transform duration-500 group-hover:scale-110"
             />
             <div
@@ -62,10 +92,10 @@
             <h3
                 class="font-bold text-gray-800 truncate px-2"
             >
-              {{ todayAlbum.title }}
+              {{ todayAlbum?.title }}
             </h3>
             <p class="text-sm text-gray-500 mt-1">
-              {{ todayAlbum.type }}
+              {{ todayAlbum?.type || todayAlbum?.subtitle }}
             </p>
           </div>
         </div>
@@ -151,13 +181,13 @@
           >
             <div class="relative aspect-video rounded-lg overflow-hidden mb-3">
               <img
-                  :src="item.cover"
+                  :src="item.cover || item.coverUrl"
                   class="w-full h-full object-cover"
               />
               <div
                   class="absolute top-2 left-2 bg-black/60 backdrop-blur-sm text-white text-[10px] px-2 py-0.5 rounded"
               >
-                {{ item.type }}
+                {{ item.type || item.contentType }}
               </div>
             </div>
             <h3
@@ -206,12 +236,12 @@
           >
             <div class="aspect-video rounded-lg overflow-hidden mb-2 shadow-inner">
               <img
-                  :src="item.cover"
+                  :src="item.cover || item.coverUrl"
                   class="w-full h-full object-cover"
               />
             </div>
             <p class="text-xs text-gray-500 mb-1">
-              {{ item.type }}
+              {{ item.type || item.contentType }}
             </p>
             <h3
                 class="text-sm font-bold text-gray-800 truncate"
@@ -253,7 +283,7 @@
             >
               <div class="aspect-[3/4] rounded-lg overflow-hidden mb-2">
                 <img
-                    :src="item.cover"
+                    :src="item.cover || item.coverUrl"
                     class="w-full h-full object-cover"
                 />
               </div>
@@ -292,7 +322,7 @@
             >
               <div class="aspect-[3/4] rounded-lg overflow-hidden mb-2">
                 <img
-                    :src="item.cover"
+                    :src="item.cover || item.coverUrl"
                     class="w-full h-full object-cover"
                 />
               </div>
@@ -361,7 +391,7 @@
                 class="flex gap-4 p-3 rounded-xl hover:bg-gray-50 transition-colors cursor-pointer border border-transparent hover:border-gray-200"
             >
               <img
-                  :src="game.cover"
+                  :src="game.cover || game.coverUrl"
                   class="w-16 h-20 object-cover rounded-lg shadow-sm flex-shrink-0"
               />
               <div
@@ -472,7 +502,7 @@
 </template>
 
 <script setup>
-import { computed } from 'vue'
+import { computed, onMounted, watch } from 'vue'
 import { useRouter } from 'vue-router'
 import { storeToRefs } from 'pinia'
 import { useHomeStore } from '@/stores/home'
@@ -487,7 +517,6 @@ import {
   TrophyIcon,
   CalendarDaysIcon,
   SunIcon,
-  ChevronRightIcon,
   RocketLaunchIcon,
   ArrowPathIcon,
   ArrowUpIcon,
@@ -511,10 +540,27 @@ const {
   fortune,
   date,
   showGames,
+  loading,
+  error,
+  loaded,
 } = storeToRefs(homeStore)
 
 // actions
-const { setActiveTab, drawFortune, shuffleRecommend } = homeStore
+const { setActiveTab, drawFortune, shuffleRecommend, loadHomeData, refreshHomeData } = homeStore
+
+onMounted(async () => {
+  await loadHomeData()
+})
+
+watch(error, (newError) => {
+  if (newError) {
+    setTimeout(() => {
+      if (error.value) {
+        refreshHomeData()
+      }
+    }, 5000)
+  }
+})
 
 // 「最新更新 / 热门动画」配置抽离
 const sectionConfigs = computed(() => [
@@ -536,7 +582,7 @@ const sectionConfigs = computed(() => [
 
 // 路由跳转封装
 const goToDetail = (link) => router.push(link)
-const goToAlbum = (album) => router.push(`/album/${album.title}`)
+const goToAlbum = (album) => router.push(`/album/${album?.title || ''}`)
 const goToComics = () => router.push('/comic')
 const goToNovels = () => router.push('/novel')
 const goToGames = () => router.push('/game')

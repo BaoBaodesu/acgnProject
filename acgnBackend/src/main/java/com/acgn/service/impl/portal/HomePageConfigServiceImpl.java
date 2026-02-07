@@ -1,13 +1,19 @@
 package com.acgn.service.impl.portal;
 
-import com.acgn.dto.HomePageConfigDTO;
+import com.acgn.common.Result;
+import com.acgn.dto.HomeConfigDTO;
 import com.acgn.dto.HomePageContentSummary;
 import com.acgn.dto.PageResult;
 import com.acgn.entity.Content;
+import com.acgn.entity.HomeCacheSnapshot;
+import com.acgn.entity.HomeConfigHistory;
 import com.acgn.entity.HomePageConfig;
+import com.acgn.mapper.HomeCacheSnapshotMapper;
+import com.acgn.mapper.HomeConfigHistoryMapper;
 import com.acgn.mapper.HomePageConfigMapper;
 import com.acgn.service.content.ContentService;
 import com.acgn.service.portal.HomePageConfigService;
+import com.baomidou.mybatisplus.core.conditions.query.QueryWrapper;
 import com.baomidou.mybatisplus.core.toolkit.Wrappers;
 import com.baomidou.mybatisplus.extension.plugins.pagination.Page;
 import com.fasterxml.jackson.core.type.TypeReference;
@@ -29,15 +35,27 @@ import org.springframework.util.StringUtils;
 @Slf4j
 public class HomePageConfigServiceImpl implements HomePageConfigService {
 
-    private static final String STATUS_DRAFT = "draft";
-    private static final String STATUS_PUBLISHED = "published";
+    private static final int STATUS_DRAFT = 0;
+    private static final int STATUS_PUBLISHED = 1;
+    private static final int CACHE_EXPIRE_HOURS = 24;
 
     private final HomePageConfigMapper configMapper;
+    private final HomeConfigHistoryMapper historyMapper;
+    private final HomeCacheSnapshotMapper cacheSnapshotMapper;
     private final ObjectMapper objectMapper;
     private final ContentService contentService;
 
     @Override
-    public HomePageConfigDTO getDraftConfig() {
+    public HomeConfigDTO getPortalConfig() {
+        HomePageConfig config = latestByStatus(STATUS_PUBLISHED);
+        if (config == null) {
+            config = latestByStatus(STATUS_DRAFT);
+        }
+        return toDto(config, defaultPayload());
+    }
+
+    @Override
+    public HomeConfigDTO getDraftConfig() {
         HomePageConfig config = latestByStatus(STATUS_DRAFT);
         if (config == null) {
             config = latestByStatus(STATUS_PUBLISHED);
@@ -49,7 +67,7 @@ public class HomePageConfigServiceImpl implements HomePageConfigService {
     }
 
     @Override
-    public HomePageConfigDTO initConfig() {
+    public HomeConfigDTO initConfig() {
         HomePageConfig config = latestByStatus(STATUS_DRAFT);
         if (config == null) {
             config = latestByStatus(STATUS_PUBLISHED);
@@ -60,6 +78,7 @@ public class HomePageConfigServiceImpl implements HomePageConfigService {
         LocalDateTime now = LocalDateTime.now();
         HomePageConfig created = new HomePageConfig();
         created.setStatus(STATUS_DRAFT);
+        created.setVersion(nextVersion());
         created.setCreatedAt(now);
         created.setUpdatedAt(now);
         created.setPayloadJson(writePayload(defaultPayload()));
@@ -73,7 +92,7 @@ public class HomePageConfigServiceImpl implements HomePageConfigService {
     }
 
     @Override
-    public HomePageConfigDTO saveDraft(Map<String, Object> payload) {
+    public HomeConfigDTO saveDraft(HomeConfigDTO dto) {
         try {
             HomePageConfig config = latestByStatus(STATUS_DRAFT);
             LocalDateTime now = LocalDateTime.now();
@@ -81,15 +100,18 @@ public class HomePageConfigServiceImpl implements HomePageConfigService {
                 config = new HomePageConfig();
                 config.setStatus(STATUS_DRAFT);
                 config.setCreatedAt(now);
+                config.setVersion(nextVersion());
             }
             config.setUpdatedAt(now);
-            config.setPayloadJson(writePayload(payload));
+            config.setRemark(dto.getRemark());
+            config.setPayloadJson(resolvePayloadJson(dto.getPayload()));
             if (config.getId() == null) {
                 configMapper.insert(config);
             } else {
                 configMapper.updateById(config);
             }
-            return toDto(config, payload);
+            saveHistory(config, "save", dto.getRemark());
+            return toDto(config, defaultPayload());
         } catch (BadSqlGrammarException ex) {
             log.warn("home_page_config 表不存在或SQL异常，保存草稿失败", ex);
             return toDto(null, defaultPayload());
@@ -97,7 +119,7 @@ public class HomePageConfigServiceImpl implements HomePageConfigService {
     }
 
     @Override
-    public HomePageConfigDTO publish(Map<String, Object> payload) {
+    public HomeConfigDTO publishConfig(HomeConfigDTO dto) {
         try {
             HomePageConfig config = latestByStatus(STATUS_DRAFT);
             LocalDateTime now = LocalDateTime.now();
@@ -106,15 +128,18 @@ public class HomePageConfigServiceImpl implements HomePageConfigService {
                 config.setCreatedAt(now);
             }
             config.setStatus(STATUS_PUBLISHED);
-            config.setVersion(System.currentTimeMillis());
+            config.setVersion(nextVersion());
             config.setUpdatedAt(now);
-            config.setPayloadJson(writePayload(payload));
+            config.setPublishedAt(now);
+            config.setRemark(dto.getRemark());
+            config.setPayloadJson(resolvePayloadJson(dto.getPayload()));
             if (config.getId() == null) {
                 configMapper.insert(config);
             } else {
                 configMapper.updateById(config);
             }
-            return toDto(config, payload);
+            saveHistory(config, "publish", dto.getRemark());
+            return toDto(config, defaultPayload());
         } catch (BadSqlGrammarException ex) {
             log.warn("home_page_config 表不存在或SQL异常，发布配置失败", ex);
             return toDto(null, defaultPayload());
@@ -122,21 +147,14 @@ public class HomePageConfigServiceImpl implements HomePageConfigService {
     }
 
     @Override
-    public HomePageConfigDTO getPortalConfig() {
-        HomePageConfig config = latestByStatus(STATUS_PUBLISHED);
-        if (config == null) {
-            config = latestByStatus(STATUS_DRAFT);
-        }
-        return toDto(config, defaultPayload());
-    }
-
-    @Override
-    public PageResult<HomePageContentSummary> searchContent(Integer type, String keyword, int page, int pageSize) {
+    public Result searchContent(Integer type, String keyword, Integer page, Integer pageSize) {
+        int resolvedPage = page == null ? 1 : page;
+        int resolvedPageSize = pageSize == null ? 10 : pageSize;
         Page<Content> data = contentService.lambdaQuery()
                 .eq(type != null, Content::getContentType, type)
                 .like(StringUtils.hasText(keyword), Content::getTitle, keyword)
                 .orderByDesc(Content::getUpdateTime)
-                .page(new Page<>(page, pageSize));
+                .page(new Page<>(resolvedPage, resolvedPageSize));
 
         List<HomePageContentSummary> summaries = new ArrayList<>();
         for (Content content : data.getRecords()) {
@@ -149,14 +167,155 @@ public class HomePageConfigServiceImpl implements HomePageConfigService {
             summaries.add(summary);
         }
 
-        return new PageResult<HomePageContentSummary>()
+        PageResult<HomePageContentSummary> result = new PageResult<HomePageContentSummary>()
                 .setTotal(data.getTotal())
                 .setPage((int) data.getCurrent())
                 .setPageSize((int) data.getSize())
                 .setItems(summaries);
+        return Result.success(result);
     }
 
-    private HomePageConfig latestByStatus(String status) {
+    @Override
+    public Result getConfigHistory(Integer page, Integer pageSize) {
+        int resolvedPage = page == null ? 1 : page;
+        int resolvedPageSize = pageSize == null ? 10 : pageSize;
+        Page<HomeConfigHistory> data = historyMapper.selectPage(
+                new Page<>(resolvedPage, resolvedPageSize),
+                Wrappers.<HomeConfigHistory>lambdaQuery().orderByDesc(HomeConfigHistory::getCreatedAt)
+        );
+        PageResult<HomeConfigHistory> result = new PageResult<HomeConfigHistory>()
+                .setTotal(data.getTotal())
+                .setPage((int) data.getCurrent())
+                .setPageSize((int) data.getSize())
+                .setItems(data.getRecords());
+        return Result.success(result);
+    }
+
+    @Override
+    public HomeConfigDTO rollbackToHistory(Long historyId) {
+        HomeConfigHistory history = historyMapper.selectById(historyId);
+        if (history == null) {
+            throw new RuntimeException("历史记录不存在");
+        }
+        HomePageConfig config = new HomePageConfig();
+        LocalDateTime now = LocalDateTime.now();
+        config.setStatus(STATUS_DRAFT);
+        config.setVersion(history.getVersion());
+        config.setPayloadJson(history.getPayloadJson());
+        config.setRemark("回滚到版本 " + history.getVersion());
+        config.setCreatedAt(now);
+        config.setUpdatedAt(now);
+        configMapper.insert(config);
+        saveHistory(config, "rollback", config.getRemark());
+        return toDto(config, defaultPayload());
+    }
+
+    @Override
+    public void refreshSectionCache(String sectionKey) {
+        HomePageConfig config = latestByStatus(STATUS_PUBLISHED);
+        if (config == null) {
+            return;
+        }
+        Map<String, Object> payload = readPayload(config.getPayloadJson(), defaultPayload());
+        Object sectionsObj = payload.get("sections");
+        if (!(sectionsObj instanceof Map)) {
+            return;
+        }
+        Map<String, Object> sections = (Map<String, Object>) sectionsObj;
+        Object section = sections.get(sectionKey);
+        if (section == null) {
+            return;
+        }
+        cacheSnapshotMapper.delete(new QueryWrapper<HomeCacheSnapshot>()
+                .eq("config_id", config.getId())
+                .eq("section_key", sectionKey));
+        HomeCacheSnapshot snapshot = new HomeCacheSnapshot();
+        snapshot.setConfigId(config.getId());
+        snapshot.setSectionKey(sectionKey);
+        snapshot.setCacheData(writePayload(section));
+        snapshot.setExpireAt(LocalDateTime.now().plusHours(CACHE_EXPIRE_HOURS));
+        cacheSnapshotMapper.insert(snapshot);
+    }
+
+    @Override
+    public void refreshAllCache() {
+        HomePageConfig config = latestByStatus(STATUS_PUBLISHED);
+        if (config == null) {
+            return;
+        }
+        Map<String, Object> payload = readPayload(config.getPayloadJson(), defaultPayload());
+        Object sectionsObj = payload.get("sections");
+        if (!(sectionsObj instanceof Map)) {
+            return;
+        }
+        Map<String, Object> sections = (Map<String, Object>) sectionsObj;
+        cacheSnapshotMapper.delete(new QueryWrapper<HomeCacheSnapshot>().eq("config_id", config.getId()));
+        LocalDateTime expireAt = LocalDateTime.now().plusHours(CACHE_EXPIRE_HOURS);
+        for (Map.Entry<String, Object> entry : sections.entrySet()) {
+            HomeCacheSnapshot snapshot = new HomeCacheSnapshot();
+            snapshot.setConfigId(config.getId());
+            snapshot.setSectionKey(entry.getKey());
+            snapshot.setCacheData(writePayload(entry.getValue()));
+            snapshot.setExpireAt(expireAt);
+            cacheSnapshotMapper.insert(snapshot);
+        }
+    }
+
+    @Override
+    public HomeConfigDTO getHomeDataForUser() {
+        HomePageConfig config = latestByStatus(STATUS_PUBLISHED);
+        if (config == null) {
+            config = latestByStatus(STATUS_DRAFT);
+        }
+        if (config == null) {
+            return initConfig();
+        }
+        Map<String, Object> payload = readPayload(config.getPayloadJson(), defaultPayload());
+        Map<String, Object> cachedSections = loadCachedSections(config.getId());
+        if (!cachedSections.isEmpty()) {
+            Object sectionsObj = payload.get("sections");
+            Map<String, Object> sections = sectionsObj instanceof Map ? (Map<String, Object>) sectionsObj : new HashMap<>();
+            sections.putAll(cachedSections);
+            payload.put("sections", sections);
+        }
+        HomeConfigDTO dto = toDto(config, defaultPayload());
+        dto.setPayload(writePayload(payload));
+        return dto;
+    }
+
+    private Map<String, Object> loadCachedSections(Long configId) {
+        LocalDateTime now = LocalDateTime.now();
+        List<HomeCacheSnapshot> snapshots = cacheSnapshotMapper.selectList(
+                Wrappers.<HomeCacheSnapshot>lambdaQuery()
+                        .eq(HomeCacheSnapshot::getConfigId, configId)
+                        .gt(HomeCacheSnapshot::getExpireAt, now)
+        );
+        if (CollectionUtils.isEmpty(snapshots)) {
+            refreshAllCache();
+            return new HashMap<>();
+        }
+        Map<String, Object> sections = new HashMap<>();
+        for (HomeCacheSnapshot snapshot : snapshots) {
+            Map<String, Object> sectionPayload = readPayload(snapshot.getCacheData(), new HashMap<>());
+            sections.put(snapshot.getSectionKey(), sectionPayload);
+        }
+        return sections;
+    }
+
+    private void saveHistory(HomePageConfig config, String operation, String remark) {
+        HomeConfigHistory history = new HomeConfigHistory();
+        history.setConfigId(config.getId());
+        history.setVersion(config.getVersion());
+        history.setStatus(config.getStatus());
+        history.setPayloadJson(config.getPayloadJson());
+        history.setOperatorId(config.getOperatorId());
+        history.setOperation(operation);
+        history.setRemark(remark);
+        history.setCreatedAt(LocalDateTime.now());
+        historyMapper.insert(history);
+    }
+
+    private HomePageConfig latestByStatus(int status) {
         try {
             return configMapper.selectOne(
                     Wrappers.<HomePageConfig>lambdaQuery()
@@ -170,19 +329,20 @@ public class HomePageConfigServiceImpl implements HomePageConfigService {
         }
     }
 
-    private HomePageConfigDTO toDto(HomePageConfig config, Map<String, Object> fallbackPayload) {
-        HomePageConfigDTO dto = new HomePageConfigDTO();
+    private HomeConfigDTO toDto(HomePageConfig config, Map<String, Object> fallbackPayload) {
+        HomeConfigDTO dto = new HomeConfigDTO();
         if (config == null) {
             dto.setStatus(STATUS_DRAFT);
-            dto.setPayload(fallbackPayload);
+            dto.setPayload(writePayload(fallbackPayload));
             return dto;
         }
         dto.setId(config.getId());
         dto.setVersion(config.getVersion());
         dto.setStatus(config.getStatus());
-        dto.setCreatedAt(config.getCreatedAt());
+        dto.setRemark(config.getRemark());
         dto.setUpdatedAt(config.getUpdatedAt());
-        dto.setPayload(readPayload(config.getPayloadJson(), fallbackPayload));
+        dto.setPublishedAt(config.getPublishedAt());
+        dto.setPayload(resolvePayloadJson(config.getPayloadJson()));
         return dto;
     }
 
@@ -198,7 +358,7 @@ public class HomePageConfigServiceImpl implements HomePageConfigService {
         }
     }
 
-    private String writePayload(Map<String, Object> payload) {
+    private String writePayload(Object payload) {
         if (payload == null) {
             payload = defaultPayload();
         }
@@ -207,6 +367,13 @@ public class HomePageConfigServiceImpl implements HomePageConfigService {
         } catch (Exception ex) {
             return "{}";
         }
+    }
+
+    private String resolvePayloadJson(String payload) {
+        if (!StringUtils.hasText(payload)) {
+            return writePayload(defaultPayload());
+        }
+        return payload;
     }
 
     private Map<String, Object> defaultPayload() {
@@ -231,5 +398,10 @@ public class HomePageConfigServiceImpl implements HomePageConfigService {
         Map<String, Object> section = new HashMap<>();
         section.put("items", new ArrayList<>());
         return section;
+    }
+
+    private Integer nextVersion() {
+        Integer maxVersion = configMapper.selectMaxVersion();
+        return maxVersion == null ? 1 : maxVersion + 1;
     }
 }

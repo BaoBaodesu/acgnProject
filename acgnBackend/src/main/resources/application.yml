@@ -53,6 +53,11 @@ spring:
       max-file-size: 2048MB
       max-request-size: 4096MB
       resolve-lazily: true
+  task:
+    scheduling:
+      pool:
+        size: 5
+      thread-name-prefix: home-schedule-
 
 jwt:
   secret: acgn-secret-key-123456
@@ -77,6 +82,9 @@ file:
     ffprobe-path: ffprobe
     transcode-thread-pool-size: 2
     comic-thread-pool-size: 2
+    base-path: /FileData
+    url-prefix: /media
+    max-size: 2MB
 
 acgn:
   storage:

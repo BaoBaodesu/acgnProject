@@ -1,21 +1,29 @@
 package com.acgn.service.portal;
 
-import com.acgn.dto.HomePageConfigDTO;
-import com.acgn.dto.HomePageContentSummary;
-import com.acgn.dto.PageResult;
-import java.util.Map;
+import com.acgn.common.Result;
+import com.acgn.dto.HomeConfigDTO;
 
 public interface HomePageConfigService {
 
-    HomePageConfigDTO getDraftConfig();
+    HomeConfigDTO getPortalConfig();
 
-    HomePageConfigDTO initConfig();
+    HomeConfigDTO getDraftConfig();
 
-    HomePageConfigDTO saveDraft(Map<String, Object> payload);
+    HomeConfigDTO initConfig();
 
-    HomePageConfigDTO publish(Map<String, Object> payload);
+    HomeConfigDTO saveDraft(HomeConfigDTO dto);
 
-    HomePageConfigDTO getPortalConfig();
+    HomeConfigDTO publishConfig(HomeConfigDTO dto);
 
-    PageResult<HomePageContentSummary> searchContent(Integer type, String keyword, int page, int pageSize);
+    Result searchContent(Integer type, String keyword, Integer page, Integer pageSize);
+
+    Result getConfigHistory(Integer page, Integer pageSize);
+
+    HomeConfigDTO rollbackToHistory(Long historyId);
+
+    void refreshSectionCache(String sectionKey);
+
+    void refreshAllCache();
+
+    HomeConfigDTO getHomeDataForUser();
 }
