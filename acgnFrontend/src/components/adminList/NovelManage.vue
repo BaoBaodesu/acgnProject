@@ -394,7 +394,7 @@ import {
   updateChapter,
   updateNovel,
   getNovelWeeklySchedule,
-  updateNovelWeeklySchedule,
+  saveNovelWeeklySchedule,
 } from '@/api/novelApi.js'
 import { UploadFilled } from '@element-plus/icons-vue'
 import { listTags } from '@/api/tag.js'
@@ -773,15 +773,18 @@ async function saveNovelInfo() {
     let targetId = novelForm.id
     if (dialogMode.value === 'create') {
       const res = await saveNovel(payload)
-      targetId = res?.data ?? res
+      targetId = res?.data?.id ?? res?.data?.data?.id ?? res?.data ?? res
       ElMessage.success('添加成功')
     } else {
       await updateNovel(novelForm.id, payload)
       ElMessage.success('更新成功')
     }
-    if (targetId) {
-      await updateNovelWeeklySchedule(targetId, novelForm.weeklySchedules)
+    if (!targetId) {
+      throw new Error('保存小说成功但未返回 id，无法保存周表')
     }
+    await saveNovelWeeklySchedule(targetId, {
+      items: Array.isArray(novelForm.weeklySchedules) ? novelForm.weeklySchedules : [],
+    })
     dialogVisible.value = false
     dialogSnapshot.value = ''
     fetchNovelList()
