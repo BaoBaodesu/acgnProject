@@ -29,11 +29,28 @@
                 class="w-full h-full object-cover rounded-lg transition-transform duration-500 ease-out group-hover:scale-105"
                 loading="lazy"
             />
-            <div
-                v-else
-                class="w-full h-full flex items-center justify-center text-gray-400 bg-gray-200 rounded-lg"
-            >
-              <Music class="w-12 h-12" />
+            <div v-else class="w-full h-full rounded-lg overflow-hidden">
+              <!-- 歌单无封面：Apple Music 风格占位 -->
+              <div
+                  v-if="isPlaylist"
+                  class="w-full h-full relative bg-gradient-to-br from-gray-200 via-gray-100 to-gray-300"
+              >
+                <!-- 喜爱歌曲：红色星号 -->
+                <div v-if="isLikedPlaylist" class="absolute inset-0 flex items-center justify-center">
+                  <StarSolidIcon class="w-20 h-20 text-red-500" />
+                </div>
+                <!-- 普通歌单：显示歌单名 -->
+                <div v-else class="absolute inset-0 p-4 flex items-start">
+                  <div class="text-gray-900 font-extrabold text-lg leading-tight line-clamp-3">
+                    {{ title }}
+                  </div>
+                </div>
+              </div>
+
+              <!-- 其它类型（专辑/艺人）保持原占位 -->
+              <div v-else class="w-full h-full flex items-center justify-center text-gray-400 bg-gray-200">
+                <Music class="w-12 h-12" />
+              </div>
             </div>
           </div>
         </div>
@@ -58,11 +75,24 @@
               class="w-full h-full object-cover transition-transform duration-500 ease-out group-hover:scale-105"
               loading="lazy"
           />
-          <div
-              v-else
-              class="w-full h-full flex items-center justify-center text-gray-400"
-          >
-            <Music class="w-12 h-12" />
+          <div v-else class="w-full h-full">
+            <!-- 歌单无封面：Apple Music 风格占位 -->
+            <div
+                v-if="isPlaylist"
+                class="w-full h-full relative bg-gradient-to-br from-gray-200 via-gray-100 to-gray-300 flex items-center justify-center"
+            >
+              <StarSolidIcon v-if="isLikedPlaylist" class="w-20 h-20 text-red-500" />
+              <div v-else class="absolute inset-0 p-4 flex items-start">
+                <div class="text-gray-900 font-extrabold text-lg leading-tight line-clamp-3">
+                  {{ title }}
+                </div>
+              </div>
+            </div>
+
+            <!-- 其它类型（专辑/艺人）保持原占位 -->
+            <div v-else class="w-full h-full flex items-center justify-center text-gray-400">
+              <Music class="w-12 h-12" />
+            </div>
           </div>
         </div>
       </template>
@@ -111,6 +141,7 @@ import { computed } from 'vue';
 import { useRouter } from 'vue-router';
 import { Play, Music } from 'lucide-vue-next';
 import { toAbsoluteUrl } from '@/api/animeApi.js';
+import { StarIcon as StarSolidIcon } from '@heroicons/vue/24/solid';
 
 const props = defineProps({
   id: {
@@ -159,8 +190,11 @@ const coverRatioClass = computed(
     () => ratioClassMap[props.ratio] || ratioClassMap['1:1']
 );
 
-// 将相对路径转换为完整访问路径
-const resolvedCoverUrl = computed(() => toAbsoluteUrl(props.coverUrl));
+const isPlaylist = computed(() => props.type === 'playlist');
+const isLikedPlaylist = computed(() => isPlaylist.value && props.title === '喜爱歌曲');
+
+// 将相对路径转换为完整访问路径（空字符串不转换，避免请求到错误的占位 URL 导致破图）
+const resolvedCoverUrl = computed(() => (props.coverUrl ? toAbsoluteUrl(props.coverUrl) : ''));
 const showCoverButton = computed(() => true);
 
 const goDetail = () => {

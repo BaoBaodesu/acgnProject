@@ -94,12 +94,18 @@
 
         <!-- 背景高斯模糊层 -->
         <div class="absolute inset-0 z-0 overflow-hidden">
-          <img
-              :src="playlistData.playlist.coverUrl"
-              class="w-full h-full object-cover blur-3xl opacity-30 scale-125 origin-center"
-              alt="bg"
-          />
-          <div class="absolute inset-0 bg-white/40"></div>
+          <template v-if="playlistData.playlist.coverUrl">
+            <img
+                :src="playlistData.playlist.coverUrl"
+                class="w-full h-full object-cover blur-3xl opacity-30 scale-125 origin-center"
+                alt="bg"
+            />
+            <div class="absolute inset-0 bg-white/40"></div>
+          </template>
+          <template v-else>
+            <div class="w-full h-full bg-gradient-to-br from-gray-200 via-gray-100 to-gray-300"></div>
+            <div class="absolute inset-0 bg-white/35"></div>
+          </template>
         </div>
 
         <div class="relative z-10 max-w-7xl mx-auto px-8 py-10 flex flex-col md:flex-row gap-8 items-start md:items-end">
@@ -107,10 +113,22 @@
           <!-- 封面图 -->
           <div class="flex-shrink-0 w-52 h-52 md:w-64 md:h-64 shadow-2xl rounded-xl overflow-hidden bg-gray-200">
             <img
+                v-if="playlistData.playlist.coverUrl"
                 :src="playlistData.playlist.coverUrl"
                 :alt="playlistData.playlist.title"
                 class="w-full h-full object-cover"
             />
+            <div
+                v-else
+                class="w-full h-full relative bg-gradient-to-br from-gray-200 via-gray-100 to-gray-300 flex items-center justify-center"
+            >
+              <StarSolidIcon v-if="isLikedSongsPlaylist" class="w-28 h-28 text-red-500" />
+              <div v-else class="absolute inset-0 p-6 flex items-start">
+                <div class="text-gray-900 font-black text-2xl leading-tight line-clamp-3">
+                  {{ playlistData.playlist.title }}
+                </div>
+              </div>
+            </div>
           </div>
 
           <!-- 文本信息 -->
@@ -154,6 +172,14 @@
 
             <!-- 操作按钮 -->
             <div class="flex items-center gap-3 pt-2">
+              <!-- 喜爱歌曲：三个点放最左 -->
+              <button
+                  v-if="isLikedSongsPlaylist"
+                  class="p-3 text-gray-500 hover:bg-black/5 rounded-full transition-colors"
+                  type="button"
+              >
+                <MoreHorizontal class="w-6 h-6" />
+              </button>
               <button
                   @click="handlePlayAll"
                   class="flex items-center px-8 py-3 bg-red-600 hover:bg-red-700 text-white rounded-full font-bold shadow-lg hover:shadow-xl transition-all active:scale-95"
@@ -171,6 +197,7 @@
               </button>
 
               <button
+                  v-if="!isLikedSongsPlaylist"
                   @click="toggleFavorite"
                   class="p-3 bg-white/80 hover:bg-white backdrop-blur-md border border-gray-200 rounded-full shadow-sm hover:shadow-md transition-all active:scale-95 group"
                   :class="{ 'border-red-200 bg-red-50': isFavorite }"
@@ -181,11 +208,16 @@
                 />
               </button>
 
-              <button class="p-3 text-gray-500 hover:bg-black/5 rounded-full transition-colors">
+              <button
+                  v-if="!isLikedSongsPlaylist"
+                  class="p-3 text-gray-500 hover:bg-black/5 rounded-full transition-colors"
+                  type="button"
+              >
                 <MoreHorizontal class="w-6 h-6" />
               </button>
 
               <button
+                  v-if="!isLikedSongsPlaylist"
                   @click="handleAddPage"
                   class="flex items-center px-6 py-3 bg-white/80 hover:bg-white backdrop-blur-md border border-gray-200 text-gray-900 rounded-full font-bold shadow-sm hover:shadow-md transition-all active:scale-95"
               >
@@ -193,6 +225,7 @@
               </button>
 
               <button
+                  v-if="!isLikedSongsPlaylist"
                   @click="handleStarPage"
                   class="p-3 bg-white/80 hover:bg-white backdrop-blur-md border border-gray-200 rounded-full shadow-sm hover:shadow-md transition-all active:scale-95 group"
                   :class="{ 'border-red-200 bg-red-50': isStarred }"
@@ -351,6 +384,7 @@ import {
   Music2
 } from 'lucide-vue-next';
 import { StarIcon, ArrowDownTrayIcon } from '@heroicons/vue/24/outline';
+import { StarIcon as StarSolidIcon } from '@heroicons/vue/24/solid';
 import { ElMessage } from 'element-plus';
 import {
   fetchAlbumDetail,
@@ -432,6 +466,9 @@ const mapTrack = (track) => ({
 const isAlbumPage = computed(() => route.name === 'musicAlbumDetail');
 const pageTypeLabel = computed(() => (isAlbumPage.value ? '专辑' : '歌单'));
 const emptyStateLabel = computed(() => (isAlbumPage.value ? '暂无专辑内容' : '暂无歌单内容'));
+const isLikedSongsPlaylist = computed(
+  () => !isAlbumPage.value && playlistData.value?.playlist?.title === '喜爱歌曲'
+);
 
 const resolvePayload = (response) => response?.data?.data ?? response?.data ?? response;
 const resolveSuccess = (response, fallbackMessage) => {
@@ -476,7 +513,7 @@ const getPlaylistDetail = async (id) => {
         id: data?.id,
         title: data?.title,
         description: data?.description,
-        coverUrl: toAbsoluteUrl(data?.coverUrl),
+        coverUrl: data?.coverUrl ? toAbsoluteUrl(data.coverUrl) : '',
         tags: data?.tags || [],
         artistName: data?.artistName,
         artistId: data?.primaryArtistId ?? data?.artistId,
