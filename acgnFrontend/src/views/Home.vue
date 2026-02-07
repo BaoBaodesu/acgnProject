@@ -621,7 +621,7 @@ const goToContent = (item) => {
       router.push(`/game/${contentId}`)
       break
     case 6: {
-      const albumId = item?.albumId ?? item?.album_id
+      const albumId = item?.albumId ?? item?.album_id ?? contentId
       if (albumId) {
         router.push({ name: 'musicAlbumDetail', params: { id: String(albumId) } })
       } else {
