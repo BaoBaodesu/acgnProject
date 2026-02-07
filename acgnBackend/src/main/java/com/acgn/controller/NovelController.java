@@ -57,6 +57,9 @@ public class NovelController {
 
     @PostMapping("/save")
     public CustomResponse<Long> save(@RequestBody NovelPayload payload) {
+        if (payload == null || !StringUtils.hasText(payload.getTitle())) {
+            return CustomResponse.error("title不能为空");
+        }
         Long id = novelService.createWithContent(payload.getNovel(), payload.getTitle(), payload.getCoverUrl(), toStatusCode(payload));
         return CustomResponse.success("创建成功", id);
     }

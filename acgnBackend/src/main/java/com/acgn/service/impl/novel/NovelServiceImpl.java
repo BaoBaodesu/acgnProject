@@ -54,6 +54,9 @@ public class NovelServiceImpl extends ServiceImpl<NovelMapper, Novel> implements
         statsService.save(stats);
 
         novel.setId(content.getId());
+        if (StringUtils.hasText(title)) {
+            novel.setTitle(title);
+        }
         novel.setStatus(status);
         if (novel.getTotalChapters() == null) {
             novel.setTotalChapters(0);

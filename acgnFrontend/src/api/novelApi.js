@@ -198,6 +198,18 @@ export async function updateNovelWeeklySchedule(novelId, items) {
     })
 }
 
+export function saveNovelWeeklySchedule(novelId, payload) {
+    const id = (typeof novelId === 'object' && novelId !== null)
+        ? (novelId.id ?? novelId.novelId ?? novelId.contentId)
+        : novelId
+
+    if (id === undefined || id === null || id === '') {
+        throw new Error('saveNovelWeeklySchedule: novelId is empty')
+    }
+
+    return request.post(`/novel/${encodeURIComponent(String(id))}/weekly-schedule`, payload)
+}
+
 export const resolveCoverUrl = (coverUrl) => toAbsoluteUrl(coverUrl)
 
 export function saveNovel(payload) {
