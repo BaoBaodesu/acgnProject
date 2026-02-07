@@ -139,6 +139,7 @@ public class HomePageConfigServiceImpl implements HomePageConfigService {
                 configMapper.updateById(config);
             }
             saveHistory(config, "publish", dto.getRemark());
+            refreshAllCache();
             return toDto(config, defaultPayload());
         } catch (BadSqlGrammarException ex) {
             log.warn("home_page_config 表不存在或SQL异常，发布配置失败", ex);
@@ -162,6 +163,7 @@ public class HomePageConfigServiceImpl implements HomePageConfigService {
             summary.setId(content.getId());
             summary.setContentType(content.getContentType());
             summary.setTitle(content.getTitle());
+            summary.setCoverUrl(content.getCoverUrl());
             summary.setStatus(content.getStatus());
             summary.setUpdateTime(content.getUpdateTime());
             summaries.add(summary);
