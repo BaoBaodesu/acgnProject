@@ -23,6 +23,9 @@ import java.util.ArrayList;
 import java.util.HashMap;
 import java.util.List;
 import java.util.Map;
+import java.util.Objects;
+import java.util.function.Function;
+import java.util.stream.Collectors;
 import lombok.RequiredArgsConstructor;
 import lombok.extern.slf4j.Slf4j;
 import org.springframework.jdbc.BadSqlGrammarException;
@@ -280,6 +283,7 @@ public class HomePageConfigServiceImpl implements HomePageConfigService {
             sections.putAll(cachedSections);
             payload.put("sections", sections);
         }
+        enrichContentMeta(payload);
         HomeConfigDTO dto = toDto(config, defaultPayload());
         dto.setPayload(payload);
         return dto;
@@ -358,6 +362,106 @@ public class HomePageConfigServiceImpl implements HomePageConfigService {
         } catch (Exception ex) {
             return fallbackPayload;
         }
+    }
+
+    private void enrichContentMeta(Map<String, Object> payload) {
+        if (payload == null) {
+            return;
+        }
+        Object sectionsObj = payload.get("sections");
+        if (!(sectionsObj instanceof Map)) {
+            return;
+        }
+        Map<String, Object> sections = (Map<String, Object>) sectionsObj;
+        List<Long> contentIds = new ArrayList<>();
+        for (Object sectionObj : sections.values()) {
+            if (!(sectionObj instanceof Map)) {
+                continue;
+            }
+            Object itemsObj = ((Map<?, ?>) sectionObj).get("items");
+            if (!(itemsObj instanceof List)) {
+                continue;
+            }
+            for (Object itemObj : (List<?>) itemsObj) {
+                if (!(itemObj instanceof Map)) {
+                    continue;
+                }
+                Long contentId = parseContentId(((Map<?, ?>) itemObj).get("contentId"));
+                if (contentId == null) {
+                    contentId = parseContentId(((Map<?, ?>) itemObj).get("id"));
+                }
+                if (contentId != null) {
+                    contentIds.add(contentId);
+                }
+            }
+        }
+        if (contentIds.isEmpty()) {
+            return;
+        }
+        Map<Long, Content> contentMap = contentService.listByIds(contentIds)
+                .stream()
+                .filter(Objects::nonNull)
+                .collect(Collectors.toMap(Content::getId, Function.identity(), (a, b) -> a));
+        for (Object sectionObj : sections.values()) {
+            if (!(sectionObj instanceof Map)) {
+                continue;
+            }
+            Object itemsObj = ((Map<?, ?>) sectionObj).get("items");
+            if (!(itemsObj instanceof List)) {
+                continue;
+            }
+            for (Object itemObj : (List<?>) itemsObj) {
+                if (!(itemObj instanceof Map)) {
+                    continue;
+                }
+                Map<String, Object> item = (Map<String, Object>) itemObj;
+                Long contentId = parseContentId(item.get("contentId"));
+                if (contentId == null) {
+                    contentId = parseContentId(item.get("id"));
+                }
+                Content content = contentMap.get(contentId);
+                if (content == null) {
+                    continue;
+                }
+                if (!StringUtils.hasText(asString(item.get("coverUrl")))) {
+                    item.put("coverUrl", content.getCoverUrl());
+                }
+                if (!StringUtils.hasText(asString(item.get("title")))) {
+                    item.put("title", content.getTitle());
+                }
+                if (item.get("contentType") == null && content.getContentType() != null) {
+                    item.put("contentType", content.getContentType());
+                }
+            }
+        }
+    }
+
+    private Long parseContentId(Object raw) {
+        if (raw == null) {
+            return null;
+        }
+        if (raw instanceof Number) {
+            return ((Number) raw).longValue();
+        }
+        if (raw instanceof String) {
+            String text = ((String) raw).trim();
+            if (!StringUtils.hasText(text)) {
+                return null;
+            }
+            try {
+                return Long.parseLong(text);
+            } catch (NumberFormatException ex) {
+                return null;
+            }
+        }
+        return null;
+    }
+
+    private String asString(Object raw) {
+        if (raw == null) {
+            return null;
+        }
+        return String.valueOf(raw);
     }
 
     private String writePayload(Object payload) {

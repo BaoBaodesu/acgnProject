@@ -40,11 +40,11 @@
           <el-carousel trigger="click" height="400px" class="h-full">
             <el-carousel-item
                 v-for="item in carouselItems"
-                :key="item.id"
+                :key="item.id || item.contentId"
             >
               <div
                   class="relative w-full h-full cursor-pointer"
-                  @click="goToDetail(item.link || item.linkTarget)"
+                  @click="handleCarouselClick(item)"
               >
                 <img
                     :src="item.image || item.coverUrl || item.customImageUrl"
@@ -67,7 +67,7 @@
         <!-- 今日推荐专辑 -->
         <div
             class="lg:col-span-3 bg-white rounded-2xl shadow-sm border border-gray-100 p-5 flex flex-col items-center justify-center hover:shadow-md transition-shadow duration-300 cursor-pointer"
-            @click="goToAlbum(todayAlbum)"
+            @click="goToContent(todayAlbum)"
         >
           <h2
               class="text-lg font-bold text-gray-900 mb-4 flex items-center"
@@ -176,8 +176,9 @@
         >
           <div
               v-for="item in recommendList.slice(0, 8)"
-              :key="item.id"
+              :key="item.contentId || item.id"
               class="group cursor-pointer transform transition-transform duration-200 hover:scale-105"
+              @click="goToContent(item)"
           >
             <div class="relative aspect-video rounded-lg overflow-hidden mb-3">
               <img
@@ -231,8 +232,9 @@
         >
           <div
               v-for="item in section.list.slice(0, 6)"
-              :key="item.id"
+              :key="item.contentId || item.id"
               class="group cursor-pointer transform transition-transform duration-200 hover:scale-105"
+              @click="goToContent(item)"
           >
             <div class="aspect-video rounded-lg overflow-hidden mb-2 shadow-inner">
               <img
@@ -278,8 +280,9 @@
           <div class="grid grid-cols-4 gap-4">
             <div
                 v-for="item in comicsList.slice(0, 4)"
-                :key="item.id"
+                :key="item.contentId || item.id"
                 class="group cursor-pointer transform transition-transform duration-200 hover:scale-105"
+                @click="goToContent(item)"
             >
               <div class="aspect-[3/4] rounded-lg overflow-hidden mb-2">
                 <img
@@ -317,8 +320,9 @@
           <div class="grid grid-cols-4 gap-4">
             <div
                 v-for="item in novelsList.slice(0, 4)"
-                :key="item.id"
+                :key="item.contentId || item.id"
                 class="group cursor-pointer transform transition-transform duration-200 hover:scale-105"
+                @click="goToContent(item)"
             >
               <div class="aspect-[3/4] rounded-lg overflow-hidden mb-2">
                 <img
@@ -387,8 +391,9 @@
           <div class="grid grid-cols-1 sm:grid-cols-2 gap-4">
             <div
                 v-for="game in showGames.slice(0, 6)"
-                :key="game.id"
+                :key="game.contentId || game.id"
                 class="flex gap-4 p-3 rounded-xl hover:bg-gray-50 transition-colors cursor-pointer border border-transparent hover:border-gray-200"
+                @click="goToContent(game)"
             >
               <img
                   :src="game.cover || game.coverUrl"
@@ -435,8 +440,9 @@
             <ul class="space-y-3">
               <li
                   v-for="news in gameNews.slice(0, 5)"
-                  :key="news.id"
+                  :key="news.contentId || news.id"
                   class="flex justify-between items-center text-sm group cursor-pointer"
+                  @click="goToNewsDetail(news)"
               >
                 <span
                     class="text-gray-600 truncate group-hover:text-blue-600 flex-1 mr-4"
@@ -465,8 +471,9 @@
             <ul class="space-y-3">
               <li
                   v-for="(item, index) in rankingList"
-                  :key="item.id"
-                  class="flex items-center gap-3"
+                  :key="item.contentId || item.id"
+                  class="flex items-center gap-3 cursor-pointer"
+                  @click="goToContent(item)"
               >
                 <span
                     :class="[
@@ -581,12 +588,69 @@ const sectionConfigs = computed(() => [
 ])
 
 // 路由跳转封装
-const goToDetail = (link) => router.push(link)
-const goToAlbum = (album) => router.push(`/album/${album?.title || ''}`)
+const goToLink = (link) => {
+  if (!link) return
+  if (/^https?:\/\//i.test(link)) {
+    window.open(link, '_blank')
+    return
+  }
+  router.push(link)
+}
+const resolveContentId = (item) => item?.contentId ?? item?.id ?? item?.content_id
+const resolveContentType = (item) => item?.contentType ?? item?.content_type ?? item?.type
+const goToContent = (item) => {
+  if (!item) return
+  const contentId = resolveContentId(item)
+  const rawType = resolveContentType(item)
+  const contentType = rawType != null ? Number(rawType) : null
+  if (!contentId) return
+  switch (contentType) {
+    case 1:
+      router.push(`/anime/${contentId}`)
+      break
+    case 2:
+      router.push(`/player/${contentId}`)
+      break
+    case 3:
+      router.push(`/comic/${contentId}`)
+      break
+    case 4:
+      router.push(`/novel/${contentId}`)
+      break
+    case 5:
+      router.push(`/game/${contentId}`)
+      break
+    case 6: {
+      const albumId = item?.albumId ?? item?.album_id
+      if (albumId) {
+        router.push({ name: 'musicAlbumDetail', params: { id: String(albumId) } })
+      } else {
+        router.push('/music')
+      }
+      break
+    }
+    default:
+      break
+  }
+}
+const handleCarouselClick = (item) => {
+  if (!item) return
+  const link = item.link || item.linkTarget || item.resolvedLink
+  if (link) {
+    goToLink(link)
+    return
+  }
+  goToContent(item)
+}
 const goToComics = () => router.push('/comic')
 const goToNovels = () => router.push('/novel')
 const goToGames = () => router.push('/game')
-const goToNews = () => router.push('news')
+const goToNews = () => router.push('/game/news')
+const goToNewsDetail = (news) => {
+  const newsId = news?.contentId ?? news?.id
+  if (!newsId) return
+  router.push(`/game/news/${newsId}`)
+}
 const goMore = (path) => router.push(path)
 
 // 返回顶部

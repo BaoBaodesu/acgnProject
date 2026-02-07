@@ -316,6 +316,7 @@ const addItem = (row) => {
   items.value.push({
     contentId: row.id,
     title: row.title,
+    coverUrl: row.coverUrl,
     contentType: row.contentType,
     status: row.status,
     sort: nextSort,
