@@ -272,6 +272,7 @@ const isPlaylistExpanded = ref(true);
 const isCreateDialogOpen = ref(false);
 const isSubmitting = ref(false);
 const coverUploading = ref(false);
+const dragActive = ref(false);
 const createError = ref('');
 const localPlaylists = ref([]);
 const isLoggedIn = ref(isTokenValid());
@@ -281,6 +282,7 @@ const createForm = ref({
   coverUrl: ''
 });
 const coverPreview = ref('');
+const coverInputRef = ref(null);
 
 const resolvePayload = (resp) => resp?.data?.data ?? resp?.data ?? resp;
 const resolveSuccess = (response, fallbackMessage) => {
@@ -391,10 +393,13 @@ const closeCreateDialog = () => {
     URL.revokeObjectURL(coverPreview.value);
   }
   coverPreview.value = '';
+  dragActive.value = false;
+  if (coverInputRef.value) {
+    coverInputRef.value.value = '';
+  }
 };
 
-const handleCoverChange = (event) => {
-  const file = event.target.files?.[0];
+const setCoverFile = (file) => {
   if (!file) return;
   if (coverPreview.value) {
     URL.revokeObjectURL(coverPreview.value);
@@ -404,6 +409,46 @@ const handleCoverChange = (event) => {
   coverPreview.value = URL.createObjectURL(file);
 };
 
+const handleCoverChange = (event) => {
+  const file = event.target.files?.[0];
+  setCoverFile(file);
+};
+
+const triggerCoverPick = () => {
+  coverInputRef.value?.click();
+};
+
+const clearCover = () => {
+  if (coverPreview.value) {
+    URL.revokeObjectURL(coverPreview.value);
+  }
+  coverPreview.value = '';
+  createForm.value.coverFile = null;
+  createForm.value.coverUrl = '';
+  dragActive.value = false;
+  if (coverInputRef.value) {
+    coverInputRef.value.value = '';
+  }
+};
+
+const onDragEnter = () => {
+  dragActive.value = true;
+};
+
+const onDragOver = () => {
+  dragActive.value = true;
+};
+
+const onDragLeave = () => {
+  dragActive.value = false;
+};
+
+const onDrop = (event) => {
+  dragActive.value = false;
+  const file = event.dataTransfer?.files?.[0];
+  setCoverFile(file);
+};
+
 const handleUploadCover = async () => {
   if (!createForm.value.coverFile) return;
   coverUploading.value = true;
@@ -411,7 +456,16 @@ const handleUploadCover = async () => {
   try {
     const response = await uploadPlaylistCover(createForm.value.coverFile);
     const data = resolveSuccess(response, '封面上传失败');
-    createForm.value.coverUrl = data;
+    let coverUrl = '';
+    if (typeof data === 'string') {
+      coverUrl = data;
+    } else if (data && typeof data === 'object') {
+      coverUrl = data.url || data.coverUrl || data.path || '';
+    }
+    if (!coverUrl) {
+      throw new Error('封面上传失败');
+    }
+    createForm.value.coverUrl = coverUrl;
   } catch (error) {
     createError.value = '封面上传失败，请重试';
   } finally {
