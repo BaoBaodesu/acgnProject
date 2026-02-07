@@ -3,7 +3,7 @@ package com.acgn.service.music;
 import com.acgn.dto.music.AlbumAdminDto;
 import com.acgn.dto.music.AlbumAdminQuery;
 import com.acgn.dto.music.AlbumAdminSaveRequest;
-import com.acgn.dto.music.ArtistDto;
+import com.acgn.dto.person.ArtistDto;
 import com.acgn.dto.music.MusicSourceDto;
 import com.acgn.dto.music.PlaylistAdminDto;
 import com.acgn.dto.music.PlaylistAdminQuery;
