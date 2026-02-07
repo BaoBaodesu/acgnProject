@@ -1,65 +1,86 @@
-<?xml version="1.0" encoding="UTF-8"?>
+<?xml version="1.0" encoding="UTF-8" ?>
 <!DOCTYPE mapper PUBLIC "-//mybatis.org//DTD Mapper 3.0//EN"
         "http://mybatis.org/dtd/mybatis-3-mapper.dtd">
 <mapper namespace="com.acgn.mapper.PersonMapper">
 
-    <select id="selectArtistDetail" resultType="com.acgn.dto.music.ArtistDto">
-        SELECT
-            p.id,
-            p.name
-        FROM person p
-        WHERE p.id = #{artistId}
-    </select>
-
-    <select id="selectArtistsByKeyword" resultType="com.acgn.dto.music.ArtistDto">
-        SELECT
-            p.id,
-            p.name
-        FROM person p
-        <where>
-            <if test="keyword != null and keyword != ''">
-                p.name LIKE CONCAT('%', #{keyword}, '%')
-            </if>
-        </where>
-        ORDER BY p.name ASC
-    </select>
-
-    <select id="selectLibraryArtists" resultType="com.acgn.dto.music.ArtistDto">
+    <!-- 查询用户资料库中的艺人列表 -->
+    <select id="selectLibraryArtists" resultType="com.acgn.dto.person.ArtistDto">
         SELECT
             p.id,
             p.name,
-            p.avatar_url AS avatarUrl,
+            p.avatar AS avatarUrl,
             p.description
         FROM person p
-        <where>
-            <if test="userId != null">
-                p.id IN (
-                    SELECT DISTINCT artist_id
-                    FROM (
-                        SELECT m.primary_artist_id AS artist_id
-                        FROM user_action ua
-                        JOIN music m ON ua.content_id = m.id
-                        WHERE ua.uid = #{userId}
-                          AND ua.content_type = 6
-                          AND ua.action = 3
-                          AND m.is_deleted = 0
-                          AND m.primary_artist_id IS NOT NULL
-                        UNION
-                        SELECT ma.artist_id AS artist_id
-                        FROM user_action ua
-                        JOIN music_artist ma ON ua.content_id = ma.music_id
-                        WHERE ua.uid = #{userId}
-                          AND ua.content_type = 6
-                          AND ua.action = 3
-                          AND ma.artist_id IS NOT NULL
-                    ) artists
-                )
-            </if>
-            <if test="userId == null">
-                1 = 0
-            </if>
-        </where>
+        WHERE p.id IN (
+            SELECT DISTINCT artist_id
+            FROM (
+                SELECT m.primary_artist_id AS artist_id
+                FROM user_action ua
+                JOIN music m ON ua.content_id = m.id
+                WHERE ua.uid = #{uid}
+                  AND ua.content_type = 6
+                  AND ua.action = 3
+                  AND m.is_deleted = 0
+                  AND m.primary_artist_id IS NOT NULL
+                UNION
+                SELECT ma.artist_id AS artist_id
+                FROM user_action ua
+                JOIN music_artist ma ON ua.content_id = ma.music_id
+                WHERE ua.uid = #{uid}
+                  AND ua.content_type = 6
+                  AND ua.action = 3
+                  AND ma.artist_id IS NOT NULL
+            ) artists
+        )
+        AND p.is_deleted = 0
         ORDER BY p.id DESC
         LIMIT #{limit}
     </select>
+
+    <!-- 根据ID查询艺人详情 -->
+    <select id="getById" resultType="com.acgn.dto.person.ArtistDto">
+        SELECT
+            p.id,
+            p.name,
+            p.avatar AS avatarUrl,
+            p.description,
+            p.birth_date AS birthDate,
+            p.nationality,
+            p.type
+        FROM person p
+        WHERE p.id = #{id}
+          AND p.is_deleted = 0
+    </select>
+
+    <!-- 搜索艺人 -->
+    <select id="search" resultType="com.acgn.dto.person.ArtistDto">
+        SELECT
+            p.id,
+            p.name,
+            p.avatar AS avatarUrl,
+            p.description
+        FROM person p
+        WHERE p.is_deleted = 0
+        <if test="keyword != null and keyword != ''">
+            AND p.name LIKE CONCAT('%', #{keyword}, '%')
+        </if>
+        ORDER BY p.id DESC
+        LIMIT #{limit}
+    </select>
+
+    <!-- 批量查询艺人 -->
+    <select id="getByIds" resultType="com.acgn.dto.person.ArtistDto">
+        SELECT
+            p.id,
+            p.name,
+            p.avatar AS avatarUrl,
+            p.description
+        FROM person p
+        WHERE p.id IN
+        <foreach collection="list" item="id" open="(" separator="," close=")">
+            #{id}
+        </foreach>
+        AND p.is_deleted = 0
+    </select>
+
 </mapper>
