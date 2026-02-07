@@ -70,7 +70,7 @@ export const favoriteTracks = (ids) => request.post('/music/tracks/favorite', { 
 export const uploadPlaylistCover = (file) => {
   const formData = new FormData();
   formData.append('file', file);
-  return request.post('/music/playlists/cover', formData, {
+  return request.post('/music/playlist/cover', formData, {
     headers: { 'Content-Type': 'multipart/form-data' }
   });
 };
