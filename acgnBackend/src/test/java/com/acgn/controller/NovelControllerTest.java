@@ -1,5 +1,6 @@
 package com.acgn.controller;
 
+import com.acgn.common.enums.NovelStatusEnum;
 import com.acgn.entity.Novel;
 import com.acgn.entity.NovelChapter;
 import com.acgn.service.novel.NovelChapterService;
@@ -107,7 +108,7 @@ class NovelControllerTest {
             setNovel(novel);
             setTitle("New Novel");
             setCoverUrl("/covers/new.png");
-            setStatus(0);
+            setStatus(NovelStatusEnum.ONGOING);
         }});
 
         MvcResult result = mockMvc.perform(post("/novel/save")
@@ -138,7 +139,7 @@ class NovelControllerTest {
             setNovel(novel);
             setTitle("Updated");
             setCoverUrl("/covers/updated.png");
-            setStatus(1);
+            setStatus(NovelStatusEnum.COMPLETED);
         }});
 
         MvcResult result = mockMvc.perform(post("/novel/update")

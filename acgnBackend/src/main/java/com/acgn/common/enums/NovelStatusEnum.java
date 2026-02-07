@@ -1,7 +1,6 @@
 package com.acgn.common.enums;
 
 import com.fasterxml.jackson.annotation.JsonCreator;
-import com.fasterxml.jackson.annotation.JsonValue;
 
 public enum NovelStatusEnum {
     ONGOING(0, "连载"),
@@ -24,40 +23,34 @@ public enum NovelStatusEnum {
         return label;
     }
 
-    @JsonValue
-    public String toJson() {
-        return this.name();
-    }
-
     @JsonCreator
-    public static NovelStatusEnum fromJson(Object v) {
-        if (v == null) {
+    public static NovelStatusEnum fromValue(Object value) {
+        if (value == null) {
             return null;
         }
 
-        if (v instanceof Number) {
-            int code = ((Number) v).intValue();
+        if (value instanceof Number) {
+            int code = ((Number) value).intValue();
             for (NovelStatusEnum e : values()) {
                 if (e.code == code) {
                     return e;
                 }
             }
-            return ONGOING;
         }
 
-        String s = String.valueOf(v).trim();
+        String s = String.valueOf(value).trim();
         if (s.isEmpty()) {
             return null;
         }
 
-        if (s.matches("^-?\\d+$")) {
+        try {
             int code = Integer.parseInt(s);
             for (NovelStatusEnum e : values()) {
                 if (e.code == code) {
                     return e;
                 }
             }
-            return ONGOING;
+        } catch (NumberFormatException ignore) {
         }
 
         for (NovelStatusEnum e : values()) {
@@ -67,18 +60,11 @@ public enum NovelStatusEnum {
         }
 
         for (NovelStatusEnum e : values()) {
-            if (e.label.equals(s)) {
+            if (e.label.equalsIgnoreCase(s)) {
                 return e;
             }
         }
 
-        if ("FINISHED".equalsIgnoreCase(s)) {
-            return COMPLETED;
-        }
-        if ("REMOVED".equalsIgnoreCase(s) || "DOWN".equalsIgnoreCase(s)) {
-            return OFF_SHELF;
-        }
-
-        return ONGOING;
+        throw new IllegalArgumentException("Unknown NovelStatusEnum value: " + value);
     }
 }
