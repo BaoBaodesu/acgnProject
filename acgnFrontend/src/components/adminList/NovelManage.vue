@@ -63,7 +63,7 @@
                 </div>
 
                 <div class="novel-item-meta">
-                  <span>状态：{{ statusMap[row.status] || '未知' }}</span>
+                  <span>状态：{{ resolveStatusLabel(row.status) }}</span>
                   <span class="dot">·</span>
                   <span>总章节：{{ row.totalChapters ?? 0 }}</span>
                   <span class="dot">·</span>
@@ -85,7 +85,7 @@
 
               <div class="novel-item-right">
                 <el-tag :type="statusTagType(row.status)" effect="light">
-                  {{ statusMap[row.status] || '未知' }}
+                  {{ resolveStatusLabel(row.status) }}
                 </el-tag>
               </div>
             </div>
@@ -410,14 +410,21 @@ const isLoading = ref(false)
 const tableRef = ref(null)
 
 const statusOptions = [
-  { label: '连载', value: 'ONGOING' },
-  { label: '完结', value: 'FINISHED' },
-  { label: '下架', value: 'OFFLINE' },
+  { label: '连载', value: 0 },
+  { label: '完结', value: 1 },
+  { label: '下架', value: 2 },
 ]
 const statusMap = {
-  ONGOING: '连载',
-  FINISHED: '完结',
-  OFFLINE: '下架',
+  0: '连载',
+  1: '完结',
+  2: '下架',
+}
+const statusAliasMap = {
+  ONGOING: 0,
+  FINISHED: 1,
+  COMPLETED: 1,
+  OFFLINE: 2,
+  OFF_SHELF: 2,
 }
 const categoryOptions = [
   { label: '奇幻', value: '奇幻' },
@@ -469,7 +476,7 @@ const novelForm = reactive({
   author: '',
   categories: [],
   tags: [],
-  status: 'ONGOING',
+  status: 0,
   description: '',
   coverUrl: '',
   weeklySchedules: [],
@@ -497,10 +504,31 @@ const {
   toPNG: true,
 })
 
+function normalizeStatusValue(status) {
+  if (status === null || status === undefined || status === '') return 0
+  if (typeof status === 'number') return status
+  if (typeof status === 'string') {
+    const trimmed = status.trim()
+    if (!trimmed) return 0
+    if (/^-?\d+$/.test(trimmed)) {
+      const numeric = Number(trimmed)
+      return Number.isNaN(numeric) ? 0 : numeric
+    }
+    return statusAliasMap[trimmed.toUpperCase()] ?? 0
+  }
+  return 0
+}
+
+function resolveStatusLabel(status) {
+  const normalized = normalizeStatusValue(status)
+  return statusMap[normalized] || '未知'
+}
+
 function statusTagType(status) {
-  if (status === 'ONGOING') return 'success'
-  if (status === 'FINISHED') return 'info'
-  if (status === 'OFFLINE') return 'warning'
+  const normalized = normalizeStatusValue(status)
+  if (normalized === 0) return 'success'
+  if (normalized === 1) return 'info'
+  if (normalized === 2) return 'warning'
   return 'info'
 }
 
@@ -558,7 +586,7 @@ async function fetchNovelList() {
       page: currentPage.value,
       pageSize: pageSize.value,
       keyword: keyword.value?.trim() || undefined,
-      status: statusFilter.value || undefined,
+      status: statusFilter.value ?? undefined,
       category: categoryFilter.value || undefined,
     })
     tableData.value = items.map(item => ({
@@ -626,7 +654,7 @@ async function openEditDialog(row) {
       author: row.author,
       categories: Array.isArray(row.categories) ? row.categories.slice() : [],
       tags: Array.isArray(row.tags) ? row.tags.slice() : [],
-      status: row.status || 'ONGOING',
+      status: normalizeStatusValue(row.status),
       description: row.raw?.description || row.description || '',
       coverUrl: row.coverUrl || '',
       weeklySchedules: normalizeWeeklySchedules(schedules),
@@ -641,7 +669,7 @@ async function openEditDialog(row) {
       author: '',
       categories: [],
       tags: [],
-      status: 'ONGOING',
+      status: 0,
       description: '',
       coverUrl: '',
       weeklySchedules: [],
@@ -737,7 +765,7 @@ async function saveNovelInfo() {
       author: novelForm.author,
       categories: novelForm.categories,
       tags: novelForm.tags,
-      status: novelForm.status,
+      status: normalizeStatusValue(novelForm.status),
       description: novelForm.description,
       coverUrl: novelForm.coverUrl,
     }
