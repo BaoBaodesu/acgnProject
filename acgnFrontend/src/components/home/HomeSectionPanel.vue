@@ -70,7 +70,14 @@
         </el-table-column>
         <el-table-column label="操作" width="120">
           <template #default="scope">
-            <el-button size="small" type="primary" @click="addItem(scope.row)">添加</el-button>
+            <el-button
+              size="small"
+              type="primary"
+              :disabled="isAdded(scope.row)"
+              @click="addItem(scope.row)"
+            >
+              {{ isAdded(scope.row) ? '已添加' : '添加' }}
+            </el-button>
           </template>
         </el-table-column>
       </el-table>
@@ -292,6 +299,8 @@ const addItem = (row) => {
     enabled: 1
   })
 }
+
+const isAdded = (row) => items.value.some((item) => item.contentId === row.id)
 
 onMounted(() => {
   loadConfig()

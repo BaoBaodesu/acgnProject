@@ -12,6 +12,8 @@ public class HomePageContentSummary {
 
     private String title;
 
+    private String coverUrl;
+
     private Integer status;
 
     private LocalDateTime updateTime;
