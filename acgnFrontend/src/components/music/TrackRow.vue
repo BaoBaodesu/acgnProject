@@ -45,8 +45,18 @@
       </div>
     </div>
 
-    <div class="w-1/4 hidden md:block pr-4 text-sm text-gray-500 truncate hover:text-gray-800 transition-colors cursor-pointer">
-      {{ track.artistName }}
+    <div class="w-1/4 hidden md:block pr-4 text-sm truncate">
+      <button
+          v-if="track.primaryArtistId || track.artistId"
+          class="text-gray-500 hover:text-red-600 hover:underline transition-colors text-left truncate w-full"
+          :title="track.artistName"
+          @click.stop="handleArtistClick"
+      >
+        {{ track.artistName }}
+      </button>
+      <span v-else class="text-gray-500" :title="track.artistName">
+        {{ track.artistName }}
+      </span>
     </div>
 
     <div class="w-1/4 hidden lg:block pr-4 text-sm text-gray-500 truncate hover:text-gray-800 transition-colors cursor-pointer">
@@ -72,6 +82,7 @@
 
 <script setup>
 import { computed } from 'vue';
+import { useRouter } from 'vue-router';
 import { Play, Pause, AudioLines, MoreHorizontal } from 'lucide-vue-next';
 
 const props = defineProps({
@@ -99,6 +110,7 @@ const props = defineProps({
 
 
 const emit = defineEmits(['play', 'pause', 'more-click', 'dblclick']);
+const router = useRouter();
 
 // 格式化时长
 const formattedDuration = computed(() => {
@@ -125,6 +137,13 @@ const handleDblClick = () => {
 const handleMore = (e) => {
   e.stopPropagation();
   emit('more-click', { track: props.track, event: e });
+};
+
+const handleArtistClick = () => {
+  const artistId = props.track.primaryArtistId ?? props.track.artistId;
+  if (artistId) {
+    router.push({ name: 'artist-detail', params: { id: String(artistId) } });
+  }
 };
 
 </script>

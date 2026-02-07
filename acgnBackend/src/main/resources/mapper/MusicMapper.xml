@@ -7,6 +7,7 @@
         c.id AS contentId,
         c.title,
         m.artist AS primaryArtistName,
+        m.primary_artist_id AS primaryArtistId,
         m.album AS albumTitle,
         c.cover_url AS coverUrl,
         m.duration_seconds AS durationSeconds,
@@ -116,7 +117,7 @@
         <include refid="trackDtoColumns"/>
         <include refid="trackJoins"/>
         <if test="artistId != null">
-            AND m.artist LIKE CONCAT('%', #{artistId}, '%')
+            AND m.primary_artist_id = #{artistId}
         </if>
         ORDER BY s.view_count DESC, s.like_count DESC, c.update_time DESC
         LIMIT #{limit}
@@ -128,6 +129,19 @@
         <include refid="trackJoins"/>
         AND m.album = (SELECT title FROM album WHERE id = #{albumId})
         ORDER BY c.create_time ASC
+    </select>
+
+    <select id="selectTracksByPrimaryArtistId" resultType="com.acgn.dto.music.TrackDto">
+        SELECT
+        <include refid="trackDtoColumns"/>
+        <include refid="trackJoins"/>
+        <if test="artistId != null">
+            AND m.primary_artist_id = #{artistId}
+        </if>
+        ORDER BY s.view_count DESC, s.like_count DESC, c.create_time DESC
+        <if test="limit != null">
+            LIMIT #{limit}
+        </if>
     </select>
 
     <update id="logicDeleteTrack">

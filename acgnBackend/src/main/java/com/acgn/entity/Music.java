@@ -19,6 +19,9 @@ public class Music {
 
     private String artist;
 
+    @TableField("primary_artist_id")
+    private Long primaryArtistId;
+
     private String composer;
 
     private String lyricist;
@@ -57,6 +60,14 @@ public class Music {
 
     public void setArtist(String artist) {
         this.artist = artist;
+    }
+
+    public Long getPrimaryArtistId() {
+        return primaryArtistId;
+    }
+
+    public void setPrimaryArtistId(Long primaryArtistId) {
+        this.primaryArtistId = primaryArtistId;
     }
 
     public String getComposer() {

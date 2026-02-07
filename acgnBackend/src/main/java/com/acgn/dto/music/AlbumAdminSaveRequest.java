@@ -14,6 +14,7 @@ public class AlbumAdminSaveRequest {
     @JsonDeserialize(using = StringOrObjectToStringDeserializer.class)
     private String coverUrl;
     private String artistName;
+    private List<Long> artistIds;
     private String description;
     private String releaseDate;
     private String region;

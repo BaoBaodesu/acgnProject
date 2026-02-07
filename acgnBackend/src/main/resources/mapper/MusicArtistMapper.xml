@@ -1,0 +1,32 @@
+<?xml version="1.0" encoding="UTF-8" ?>
+<!DOCTYPE mapper PUBLIC "-//mybatis.org//DTD Mapper 3.0//EN"
+        "http://mybatis.org/dtd/mybatis-3-mapper.dtd">
+<mapper namespace="com.acgn.mapper.MusicArtistMapper">
+
+    <insert id="batchInsert" parameterType="java.util.List">
+        INSERT INTO music_artist (music_id, artist_id, role, sort_order)
+        VALUES
+        <foreach collection="list" item="item" separator=",">
+            (#{item.musicId}, #{item.artistId}, #{item.role}, #{item.sortOrder})
+        </foreach>
+    </insert>
+
+    <delete id="deleteByMusicId">
+        DELETE FROM music_artist WHERE music_id = #{musicId}
+    </delete>
+
+    <select id="getArtistIdsByMusicId" resultType="java.lang.Long">
+        SELECT artist_id
+        FROM music_artist
+        WHERE music_id = #{musicId}
+        ORDER BY sort_order, id
+    </select>
+
+    <select id="getMusicIdsByArtistId" resultType="java.lang.Long">
+        SELECT music_id
+        FROM music_artist
+        WHERE artist_id = #{artistId}
+        ORDER BY id DESC
+    </select>
+
+</mapper>
