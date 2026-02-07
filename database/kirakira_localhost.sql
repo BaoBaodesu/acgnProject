@@ -431,7 +431,7 @@ CREATE TABLE `content_stats` (
 
 LOCK TABLES `content_stats` WRITE;
 /*!40000 ALTER TABLE `content_stats` DISABLE KEYS */;
-INSERT INTO `content_stats` VALUES (1994057055615664130,3,0,0,0,0,0,NULL),(1994798692373442562,1,0,1,1,0,1,NULL),(1994798692373442600,1,0,1,0,0,0,NULL),(2016203786226552833,1,0,0,0,0,0,NULL),(2016565482514350082,3,0,0,0,0,0,NULL),(2016565856956645378,3,0,0,0,0,0,NULL),(2016569701304696834,1,0,1,1,0,0,NULL),(2017079433312436226,1,0,0,0,0,0,NULL),(2017082114756149249,6,0,0,0,0,0,NULL),(2018716752805122049,6,0,0,1,0,0,'2026-02-06 22:17:26');
+INSERT INTO `content_stats` VALUES (1994057055615664130,3,0,0,0,0,0,NULL),(1994798692373442562,1,0,1,1,0,1,NULL),(1994798692373442600,1,0,1,0,0,0,NULL),(2016203786226552833,1,0,0,0,0,0,NULL),(2016565482514350082,3,0,0,0,0,0,NULL),(2016565856956645378,3,0,0,0,0,0,NULL),(2016569701304696834,1,0,1,1,0,0,NULL),(2017079433312436226,1,0,0,0,0,0,NULL),(2017082114756149249,6,0,0,0,0,0,NULL),(2018716752805122000,6,0,0,1,0,0,'2026-02-07 16:17:38'),(2018716752805122049,6,0,0,1,0,0,'2026-02-06 22:17:26');
 /*!40000 ALTER TABLE `content_stats` ENABLE KEYS */;
 UNLOCK TABLES;
 
@@ -520,6 +520,7 @@ CREATE TABLE `favorite_item` (
 
 LOCK TABLES `favorite_item` WRITE;
 /*!40000 ALTER TABLE `favorite_item` DISABLE KEYS */;
+INSERT INTO `favorite_item` VALUES (2020054015107477506,208,6,2,'2026-02-07 16:36:23',1);
 /*!40000 ALTER TABLE `favorite_item` ENABLE KEYS */;
 UNLOCK TABLES;
 
@@ -782,6 +783,50 @@ INSERT INTO `home_page_config` VALUES (1,1,0,1,'{}','2026-01-28 02:15:51','2026-
 UNLOCK TABLES;
 
 --
+-- Table structure for table `home_recommendation_item`
+--
+
+DROP TABLE IF EXISTS `home_recommendation_item`;
+/*!40101 SET @saved_cs_client     = @@character_set_client */;
+/*!50503 SET character_set_client = utf8mb4 */;
+CREATE TABLE `home_recommendation_item` (
+  `id` bigint unsigned NOT NULL AUTO_INCREMENT COMMENT '主键',
+  `section_key` varchar(50) NOT NULL COMMENT '所属区块:recommend/latest/hot-anime/hot-comic/hot-novel等',
+  `config_id` bigint unsigned NOT NULL COMMENT '关联home_page_config.id',
+  `content_id` bigint unsigned NOT NULL COMMENT '内容ID',
+  `content_type` tinyint unsigned NOT NULL COMMENT '内容类型:1番剧 2视频 3漫画 4小说 5游戏 6音乐',
+  `custom_title` varchar(255) DEFAULT NULL COMMENT '自定义标题,NULL则使用原标题',
+  `custom_cover_url` varchar(512) DEFAULT NULL COMMENT '自定义封面URL,NULL则使用原封面',
+  `reason_text` varchar(100) DEFAULT NULL COMMENT '推荐理由,例如"因为你看过XXX"',
+  `tags` varchar(255) DEFAULT NULL COMMENT '标签,逗号分隔:原创,4K,杜比,独家等',
+  `badge_text` varchar(20) DEFAULT NULL COMMENT '角标文字:NEW/HOT/完结等',
+  `is_pinned` tinyint(1) NOT NULL DEFAULT '0' COMMENT '是否置顶(置顶项优先展示)',
+  `sort_order` int NOT NULL DEFAULT '0' COMMENT '排序权重(数字越小越靠前)',
+  `enabled` tinyint(1) NOT NULL DEFAULT '1' COMMENT '是否启用:0禁用 1启用',
+  `start_time` datetime DEFAULT NULL COMMENT '开始展示时间(NULL表示立即)',
+  `end_time` datetime DEFAULT NULL COMMENT '结束展示时间(NULL表示永久)',
+  `click_count` int NOT NULL DEFAULT '0' COMMENT '点击次数',
+  `exposure_count` int NOT NULL DEFAULT '0' COMMENT '曝光次数',
+  `created_at` datetime NOT NULL DEFAULT CURRENT_TIMESTAMP COMMENT '创建时间',
+  `updated_at` datetime NOT NULL DEFAULT CURRENT_TIMESTAMP ON UPDATE CURRENT_TIMESTAMP COMMENT '更新时间',
+  PRIMARY KEY (`id`),
+  UNIQUE KEY `uq_section_content` (`section_key`,`config_id`,`content_id`,`content_type`),
+  KEY `idx_section_pinned_sort` (`section_key`,`is_pinned` DESC,`sort_order`),
+  KEY `idx_enabled_time` (`enabled`,`start_time`,`end_time`),
+  KEY `idx_config_id` (`config_id`)
+) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_0900_ai_ci COMMENT='首页推荐卡片配置表';
+/*!40101 SET character_set_client = @saved_cs_client */;
+
+--
+-- Dumping data for table `home_recommendation_item`
+--
+
+LOCK TABLES `home_recommendation_item` WRITE;
+/*!40000 ALTER TABLE `home_recommendation_item` DISABLE KEYS */;
+/*!40000 ALTER TABLE `home_recommendation_item` ENABLE KEYS */;
+UNLOCK TABLES;
+
+--
 -- Table structure for table `home_section_config`
 --
 
@@ -825,6 +870,7 @@ DROP TABLE IF EXISTS `music`;
 CREATE TABLE `music` (
   `id` bigint unsigned NOT NULL COMMENT '= content.id',
   `artist` varchar(255) DEFAULT NULL,
+  `primary_artist_id` bigint unsigned DEFAULT NULL COMMENT '主艺人ID，关联person.id',
   `composer` varchar(255) DEFAULT NULL,
   `lyricist` varchar(255) DEFAULT NULL,
   `album` varchar(100) DEFAULT NULL,
@@ -835,7 +881,8 @@ CREATE TABLE `music` (
   `update_time` datetime NOT NULL DEFAULT CURRENT_TIMESTAMP ON UPDATE CURRENT_TIMESTAMP,
   `is_deleted` tinyint(1) NOT NULL DEFAULT '0',
   PRIMARY KEY (`id`),
-  KEY `idx_music_status_time` (`status`,`upload_time`)
+  KEY `idx_music_status_time` (`status`,`upload_time`),
+  KEY `idx_music_primary_artist` (`primary_artist_id`)
 ) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_0900_ai_ci COMMENT='音乐主表';
 /*!40101 SET character_set_client = @saved_cs_client */;
 
@@ -845,8 +892,39 @@ CREATE TABLE `music` (
 
 LOCK TABLES `music` WRITE;
 /*!40000 ALTER TABLE `music` DISABLE KEYS */;
-INSERT INTO `music` VALUES (2018716752805122049,'ChiliChill乐团 / 三Z-STUDIO / HOYO-MiX',NULL,NULL,'绝区零-pinKing(《绝区零》凯撒EP)',186,NULL,1,'2026-02-04 00:02:34','2026-02-06 15:14:49',0);
+INSERT INTO `music` VALUES (2018716752805122049,'ChiliChill乐团 / 三Z-STUDIO / HOYO-MiX',NULL,NULL,NULL,'绝区零-pinKing(《绝区零》凯撒EP)',186,NULL,1,'2026-02-04 00:02:34','2026-02-06 15:14:49',0);
 /*!40000 ALTER TABLE `music` ENABLE KEYS */;
+UNLOCK TABLES;
+
+--
+-- Table structure for table `music_artist`
+--
+
+DROP TABLE IF EXISTS `music_artist`;
+/*!40101 SET @saved_cs_client     = @@character_set_client */;
+/*!50503 SET character_set_client = utf8mb4 */;
+CREATE TABLE `music_artist` (
+  `id` bigint unsigned NOT NULL AUTO_INCREMENT COMMENT '关联ID',
+  `music_id` bigint unsigned NOT NULL COMMENT '音乐内容ID，关联music.id',
+  `artist_id` bigint unsigned NOT NULL COMMENT '艺人ID，关联person.id',
+  `role` varchar(32) DEFAULT 'primary' COMMENT '角色：primary主唱/featured特邀/composer作曲/lyricist作词',
+  `sort_order` int unsigned NOT NULL DEFAULT '0' COMMENT '排序权重',
+  `create_time` datetime NOT NULL DEFAULT CURRENT_TIMESTAMP COMMENT '创建时间',
+  PRIMARY KEY (`id`),
+  UNIQUE KEY `uk_music_artist` (`music_id`,`artist_id`),
+  KEY `idx_music_id` (`music_id`),
+  KEY `idx_artist_id` (`artist_id`),
+  KEY `idx_role` (`role`)
+) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_0900_ai_ci COMMENT='音乐-艺人关联表（支持多艺人）';
+/*!40101 SET character_set_client = @saved_cs_client */;
+
+--
+-- Dumping data for table `music_artist`
+--
+
+LOCK TABLES `music_artist` WRITE;
+/*!40000 ALTER TABLE `music_artist` DISABLE KEYS */;
+/*!40000 ALTER TABLE `music_artist` ENABLE KEYS */;
 UNLOCK TABLES;
 
 --
@@ -1149,11 +1227,13 @@ CREATE TABLE `playlist` (
   `create_time` datetime NOT NULL DEFAULT CURRENT_TIMESTAMP COMMENT '创建时间',
   `update_time` datetime NOT NULL DEFAULT CURRENT_TIMESTAMP ON UPDATE CURRENT_TIMESTAMP COMMENT '更新时间',
   `is_deleted` tinyint(1) NOT NULL DEFAULT '0' COMMENT '逻辑删除标记：0未删除，1已删除',
+  `short_name` varchar(32) DEFAULT NULL COMMENT '系统歌单标识 ',
   PRIMARY KEY (`id`),
+  UNIQUE KEY `uq_owner_short_name` (`owner_id`,`short_name`),
   KEY `idx_playlist_owner` (`owner_id`),
   KEY `idx_playlist_type_public` (`type`,`is_public`),
   KEY `idx_playlist_status` (`status`)
-) ENGINE=InnoDB AUTO_INCREMENT=2 DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_0900_ai_ci COMMENT='音乐歌单表';
+) ENGINE=InnoDB AUTO_INCREMENT=4 DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_0900_ai_ci COMMENT='音乐歌单表';
 /*!40101 SET character_set_client = @saved_cs_client */;
 
 --
@@ -1162,7 +1242,7 @@ CREATE TABLE `playlist` (
 
 LOCK TABLES `playlist` WRITE;
 /*!40000 ALTER TABLE `playlist` DISABLE KEYS */;
-INSERT INTO `playlist` VALUES (1,'喜爱歌曲',NULL,'系统自动创建',2,1,0,NULL,0,0,0,'2026-02-06 22:17:26','2026-02-06 22:17:26',0);
+INSERT INTO `playlist` VALUES (2,'喜爱歌曲',NULL,'系统自动创建',2,2,0,NULL,0,0,0,'2026-02-07 16:16:55','2026-02-07 16:16:55',0,NULL),(3,'喜爱歌曲',NULL,'系统自动创建',1,2,0,NULL,0,0,0,'2026-02-07 16:55:04','2026-02-07 16:55:04',0,NULL);
 /*!40000 ALTER TABLE `playlist` ENABLE KEYS */;
 UNLOCK TABLES;
 
@@ -1185,7 +1265,7 @@ CREATE TABLE `playlist_track` (
   UNIQUE KEY `uq_playlist_track` (`playlist_id`,`content_id`),
   KEY `idx_playlist_sort` (`playlist_id`,`sort_order`),
   KEY `idx_playlisttrack_content` (`content_id`)
-) ENGINE=InnoDB AUTO_INCREMENT=2 DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_0900_ai_ci COMMENT='歌单-曲目关系表';
+) ENGINE=InnoDB AUTO_INCREMENT=3 DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_0900_ai_ci COMMENT='歌单-曲目关系表';
 /*!40101 SET character_set_client = @saved_cs_client */;
 
 --
@@ -1194,7 +1274,7 @@ CREATE TABLE `playlist_track` (
 
 LOCK TABLES `playlist_track` WRITE;
 /*!40000 ALTER TABLE `playlist_track` DISABLE KEYS */;
-INSERT INTO `playlist_track` VALUES (1,1,2018716752805122049,1,'2026-02-06 22:17:26','2026-02-06 22:17:26');
+INSERT INTO `playlist_track` VALUES (2,2,2018716752805122000,1,'2026-02-07 16:17:38','2026-02-07 16:17:38');
 /*!40000 ALTER TABLE `playlist_track` ENABLE KEYS */;
 UNLOCK TABLES;
 
@@ -1318,7 +1398,7 @@ CREATE TABLE `user` (
 
 LOCK TABLES `user` WRITE;
 /*!40000 ALTER TABLE `user` DISABLE KEYS */;
-INSERT INTO `user` VALUES (1,NULL,'baobao','$2a$10$NmRjCF8EeDpq3ooFMmn9qeBhKqQgZeUOl3l3YwdvNKxmF2yvqSCSu','bao','123321','1034452732@qq.com',2,'/avatars/0ade8d51-734a-46d5-85bc-cbd707baed54.png',NULL,1,NULL,0,1,0,NULL,'2025-09-25 00:03:22','2025-09-25 00:31:26',NULL,'2026-02-03 23:19:01'),(2,1,'root','$2a$10$KU/FD.E0KQLERGLIObHAqeWyBKQG5VpMVqtsJ58NWvPTr87dU0QCm','超级管理员',NULL,'1034452732@qq.com',2,'/avatars/6b8988ef-93cc-4b9a-9f03-a95b9f100a20.png',NULL,0,NULL,0,1,2,NULL,'2025-09-25 00:05:41','2025-09-25 00:08:43',NULL,'2026-02-05 22:11:50'),(3,NULL,'kirakira','$2a$10$vcTcUA3TVsq8em/KKHrUIeq5/mrUMsOOfurT62Anedp9P0MyYNaJG','kira','123123123','123@qq.com',1,'/avatars/c19245a2-5d25-4a9c-bb3d-16a7ddc4fa54.png',NULL,1,NULL,0,1,0,NULL,'2025-09-25 00:13:38','2025-09-25 00:24:40',NULL,'2025-10-23 23:41:14'),(27,NULL,'test_user2','$2a$10$BrbF7v2nbAL/BTV21bo6yePmOHxeAUxk3QhuCK/p4RmxocFhiTz9S','test_user12',NULL,'test_user@example.com',2,'/avatars/dca9bd96-2cf7-401e-8cd8-62c73fb0e845.png',NULL,0,NULL,0,1,0,NULL,'2025-09-28 10:25:46','2025-09-28 10:25:46',NULL,'2025-10-10 15:21:43');
+INSERT INTO `user` VALUES (1,NULL,'baobao','$2a$10$NmRjCF8EeDpq3ooFMmn9qeBhKqQgZeUOl3l3YwdvNKxmF2yvqSCSu','bao','123321','1034452732@qq.com',2,'/avatars/0ade8d51-734a-46d5-85bc-cbd707baed54.png',NULL,1,NULL,0,1,0,NULL,'2025-09-25 00:03:22','2025-09-25 00:31:26',NULL,'2026-02-07 16:55:04'),(2,1,'root','$2a$10$KU/FD.E0KQLERGLIObHAqeWyBKQG5VpMVqtsJ58NWvPTr87dU0QCm','超级管理员',NULL,'1034452732@qq.com',2,'/avatars/6b8988ef-93cc-4b9a-9f03-a95b9f100a20.png',NULL,1,NULL,0,1,2,NULL,'2025-09-25 00:05:41','2025-09-25 00:08:43',NULL,'2026-02-05 22:11:50'),(3,NULL,'kirakira','$2a$10$vcTcUA3TVsq8em/KKHrUIeq5/mrUMsOOfurT62Anedp9P0MyYNaJG','kira','123123123','123@qq.com',1,'/avatars/c19245a2-5d25-4a9c-bb3d-16a7ddc4fa54.png',NULL,1,NULL,0,1,0,NULL,'2025-09-25 00:13:38','2025-09-25 00:24:40',NULL,'2025-10-23 23:41:14'),(27,NULL,'test_user2','$2a$10$BrbF7v2nbAL/BTV21bo6yePmOHxeAUxk3QhuCK/p4RmxocFhiTz9S','test_user12',NULL,'test_user@example.com',2,'/avatars/dca9bd96-2cf7-401e-8cd8-62c73fb0e845.png',NULL,0,NULL,0,1,0,NULL,'2025-09-28 10:25:46','2025-09-28 10:25:46',NULL,'2025-10-10 15:21:43');
 /*!40000 ALTER TABLE `user` ENABLE KEYS */;
 UNLOCK TABLES;
 
@@ -1352,7 +1432,7 @@ CREATE TABLE `user_action` (
 
 LOCK TABLES `user_action` WRITE;
 /*!40000 ALTER TABLE `user_action` DISABLE KEYS */;
-INSERT INTO `user_action` VALUES (2014661712574492674,1,1994798692373442600,1,2,0,NULL,'2026-01-23 19:29:18'),(2015063590374281218,1,1994798692373442562,1,2,0,NULL,'2026-01-24 22:06:13'),(2015114837332713474,1,1994798692373442562,1,4,0,NULL,'2026-01-25 01:29:51'),(2015323490954338306,1,1994798692373442562,1,3,0,NULL,'2026-01-25 15:18:58'),(2016801036799606786,1,2016565856956645378,3,4,0,NULL,'2026-01-29 17:10:12'),(2016801120375308289,1,2016569701304696834,1,4,0,NULL,'2026-01-29 17:10:32'),(2016801130244505601,1,2016569701304696834,1,2,0,NULL,'2026-01-29 17:10:34'),(2016801133776109569,1,2016569701304696834,1,3,0,'{\"epNo\": 1, \"episodeId\": \"2016569865348120578\"}','2026-01-29 17:10:35'),(2019777458308734978,2,2018716752805122049,6,3,0,NULL,'2026-02-06 22:17:26');
+INSERT INTO `user_action` VALUES (2014661712574492674,1,1994798692373442600,1,2,0,NULL,'2026-01-23 19:29:18'),(2015063590374281218,1,1994798692373442562,1,2,0,NULL,'2026-01-24 22:06:13'),(2015114837332713474,1,1994798692373442562,1,4,0,NULL,'2026-01-25 01:29:51'),(2015323490954338306,1,1994798692373442562,1,3,0,NULL,'2026-01-25 15:18:58'),(2016801036799606786,1,2016565856956645378,3,4,0,NULL,'2026-01-29 17:10:12'),(2016801120375308289,1,2016569701304696834,1,4,0,NULL,'2026-01-29 17:10:32'),(2016801130244505601,1,2016569701304696834,1,2,0,NULL,'2026-01-29 17:10:34'),(2016801133776109569,1,2016569701304696834,1,3,0,'{\"epNo\": 1, \"episodeId\": \"2016569865348120578\"}','2026-01-29 17:10:35'),(2019777458308734978,2,2018716752805122049,6,3,0,NULL,'2026-02-06 22:17:26'),(2020049299350839298,2,2018716752805122000,6,3,0,NULL,'2026-02-07 16:17:38');
 /*!40000 ALTER TABLE `user_action` ENABLE KEYS */;
 UNLOCK TABLES;
 
@@ -1602,4 +1682,4 @@ UNLOCK TABLES;
 /*!40101 SET COLLATION_CONNECTION=@OLD_COLLATION_CONNECTION */;
 /*!40111 SET SQL_NOTES=@OLD_SQL_NOTES */;
 
--- Dump completed on 2026-02-07 16:09:48
+-- Dump completed on 2026-02-07 17:36:37
