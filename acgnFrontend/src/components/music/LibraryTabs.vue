@@ -17,21 +17,26 @@
 </template>
 
 <script setup>
+import { computed } from 'vue';
 const props = defineProps({
   modelValue: {
     type: String,
     required: true
+  },
+  tabs: {
+    type: Array,
+    default: () => ([
+      { key: 'recent', label: '最近添加' },
+      { key: 'artists', label: '艺人' },
+      { key: 'albums', label: '专辑' },
+      { key: 'playlists', label: '播放列表' },
+    ])
   }
 });
 
 const emit = defineEmits(['update:modelValue']);
 
-const tabs = [
-  { key: 'recent', label: '最近添加' },
-  { key: 'artists', label: '艺人' },
-  { key: 'albums', label: '专辑' },
-  { key: 'playlists', label: '播放列表' },
-];
+const tabs = computed(() => props.tabs);
 
 const handleSelect = (key) => {
   emit('update:modelValue', key);

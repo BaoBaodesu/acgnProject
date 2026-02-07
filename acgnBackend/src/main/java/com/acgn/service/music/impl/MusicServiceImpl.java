@@ -269,13 +269,44 @@ public class MusicServiceImpl implements MusicService {
     }
 
     private Long ensureFavoriteSongsPlaylist(Long uid) {
-        Playlist exist = playlistMapper.selectOne(new QueryWrapper<Playlist>()
+        List<Playlist> exist = playlistMapper.selectList(new QueryWrapper<Playlist>()
                 .eq("owner_id", uid)
                 .eq("type", PLAYLIST_TYPE_SPECIAL)
                 .eq("is_deleted", 0)
-                .eq("title", "喜爱歌曲")
-                .last("limit 1"));
-        if (exist != null) return exist.getId();
+                .eq("title", "喜爱歌曲"));
+        if (!CollectionUtils.isEmpty(exist)) {
+            Playlist primary = exist.stream()
+                    .filter(Objects::nonNull)
+                    .sorted((a, b) -> {
+                        LocalDateTime at = a.getCreateTime();
+                        LocalDateTime bt = b.getCreateTime();
+                        if (at != null && bt != null) {
+                            int cmp = at.compareTo(bt);
+                            if (cmp != 0) return cmp;
+                        } else if (at != null) {
+                            return -1;
+                        } else if (bt != null) {
+                            return 1;
+                        }
+                        Long aid = a.getId();
+                        Long bid = b.getId();
+                        if (aid == null && bid == null) return 0;
+                        if (aid == null) return 1;
+                        if (bid == null) return -1;
+                        return aid.compareTo(bid);
+                    })
+                    .findFirst()
+                    .orElse(null);
+            if (primary != null) {
+                List<Playlist> duplicates = exist.stream()
+                        .filter(item -> item != null && !Objects.equals(item.getId(), primary.getId()))
+                        .collect(Collectors.toList());
+                if (!duplicates.isEmpty()) {
+                    mergeFavoritePlaylists(primary, duplicates);
+                }
+                return primary.getId();
+            }
+        }
 
         Playlist p = new Playlist();
         p.setTitle("喜爱歌曲");
@@ -286,6 +317,52 @@ public class MusicServiceImpl implements MusicService {
         p.setStatus(0);
         playlistMapper.insert(p);
         return p.getId();
+    }
+
+    private void mergeFavoritePlaylists(Playlist primary, List<Playlist> duplicates) {
+        if (primary == null || CollectionUtils.isEmpty(duplicates)) {
+            return;
+        }
+        Long primaryId = primary.getId();
+        if (primaryId == null) {
+            return;
+        }
+        PlaylistTrack last = playlistTrackMapper.selectOne(new QueryWrapper<PlaylistTrack>()
+                .eq("playlist_id", primaryId)
+                .orderByDesc("sort_order")
+                .last("limit 1"));
+        int sort = last == null || last.getSortOrder() == null ? 1 : last.getSortOrder() + 1;
+
+        for (Playlist duplicate : duplicates) {
+            if (duplicate == null || duplicate.getId() == null) {
+                continue;
+            }
+            List<PlaylistTrack> tracks = playlistTrackMapper.selectList(new QueryWrapper<PlaylistTrack>()
+                    .eq("playlist_id", duplicate.getId())
+                    .orderByAsc("sort_order"));
+            for (PlaylistTrack track : tracks) {
+                if (track == null || track.getContentId() == null) {
+                    continue;
+                }
+                Integer exists = playlistTrackMapper.selectCount(new QueryWrapper<PlaylistTrack>()
+                        .eq("playlist_id", primaryId)
+                        .eq("content_id", track.getContentId()));
+                if (exists != null && exists > 0) {
+                    continue;
+                }
+                PlaylistTrack merged = new PlaylistTrack();
+                merged.setPlaylistId(primaryId);
+                merged.setContentId(track.getContentId());
+                merged.setSortOrder(sort++);
+                try {
+                    playlistTrackMapper.insert(merged);
+                } catch (org.springframework.dao.DuplicateKeyException ex) {
+                    // 幂等处理
+                }
+            }
+            duplicate.setIsDeleted(1);
+            playlistMapper.updateById(duplicate);
+        }
     }
 
     private void incrementCollect(Long contentId) {

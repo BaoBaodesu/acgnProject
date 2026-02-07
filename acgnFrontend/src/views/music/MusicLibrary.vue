@@ -14,7 +14,7 @@
         </div>
 
         <!-- 资料库子导航 Tabs -->
-        <LibraryTabs v-model="activeSection" />
+        <LibraryTabs v-model="activeSection" :tabs="displayTabs" />
       </div>
     </div>
 
@@ -86,7 +86,7 @@
         </div>
 
         <!-- Section: 播放列表 -->
-        <div v-else-if="activeSection === 'playlists'" class="animate-fade-in">
+        <div v-else-if="activeSection === 'playlists' && isLoggedIn" class="animate-fade-in">
           <div
               v-if="myPlaylists.length"
               class="grid grid-cols-2 md:grid-cols-3 lg:grid-cols-4 xl:grid-cols-5 2xl:grid-cols-6 gap-6"
@@ -111,11 +111,12 @@
 </template>
 
 <script setup>
-import { ref, onMounted, watch } from 'vue';
+import { computed, onBeforeUnmount, onMounted, ref, watch } from 'vue';
 import { useRouter, useRoute } from 'vue-router';
 import { useMusicPlayerStore } from '@/stores/useMusicPlayerStore';
 import { Plus } from 'lucide-vue-next';
 import { fetchAlbumDetail, fetchMusicLibrary, fetchMyPlaylists, fetchPlaylistDetail } from '@/api/musicApi';
+import { isTokenValid } from '@/js/auth';
 
 // 引入子组件
 import LibraryTabs from '@/components/music/LibraryTabs.vue';
@@ -126,10 +127,11 @@ import { toAbsoluteUrl } from '@/api/animeApi.js';
 const router = useRouter();
 const route = useRoute();
 const playerStore = useMusicPlayerStore();
+const isLoggedIn = ref(isTokenValid());
 
 // 状态管理
-const validSections = ['recent', 'artists', 'albums', 'playlists'];
-const activeSection = ref('recent'); // 'recent' | 'artists' | 'albums' | 'tracks'
+const baseSections = ['recent', 'artists', 'albums', 'playlists'];
+const activeSection = ref(isLoggedIn.value ? 'recent' : 'artists'); // 'recent' | 'artists' | 'albums' | 'tracks'
 const loading = ref(true);
 const libraryData = ref({
   recent: [],
@@ -137,6 +139,27 @@ const libraryData = ref({
   albums: [],
 });
 const myPlaylists = ref([]);
+const displayTabs = computed(() => (
+    isLoggedIn.value
+      ? [
+        { key: 'recent', label: '最近添加' },
+        { key: 'artists', label: '艺人' },
+        { key: 'albums', label: '专辑' },
+        { key: 'playlists', label: '播放列表' },
+      ]
+      : [
+        { key: 'artists', label: '艺人' },
+        { key: 'albums', label: '专辑' },
+      ]
+));
+
+const validSections = computed(() => (
+    isLoggedIn.value ? baseSections : baseSections.filter((section) => !['recent', 'playlists'].includes(section))
+));
+
+const syncLoginState = () => {
+  isLoggedIn.value = isTokenValid();
+};
 
 const mapTrack = (track) => ({
   id: track.contentId ?? track.id,
@@ -207,15 +230,28 @@ const loadMyPlaylists = async () => {
 };
 
 onMounted(() => {
+  syncLoginState();
+  window.addEventListener('storage', syncLoginState);
   getLibraryData();
-  loadMyPlaylists();
+  if (isLoggedIn.value) {
+    loadMyPlaylists();
+  }
+});
+
+onBeforeUnmount(() => {
+  window.removeEventListener('storage', syncLoginState);
 });
 
 watch(
     () => route.query.section,
     (section) => {
-      if (section && validSections.includes(section)) {
+      const available = validSections.value;
+      if (section && available.includes(section)) {
         activeSection.value = section;
+      } else if (!section) {
+        activeSection.value = isLoggedIn.value ? 'recent' : 'artists';
+      } else if (!available.includes(section)) {
+        activeSection.value = available[0] || 'artists';
       }
     },
     { immediate: true }
@@ -225,14 +261,26 @@ watch(
     () => activeSection.value,
     (section) => {
       const nextQuery = { ...route.query };
-      if (section && validSections.includes(section)) {
+      if (section && validSections.value.includes(section)) {
         nextQuery.section = section;
       } else {
         delete nextQuery.section;
       }
       router.replace({ name: 'music-library', query: nextQuery });
-      if (section === 'playlists') {
+      if (section === 'playlists' && isLoggedIn.value) {
         loadMyPlaylists();
+      }
+    }
+);
+
+watch(
+    () => isLoggedIn.value,
+    (loggedIn) => {
+      if (!loggedIn && ['recent', 'playlists'].includes(activeSection.value)) {
+        activeSection.value = 'artists';
+      }
+      if (loggedIn && !validSections.value.includes(activeSection.value)) {
+        activeSection.value = 'recent';
       }
     }
 );
