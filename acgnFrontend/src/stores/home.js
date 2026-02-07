@@ -1,5 +1,6 @@
 import { defineStore } from 'pinia'
 import { getHomeData } from '@/api/homeAdminApi'
+import { toAbsoluteUrl } from '@/api/animeApi'
 
 const fortunePool = [
   '大吉:今日欧气爆棚!',
@@ -39,6 +40,30 @@ export const useHomeStore = defineStore('home', {
   },
 
   actions: {
+    normalizeCover(item) {
+      if (!item) return ''
+      const rawCover =
+        item.coverUrl ||
+        item.cover ||
+        item.cover_path ||
+        item.coverPath ||
+        item.image ||
+        item.pic ||
+        item.customImageUrl ||
+        ''
+      return toAbsoluteUrl(rawCover)
+    },
+
+    normalizeItem(item) {
+      if (!item) return item
+      const coverUrl = this.normalizeCover(item)
+      return {
+        ...item,
+        coverUrl: coverUrl || item.coverUrl || '',
+        cover: coverUrl || item.cover || ''
+      }
+    },
+
     async loadHomeData() {
       if (this.loading || this.loaded) return
 
@@ -51,20 +76,20 @@ export const useHomeStore = defineStore('home', {
           const payload = this.parsePayload(res.data?.payload)
           const sections = payload.sections || {}
 
-          this.carouselItems = sections.carousel?.items || []
-          this.todayAlbum = sections['today-album']?.items?.[0] || null
-          this.recommendList = sections.recommend?.items || []
-          this.latestList = sections.latest?.items || []
-          this.animeList = sections['hot-anime']?.items || []
-          this.comicsList = sections['hot-comic']?.items || []
-          this.novelsList = sections['hot-novel']?.items || []
+          this.carouselItems = (sections.carousel?.items || []).map(item => this.normalizeItem(item))
+          this.todayAlbum = this.normalizeItem(sections['today-album']?.items?.[0]) || null
+          this.recommendList = (sections.recommend?.items || []).map(item => this.normalizeItem(item))
+          this.latestList = (sections.latest?.items || []).map(item => this.normalizeItem(item))
+          this.animeList = (sections['hot-anime']?.items || []).map(item => this.normalizeItem(item))
+          this.comicsList = (sections['hot-comic']?.items || []).map(item => this.normalizeItem(item))
+          this.novelsList = (sections['hot-novel']?.items || []).map(item => this.normalizeItem(item))
 
-          const gameCenter = sections['game-center']?.items || []
+          const gameCenter = (sections['game-center']?.items || []).map(item => this.normalizeItem(item))
           this.hotGames = gameCenter.filter(g => g.category === 'hot')
           this.upcomingGames = gameCenter.filter(g => g.category === 'upcoming')
 
-          this.gameNews = sections.news?.items || []
-          this.rankingList = sections.ranking?.items || []
+          this.gameNews = (sections.news?.items || []).map(item => this.normalizeItem(item))
+          this.rankingList = (sections.ranking?.items || []).map(item => this.normalizeItem(item))
 
           this.loaded = true
         } else {
