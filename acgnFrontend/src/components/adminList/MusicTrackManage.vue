@@ -94,10 +94,11 @@
             <el-input v-model="trackForm.title" />
           </el-form-item>
           <el-form-item label="艺人">
-            <el-input
-                v-model="trackForm.artistName"
-                placeholder="选择专辑后自动获取"
-                disabled
+            <ArtistMultiSelect
+                v-model="trackForm.artistIds"
+                :initial-artists="selectedArtists"
+                :max="3"
+                @change="onArtistsChange"
             />
           </el-form-item>
           <el-form-item label="专辑">
@@ -196,10 +197,12 @@ import {
   deleteAdminTrack,
   fetchAdminAlbums,
   fetchAdminTracks,
+  fetchTrackArtists,
   updateAdminTrack,
   uploadTrackSource,
 } from '@/api/adminMusicApi'
 import TrackSourceManageDialog from '@/components/music/TrackSourceManageDialog.vue'
+import ArtistMultiSelect from '@/components/music/ArtistMultiSelect.vue'
 
 const sourceDialogVisible = ref(false)
 const sourceDialogTrackId = ref(null)
@@ -223,10 +226,12 @@ const trackSaving = ref(false)
 // 弹窗状态
 const trackDialogVisible = ref(false)
 const trackDialogMode = ref('create')
+const selectedArtists = ref([])
 const trackForm = reactive({
   id: null,
   title: '',
   artistName: '',
+  artistIds: [],
   albumId: null,
   albumTitle: '',
   durationSeconds: null,
@@ -307,6 +312,11 @@ const selectedAlbumLabel = computed(() => {
   return selectedAlbum.value?.title || trackForm.albumTitle || ''
 })
 
+function onArtistsChange(artists) {
+  selectedArtists.value = Array.isArray(artists) ? artists : []
+  trackForm.artistName = selectedArtists.value.map(item => item.name).filter(Boolean).join(' / ')
+}
+
 function onAlbumSelected(album) {
   if (!album?.id) return
 
@@ -326,7 +336,9 @@ function onAlbumSelected(album) {
   // 2) 同步显示标题、艺人、标签（你界面里标签是“展示用”，这里同步更直观）
   trackForm.albumId = albumId
   trackForm.albumTitle = album.title || ''
-  trackForm.artistName = album.artistName || ''
+  if (!trackForm.artistIds?.length) {
+    trackForm.artistName = album.artistName || ''
+  }
   trackForm.tagNames = Array.isArray(album.tags) ? album.tags.slice() : []
 }
 
@@ -342,7 +354,9 @@ watch(
       return
     }
     const album = albumOptions.value.find(item => item.id === albumId)
-    trackForm.artistName = album?.artistName || ''
+    if (!trackForm.artistIds?.length) {
+      trackForm.artistName = album?.artistName || ''
+    }
     trackForm.albumTitle = album?.title || trackForm.albumTitle
   },
 )
@@ -385,18 +399,20 @@ async function refreshAlbumOptions() {
 }
 
 // 弹窗逻辑
-function openTrackDialog(row) {
+async function openTrackDialog(row) {
+  selectedArtists.value = []
   if (row) {
     trackDialogMode.value = 'edit'
     const albumTitle = row.albumName || row.albumTitle || row.album || ''
     const matchedAlbum = row.albumId
-        ? albumOptions.value.find(album => album.id === String(row.albumId))
-        : albumOptions.value.find(album => album.title === albumTitle)
+      ? albumOptions.value.find(album => album.id === String(row.albumId))
+      : albumOptions.value.find(album => album.title === albumTitle)
 
     Object.assign(trackForm, {
       id: String(row.id),
       title: row.title || row.name || '',
       artistName: formatArtistNames(row.artistName || row.artistNames || row.artist || ''),
+      artistIds: [],
       albumId: matchedAlbum?.id ?? (row.albumId != null ? String(row.albumId) : null),
       albumTitle: albumTitle,
       durationSeconds: row.durationSeconds ?? row.duration ?? 0,
@@ -410,6 +426,7 @@ function openTrackDialog(row) {
       id: null,
       title: '',
       artistName: '',
+      artistIds: [],
       albumId: null,
       albumTitle: '',
       durationSeconds: null,
@@ -419,6 +436,24 @@ function openTrackDialog(row) {
     })
   }
   trackDialogVisible.value = true
+  if (row?.id) {
+    try {
+      const { items } = await fetchTrackArtists(row.id)
+      const artists = (items || []).map(item => ({
+        id: item.id,
+        name: item.name,
+        avatarUrl: item.avatarUrl,
+        description: item.description,
+      }))
+      selectedArtists.value = artists
+      trackForm.artistIds = artists.map(item => item.id)
+      if (artists.length) {
+        trackForm.artistName = artists.map(item => item.name).filter(Boolean).join(' / ')
+      }
+    } catch (error) {
+      selectedArtists.value = []
+    }
+  }
 }
 function handleTrackDialogBeforeClose(done) {
   done()
@@ -433,10 +468,11 @@ async function saveTrack() {
   try {
     const album = selectedAlbum.value
     const coverUrl = album?.coverUrl || album?.cover || ''
-    const artistName = album?.artistName || trackForm.artistName
+    const artistName = trackForm.artistName || album?.artistName
     const payload = {
       title: trackForm.title,
-      artistName: artistName || undefined, // 由专辑艺人自动填充
+      artistName: artistName || undefined,
+      artistIds: trackForm.artistIds,
       albumId: trackForm.albumId,
       durationSeconds: trackForm.durationSeconds || undefined,
       coverUrl: coverUrl || undefined,

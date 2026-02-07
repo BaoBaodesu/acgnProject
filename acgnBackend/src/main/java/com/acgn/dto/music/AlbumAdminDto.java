@@ -11,6 +11,8 @@ public class AlbumAdminDto {
     private String name;
     private String coverUrl;
     private String artistName;
+    private Long primaryArtistId;
+    private List<Long> artistIds;
     private String description;
     private Integer trackCount;
     private List<Long> trackIds;

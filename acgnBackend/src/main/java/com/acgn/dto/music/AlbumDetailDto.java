@@ -21,6 +21,8 @@ public class AlbumDetailDto {
 
     private String artistName;
 
+    private Long primaryArtistId;
+
     private String description;
 
     private String releaseDate;

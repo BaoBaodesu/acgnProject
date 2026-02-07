@@ -3,6 +3,7 @@ package com.acgn.controller;
 import com.acgn.common.CustomResponse;
 import com.acgn.common.LoginUserProvider;
 import com.acgn.dto.PageResult;
+import com.acgn.dto.music.AlbumCardDto;
 import com.acgn.dto.music.AlbumDetailDto;
 import com.acgn.dto.music.ArtistDetailDto;
 import com.acgn.dto.music.MusicHomeDto;
@@ -12,6 +13,7 @@ import com.acgn.dto.music.MusicSearchResultDto;
 import com.acgn.dto.music.PlaylistCardDto;
 import com.acgn.dto.music.PlaylistDetailDto;
 import com.acgn.dto.music.TrackDetailDto;
+import com.acgn.dto.music.TrackDto;
 import com.acgn.service.music.MusicService;
 import com.acgn.service.storage.StorageService;
 import lombok.RequiredArgsConstructor;
@@ -72,6 +74,18 @@ public class MusicController {
     public CustomResponse<ArtistDetailDto> artistDetail(@PathVariable("id") Long id) {
         Long userId = getCurrentUserIdOrNull();
         return CustomResponse.success(musicService.getArtistDetail(id, userId));
+    }
+
+    @GetMapping("/artists/{id:\\d+}/albums")
+    public CustomResponse<List<AlbumCardDto>> artistAlbums(@PathVariable("id") Long id) {
+        Long userId = getCurrentUserIdOrNull();
+        return CustomResponse.success(musicService.getArtistAlbums(id, userId));
+    }
+
+    @GetMapping("/artists/{id:\\d+}/tracks")
+    public CustomResponse<List<TrackDto>> artistTracks(@PathVariable("id") Long id) {
+        Long userId = getCurrentUserIdOrNull();
+        return CustomResponse.success(musicService.getArtistTracks(id, userId));
     }
 
     @GetMapping("/search")

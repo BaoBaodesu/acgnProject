@@ -160,6 +160,7 @@ const mapTrack = (track) => ({
   contentId: track.contentId ?? track.id,
   title: track.title,
   artistName: track.primaryArtistName ?? track.artistName,
+  primaryArtistId: track.primaryArtistId ?? track.artistId,
   albumName: track.albumTitle ?? track.albumName,
   duration: track.durationSeconds ?? track.duration,
   coverUrl: toAbsoluteUrl(track.coverUrl)

@@ -1,5 +1,6 @@
 package com.acgn.service.music;
 
+import com.acgn.dto.music.AlbumCardDto;
 import com.acgn.dto.music.AlbumDetailDto;
 import com.acgn.dto.music.ArtistDetailDto;
 import com.acgn.dto.music.MusicHomeDto;
@@ -10,6 +11,7 @@ import com.acgn.dto.PageResult;
 import com.acgn.dto.music.PlaylistCardDto;
 import com.acgn.dto.music.PlaylistDetailDto;
 import com.acgn.dto.music.TrackDetailDto;
+import com.acgn.dto.music.TrackDto;
 
 import java.util.List;
 
@@ -26,6 +28,10 @@ public interface MusicService {
     AlbumDetailDto getAlbumDetail(Long albumId, Long currentUserId);
 
     ArtistDetailDto getArtistDetail(Long artistId, Long currentUserId);
+
+    List<AlbumCardDto> getArtistAlbums(Long artistId, Long currentUserId);
+
+    List<TrackDto> getArtistTracks(Long artistId, Long currentUserId);
 
     MusicSearchResultDto search(MusicSearchQuery query, Long currentUserId);
 
