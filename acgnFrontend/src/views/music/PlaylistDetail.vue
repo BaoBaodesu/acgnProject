@@ -341,11 +341,13 @@ import {
   Music2
 } from 'lucide-vue-next';
 import { StarIcon, ArrowDownTrayIcon } from '@heroicons/vue/24/outline';
+import { ElMessage } from 'element-plus';
 import {
   fetchAlbumDetail,
   fetchPlaylistDetail,
   fetchTrackDetail,
   fetchMyPlaylists,
+  fetchMyFavoritePlaylists,
   createMyPlaylist,
   addTracksToPlaylist,
   addTracksToLibrary,
@@ -420,6 +422,27 @@ const pageTypeLabel = computed(() => (isAlbumPage.value ? '专辑' : '歌单'));
 const emptyStateLabel = computed(() => (isAlbumPage.value ? '暂无专辑内容' : '暂无歌单内容'));
 
 const resolvePayload = (response) => response?.data?.data ?? response?.data ?? response;
+const resolveSuccess = (response, fallbackMessage) => {
+  if (response?.code && response.code !== 200) {
+    throw new Error(response?.message || fallbackMessage);
+  }
+  return resolvePayload(response);
+};
+
+const normalizeIds = (ids = []) => {
+  const set = new Set();
+  (ids || []).forEach((id) => {
+    const parsed = Number(id);
+    if (Number.isFinite(parsed)) {
+      set.add(parsed);
+    }
+  });
+  return Array.from(set);
+};
+
+const extractTrackIds = (tracks = []) => normalizeIds(
+  tracks.map(item => item?.contentId ?? item?.id)
+);
 
 const getPlaylistDetail = async (id) => {
   loading.value = true;
@@ -430,10 +453,7 @@ const getPlaylistDetail = async (id) => {
     const response = isAlbumPage.value
       ? await fetchAlbumDetail(id)
       : await fetchPlaylistDetail(id);
-    if (response?.code && response.code !== 200) {
-      throw new Error(response?.message || failLabel);
-    }
-    const data = resolvePayload(response);
+    const data = resolveSuccess(response, failLabel);
     if (!data) {
       playlistData.value = null;
       errorMessage.value = emptyLabel;
@@ -458,6 +478,7 @@ const getPlaylistDetail = async (id) => {
       playlistData.value = null;
       errorMessage.value = emptyLabel;
     }
+    await refreshFavoriteState();
   } catch (error) {
     playlistData.value = null;
     errorMessage.value = error?.message || failLabel;
@@ -485,24 +506,37 @@ const handleAddPage = async () => {
   if (!playlistData.value?.tracks?.length) return;
 
   if (isAlbumPage.value) {
-    const ids = playlistData.value.tracks.map(t => t.contentId);
-    await addTracksToLibrary(ids);
+    const ids = extractTrackIds(playlistData.value.tracks);
+    if (!ids.length) {
+      ElMessage.warning('未找到可添加的歌曲');
+      return;
+    }
+    await resolveSuccess(await addTracksToLibrary(ids), '添加到资料库失败');
+    ElMessage.success('已加入资料库');
+    await openPlaylistPicker(ids);
   } else {
     // 歌单加入资料库（你后端是 favorite_item 逻辑）
-    await togglePlaylistFavorite(playlistData.value.playlist.id, true);
-    isFavorite.value = true;
+    const res = await togglePlaylistFavorite(playlistData.value.playlist.id, true);
+    const nextValue = resolveSuccess(res, '收藏歌单失败');
+    isFavorite.value = Boolean(nextValue ?? true);
+    ElMessage.success('已加入资料库');
   }
 };
 
 // 星标喜爱：在“添加”基础上，把全部歌曲按顺序加入“喜爱歌曲”歌单
 const handleStarPage = async () => {
   if (!playlistData.value?.tracks?.length) return;
-  const ids = playlistData.value.tracks.map(t => t.contentId);
+  const ids = extractTrackIds(playlistData.value.tracks);
+  if (!ids.length) {
+    ElMessage.warning('未找到可喜爱的歌曲');
+    return;
+  }
 
-  await handleAddPage();      // 先加入资料库
-  await favoriteTracks(ids);  // 再加入喜爱歌单
+  await resolveSuccess(await addTracksToLibrary(ids), '添加到资料库失败');
+  await resolveSuccess(await favoriteTracks(ids), '加入喜爱歌曲失败');
 
   isStarred.value = true;
+  ElMessage.success('已加入喜爱歌曲');
 };
 
 // 下载整张：弹出音质选择
@@ -515,14 +549,26 @@ const handleDownloadPage = () => {
 const onMenuAddToLibrary = async () => {
   const t = menuState.value.track;
   if (!t) return;
-  await addTracksToLibrary([t.contentId]);
+  const ids = normalizeIds([t.contentId ?? t.id]);
+  if (!ids.length) {
+    ElMessage.warning('未找到可添加的歌曲');
+    return;
+  }
+  await resolveSuccess(await addTracksToLibrary(ids), '加入资料库失败');
+  ElMessage.success('已加入资料库');
   closeMenu();
 };
 
 const onMenuFavorite = async () => {
   const t = menuState.value.track;
   if (!t) return;
-  await favoriteTracks([t.contentId]);
+  const ids = normalizeIds([t.contentId ?? t.id]);
+  if (!ids.length) {
+    ElMessage.warning('未找到可喜爱的歌曲');
+    return;
+  }
+  await resolveSuccess(await favoriteTracks(ids), '加入喜爱歌曲失败');
+  ElMessage.success('已加入喜爱歌曲');
   closeMenu();
 };
 
@@ -536,30 +582,49 @@ const onMenuDownload = () => {
 
 const ensureMyPlaylistsLoaded = async () => {
   const res = await fetchMyPlaylists();
-  const list = res?.data?.data ?? res?.data ?? [];
+  const list = resolveSuccess(res, '获取歌单失败') || [];
   myPlaylists.value = Array.isArray(list) ? list : [];
+};
+
+const openPlaylistPicker = async (ids) => {
+  pendingTrackIds.value = normalizeIds(ids);
+  if (!pendingTrackIds.value.length) {
+    ElMessage.warning('未找到可添加的歌曲');
+    return;
+  }
+  await ensureMyPlaylistsLoaded();
+  playlistPickerOpen.value = true;
 };
 
 const onMenuAddToPlaylist = async () => {
   const t = menuState.value.track;
   if (!t) return;
-  pendingTrackIds.value = [t.contentId];
-  await ensureMyPlaylistsLoaded();
-  playlistPickerOpen.value = true;
+  await openPlaylistPicker([t.contentId ?? t.id]);
   closeMenu();
 };
 
 const handleCreatePlaylist = async () => {
   const title = (newPlaylistTitle.value || '').trim();
   if (!title) return;
-  await createMyPlaylist({ title });
+  const res = await createMyPlaylist({ title });
+  const playlistId = resolveSuccess(res, '创建歌单失败');
+  if (!playlistId) {
+    throw new Error('创建歌单失败');
+  }
   newPlaylistTitle.value = '';
   await ensureMyPlaylistsLoaded();
+  await playerStore.loadPlaylists();
 };
 
 const handlePickPlaylist = async (playlistId) => {
   if (!playlistId) return;
-  await addTracksToPlaylist(playlistId, pendingTrackIds.value);
+  const ids = normalizeIds(pendingTrackIds.value);
+  if (!ids.length) {
+    ElMessage.warning('未选择可添加的歌曲');
+    return;
+  }
+  await resolveSuccess(await addTracksToPlaylist(playlistId, ids), '添加到歌单失败');
+  ElMessage.success('已添加到歌单');
   playlistPickerOpen.value = false;
 };
 
@@ -678,8 +743,10 @@ const handleDblClickTrack = ({ track }) => {
 const toggleFavorite = async () => {
   if (isAlbumPage.value || !playlistData.value?.playlist?.id) return;
   const nextValue = !isFavorite.value;
-  await togglePlaylistFavorite(playlistData.value.playlist.id, nextValue);
-  isFavorite.value = nextValue;
+  const res = await togglePlaylistFavorite(playlistData.value.playlist.id, nextValue);
+  const result = resolveSuccess(res, '更新收藏状态失败');
+  isFavorite.value = typeof result === 'boolean' ? result : nextValue;
+  ElMessage.success(isFavorite.value ? '已收藏歌单' : '已取消收藏');
 };
 
 // 更多操作
@@ -696,5 +763,18 @@ const handleMoreClick = ({ track, event }) => {
   menuState.value.y = e?.clientY ?? 0;
 };
 
+const refreshFavoriteState = async () => {
+  if (isAlbumPage.value || !playlistData.value?.playlist?.id) return;
+  try {
+    const res = await fetchMyFavoritePlaylists(1, 200);
+    const payload = resolveSuccess(res, '获取收藏列表失败');
+    const list = payload?.items || payload?.records || payload?.list || payload || [];
+    const normalized = Array.isArray(list) ? list : [];
+    const currentId = Number(playlistData.value.playlist.id);
+    isFavorite.value = normalized.some(item => Number(item?.id) === currentId);
+  } catch (error) {
+    // ignore
+  }
+};
 
 </script>
