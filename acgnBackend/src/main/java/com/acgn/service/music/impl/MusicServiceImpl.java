@@ -32,6 +32,7 @@ import com.acgn.mapper.ContentStatsMapper;
 import com.acgn.mapper.FavoriteItemMapper;
 import com.acgn.mapper.MusicMapper;
 import com.acgn.mapper.MusicSourceMapper;
+import com.acgn.mapper.MusicArtistMapper;
 import com.acgn.mapper.PersonMapper;
 import com.acgn.mapper.PlaylistMapper;
 import com.acgn.mapper.PlaylistTrackMapper;
@@ -69,6 +70,7 @@ public class MusicServiceImpl implements MusicService {
     private final PlaylistTrackMapper playlistTrackMapper;
     private final AlbumMapper albumMapper;
     private final PersonMapper personMapper;
+    private final MusicArtistMapper musicArtistMapper;
     private final ContentStatsMapper contentStatsMapper;
     private final UserActionMapper userActionMapper;
     private final FavoriteItemMapper favoriteItemMapper;
@@ -110,7 +112,9 @@ public class MusicServiceImpl implements MusicService {
             recentAlbums = recentAlbums.subList(0, recentLimit);
         }
 
-        List<ArtistDto> artists = defaultList(personMapper.selectLibraryArtists(artistLimit));
+        List<ArtistDto> artists = currentUserId == null
+                ? Collections.emptyList()
+                : defaultList(personMapper.selectLibraryArtists(currentUserId, artistLimit));
         List<AlbumCardDto> albums = defaultList(albumMapper.selectLibraryAlbums(currentUserId));
 
         List<TrackDto> tracks = currentUserId == null
@@ -478,6 +482,7 @@ public class MusicServiceImpl implements MusicService {
                 .title(album.getTitle())
                 .coverUrl(album.getCoverUrl())
                 .artistName(album.getArtistName())
+                .primaryArtistId(album.getPrimaryArtistId())
                 .description(album.getDescription())
                 .releaseDate(album.getReleaseDate() == null ? null : album.getReleaseDate().toString())
                 .trackCount(tracks.size())
@@ -493,12 +498,55 @@ public class MusicServiceImpl implements MusicService {
             throw new RuntimeException("Artist not found");
         }
         List<AlbumCardDto> albums = albumMapper.selectAlbumsByArtist(artistId);
-        List<TrackDto> tracks = buildTracksByContentIds(fetchContentIdsOrdered("create_time desc", 20));
+        List<TrackDto> tracks = buildArtistTracks(artistId, 10);
         return ArtistDetailDto.builder()
                 .artist(artist)
                 .hotTracks(defaultList(tracks))
                 .albums(defaultList(albums))
                 .build();
+    }
+
+    @Override
+    public List<AlbumCardDto> getArtistAlbums(Long artistId, Long currentUserId) {
+        if (artistId == null) {
+            return Collections.emptyList();
+        }
+        return defaultList(albumMapper.selectAlbumsByArtist(artistId));
+    }
+
+    @Override
+    public List<TrackDto> getArtistTracks(Long artistId, Long currentUserId) {
+        if (artistId == null) {
+            return Collections.emptyList();
+        }
+        return defaultList(buildArtistTracks(artistId, null));
+    }
+
+    private List<TrackDto> buildArtistTracks(Long artistId, Integer limit) {
+        if (artistId == null) {
+            return Collections.emptyList();
+        }
+        Integer queryLimit = limit == null ? null : Math.max(limit, 20);
+        List<TrackDto> tracks = new ArrayList<>();
+        tracks.addAll(defaultList(musicMapper.selectTracksByPrimaryArtistId(artistId, queryLimit)));
+        List<Long> relatedMusicIds = musicArtistMapper.getMusicIdsByArtistId(artistId);
+        if (!CollectionUtils.isEmpty(relatedMusicIds)) {
+            tracks.addAll(defaultList(musicMapper.selectTracksByIds(relatedMusicIds)));
+        }
+        if (tracks.isEmpty()) {
+            return Collections.emptyList();
+        }
+        List<TrackDto> deduped = new ArrayList<>(tracks.stream()
+                .filter(item -> item.getContentId() != null)
+                .collect(Collectors.toMap(TrackDto::getContentId, item -> item, (a, b) -> a))
+                .values());
+        deduped.sort((a, b) -> Long.compare(
+                b.getPlayCount() == null ? 0L : b.getPlayCount(),
+                a.getPlayCount() == null ? 0L : a.getPlayCount()));
+        if (limit != null && deduped.size() > limit) {
+            return deduped.subList(0, limit);
+        }
+        return deduped;
     }
 
     @Override

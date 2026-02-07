@@ -36,6 +36,14 @@ export function fetchArtistDetail(id) {
   return request.get(`/music/artists/${id}`);
 }
 
+export function fetchArtistAlbums(id) {
+  return request.get(`/music/artists/${id}/albums`);
+}
+
+export function fetchArtistTracks(id) {
+  return request.get(`/music/artists/${id}/tracks`);
+}
+
 export function searchMusic(params) {
   return request.get('/music/search', { params });
 }

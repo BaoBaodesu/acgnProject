@@ -81,6 +81,14 @@ export const updateAdminTrack = (id, payload) =>
     tagIds: Array.isArray(payload?.tagIds) ? payload.tagIds.map(value => String(value)) : payload?.tagIds,
   }).then(unwrap)
 
+export const setTrackArtists = (trackId, artistIds) =>
+  request.put(`/admin/music/tracks/${encodeURIComponent(String(trackId))}/artists`,
+    (artistIds || []).map(id => String(id))
+  ).then(unwrap)
+
+export const fetchTrackArtists = (trackId) =>
+  request.get(`/admin/music/tracks/${encodeURIComponent(String(trackId))}/artists`).then(normalizeList)
+
 export const deleteAdminTrack = (id) =>
   request.delete(`/admin/music/tracks/${encodeURIComponent(String(id))}`)
 
@@ -155,6 +163,7 @@ export const createAdminAlbum = (payload) =>
     coverUrl: normalizeCoverUrl(payload?.coverUrl),
     description: payload?.description,
     artistName: payload?.artistName,
+    artistIds: Array.isArray(payload?.artistIds) ? payload.artistIds.map(id => String(id)) : undefined,
     label: payload?.label,
     status: payload?.status,
     trackIds: Array.isArray(payload?.trackIds) ? payload.trackIds.map(id => String(id)) : undefined,
@@ -165,6 +174,7 @@ export const updateAdminAlbum = (id, payload = {}) => {
     title: payload?.title ?? payload?.name ?? '',
     description: payload?.description,
     artistName: payload?.artistName,
+    artistIds: Array.isArray(payload?.artistIds) ? payload.artistIds.map(value => String(value)) : payload?.artistIds,
     label: payload?.label,
     status: payload?.status,
     trackIds: Array.isArray(payload?.trackIds) ? payload.trackIds.map(value => String(value)) : undefined,
@@ -187,6 +197,15 @@ export const deleteAdminAlbum = async (id) => {
 
 export const fetchMusicTags = () =>
   request.get('/tag').then(unwrap)
+
+export const searchArtists = (keyword) =>
+  request.get('/person/search', {
+    params: {
+      keyword: keyword || undefined,
+      pageNo: 1,
+      pageSize: 20,
+    },
+  }).then(normalizeList)
 
 export function uploadMusicCover(file) {
     const form = new FormData()

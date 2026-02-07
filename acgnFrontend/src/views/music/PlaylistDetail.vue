@@ -19,7 +19,17 @@
 
             <div class="flex-1">
               <div class="text-2xl font-bold">{{ playlistData.playlist.title }}</div>
-              <div class="text-gray-400 mt-1">{{ playlistData.playlist.artistName }}</div>
+              <button
+                  v-if="playlistData.playlist.artistId"
+                  class="text-gray-400 mt-1 hover:text-red-600 hover:underline transition-colors text-left"
+                  type="button"
+                  @click="handleArtistClick"
+              >
+                {{ playlistData.playlist.artistName }}
+              </button>
+              <div v-else class="text-gray-400 mt-1">
+                {{ playlistData.playlist.artistName }}
+              </div>
 
               <div class="mt-4 flex items-center gap-3">
                 <button
@@ -330,7 +340,7 @@
 
 <script setup>
 import { computed, ref, watch } from 'vue';
-import { useRoute } from 'vue-router';
+import { useRoute, useRouter } from 'vue-router';
 import { useMusicPlayerStore } from '@/stores/useMusicPlayerStore';
 import {
   Play,
@@ -361,6 +371,7 @@ import { toAbsoluteUrl } from '@/api/animeApi.js';
 import TrackList from '@/components/music/TrackList.vue';
 
 const route = useRoute();
+const router = useRouter();
 const playerStore = useMusicPlayerStore();
 
 // 状态
@@ -412,6 +423,7 @@ const mapTrack = (track) => ({
   contentId: track.contentId ?? track.id,
   title: track.title,
   artistName: track.primaryArtistName ?? track.artistName,
+  primaryArtistId: track.primaryArtistId ?? track.artistId,
   albumName: track.albumTitle ?? track.albumName,
   duration: track.durationSeconds ?? track.duration,
   coverUrl: toAbsoluteUrl(track.coverUrl)
@@ -467,6 +479,7 @@ const getPlaylistDetail = async (id) => {
         coverUrl: toAbsoluteUrl(data?.coverUrl),
         tags: data?.tags || [],
         artistName: data?.artistName,
+        artistId: data?.primaryArtistId ?? data?.artistId,
         trackCount: data?.trackCount ?? (data?.tracks || []).length,
         totalDurationText: formatDurationText(data?.totalDurationSeconds),
         updatedAt: data?.updatedAt
@@ -520,6 +533,13 @@ const handleAddPage = async () => {
     const nextValue = resolveSuccess(res, '收藏歌单失败');
     isFavorite.value = Boolean(nextValue ?? true);
     ElMessage.success('已加入资料库');
+  }
+};
+
+const handleArtistClick = () => {
+  const artistId = playlistData.value?.playlist?.artistId;
+  if (isAlbumPage.value && artistId) {
+    router.push({ name: 'artist-detail', params: { id: String(artistId) } });
   }
 };
 

@@ -134,7 +134,12 @@
             <el-input v-model="albumForm.title" />
           </el-form-item>
           <el-form-item label="艺人">
-            <el-input v-model="albumForm.artistName" placeholder="多个艺人用 / 隔开" />
+            <ArtistMultiSelect
+                v-model="albumForm.artistIds"
+                :initial-artists="selectedAlbumArtists"
+                :max="3"
+                @change="onAlbumArtistsChange"
+            />
           </el-form-item>
           <el-form-item label="状态">
             <el-select v-model="albumForm.status" placeholder="选择状态" style="width: 100%">
@@ -249,6 +254,7 @@ import {
 } from '@/api/adminMusicApi'
 import CoverUploadCropper from '../music/CoverUploadCropper.vue'
 import AlbumTrackManageDialog from '@/components/music/AlbumTrackManageDialog.vue'
+import ArtistMultiSelect from '@/components/music/ArtistMultiSelect.vue'
 
 const { getSettings } = useAdminSettings()
 const adminSettings = getSettings()
@@ -273,10 +279,12 @@ const albumLoading = ref(false)
 
 const albumDialogVisible = ref(false)
 const albumDialogMode = ref('create')
+const selectedAlbumArtists = ref([])
 const albumForm = reactive({
   id: null,
   title: '',
   artistName: '',
+  artistIds: [],
   description: '',
   coverUrl: '',
   pendingCoverFile: null,
@@ -351,6 +359,11 @@ const normalizeArtistInput = (value) => {
   return list.join(' / ')
 }
 
+function onAlbumArtistsChange(artists) {
+  selectedAlbumArtists.value = Array.isArray(artists) ? artists : []
+  albumForm.artistName = selectedAlbumArtists.value.map(item => item.name).filter(Boolean).join(' / ')
+}
+
 function syncTagsToSelection(tagNames) {
   tagSelection.value = parseTags(tagNames)
   albumForm.tags = [...tagSelection.value]
@@ -387,12 +400,22 @@ async function refreshTrackOptions() {
 }
 
 function openAlbumDialog(row) {
+  selectedAlbumArtists.value = []
   if (row) {
     albumDialogMode.value = 'edit'
+    const artistIds = Array.isArray(row.artistIds) && row.artistIds.length
+      ? row.artistIds.map(id => (id != null ? Number(id) : id)).filter(id => id != null)
+      : (row.primaryArtistId != null ? [row.primaryArtistId] : [])
+    const artistNames = normalizeArtistList(row.artistName || row.artist || '')
+    selectedAlbumArtists.value = artistIds.map((id, index) => ({
+      id,
+      name: artistNames[index] || artistNames[0] || '',
+    })).filter(item => item.id != null)
     Object.assign(albumForm, {
       id: String(row.id),
       title: row.title || row.name || '',
       artistName: formatArtistNames(row.artistName || row.artist || ''),
+      artistIds,
       description: row.description || row.summary || '',
       coverUrl: row.coverUrl || row.cover || '',
       pendingCoverFile: null,
@@ -407,6 +430,7 @@ function openAlbumDialog(row) {
       id: null,
       title: '',
       artistName: '',
+      artistIds: [],
       description: '',
       coverUrl: '',
       pendingCoverFile: null,
@@ -448,6 +472,7 @@ async function saveAlbum() {
   const payload = {
     title: trimmedTitle,
     artistName: normalizeArtistInput(albumForm.artistName),
+    artistIds: albumForm.artistIds,
     description: albumForm.description,
     coverUrl: normalizeCoverUrl(coverUrl),
     label: albumForm.tags?.length ? albumForm.tags.join(',') : '',

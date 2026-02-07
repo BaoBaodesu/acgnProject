@@ -27,8 +27,38 @@
     <select id="selectLibraryArtists" resultType="com.acgn.dto.music.ArtistDto">
         SELECT
             p.id,
-            p.name
+            p.name,
+            p.avatar_url AS avatarUrl,
+            p.description
         FROM person p
+        <where>
+            <if test="userId != null">
+                p.id IN (
+                    SELECT DISTINCT artist_id
+                    FROM (
+                        SELECT m.primary_artist_id AS artist_id
+                        FROM user_action ua
+                        JOIN music m ON ua.content_id = m.id
+                        WHERE ua.uid = #{userId}
+                          AND ua.content_type = 6
+                          AND ua.action = 3
+                          AND m.is_deleted = 0
+                          AND m.primary_artist_id IS NOT NULL
+                        UNION
+                        SELECT ma.artist_id AS artist_id
+                        FROM user_action ua
+                        JOIN music_artist ma ON ua.content_id = ma.music_id
+                        WHERE ua.uid = #{userId}
+                          AND ua.content_type = 6
+                          AND ua.action = 3
+                          AND ma.artist_id IS NOT NULL
+                    ) artists
+                )
+            </if>
+            <if test="userId == null">
+                1 = 0
+            </if>
+        </where>
         ORDER BY p.id DESC
         LIMIT #{limit}
     </select>

@@ -5,6 +5,7 @@ import com.acgn.dto.music.AlbumAdminDto;
 import com.acgn.dto.music.AlbumAdminQuery;
 import com.acgn.dto.music.AlbumAdminSaveRequest;
 import com.acgn.dto.common.IdListStringRequest;
+import com.acgn.dto.music.ArtistDto;
 import com.acgn.dto.music.MusicSourceDto;
 import com.acgn.dto.music.PlaylistAdminDto;
 import com.acgn.dto.music.PlaylistAdminQuery;
@@ -58,6 +59,17 @@ public class AdminMusicController {
     public CustomResponse<Void> updateTrack(@PathVariable Long id, @RequestBody @Validated TrackAdminSaveRequest request) {
         musicAdminService.updateTrack(id, request);
         return CustomResponse.success();
+    }
+
+    @PutMapping("/tracks/{id:\\d+}/artists")
+    public CustomResponse<Void> setTrackArtists(@PathVariable Long id, @RequestBody List<Long> artistIds) {
+        musicAdminService.setTrackArtists(id, artistIds);
+        return CustomResponse.success();
+    }
+
+    @GetMapping("/tracks/{id:\\d+}/artists")
+    public CustomResponse<List<ArtistDto>> getTrackArtists(@PathVariable Long id) {
+        return CustomResponse.success(musicAdminService.getTrackArtists(id));
     }
 
     @DeleteMapping("/tracks/{id:\\d+}")
