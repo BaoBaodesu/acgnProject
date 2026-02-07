@@ -2,6 +2,7 @@ package com.acgn.controller;
 
 import com.acgn.common.ContentType;
 import com.acgn.common.CustomResponse;
+import com.acgn.common.enums.NovelStatusEnum;
 import com.acgn.dto.schedule.WeeklyScheduleRequest;
 import com.acgn.entity.ContentWeeklySchedule;
 import com.acgn.entity.Novel;
@@ -56,7 +57,7 @@ public class NovelController {
 
     @PostMapping("/save")
     public CustomResponse<Long> save(@RequestBody NovelPayload payload) {
-        Long id = novelService.createWithContent(payload.getNovel(), payload.getTitle(), payload.getCoverUrl(), payload.getStatus());
+        Long id = novelService.createWithContent(payload.getNovel(), payload.getTitle(), payload.getCoverUrl(), toStatusCode(payload));
         return CustomResponse.success("创建成功", id);
     }
 
@@ -66,7 +67,7 @@ public class NovelController {
         if (novel == null || novel.getId() == null) {
             return CustomResponse.error("缺少小说ID");
         }
-        boolean updated = novelService.updateWithContent(novel, payload.getTitle(), payload.getCoverUrl(), payload.getStatus());
+        boolean updated = novelService.updateWithContent(novel, payload.getTitle(), payload.getCoverUrl(), toStatusCode(payload));
         return CustomResponse.success("更新成功", updated);
     }
 
@@ -142,11 +143,18 @@ public class NovelController {
         return 1L;
     }
 
+    private Integer toStatusCode(NovelPayload payload) {
+        if (payload == null || payload.getStatus() == null) {
+            return 0;
+        }
+        return payload.getStatus().getCode();
+    }
+
     @Data
     public static class NovelPayload {
         private Novel novel;
         private String title;
         private String coverUrl;
-        private Integer status;
+        private NovelStatusEnum status;
     }
 }
