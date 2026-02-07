@@ -51,7 +51,7 @@
         </ul>
       </nav>
 
-      <div>
+      <div v-if="isLoggedIn">
         <div class="px-3 mb-2 flex items-center justify-between">
           <h3 class="text-xs font-semibold text-gray-400 uppercase tracking-wider">
             播放列表
@@ -245,8 +245,9 @@ import {
   X,
   Image
 } from 'lucide-vue-next';
-import { computed, onMounted, ref, watch } from 'vue';
+import { computed, onBeforeUnmount, onMounted, ref, watch } from 'vue';
 import { createMyPlaylist, fetchMyPlaylists, uploadPlaylistCover } from '@/api/musicApi';
+import { isTokenValid } from '@/js/auth';
 
 // 定义 Props
 const props = defineProps({
@@ -273,6 +274,7 @@ const isSubmitting = ref(false);
 const coverUploading = ref(false);
 const createError = ref('');
 const localPlaylists = ref([]);
+const isLoggedIn = ref(isTokenValid());
 const createForm = ref({
   title: '',
   coverFile: null,
@@ -314,6 +316,10 @@ const filteredPlaylists = computed(() =>
     resolvedPlaylists.value.filter((item) => item.type !== 2 && item.title !== '喜爱歌曲')
 );
 
+const syncLoginState = () => {
+  isLoggedIn.value = isTokenValid();
+};
+
 // 导航菜单数据配置
 const mainNavItems = [
   { name: '主页', route: 'music-home', icon: Home },
@@ -321,12 +327,15 @@ const mainNavItems = [
   { name: '搜索', route: 'music-search', icon: Search },
 ];
 
-const libraryNavItems = [
+const baseLibraryNavItems = [
   { name: '最近添加', route: 'music-library', section: 'recent', icon: Clock },
   { name: '艺人', route: 'music-library', section: 'artists', icon: User },
   { name: '专辑', route: 'music-library', section: 'albums', icon: Disc },
   { name: '歌曲', route: 'music-library', section: 'tracks', icon: Music },
 ];
+const libraryNavItems = computed(() => (
+    isLoggedIn.value ? baseLibraryNavItems : baseLibraryNavItems.filter((item) => item.section !== 'recent')
+));
 
 // 处理导航点击
 const handleNavigate = (item) => {
@@ -439,9 +448,15 @@ const handleCreatePlaylist = async () => {
 };
 
 onMounted(async () => {
-  if (!props.playlists || props.playlists.length === 0) {
+  syncLoginState();
+  window.addEventListener('storage', syncLoginState);
+  if (isLoggedIn.value && (!props.playlists || props.playlists.length === 0)) {
     await fetchPlaylists();
   }
+});
+
+onBeforeUnmount(() => {
+  window.removeEventListener('storage', syncLoginState);
 });
 
 watch(
