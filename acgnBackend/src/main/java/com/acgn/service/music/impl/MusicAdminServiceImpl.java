@@ -2,7 +2,6 @@ package com.acgn.service.music.impl;
 
 import com.acgn.common.ContentType;
 import com.acgn.dto.music.*;
-import com.acgn.dto.person.ArtistDto;
 import com.acgn.entity.Album;
 import com.acgn.entity.Content;
 import com.acgn.entity.ContentStats;

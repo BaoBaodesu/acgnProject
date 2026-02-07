@@ -1,6 +1,6 @@
 package com.acgn.mapper;
 
-import com.acgn.dto.person.ArtistDto;
+import com.acgn.dto.music.ArtistDto;
 import org.apache.ibatis.annotations.Mapper;
 import org.apache.ibatis.annotations.Param;
 

@@ -3,7 +3,7 @@
         "http://mybatis.org/dtd/mybatis-3-mapper.dtd">
 <mapper namespace="com.acgn.mapper.PersonMapper">
 
-    <select id="selectLibraryArtists" resultType="com.acgn.dto.person.ArtistDto">
+    <select id="selectLibraryArtists" resultType="com.acgn.dto.music.ArtistDto">
         SELECT
             p.id,
             p.name,
@@ -36,7 +36,7 @@
         LIMIT #{limit}
     </select>
 
-    <select id="getById" resultType="com.acgn.dto.person.ArtistDto">
+    <select id="getById" resultType="com.acgn.dto.music.ArtistDto">
         SELECT
             p.id,
             p.name,
@@ -50,7 +50,7 @@
           AND p.is_deleted = 0
     </select>
 
-    <select id="search" resultType="com.acgn.dto.person.ArtistDto">
+    <select id="search" resultType="com.acgn.dto.music.ArtistDto">
         SELECT
             p.id,
             p.name,
@@ -65,7 +65,7 @@
         LIMIT #{limit}
     </select>
 
-    <select id="getByIds" resultType="com.acgn.dto.person.ArtistDto">
+    <select id="getByIds" resultType="com.acgn.dto.music.ArtistDto">
         SELECT
             p.id,
             p.name,

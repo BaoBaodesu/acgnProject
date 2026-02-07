@@ -1,6 +1,6 @@
 package com.acgn.mapper;
 
-import com.acgn.dto.person.ArtistDto;
+import com.acgn.dto.music.ArtistDto;
 import com.acgn.entity.Person;
 import com.baomidou.mybatisplus.core.mapper.BaseMapper;
 import org.apache.ibatis.annotations.Param;

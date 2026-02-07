@@ -1,6 +1,5 @@
 package com.acgn.dto.music;
 
-import com.acgn.dto.person.ArtistDto;
 import lombok.AllArgsConstructor;
 import lombok.Builder;
 import lombok.Data;

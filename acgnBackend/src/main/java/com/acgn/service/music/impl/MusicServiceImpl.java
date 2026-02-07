@@ -14,7 +14,7 @@ import com.acgn.dto.music.PlaylistCardDto;
 import com.acgn.dto.music.PlaylistDetailDto;
 import com.acgn.dto.music.TrackDetailDto;
 import com.acgn.dto.music.TrackDto;
-import com.acgn.dto.person.ArtistDto;
+import com.acgn.dto.music.ArtistDto;
 import com.acgn.entity.Album;
 import com.acgn.entity.Content;
 import com.acgn.entity.ContentStats;
