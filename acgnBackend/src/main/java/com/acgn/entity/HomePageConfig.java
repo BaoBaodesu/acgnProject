@@ -1,5 +1,6 @@
 package com.acgn.entity;
 
+import com.baomidou.mybatisplus.annotation.FieldFill;
 import com.baomidou.mybatisplus.annotation.IdType;
 import com.baomidou.mybatisplus.annotation.TableField;
 import com.baomidou.mybatisplus.annotation.TableId;
@@ -11,21 +12,27 @@ import lombok.Data;
 @TableName("home_page_config")
 public class HomePageConfig {
 
-    @TableId(value = "id", type = IdType.ASSIGN_ID)
+    @TableId(type = IdType.ASSIGN_ID)
     private Long id;
 
-    @TableField("version")
-    private Long version;
+    private Integer version;
 
-    @TableField("status")
-    private String status;
+    /**
+     * 0 草稿 1 已发布
+     */
+    private Integer status;
 
-    @TableField("payload_json")
     private String payloadJson;
 
-    @TableField("created_at")
+    private Long operatorId;
+
+    private String remark;
+
+    @TableField(fill = FieldFill.INSERT)
     private LocalDateTime createdAt;
 
-    @TableField("updated_at")
+    @TableField(fill = FieldFill.INSERT_UPDATE)
     private LocalDateTime updatedAt;
+
+    private LocalDateTime publishedAt;
 }

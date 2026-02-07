@@ -68,8 +68,8 @@ const routes = [
             },
             {
                 path: "home/carousel",
-                component: () => import("@/components/adminList/HomeManage.vue"),
-                meta: { title: "轮播图", section: "carousel", hideNavbar: true, hideFooter: true, requiresAuth: true, breadcrumb: false, hideBreadcrumb: true },
+                component: () => import("@/components/home/CarouselManagePanel.vue"),
+                meta: { title: "轮播图管理", hideNavbar: true, hideFooter: true, requiresAuth: true, breadcrumb: false, hideBreadcrumb: true },
             },
             {
                 path: "home/today-album",
