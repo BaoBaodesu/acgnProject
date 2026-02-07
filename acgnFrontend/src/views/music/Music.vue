@@ -72,6 +72,7 @@ const syncLoginState = () => {
 const mapTrack = (track) => ({
   id: track.contentId ?? track.id,
   contentId: track.contentId ?? track.id,
+  albumId: track.albumId,
   title: track.title,
   artistName: track.primaryArtistName ?? track.artistName,
   primaryArtistId: track.primaryArtistId ?? track.artistId,
@@ -107,11 +108,11 @@ const recentPlayedItems = computed(() => {
   // 历史记录暂时保留，后续可按需转为专辑维度
   if (playerStore.history.length) {
     return playerStore.history.slice(0, 10).map((track) => ({
-      id: track.id ?? track.contentId,
+      id: track.albumId ?? track.id ?? track.contentId,
       title: track.albumName || track.title,
       description: track.artistName || '',
       coverUrl: track.coverUrl,
-      type: 'album',
+      type: track.albumId ? 'album' : 'track',
     }));
   }
   return recentPlayedFallback.value;
@@ -170,17 +171,26 @@ const handleCardClick = (item) => {
     router.push({ name: 'musicAlbumDetail', params: { id: item.id } });
   } else if (item.type === 'artist') {
     router.push({ name: 'artist-detail', params: { id: item.id } });
+  } else if (item.type === 'track') {
+    handlePlayItem(item);
   }
 };
 
 const handlePlayItem = async (item) => {
   if (!item) return;
   try {
-    const response = item.type === 'album'
-        ? await fetchAlbumDetail(item.id)
-        : await fetchPlaylistDetail(item.id);
-    const data = response?.data ?? response;
-    const tracks = (data?.tracks || []).map(mapTrack);
+    let tracks = [];
+    if (item.type === 'album') {
+      const response = await fetchAlbumDetail(item.id);
+      const data = response?.data ?? response;
+      tracks = (data?.tracks || []).map(mapTrack);
+    } else if (item.type === 'playlist') {
+      const response = await fetchPlaylistDetail(item.id);
+      const data = response?.data ?? response;
+      tracks = (data?.tracks || []).map(mapTrack);
+    } else if (item.type === 'track') {
+      tracks = [item];
+    }
     if (tracks.length) {
       playerStore.setPlayMode('sequence');
       playerStore.play(tracks[0], tracks);

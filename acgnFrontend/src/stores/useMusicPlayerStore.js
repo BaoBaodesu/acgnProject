@@ -159,6 +159,7 @@ export const useMusicPlayerStore = defineStore('musicPlayer', {
                         resolvedTrack.title = resolvedTrack.title ?? data?.title;
                         resolvedTrack.artistName = resolvedTrack.artistName ?? data?.primaryArtistName;
                         resolvedTrack.albumName = resolvedTrack.albumName ?? data?.albumTitle;
+                        resolvedTrack.albumId = resolvedTrack.albumId ?? data?.albumId;
                         resolvedTrack.coverUrl = resolvedTrack.coverUrl ?? data?.coverUrl;
                     } catch (error) {
                         // ignore fetch errors

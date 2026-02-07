@@ -457,6 +457,7 @@ public class MusicServiceImpl implements MusicService {
                 .title(track.getTitle())
                 .coverUrl(track.getCoverUrl())
                 .primaryArtistName(track.getPrimaryArtistName())
+                .albumId(track.getAlbumId())
                 .albumTitle(track.getAlbumTitle())
                 .durationSeconds(track.getDurationSeconds())
                 .playCount(track.getPlayCount())
@@ -707,11 +708,23 @@ public class MusicServiceImpl implements MusicService {
             return null;
         }
         ContentStats stats = contentStatsMapper.selectById(contentId);
+        String albumTitle = music == null ? null : music.getAlbum();
+        Long albumId = null;
+        if (albumTitle != null && !albumTitle.trim().isEmpty()) {
+            Album album = albumMapper.selectOne(new QueryWrapper<Album>()
+                    .eq("title", albumTitle)
+                    .eq("is_deleted", 0)
+                    .last("limit 1"));
+            if (album != null) {
+                albumId = album.getId();
+            }
+        }
         return TrackDto.builder()
                 .contentId(content.getId())
                 .title(content.getTitle())
                 .coverUrl(content.getCoverUrl())
-                .albumTitle(music == null ? null : music.getAlbum())
+                .albumId(albumId)
+                .albumTitle(albumTitle)
                 .primaryArtistName(music == null ? null : music.getArtist())
                 .durationSeconds(music == null ? null : music.getDurationSeconds())
                 .playCount(stats == null ? null : stats.getViewCount())
