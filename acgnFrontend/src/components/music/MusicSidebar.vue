@@ -227,6 +227,12 @@ const createForm = ref({
 const coverPreview = ref('');
 
 const resolvePayload = (resp) => resp?.data?.data ?? resp?.data ?? resp;
+const resolveSuccess = (response, fallbackMessage) => {
+  if (response?.code && response.code !== 200) {
+    throw new Error(response?.message || fallbackMessage);
+  }
+  return resolvePayload(response);
+};
 
 const normalizePlaylists = (lists) => (Array.isArray(lists) ? lists : []).map((item) => ({
   ...item,
@@ -302,7 +308,7 @@ const handlePlaylistClick = (playlist) => {
 const fetchPlaylists = async () => {
   try {
     const response = await fetchMyPlaylists();
-    const data = resolvePayload(response);
+    const data = resolveSuccess(response, '获取歌单失败');
     localPlaylists.value = Array.isArray(data) ? data : [];
   } catch (error) {
     localPlaylists.value = [];
@@ -341,7 +347,7 @@ const handleUploadCover = async () => {
   createError.value = '';
   try {
     const response = await uploadPlaylistCover(createForm.value.coverFile);
-    const data = resolvePayload(response);
+    const data = resolveSuccess(response, '封面上传失败');
     createForm.value.coverUrl = data;
   } catch (error) {
     createError.value = '封面上传失败，请重试';
@@ -361,10 +367,14 @@ const handleCreatePlaylist = async () => {
     if (createForm.value.coverFile && !createForm.value.coverUrl) {
       await handleUploadCover();
     }
-    await createMyPlaylist({
+    const response = await createMyPlaylist({
       title: createForm.value.title.trim(),
       coverUrl: createForm.value.coverUrl || undefined
     });
+    const playlistId = resolveSuccess(response, '创建失败');
+    if (!playlistId) {
+      throw new Error('创建失败');
+    }
     await fetchPlaylists();
     closeCreateDialog();
   } catch (error) {
