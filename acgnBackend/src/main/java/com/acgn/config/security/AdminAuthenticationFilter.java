@@ -30,7 +30,7 @@ public class AdminAuthenticationFilter extends OncePerRequestFilter {
     private final TokenStore tokenStore;
     private final AdminUserDetailsService adminUserDetailsService;
     private static final Pattern ADMIN_NOVEL_PATH = Pattern.compile(
-            "^/novel/(page|save|update|chapter/update|\\d+/chapters|\\d+/chapters/reorder|\\d+/import)$");
+            "^/novel/(page|save|update|chapter/update|\\d+/chapters|\\d+/chapters/reorder|\\d+/import|\\d+/weekly-schedule)$");
 
     @Override
     protected void doFilterInternal(HttpServletRequest request, HttpServletResponse response, FilterChain filterChain)
