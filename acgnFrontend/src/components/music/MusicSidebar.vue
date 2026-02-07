@@ -241,7 +241,13 @@ const resolvedPlaylists = computed(() => {
 });
 
 const favoritePlaylist = computed(() =>
-    resolvedPlaylists.value.find((item) => item.type === 2 || item.title === '喜爱歌曲')
+    resolvedPlaylists.value.find((item) => (
+      item.type === 2
+      || item.shortName === 'favorite'
+      || item.shortName === 'favorites'
+      || item.title === '喜爱歌曲'
+      || item.name === '喜爱歌曲'
+    ))
 );
 
 const filteredPlaylists = computed(() =>
@@ -275,10 +281,17 @@ const handleAllPlaylists = () => {
   emit('navigate', { name: 'music-library', query: { section: 'playlists' } });
 };
 
-const handleFavoritePlaylist = () => {
-  if (favoritePlaylist.value?.id != null) {
-    emit('select-playlist', favoritePlaylist.value);
+const handleFavoritePlaylist = async () => {
+  let target = favoritePlaylist.value;
+  if (!target) {
+    await fetchPlaylists();
+    target = favoritePlaylist.value;
   }
+  if (target?.id != null) {
+    emit('select-playlist', target);
+    return;
+  }
+  emit('navigate', { name: 'music-library', query: { section: 'tracks' } });
 };
 
 // 处理播放列表点击

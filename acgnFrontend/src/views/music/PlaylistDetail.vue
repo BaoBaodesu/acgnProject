@@ -8,8 +8,79 @@
 
     <div v-else-if="playlistData" class="flex flex-col">
 
-      <!-- 1. 歌单头部区域 -->
-      <div class="relative w-full overflow-hidden bg-gray-50 border-b border-gray-100">
+      <template v-if="isAlbumPage">
+        <div class="px-6 py-6">
+          <div class="flex gap-6 items-start">
+            <img
+                :src="playlistData.playlist.coverUrl"
+                class="h-44 w-44 rounded-2xl object-cover"
+                alt=""
+            />
+
+            <div class="flex-1">
+              <div class="text-2xl font-bold">{{ playlistData.playlist.title }}</div>
+              <div class="text-gray-400 mt-1">{{ playlistData.playlist.artistName }}</div>
+
+              <div class="mt-4 flex items-center gap-3">
+                <button
+                    class="h-12 w-12 rounded-full bg-red-500 flex items-center justify-center"
+                    type="button"
+                    @click="playAlbumFirst"
+                    aria-label="播放专辑"
+                >
+                  <Play class="h-6 w-6 text-white fill-current ml-0.5" />
+                </button>
+
+                <div class="text-sm text-gray-400">
+                  {{ playlistData.tracks.length }} 首
+                </div>
+
+                <button
+                    @click="handleAddPage"
+                    class="ml-2 px-4 py-2 rounded-full bg-white border border-gray-200 text-gray-900 text-sm font-semibold hover:bg-gray-50"
+                >
+                  + 添加
+                </button>
+
+                <button
+                    @click="handleStarPage"
+                    class="p-2 rounded-full bg-white border border-gray-200 hover:bg-gray-50"
+                    :class="{ 'border-red-200 bg-red-50': isStarred }"
+                    title="喜爱"
+                >
+                  <StarIcon class="w-5 h-5" :class="isStarred ? 'text-red-600' : 'text-gray-600'" />
+                </button>
+
+                <button
+                    @click="handleDownloadPage"
+                    class="p-2 rounded-full bg-white border border-gray-200 hover:bg-gray-50"
+                    title="下载"
+                >
+                  <ArrowDownTrayIcon class="w-5 h-5 text-gray-600" />
+                </button>
+
+              </div>
+            </div>
+          </div>
+
+          <TrackList
+              v-if="playlistData.tracks.length"
+              :tracks="playlistData.tracks"
+              :show-header="true"
+              :sortable="false"
+              :current-track-id="playerStore.currentTrack?.id"
+              :is-playing="playerStore.isPlaying"
+              @play-track="handlePlayTrack"
+              @pause-track="handlePauseTrack"
+              @dblclick-track="handleDblClickTrack"
+              @more-click="handleMoreClick"
+          />
+        </div>
+      </template>
+
+      <template v-else>
+        <!-- 1. 歌单头部区域 -->
+        <div class="relative w-full overflow-hidden bg-gray-50 border-b border-gray-100">
 
         <!-- 背景高斯模糊层 -->
         <div class="absolute inset-0 z-0 overflow-hidden">
@@ -135,27 +206,28 @@
 
           </div>
         </div>
-      </div>
+        </div>
 
-      <!-- 2. 歌曲列表区域 -->
-      <div class="max-w-7xl mx-auto w-full px-8 py-8">
-        <TrackList
-            :tracks="playlistData.tracks"
-            :show-header="true"
-            :sortable="false"
-            :current-track-id="playerStore.currentTrack?.id"
-            :is-playing="playerStore.isPlaying"
-            @play-track="handlePlayTrack"
-            @pause-track="handlePauseTrack"
-            @dblclick-track="handleDblClickTrack"
-            @more-click="handleMoreClick"
-        />
-      </div>
+        <!-- 2. 歌曲列表区域 -->
+        <div class="max-w-7xl mx-auto w-full px-8 py-8">
+          <TrackList
+              :tracks="playlistData.tracks"
+              :show-header="true"
+              :sortable="false"
+              :current-track-id="playerStore.currentTrack?.id"
+              :is-playing="playerStore.isPlaying"
+              @play-track="handlePlayTrack"
+              @pause-track="handlePauseTrack"
+              @dblclick-track="handleDblClickTrack"
+              @more-click="handleMoreClick"
+          />
+        </div>
+      </template>
 
     </div>
 
     <div v-else class="flex flex-col items-center justify-center h-64 text-gray-400">
-      <div class="text-base font-medium">{{ errorMessage || '暂无歌单内容' }}</div>
+      <div class="text-base font-medium">{{ errorMessage || emptyStateLabel }}</div>
       <div class="mt-2 text-sm">请返回上一页或稍后再试</div>
     </div>
 
@@ -343,24 +415,28 @@ const mapTrack = (track) => ({
   coverUrl: toAbsoluteUrl(track.coverUrl)
 });
 
-const pageTypeLabel = computed(() => (route.name === 'musicAlbumDetail' ? 'Album' : 'Playlist'));
+const isAlbumPage = computed(() => route.name === 'musicAlbumDetail');
+const pageTypeLabel = computed(() => (isAlbumPage.value ? '专辑' : '歌单'));
+const emptyStateLabel = computed(() => (isAlbumPage.value ? '暂无专辑内容' : '暂无歌单内容'));
 
 const resolvePayload = (response) => response?.data?.data ?? response?.data ?? response;
 
 const getPlaylistDetail = async (id) => {
   loading.value = true;
   errorMessage.value = '';
+  const emptyLabel = isAlbumPage.value ? '未找到专辑内容' : '未找到歌单内容';
+  const failLabel = isAlbumPage.value ? '获取专辑失败' : '获取歌单失败';
   try {
-    const response = route.name === 'musicAlbumDetail'
+    const response = isAlbumPage.value
       ? await fetchAlbumDetail(id)
       : await fetchPlaylistDetail(id);
     if (response?.code && response.code !== 200) {
-      throw new Error(response?.message || '获取歌单失败');
+      throw new Error(response?.message || failLabel);
     }
     const data = resolvePayload(response);
     if (!data) {
       playlistData.value = null;
-      errorMessage.value = '未找到歌单内容';
+      errorMessage.value = emptyLabel;
       return;
     }
     playlistData.value = {
@@ -370,35 +446,39 @@ const getPlaylistDetail = async (id) => {
         description: data?.description,
         coverUrl: toAbsoluteUrl(data?.coverUrl),
         tags: data?.tags || [],
+        artistName: data?.artistName,
         trackCount: data?.trackCount ?? (data?.tracks || []).length,
         totalDurationText: formatDurationText(data?.totalDurationSeconds),
         updatedAt: data?.updatedAt
       },
       tracks: (data?.tracks || []).map(mapTrack)
     };
+    isFavorite.value = Boolean(data?.favorite ?? data?.favorited ?? data?.isFavorite);
     if (!playlistData.value?.playlist?.id) {
       playlistData.value = null;
-      errorMessage.value = '未找到歌单内容';
+      errorMessage.value = emptyLabel;
     }
   } catch (error) {
     playlistData.value = null;
-    errorMessage.value = error?.message || '加载歌单失败';
+    errorMessage.value = error?.message || failLabel;
   } finally {
     loading.value = false;
   }
 };
 
 // 监听路由参数变化
-watch(() => route.params.id, (newId) => {
-  if (newId) {
-    getPlaylistDetail(newId);
-  }
-}, { immediate: true });
+watch(
+  [() => route.params.id, () => route.name],
+  ([newId]) => {
+    if (newId) {
+      getPlaylistDetail(newId);
+    }
+  },
+  { immediate: true }
+);
 
 // ----------------------------------------------------------------
 // 交互逻辑
-
-const isAlbumPage = computed(() => route.name === 'musicAlbumDetail');
 
 // +添加：专辑 = 批量加入资料库；歌单 = 收藏歌单（加入资料库）
 const handleAddPage = async () => {
@@ -461,7 +541,9 @@ const ensureMyPlaylistsLoaded = async () => {
 };
 
 const onMenuAddToPlaylist = async () => {
-  pendingTrackIds.value = [menuState.value.track.contentId];
+  const t = menuState.value.track;
+  if (!t) return;
+  pendingTrackIds.value = [t.contentId];
   await ensureMyPlaylistsLoaded();
   playlistPickerOpen.value = true;
   closeMenu();
@@ -516,6 +598,13 @@ const doDownload = async () => {
 };
 
 // ----------------------------------------------------------------
+const playAlbumFirst = () => {
+  if (!playlistData.value?.tracks?.length) return;
+  playerStore.playQueue(playlistData.value.tracks, 0, {
+    sourceType: 'album',
+    sourceId: playlistData.value.playlist.id
+  });
+};
 
 // 播放全部
 const handlePlayAll = () => {
@@ -552,6 +641,15 @@ const handleShufflePlay = () => {
 const handlePlayTrack = ({ track }) => {
   const { tracks } = playlistData.value;
   if (!tracks || !tracks.length) return;
+  if (isAlbumPage.value) {
+    const idx = tracks.findIndex((item) => item.id === track?.id);
+    if (idx < 0) return;
+    playerStore.playQueue(tracks, idx, {
+      sourceType: 'album',
+      sourceId: playlistData.value.playlist.id
+    });
+    return;
+  }
   playerStore.play(track, tracks);
 };
 
@@ -564,12 +662,24 @@ const handlePauseTrack = () => {
 const handleDblClickTrack = ({ track }) => {
   const { tracks } = playlistData.value;
   // 播放双击的歌曲，并将当前专辑/歌单设置为队列
+  if (isAlbumPage.value) {
+    const idx = tracks.findIndex((item) => item.id === track?.id);
+    if (idx < 0) return;
+    playerStore.playQueue(tracks, idx, {
+      sourceType: 'album',
+      sourceId: playlistData.value.playlist.id
+    });
+    return;
+  }
   playerStore.play(track, tracks);
 };
 
 // 收藏
-const toggleFavorite = () => {
-  isFavorite.value = !isFavorite.value;
+const toggleFavorite = async () => {
+  if (isAlbumPage.value || !playlistData.value?.playlist?.id) return;
+  const nextValue = !isFavorite.value;
+  await togglePlaylistFavorite(playlistData.value.playlist.id, nextValue);
+  isFavorite.value = nextValue;
 };
 
 // 更多操作
