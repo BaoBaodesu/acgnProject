@@ -281,7 +281,7 @@ public class HomePageConfigServiceImpl implements HomePageConfigService {
             payload.put("sections", sections);
         }
         HomeConfigDTO dto = toDto(config, defaultPayload());
-        dto.setPayload(writePayload(payload));
+        dto.setPayload(payload);
         return dto;
     }
 
@@ -335,7 +335,7 @@ public class HomePageConfigServiceImpl implements HomePageConfigService {
         HomeConfigDTO dto = new HomeConfigDTO();
         if (config == null) {
             dto.setStatus(STATUS_DRAFT);
-            dto.setPayload(writePayload(fallbackPayload));
+            dto.setPayload(fallbackPayload);
             return dto;
         }
         dto.setId(config.getId());
@@ -344,7 +344,7 @@ public class HomePageConfigServiceImpl implements HomePageConfigService {
         dto.setRemark(config.getRemark());
         dto.setUpdatedAt(config.getUpdatedAt());
         dto.setPublishedAt(config.getPublishedAt());
-        dto.setPayload(resolvePayloadJson(config.getPayloadJson()));
+        dto.setPayload(readPayload(config.getPayloadJson(), fallbackPayload));
         return dto;
     }
 
@@ -371,11 +371,18 @@ public class HomePageConfigServiceImpl implements HomePageConfigService {
         }
     }
 
-    private String resolvePayloadJson(String payload) {
-        if (!StringUtils.hasText(payload)) {
+    private String resolvePayloadJson(Object payload) {
+        if (payload == null) {
             return writePayload(defaultPayload());
         }
-        return payload;
+        if (payload instanceof String) {
+            String raw = (String) payload;
+            if (!StringUtils.hasText(raw)) {
+                return writePayload(defaultPayload());
+            }
+            return raw;
+        }
+        return writePayload(payload);
     }
 
     private Map<String, Object> defaultPayload() {

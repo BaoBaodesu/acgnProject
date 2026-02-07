@@ -42,7 +42,12 @@
       <el-button type="primary" @click="openDialog">从已有内容选择</el-button>
     </div>
 
-    <el-dialog v-model="dialogVisible" title="从已有内容选择" width="720px">
+    <el-dialog
+      v-model="dialogVisible"
+      title="从已有内容选择"
+      width="900px"
+      class="content-dialog"
+    >
       <div class="dialog-toolbar">
         <el-input
           v-model="searchForm.keyword"
@@ -162,6 +167,18 @@ const normalizeItems = (source) => {
   items.value = normalized
 }
 
+const parsePayload = (payload) => {
+  if (!payload) return { sections: {} }
+  if (typeof payload === 'string') {
+    try {
+      return JSON.parse(payload)
+    } catch (error) {
+      return { sections: {} }
+    }
+  }
+  return payload
+}
+
 const formatType = (value) => {
   const matched = allTypeOptions.find((option) => option.value === value)
   return matched ? matched.label : '未知'
@@ -196,11 +213,14 @@ const loadConfig = async () => {
   try {
     const res = await getHomeConfig()
     if (res.code === 200) {
-      configPayload.value = res.data?.payload || { sections: {} }
+      configPayload.value = parsePayload(res.data?.payload)
       normalizeItems(sectionItems.value)
+    } else {
+      ElMessage.error(res.message || '获取首页配置失败')
     }
   } catch (error) {
     console.warn('获取首页配置失败', error)
+    ElMessage.error('获取首页配置失败')
   }
 }
 
@@ -210,7 +230,9 @@ const handleSaveDraft = async () => {
     const res = await saveHomeConfig({ payload: configPayload.value })
     if (res.code === 200) {
       ElMessage.success('草稿已保存')
-      configPayload.value = res.data?.payload || configPayload.value
+      configPayload.value = parsePayload(res.data?.payload) || configPayload.value
+    } else {
+      ElMessage.error(res.message || '保存草稿失败')
     }
   } catch (error) {
     ElMessage.error('保存草稿失败')
@@ -223,7 +245,9 @@ const handlePublish = async () => {
     const res = await publishHomeConfig({ payload: configPayload.value })
     if (res.code === 200) {
       ElMessage.success('已发布')
-      configPayload.value = res.data?.payload || configPayload.value
+      configPayload.value = parsePayload(res.data?.payload) || configPayload.value
+    } else {
+      ElMessage.error(res.message || '发布失败')
     }
   } catch (error) {
     ElMessage.error('发布失败')
@@ -359,5 +383,10 @@ watch(() => props.sectionKey, () => {
   margin-top: 16px;
   display: flex;
   justify-content: flex-end;
+}
+
+.content-dialog :deep(.el-dialog__body) {
+  max-height: 70vh;
+  overflow: auto;
 }
 </style>
