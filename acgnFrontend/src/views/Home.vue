@@ -188,7 +188,7 @@
               <div
                   class="absolute top-2 left-2 bg-black/60 backdrop-blur-sm text-white text-[10px] px-2 py-0.5 rounded"
               >
-                {{ item.type || item.contentType }}
+                {{ formatContentType(item) }}
               </div>
             </div>
             <h3
@@ -243,7 +243,7 @@
               />
             </div>
             <p class="text-xs text-gray-500 mb-1">
-              {{ item.type || item.contentType }}
+              {{ formatContentType(item) }}
             </p>
             <h3
                 class="text-sm font-bold text-gray-800 truncate"
@@ -598,6 +598,25 @@ const goToLink = (link) => {
 }
 const resolveContentId = (item) => item?.contentId ?? item?.id ?? item?.content_id
 const resolveContentType = (item) => item?.contentType ?? item?.content_type ?? item?.type
+const formatContentType = (item) => {
+  const rawType = resolveContentType(item)
+  if (rawType == null || rawType === '') {
+    return '未知'
+  }
+  if (typeof rawType === 'string' && Number.isNaN(Number(rawType))) {
+    return rawType
+  }
+  const contentType = Number(rawType)
+  const typeMap = {
+    1: '番剧',
+    2: '视频',
+    3: '漫画',
+    4: '轻小说',
+    5: '游戏',
+    6: '音乐'
+  }
+  return typeMap[contentType] || '未知'
+}
 const goToContent = (item) => {
   if (!item) return
   const contentId = resolveContentId(item)
