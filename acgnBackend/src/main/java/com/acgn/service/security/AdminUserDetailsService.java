@@ -25,19 +25,12 @@ public class AdminUserDetailsService implements UserDetailsService {
         if (admin == null) {
             throw new UsernameNotFoundException("管理员不存在");
         }
-        Integer role = admin.getRole();
-        if (role == null || role == 0) {
+        int role = admin.getRole() == null ? 0 : admin.getRole();
+        if (role == 0) {
             throw new UsernameNotFoundException("无管理员权限");
         }
 
-        List<GrantedAuthority> auths = new ArrayList<>();
-        if (role == 2) {
-            auths.add(new SimpleGrantedAuthority("ROLE_SUPER_ADMIN"));
-            auths.add(new SimpleGrantedAuthority("ROLE_ADMIN"));
-        } else if (role == 1) {
-            auths.add(new SimpleGrantedAuthority("ROLE_ADMIN"));
-        }
-
+        List<GrantedAuthority> auths = buildAuthorities(role);
         if (auths.isEmpty()) {
             throw new UsernameNotFoundException("无管理员权限");
         }
@@ -47,6 +40,21 @@ public class AdminUserDetailsService implements UserDetailsService {
                 admin.getPassword(),
                 auths
         );
+    }
+
+    private static List<GrantedAuthority> buildAuthorities(int role) {
+        List<GrantedAuthority> list = new ArrayList<>();
+        list.add(new SimpleGrantedAuthority("ROLE_USER"));
+        if (role >= 1) {
+            list.add(new SimpleGrantedAuthority("ROLE_ADMIN"));
+        }
+        if (role >= 2) {
+            list.add(new SimpleGrantedAuthority("ROLE_SUPER_ADMIN"));
+            if (list.stream().noneMatch(authority -> "ROLE_ADMIN".equals(authority.getAuthority()))) {
+                list.add(new SimpleGrantedAuthority("ROLE_ADMIN"));
+            }
+        }
+        return list;
     }
 
     private User resolveAdminUser(String identifier) {

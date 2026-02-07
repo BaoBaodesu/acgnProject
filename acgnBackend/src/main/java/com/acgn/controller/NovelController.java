@@ -116,6 +116,7 @@ public class NovelController {
     }
 
     @PostMapping("/{id:\\d+}/weekly-schedule")
+    @PreAuthorize("hasRole('ADMIN')")
     public CustomResponse<Boolean> saveWeeklySchedule(@PathVariable Long id,
                                                       @RequestBody WeeklyScheduleRequest request) {
         if (!contentService.isTypeIn(id, ContentType.NOVEL)) {
