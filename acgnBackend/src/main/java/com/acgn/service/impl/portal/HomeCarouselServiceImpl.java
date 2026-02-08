@@ -206,8 +206,10 @@ public class HomeCarouselServiceImpl implements HomeCarouselService {
                 Wrappers.<HomeCarouselItem>lambdaQuery()
                         .eq(HomeCarouselItem::getConfigId, configId)
                         .eq(HomeCarouselItem::getEnabled, 1)
-                        .le(HomeCarouselItem::getStartTime, now)
-                        .and(w -> w.isNull(HomeCarouselItem::getEndTime).or().gt(HomeCarouselItem::getEndTime, now))
+                        .and(w -> w.isNull(HomeCarouselItem::getStartTime)
+                                  .or().le(HomeCarouselItem::getStartTime, now))
+                        .and(w -> w.isNull(HomeCarouselItem::getEndTime)
+                                  .or().gt(HomeCarouselItem::getEndTime, now))
                         .orderByAsc(HomeCarouselItem::getSortOrder)
         );
         return toVoList(items);

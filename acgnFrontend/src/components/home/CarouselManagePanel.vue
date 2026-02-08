@@ -109,6 +109,26 @@
         <el-form-item label="启用">
           <el-switch v-model="form.enabled" :active-value="1" :inactive-value="0" />
         </el-form-item>
+        <el-form-item label="开始时间">
+          <el-date-picker
+            v-model="form.startTime"
+            type="datetime"
+            placeholder="不填则立即生效"
+            format="yyyy-MM-dd HH:mm"
+            value-format="yyyy-MM-dd HH:mm:ss"
+            style="width: 100%"
+          />
+        </el-form-item>
+        <el-form-item label="结束时间">
+          <el-date-picker
+            v-model="form.endTime"
+            type="datetime"
+            placeholder="不填则永久有效"
+            format="yyyy-MM-dd HH:mm"
+            value-format="yyyy-MM-dd HH:mm:ss"
+            style="width: 100%"
+          />
+        </el-form-item>
       </el-form>
       <template #footer>
         <el-button @click="dialogVisible = false">取消</el-button>
@@ -173,7 +193,9 @@ const form = ref({
   enabled: 1,
   contentId: null,
   contentType: null,
-  linkType: LINK_INTERNAL
+  linkType: LINK_INTERNAL,
+  startTime: null,
+  endTime: null
 })
 
 const resolveImageUrl = (url) => {
@@ -206,7 +228,9 @@ const openCreate = () => {
     enabled: 1,
     contentId: null,
     contentType: null,
-    linkType: LINK_INTERNAL
+    linkType: LINK_INTERNAL,
+    startTime: null,
+    endTime: null
   }
   selectedContent.value = null
   imageSource.value = 'content'
@@ -225,7 +249,9 @@ const openEdit = (row) => {
     enabled: row.enabled,
     contentId: row.contentId,
     contentType: row.contentType,
-    linkType: row.linkType || (row.linkTarget?.startsWith('http') ? LINK_EXTERNAL : LINK_INTERNAL)
+    linkType: row.linkType || (row.linkTarget?.startsWith('http') ? LINK_EXTERNAL : LINK_INTERNAL),
+    startTime: row.startTime || null,
+    endTime: row.endTime || null
   }
   if (row.contentId) {
     selectedContent.value = {
@@ -254,7 +280,9 @@ const submit = async () => {
     imageType: imageSource.value === 'upload' ? IMAGE_TYPE_UPLOAD : IMAGE_TYPE_CONTENT,
     linkType: form.value.linkType,
     contentId: form.value.contentId,
-    contentType: form.value.contentType
+    contentType: form.value.contentType,
+    startTime: form.value.startTime || null,
+    endTime: form.value.endTime || null
   }
   const res = form.value.id
     ? await updateCarouselItem(form.value.id, payload)
