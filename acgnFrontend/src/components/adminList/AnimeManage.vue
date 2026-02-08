@@ -104,9 +104,19 @@
           </el-form-item>
           <el-form-item label="封面" class="full">
             <div class="cover-upload">
-              <div class="cover-box" @click="openCoverCropper">
+              <div
+                  class="cover-box"
+                  :class="{ 'cover-box-dragover': isDragover }"
+                  @click="openCoverCropper"
+                  @dragover.prevent="isDragover = true"
+                  @dragleave.prevent="isDragover = false"
+                  @drop.prevent="onCoverDrop"
+              >
                 <img v-if="coverPreview" :src="coverPreview" alt="cover" class="cover-preview" />
-                <div v-else class="cover-placeholder">+</div>
+                <div v-else class="cover-placeholder">
+                  <div style="font-size:32px;">+</div>
+                  <div style="font-size:12px;color:#909399;margin-top:4px;">点击选择或拖拽图片到此处</div>
+                </div>
               </div>
               <div class="cover-actions">
                 <el-button size="small" @click.prevent="triggerCoverSelect">选择图片</el-button>
@@ -367,7 +377,17 @@ const form = reactive({
 const coverPreview = ref('')
 const coverBlob = ref(null)
 let coverObjectUrl = ''
+const isDragover = ref(false)
 
+function onCoverDrop(e) {
+  isDragover.value = false
+  const file = e.dataTransfer?.files?.[0]
+  if (!file || !file.type.startsWith('image/')) return
+  // 复用已有的裁剪流程：设置预览并打开裁剪弹窗
+  const url = URL.createObjectURL(file)
+  coverCropperPreviewUrl.value = url
+  coverCropperVisible.value = true
+}
 const tagOptions = ref([])
 const tagLoading = ref(false)
 let tagLoaded = false
@@ -997,8 +1017,15 @@ fetchAnimes()
   top: 50%;
   left: 50%;
   transform: translate(-50%, -50%);
-  font-size: 32px;
+  display: flex;
+  flex-direction: column;
+  align-items: center;
   color: #c0c4cc;
+}
+
+.cover-box-dragover {
+  border-color: #409eff;
+  background: #ecf5ff;
 }
 
 .cover-actions {

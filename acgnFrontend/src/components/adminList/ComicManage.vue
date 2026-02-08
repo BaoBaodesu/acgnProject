@@ -143,7 +143,7 @@
               :on-change="onCoverFileChange"
           >
             <!-- 有封面时的预览 -->
-            <div v-if="coverPreview" class="admin-cover-preview-box">
+            <div v-if="coverPreview" class="admin-cover-preview-box" style="pointer-events: none;">
               <img :src="coverPreview" class="admin-cover-preview-img" />
               <div class="admin-cover-reupload-hint">拖拽或点击重新上传</div>
             </div>
@@ -820,6 +820,7 @@ function onCoverFileChange(uploadFile) {
   coverPreview.value = coverObjectUrl
   coverBlob.value = file
   coverCropperPreviewUrl.value = coverObjectUrl
+  coverCropperVisible.value = true
 }
 
 
