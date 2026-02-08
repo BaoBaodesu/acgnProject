@@ -63,13 +63,13 @@
     {
       "name": "file.upload.cover-access-path",
       "type": "java.lang.String",
-      "description": "\/covers\/**",
+      "description": "\/cover\/**",
       "sourceType": "com.acgn.config.FileUploadProperties"
     },
     {
       "name": "file.upload.cover-path",
       "type": "java.lang.String",
-      "description": "file:FileData\/images\/covers\/",
+      "description": "file:FileData\/images\/cover\/",
       "sourceType": "com.acgn.config.FileUploadProperties"
     },
     {
