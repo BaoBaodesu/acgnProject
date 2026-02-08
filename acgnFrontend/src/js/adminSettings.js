@@ -4,7 +4,15 @@ const STORAGE_KEY = 'admin_settings'
 export function useAdminSettings() {
     function getSettings() {
         const saved = localStorage.getItem(STORAGE_KEY)
-        return saved ? JSON.parse(saved) : { actionButtonMode: 'hover' }
+        if (!saved) {
+            return { actionButtonMode: 'hover' }
+        }
+        try {
+            const parsed = JSON.parse(saved)
+            return { actionButtonMode: 'hover', ...parsed }
+        } catch (error) {
+            return { actionButtonMode: 'hover' }
+        }
     }
 
     function saveSettings(settings) {
