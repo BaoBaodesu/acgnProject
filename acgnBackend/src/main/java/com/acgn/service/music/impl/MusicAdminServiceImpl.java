@@ -732,7 +732,7 @@ public class MusicAdminServiceImpl implements MusicAdminService {
         Person person = new Person();
         person.setId(IdWorker.getId());
         person.setName(request.getName());
-        person.setAvatar(request.getAvatar());
+        person.setAvatar(StringUtils.hasText(request.getAvatar()) ? request.getAvatar() : null);
         person.setDescription(request.getDescription());
         person.setBirthDate(request.getBirthDate());
         person.setNationality(request.getNationality());
@@ -755,7 +755,12 @@ public class MusicAdminServiceImpl implements MusicAdminService {
             person.setName(request.getName());
         }
         if (request.getAvatar() != null) {
-            person.setAvatar(request.getAvatar());
+            String newAvatar = StringUtils.hasText(request.getAvatar()) ? request.getAvatar() : null;
+            String oldAvatar = person.getAvatar();
+            if (!Objects.equals(newAvatar, oldAvatar)) {
+                deleteLocalImage(oldAvatar);
+                person.setAvatar(newAvatar);
+            }
         }
         if (request.getDescription() != null) {
             person.setDescription(request.getDescription());
@@ -781,6 +786,7 @@ public class MusicAdminServiceImpl implements MusicAdminService {
         if (person == null || person.getIsDeleted() != null && person.getIsDeleted() == 1) {
             return false;
         }
+        deleteLocalImage(person.getAvatar());
         person.setIsDeleted(1);
         return personMapper.updateById(person) > 0;
     }
@@ -881,6 +887,62 @@ public class MusicAdminServiceImpl implements MusicAdminService {
         } catch (IOException e) {
             throw new IllegalArgumentException("保存封面失败");
         }
+    }
+
+    @Override
+    public String uploadArtistAvatar(MultipartFile file) {
+        if (file == null || file.isEmpty()) {
+            throw new IllegalArgumentException("文件为空");
+        }
+        String contentType = file.getContentType();
+        if (!StringUtils.hasText(contentType) || !contentType.startsWith("image/")) {
+            throw new IllegalArgumentException("仅支持图片文件");
+        }
+        String ext = StorageFileUtils.getExt(file.getOriginalFilename());
+        if (!StringUtils.hasText(ext) || !ALLOWED_IMAGE_EXT.contains(ext)) {
+            ext = "jpg";
+        }
+        String fileName = UUID.randomUUID().toString().replace("-", "") + "." + ext;
+        try {
+            String relativePath = localStorageService.save(file, "avatar/artist", fileName);
+            return StoragePathUtils.normalizeUrl(storageProperties.getPublicPrefix(), relativePath);
+        } catch (IOException e) {
+            throw new IllegalArgumentException("保存头像失败");
+        }
+    }
+
+    private void deleteLocalImage(String url) {
+        if (!StringUtils.hasText(url)) {
+            return;
+        }
+        String relativePath = resolveRelativePath(url);
+        if (!StringUtils.hasText(relativePath)) {
+            return;
+        }
+        try {
+            localStorageService.delete(relativePath);
+        } catch (IOException ignored) {
+        }
+    }
+
+    private String resolveRelativePath(String url) {
+        if (!StringUtils.hasText(url)) {
+            return null;
+        }
+        String prefix = StoragePathUtils.normalizedAccessPrefix(storageProperties.getPublicPrefix());
+        String value = url.trim();
+        if (value.startsWith("//")) {
+            value = value.substring(1);
+        }
+        if (!value.startsWith("/")) {
+            value = "/" + value;
+        }
+        if (!value.startsWith(prefix)) {
+            return null;
+        }
+        String rel = value.substring(prefix.length());
+        rel = rel.replaceFirst("^/+", "");
+        return "/" + rel;
     }
 
     @Override

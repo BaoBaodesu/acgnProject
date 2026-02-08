@@ -139,8 +139,11 @@
               value-format="YYYY-MM-DD"
             />
           </el-form-item>
-          <el-form-item label="头像链接" class="full">
-            <el-input v-model="artistForm.avatar" placeholder="头像链接" />
+          <el-form-item label="头像" class="full">
+            <CoverUploadCropper
+              v-model="artistAvatarModel"
+              :uploader="uploadArtistAvatar"
+            />
           </el-form-item>
           <el-form-item label="简介" class="full">
             <el-input v-model="artistForm.description" type="textarea" rows="3" />
@@ -165,7 +168,9 @@ import {
   deleteAdminArtist,
   fetchAdminArtists,
   updateAdminArtist,
+  uploadArtistAvatar,
 } from '@/api/adminMusicApi'
+import CoverUploadCropper from '../music/CoverUploadCropper.vue'
 
 const DEFAULT_ACTION_BUTTON_MODE = 'hover'
 const { getSettings } = useAdminSettings()
@@ -194,6 +199,17 @@ const artistForm = reactive({
   birthDate: '',
   nationality: '',
   type: '',
+})
+
+const artistAvatarModel = computed({
+  get: () => {
+    if (!artistForm.avatar) return ''
+    if (artistForm.avatar.startsWith('blob:') || artistForm.avatar.startsWith('data:')) {
+      return artistForm.avatar
+    }
+    return toAbsoluteUrl(artistForm.avatar)
+  },
+  set: (value) => { artistForm.avatar = value },
 })
 
 const resolveAvatar = (avatar) => {
@@ -264,13 +280,16 @@ const saveArtist = async () => {
   try {
     const payload = {
       name: artistForm.name.trim(),
-      avatar: artistForm.avatar || undefined,
+      avatar: artistForm.avatar,
       description: artistForm.description || undefined,
       birthDate: artistForm.birthDate || undefined,
       nationality: artistForm.nationality || undefined,
       type: artistForm.type || undefined,
     }
     if (artistDialogMode.value === 'create') {
+      if (!artistForm.avatar) {
+        delete payload.avatar
+      }
       await createAdminArtist(payload)
       ElMessage.success('新增艺人成功')
     } else if (artistForm.id) {

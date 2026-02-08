@@ -250,6 +250,16 @@ export function uploadMusicCover(file) {
     }).then(unwrap)
 }
 
+export function uploadArtistAvatar(file) {
+    const form = new FormData()
+    form.append('file', file)
+    return request({
+        url: '/admin/music/artists/avatar/upload',
+        method: 'POST',
+        data: form,
+    }).then(unwrap)
+}
+
 export function fetchAdminAlbumTracks(albumId) {
     return request.get(`/admin/music/albums/${encodeURIComponent(String(albumId))}/tracks`).then(res => {
         const data = unwrap(res)

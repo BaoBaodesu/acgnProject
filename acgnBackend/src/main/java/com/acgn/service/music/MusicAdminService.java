@@ -59,6 +59,8 @@ public interface MusicAdminService {
 
     String uploadCover(MultipartFile file);
 
+    String uploadArtistAvatar(MultipartFile file);
+
     List<TrackDto> getAlbumTracks(Long albumId);
 
     void updateAlbumTrackOrder(Long albumId, List<Long> trackIds);
