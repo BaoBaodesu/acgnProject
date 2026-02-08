@@ -79,6 +79,24 @@
                 <div class="novel-item-actions">
                   <el-button type="primary" @click="openChapterDrawer(row)">章节管理</el-button>
                   <el-button type="primary" plain @click="openEditDialog(row)">编辑信息</el-button>
+                  <el-dropdown
+                      :disabled="statusUpdatingId === row.id"
+                      @command="command => handleStatusCommand(row, command)"
+                  >
+                    <el-button type="warning" plain :loading="statusUpdatingId === row.id">更改状态</el-button>
+                    <template #dropdown>
+                      <el-dropdown-menu>
+                        <el-dropdown-item
+                            v-for="item in statusOptions"
+                            :key="item.value"
+                            :command="item.value"
+                            :disabled="normalizeStatusValue(row.status) === item.value"
+                        >
+                          {{ item.label }}
+                        </el-dropdown-item>
+                      </el-dropdown-menu>
+                    </template>
+                  </el-dropdown>
                   <el-button type="danger" @click="handleDelete(row)">删除</el-button>
                 </div>
               </div>
@@ -415,6 +433,7 @@ const currentPage = ref(1)
 const pageSize = ref(10)
 const isLoading = ref(false)
 const tableRef = ref(null)
+const statusUpdatingId = ref(null)
 
 const statusOptions = [
   { label: '连载', value: 0 },
@@ -843,6 +862,32 @@ async function handleDelete(row) {
     if (error !== 'cancel') {
       ElMessage.error(error?.message || '删除失败')
     }
+  }
+}
+
+async function handleStatusCommand(row, status) {
+  const nextStatus = normalizeStatusValue(status)
+  const currentStatus = normalizeStatusValue(row?.status)
+  if (nextStatus === currentStatus) {
+    ElMessage.info('状态未变化')
+    return
+  }
+  try {
+    await ElMessageBox.confirm(
+        `确定将《${row.title}》状态调整为“${resolveStatusLabel(nextStatus)}”吗？`,
+        '提示',
+        { type: 'warning' }
+    )
+    statusUpdatingId.value = row.id
+    await updateNovel(row.id, { status: nextStatus })
+    row.status = nextStatus
+    ElMessage.success('状态已更新')
+  } catch (error) {
+    if (error !== 'cancel') {
+      ElMessage.error(error?.message || '状态更新失败')
+    }
+  } finally {
+    statusUpdatingId.value = null
   }
 }
 
