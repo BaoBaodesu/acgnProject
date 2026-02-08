@@ -12,6 +12,7 @@ import com.acgn.mapper.HomeCarouselItemMapper;
 import com.acgn.mapper.MusicMapper;
 import com.acgn.service.content.ContentService;
 import com.acgn.service.portal.HomeCarouselService;
+import com.acgn.service.storage.StorageService;
 import com.acgn.util.FileUploadUtil;
 import com.acgn.vo.CarouselItemVO;
 import com.baomidou.mybatisplus.core.toolkit.Wrappers;
@@ -35,6 +36,7 @@ public class HomeCarouselServiceImpl implements HomeCarouselService {
 
     private final HomeCarouselItemMapper carouselItemMapper;
     private final FileUploadUtil fileUploadUtil;
+    private final StorageService storageService;
     private final ContentService contentService;
     private final MusicMapper musicMapper;
     private final AlbumMapper albumMapper;
@@ -155,7 +157,11 @@ public class HomeCarouselServiceImpl implements HomeCarouselService {
     @Override
     public String uploadImage(MultipartFile file, String category) {
         try {
-            return fileUploadUtil.uploadImage(file, category);
+            String normalizedCategory = StringUtils.hasText(category)
+                    ? "home-" + category.trim().toLowerCase()
+                    : "home";
+            String fileNameHint = StringUtils.hasText(category) ? category.trim() : "home";
+            return storageService.saveCover(file, normalizedCategory, null, fileNameHint);
         } catch (Exception ex) {
             throw new RuntimeException("图片上传失败", ex);
         }
