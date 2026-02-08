@@ -77,6 +77,11 @@ public interface StorageService {
     String saveNovelRaw(MultipartFile file, Long novelId, String fileNameHint) throws IOException;
 
     /**
+     * 删除小说原始文件目录。
+     */
+    boolean deleteNovelRaw(Long novelId) throws IOException;
+
+    /**
      * 删除漫画章节目录。
      */
     boolean deleteComicAssets(Long contentId, Integer chapterNo, Long chapterId) throws IOException;

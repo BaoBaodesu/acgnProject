@@ -11,8 +11,13 @@ import org.springframework.util.StringUtils;
 import org.springframework.web.multipart.MultipartFile;
 
 import java.io.IOException;
+import java.nio.file.Files;
+import java.nio.file.Path;
+import java.nio.file.Paths;
 import java.time.LocalDateTime;
 import java.time.format.DateTimeFormatter;
+import java.util.Comparator;
+import java.util.stream.Stream;
 
 @Service
 @RequiredArgsConstructor
@@ -40,5 +45,42 @@ public class NovelStorageServiceImpl implements NovelStorageService {
 
         String relativePath = localStorageService.save(file, "novel/raw/" + novelId, filename);
         return StoragePathUtils.normalizeUrl(storageProperties.getPublicPrefix(), relativePath);
+    }
+
+    @Override
+    public boolean deleteNovelRaw(Long novelId) throws IOException {
+        if (novelId == null) {
+            return false;
+        }
+        Path base = Paths.get(storageProperties.getLocalRoot()).toAbsolutePath().normalize();
+        Path target = base.resolve(Paths.get("novel", "raw", String.valueOf(novelId))).normalize();
+        if (!target.startsWith(base)) {
+            throw new IllegalArgumentException("非法路径");
+        }
+        if (!Files.exists(target)) {
+            return false;
+        }
+        deleteDirectoryRecursively(target);
+        return true;
+    }
+
+    private void deleteDirectoryRecursively(Path dir) throws IOException {
+        if (!Files.exists(dir)) {
+            return;
+        }
+        try (Stream<Path> walk = Files.walk(dir)) {
+            walk.sorted(Comparator.reverseOrder()).forEach(path -> {
+                try {
+                    Files.deleteIfExists(path);
+                } catch (IOException e) {
+                    throw new RuntimeException(e);
+                }
+            });
+        } catch (RuntimeException ex) {
+            if (ex.getCause() instanceof IOException) {
+                throw (IOException) ex.getCause();
+            }
+            throw ex;
+        }
     }
 }

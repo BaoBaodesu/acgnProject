@@ -189,9 +189,16 @@
         </el-form-item>
         <el-form-item label="封面" class="novel-form-full">
           <div class="novel-cover-upload">
-            <div class="cover-box" @click="openCoverCropper">
+            <div
+                class="cover-box"
+                :class="{ 'is-dragging': isCoverDragging }"
+                @click="openCoverCropper"
+                @dragover.prevent="handleCoverDragOver"
+                @dragleave.prevent="handleCoverDragLeave"
+                @drop.prevent="handleCoverDrop"
+            >
               <img v-if="coverPreview" :src="coverPreview" alt="cover" class="cover-preview" />
-              <div v-else class="cover-placeholder">点击上传</div>
+              <div v-else class="cover-placeholder">点击或拖拽图片上传</div>
             </div>
             <div class="cover-actions">
               <el-button size="small" @click.prevent="triggerCoverSelect">选择图片</el-button>
@@ -484,6 +491,7 @@ const novelForm = reactive({
 
 const coverPreview = ref('')
 const coverBlob = ref(null)
+const isCoverDragging = ref(false)
 let coverObjectUrl = ''
 const {
   fileInputRef: coverFileInputRef,
@@ -492,6 +500,7 @@ const {
   cropperPreviewUrl: coverCropperPreviewUrl,
   triggerSelectFile: triggerCoverSelect,
   onFileChange: onCoverFileChange,
+  openWithFile: openCoverWithFile,
   initCropper: initCoverCropper,
   destroyCropper: destroyCoverCropper,
   cancelCrop: cancelCoverCrop,
@@ -692,6 +701,25 @@ function setCoverPreview(url) {
 function clearCover() {
   setCoverPreview('')
   novelForm.coverUrl = ''
+}
+
+function handleCoverDragOver() {
+  isCoverDragging.value = true
+}
+
+function handleCoverDragLeave() {
+  isCoverDragging.value = false
+}
+
+function handleCoverDrop(event) {
+  isCoverDragging.value = false
+  const file = event?.dataTransfer?.files?.[0]
+  if (!file) return
+  if (!file.type || !file.type.startsWith('image/')) {
+    ElMessage.warning('请拖拽图片文件')
+    return
+  }
+  openCoverWithFile(file)
 }
 
 async function confirmCoverCrop() {
@@ -1231,6 +1259,11 @@ onBeforeUnmount(() => {
   overflow: hidden;
   background: #f8fafc;
   cursor: pointer;
+}
+
+.cover-box.is-dragging {
+  border-color: #409eff;
+  background: #ecf5ff;
 }
 
 .cover-preview {
