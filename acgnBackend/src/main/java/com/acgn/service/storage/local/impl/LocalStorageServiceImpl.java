@@ -44,6 +44,21 @@ public class LocalStorageServiceImpl implements LocalStorageService {
     }
 
     @Override
+    public String saveWithoutDate(MultipartFile file, String bizDir, String filename) throws IOException {
+        if (file == null || file.isEmpty()) {
+            throw new IllegalArgumentException("上传文件为空");
+        }
+        String safeName = StorageFileUtils.sanitizeForFileName(filename, "file");
+        String relativePath = buildRelativePath(bizDir, null, safeName);
+        Path target = resolvePath(relativePath);
+        Files.createDirectories(target.getParent());
+        try (InputStream in = file.getInputStream()) {
+            Files.copy(in, target, StandardCopyOption.REPLACE_EXISTING);
+        }
+        return relativePath;
+    }
+
+    @Override
     public InputStream open(String relativePath) throws IOException {
         Path target = resolvePath(relativePath);
         return Files.newInputStream(target);

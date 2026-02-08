@@ -35,7 +35,7 @@ public class CoverStorageServiceImpl implements CoverStorageService {
         String safe = stamp + "_" + StorageFileUtils.sanitizeForFileName(hint, "cover") + "." + ext;
 
         String idSegment = contentId == null ? "0" : String.valueOf(contentId);
-        String relativePath = localStorageService.save(file, "cover/" + categoryDir + "/" + idSegment, safe);
+        String relativePath = localStorageService.saveWithoutDate(file, "cover/" + categoryDir + "/" + idSegment, safe);
 
         return StoragePathUtils.normalizeUrl(storageProperties.getPublicPrefix(), relativePath);
     }
