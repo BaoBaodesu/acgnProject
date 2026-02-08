@@ -1,6 +1,7 @@
 package com.acgn.config.security;
 
 import com.acgn.Utils.JwtUtil;
+import com.acgn.common.security.RoleAuthorities;
 import com.acgn.service.security.AdminUserDetailsService;
 import com.acgn.service.token.TokenStore;
 import io.jsonwebtoken.Claims;
@@ -8,7 +9,6 @@ import lombok.RequiredArgsConstructor;
 import org.springframework.http.HttpStatus;
 import org.springframework.security.authentication.UsernamePasswordAuthenticationToken;
 import org.springframework.security.core.context.SecurityContextHolder;
-import org.springframework.security.core.userdetails.UserDetails;
 import org.springframework.security.core.userdetails.UsernameNotFoundException;
 import org.springframework.stereotype.Component;
 import org.springframework.util.StringUtils;
@@ -20,7 +20,6 @@ import javax.servlet.ServletException;
 import javax.servlet.http.HttpServletRequest;
 import javax.servlet.http.HttpServletResponse;
 import java.io.IOException;
-import java.util.regex.Pattern;
 
 @Component
 @RequiredArgsConstructor
@@ -29,9 +28,6 @@ public class AdminAuthenticationFilter extends OncePerRequestFilter {
     private final JwtUtil jwtUtil;
     private final TokenStore tokenStore;
     private final AdminUserDetailsService adminUserDetailsService;
-    private static final Pattern ADMIN_NOVEL_PATH = Pattern.compile(
-            "^/novel/(page|save|update|chapter/update|\\d+/chapters|\\d+/chapters/reorder|\\d+/import|\\d+/weekly-schedule)$");
-
     @Override
     protected void doFilterInternal(HttpServletRequest request, HttpServletResponse response, FilterChain filterChain)
             throws ServletException, IOException {
@@ -49,9 +45,14 @@ public class AdminAuthenticationFilter extends OncePerRequestFilter {
         try {
             Claims claims = jwtUtil.parseToken(token);
             String username = claims.getSubject();
-            UserDetails userDetails = adminUserDetailsService.loadUserByUsername(username);
+            Integer role = claims.get("role", Integer.class);
+            adminUserDetailsService.loadUserByUsername(username);
             UsernamePasswordAuthenticationToken authentication =
-                    new UsernamePasswordAuthenticationToken(userDetails, null, userDetails.getAuthorities());
+                    new UsernamePasswordAuthenticationToken(
+                            username,
+                            null,
+                            RoleAuthorities.fromRoleInt(role)
+                    );
             authentication.setDetails(new WebAuthenticationDetailsSource().buildDetails(request));
             SecurityContextHolder.getContext().setAuthentication(authentication);
             filterChain.doFilter(request, response);
@@ -63,16 +64,7 @@ public class AdminAuthenticationFilter extends OncePerRequestFilter {
     }
 
     private boolean requiresAdmin(HttpServletRequest request, String uri) {
-        if (uri.startsWith("/admin/")) {
-            return true;
-        }
-        if (uri.startsWith("/novel")) {
-            if (ADMIN_NOVEL_PATH.matcher(uri).matches()) {
-                return true;
-            }
-            return "DELETE".equalsIgnoreCase(request.getMethod()) && uri.matches("^/novel/\\d+$");
-        }
-        return false;
+        return uri.startsWith("/admin/");
     }
 
     private String extractToken(String header) {

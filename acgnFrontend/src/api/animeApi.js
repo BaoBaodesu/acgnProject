@@ -2,6 +2,7 @@
 // 统一模拟接口，后续把这里的 Promise 改成 axios 请求你的后端即可。
 // =================== 测试数据部分 ===================
 import request, { BASE_URL } from "@/api/request.js"
+import { adminRequest } from "@/api/adminRequest.js"
 
 const PLACEHOLDER_COVER = "/covers/demo.jpg"
 
@@ -328,12 +329,12 @@ export async function getSeasonAnimeConfig() {
 }
 
 export async function getAdminSeasonAnimeConfig() {
-    const res = await request.get("/admin/new-anime")
+    const res = await adminRequest.get("/new-anime")
     return res?.data ?? res ?? {}
 }
 
 export async function saveAdminSeasonAnimeConfig(payload) {
-    const res = await request.put("/admin/new-anime", payload)
+    const res = await adminRequest.put("/new-anime", payload)
     return res?.data ?? res ?? {}
 }
 

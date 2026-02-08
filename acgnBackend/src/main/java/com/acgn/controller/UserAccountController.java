@@ -73,7 +73,7 @@ public class UserAccountController {
         userAccountService.updateById(user);
 
         // 用 JwtUtil 生成 token
-        String token = jwtUtil.generateToken(user.getUid().toString());
+        String token = jwtUtil.generateToken(user.getUid().toString(), user.getRole());
         tokenStore.storeToken(token, jwtUtil.getExpiration());
 
         Map<String, Object> data = new HashMap<>();
@@ -155,7 +155,7 @@ public class UserAccountController {
             return CustomResponse.error("用户不存在");
         }
 
-        String token = jwtUtil.generateToken(user.getUid().toString());
+        String token = jwtUtil.generateToken(user.getUid().toString(), user.getRole());
         tokenStore.storeToken(token, jwtUtil.getExpiration());
 
         Map<String, Object> data = new HashMap<>();
@@ -219,7 +219,7 @@ public class UserAccountController {
         }
 
         // 生成 JWT
-        String token = jwtUtil.generateToken(admin.getUid().toString());
+        String token = jwtUtil.generateToken(admin.getUid().toString(), admin.getRole());
         tokenStore.storeToken(token, jwtUtil.getExpiration());
 
         Map<String, Object> data = new HashMap<>();

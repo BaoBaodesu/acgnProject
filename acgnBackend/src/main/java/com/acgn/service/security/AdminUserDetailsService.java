@@ -1,16 +1,15 @@
 package com.acgn.service.security;
 
 import com.acgn.entity.User;
+import com.acgn.common.security.RoleAuthorities;
 import com.acgn.service.user.UserService;
 import lombok.RequiredArgsConstructor;
 import org.springframework.security.core.GrantedAuthority;
-import org.springframework.security.core.authority.SimpleGrantedAuthority;
 import org.springframework.security.core.userdetails.UserDetails;
 import org.springframework.security.core.userdetails.UserDetailsService;
 import org.springframework.security.core.userdetails.UsernameNotFoundException;
 import org.springframework.stereotype.Service;
 
-import java.util.ArrayList;
 import java.util.List;
 
 @Service
@@ -30,7 +29,7 @@ public class AdminUserDetailsService implements UserDetailsService {
             throw new UsernameNotFoundException("无管理员权限");
         }
 
-        List<GrantedAuthority> auths = buildAuthorities(role);
+        List<GrantedAuthority> auths = RoleAuthorities.fromRoleInt(role);
         if (auths.isEmpty()) {
             throw new UsernameNotFoundException("无管理员权限");
         }
@@ -40,21 +39,6 @@ public class AdminUserDetailsService implements UserDetailsService {
                 admin.getPassword(),
                 auths
         );
-    }
-
-    private static List<GrantedAuthority> buildAuthorities(int role) {
-        List<GrantedAuthority> list = new ArrayList<>();
-        list.add(new SimpleGrantedAuthority("ROLE_USER"));
-        if (role >= 1) {
-            list.add(new SimpleGrantedAuthority("ROLE_ADMIN"));
-        }
-        if (role >= 2) {
-            list.add(new SimpleGrantedAuthority("ROLE_SUPER_ADMIN"));
-            if (list.stream().noneMatch(authority -> "ROLE_ADMIN".equals(authority.getAuthority()))) {
-                list.add(new SimpleGrantedAuthority("ROLE_ADMIN"));
-            }
-        }
-        return list;
     }
 
     private User resolveAdminUser(String identifier) {

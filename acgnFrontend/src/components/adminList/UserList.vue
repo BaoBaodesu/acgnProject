@@ -216,7 +216,8 @@
 <script setup>
 import { ref, onMounted, computed } from "vue"
 import { ElMessage, ElMessageBox } from "element-plus"
-import request,{ BASE_URL } from "@/api/request.js"
+import { BASE_URL } from "@/api/request.js"
+import { adminRequest } from "@/api/adminRequest"
 import AddUser from "@/components/adminList/AddUser.vue"
 import { useAvatarCropper } from "@/js/useAvatarCropper.js"
 import { Plus } from "@element-plus/icons-vue"
@@ -258,6 +259,7 @@ const {
   },
   uploadUrl: "/user/upload/avatar",   // 按你的后端路由调整；若走代理可写 /api/user/upload/avatar
   deleteUrl: "/user/delete/avatar",   // 同上
+  requestClient: adminRequest,
   size: 400,
   toPNG: true                         // 统一导出为 PNG
 })
@@ -283,7 +285,7 @@ const setRoleFilter = (role) => {
 // 获取用户数据
 const fetchUsers = async () => {
   try {
-    const res = await request.get("/user/list", {
+    const res = await adminRequest.get("/user/list", {
       params: {
         page: currentPage.value,
         size: pageSize.value,
@@ -335,7 +337,7 @@ const handleAddSuccess = () => {
 // 保存修改
 const saveUser = async () => {
   try {
-    const res = await request.put("/user/update", editForm.value)
+    const res = await adminRequest.put("/user/update", editForm.value)
     if (res.code === 200) {
       ElMessage.success("用户更新成功")
       dialogVisible.value = false
@@ -352,7 +354,7 @@ const saveUser = async () => {
 const deleteUser = async (uid) => {
   try {
     await ElMessageBox.confirm("确认删除该用户吗？", "提示", { type: "warning" })
-    const res = await request.delete(`/user/${uid}`)
+    const res = await adminRequest.delete(`/user/${uid}`)
     if (res.code === 200) {
       ElMessage.success("删除成功")
       fetchUsers()
@@ -367,7 +369,7 @@ const deleteUser = async (uid) => {
 // 禁用用户
 const disableUser = async (row) => {
   try {
-    const res = await request.put("/user/update", {
+    const res = await adminRequest.put("/user/update", {
       ...row,
       status: 0 // 设置为禁用
     })
@@ -385,7 +387,7 @@ const disableUser = async (row) => {
 // 启用用户
 const enableUser = async (row) => {
   try {
-    const res = await request.put("/user/update", {
+    const res = await adminRequest.put("/user/update", {
       ...row,
       status: 1 // 设置为启用
     })
@@ -457,7 +459,7 @@ const handleAvatarSuccess = async (response) => {
 
   try {
     // 更新数据库
-    const res = await request.put("/user/update", {
+    const res = await adminRequest.put("/user/update", {
       ...currentUser.value,
       avatar: newAvatarUrl
     })
@@ -468,7 +470,7 @@ const handleAvatarSuccess = async (response) => {
 
       // 删除旧头像
       if (oldAvatar.value) {
-        await request.delete("/user/delete/avatar", {
+        await adminRequest.delete("/user/delete/avatar", {
           params: { path: oldAvatar.value }
         })
       }

@@ -114,7 +114,7 @@
 <script setup>
 import { ref, computed } from "vue"
 import { ElMessage } from "element-plus"
-import request from "@/api/request.js"
+import { adminRequest } from "@/api/adminRequest"
 import { useAvatarCropper } from "@/js/useAvatarCropper.js"
 
 const formRef = ref(null)
@@ -213,7 +213,7 @@ const handleSubmit = () => {
     if (!valid) return
     try {
       // 1) 先创建用户
-      const res = await request.post("/user/add", form.value)
+      const res = await adminRequest.post("/user/add", form.value)
       if (res.code !== 200) {
         ElMessage.error(res.message || "添加失败")
         return
@@ -227,7 +227,7 @@ const handleSubmit = () => {
         fd.append("file", avatarBlob.value, `avatar_${newUser.uid}.png`)
         fd.append("uid", String(newUser.uid))
 
-        const up = await request.post("/user/upload/avatar", fd)
+        const up = await adminRequest.post("/user/upload/avatar", fd)
         if (up.code !== 200) {
           ElMessage.error(up.message || "头像上传失败")
           return

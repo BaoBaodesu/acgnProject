@@ -77,7 +77,7 @@ class NovelControllerTest {
         when(novelService.pageQuery(any(Page.class), eq(null), eq("Title"), eq("Author"), eq("Fantasy"), eq(1), eq(null)))
                 .thenReturn(page);
 
-        MvcResult result = mockMvc.perform(get("/novel/page")
+        MvcResult result = mockMvc.perform(get("/admin/novel/page")
                         .param("page", "1")
                         .param("pageSize", "10")
                         .param("title", "Title")
@@ -111,7 +111,7 @@ class NovelControllerTest {
             setStatus(NovelStatusEnum.ONGOING);
         }});
 
-        MvcResult result = mockMvc.perform(post("/novel/save")
+        MvcResult result = mockMvc.perform(post("/admin/novel/save")
                         .contentType(MediaType.APPLICATION_JSON)
                         .content(requestBody))
                 .andExpect(status().isOk())
@@ -142,7 +142,7 @@ class NovelControllerTest {
             setStatus(NovelStatusEnum.COMPLETED);
         }});
 
-        MvcResult result = mockMvc.perform(post("/novel/update")
+        MvcResult result = mockMvc.perform(post("/admin/novel/update")
                         .contentType(MediaType.APPLICATION_JSON)
                         .content(requestBody))
                 .andExpect(status().isOk())
@@ -158,7 +158,7 @@ class NovelControllerTest {
     void shouldDeleteNovel() throws Exception {
         when(novelService.removeAll(6L)).thenReturn(true);
 
-        MvcResult result = mockMvc.perform(delete("/novel/{id}", 6L))
+        MvcResult result = mockMvc.perform(delete("/admin/novel/{id}", 6L))
                 .andExpect(status().isOk())
                 .andExpect(jsonPath("$.code", is(200)))
                 .andExpect(jsonPath("$.data", is(true)))
@@ -178,7 +178,7 @@ class NovelControllerTest {
 
         when(chapterService.listByNovel(2L)).thenReturn(Collections.singletonList(chapter));
 
-        MvcResult result = mockMvc.perform(get("/novel/{id}/chapters", 2L))
+        MvcResult result = mockMvc.perform(get("/admin/novel/{id}/chapters", 2L))
                 .andExpect(status().isOk())
                 .andExpect(jsonPath("$.code", is(200)))
                 .andExpect(jsonPath("$.data[0].title", equalTo("第一章")))
@@ -199,7 +199,7 @@ class NovelControllerTest {
 
         String requestBody = objectMapper.writeValueAsString(chapter);
 
-        MvcResult result = mockMvc.perform(post("/novel/chapter/update")
+        MvcResult result = mockMvc.perform(post("/admin/novel/chapter/update")
                         .contentType(MediaType.APPLICATION_JSON)
                         .content(requestBody))
                 .andExpect(status().isOk())
@@ -218,7 +218,7 @@ class NovelControllerTest {
 
         String requestBody = objectMapper.writeValueAsString(chapterIds);
 
-        MvcResult result = mockMvc.perform(post("/novel/{id}/chapters/reorder", 5L)
+        MvcResult result = mockMvc.perform(post("/admin/novel/{id}/chapters/reorder", 5L)
                         .contentType(MediaType.APPLICATION_JSON)
                         .content(requestBody))
                 .andExpect(status().isOk())
@@ -255,7 +255,7 @@ class NovelControllerTest {
                 "options", "options.json", MediaType.APPLICATION_JSON_VALUE,
                 objectMapper.writeValueAsBytes(options));
 
-        MvcResult result = mockMvc.perform(multipart("/novel/{id}/import", 7L)
+        MvcResult result = mockMvc.perform(multipart("/admin/novel/{id}/import", 7L)
                         .file(filePart)
                         .file(optionsPart)
                         .contentType(MediaType.MULTIPART_FORM_DATA))

@@ -119,7 +119,7 @@
 import { computed, onMounted, reactive, ref, watch } from 'vue';
 import { ElMessage, ElMessageBox } from 'element-plus';
 import { Delete, Edit, Plus, Switch } from '@element-plus/icons-vue';
-import request from '@/api/request';
+import { adminRequest } from '@/api/adminRequest';
 import { listTags } from '@/api/tag.js';
 import '@/assets/styles/admin-card.css';
 
@@ -174,7 +174,7 @@ const statusTagType = (status) => {
 const fetchList = async () => {
   loading.value = true;
   try {
-    const resp = await request.get('/admin/game/list', {
+    const resp = await adminRequest.get('/game/list', {
       params: {
         pageNo: pagination.pageNum,
         pageSize: pagination.pageSize,
@@ -191,7 +191,7 @@ const fetchList = async () => {
 
 const fetchPlatforms = async () => {
   try {
-    const resp = await request.get('/admin/game/platform/list');
+    const resp = await adminRequest.get('/game/platform/list');
     platformOptions.value = Array.isArray(resp) ? resp : [];
   } catch (error) {
     console.error(error);
@@ -219,7 +219,7 @@ const openEditDialog = async (row) => {
   isEdit.value = true;
   currentId.value = row.id;
   try {
-    const detail = await request.get(`/admin/game/${row.id}`);
+    const detail = await adminRequest.get(`/game/${row.id}`);
     Object.assign(form, {
       title: detail?.title || row.title || '',
       descrBrief: detail?.descrBrief || row.descrBrief || '',
@@ -295,10 +295,10 @@ const submitForm = () => {
     if (!valid) return;
     try {
       if (isEdit.value && currentId.value) {
-        await request.put(`/admin/game/${currentId.value}`, form);
+        await adminRequest.put(`/game/${currentId.value}`, form);
         ElMessage.success('更新成功');
       } else {
-        await request.post('/admin/game', form);
+        await adminRequest.post('/game', form);
         ElMessage.success('新增成功');
       }
       dialogVisible.value = false;
@@ -314,7 +314,7 @@ const submitForm = () => {
 const toggleStatus = async (row) => {
   const targetStatus = row.status === 1 ? 2 : 1;
   try {
-    await request.patch(`/admin/game/${row.id}/status`, { status: targetStatus });
+    await adminRequest.patch(`/game/${row.id}/status`, { status: targetStatus });
     ElMessage.success('状态已更新');
     fetchList();
   } catch (error) {
@@ -325,7 +325,7 @@ const toggleStatus = async (row) => {
 const deleteRow = async (row) => {
   try {
     await ElMessageBox.confirm(`确定要删除【${row.title}】吗？`, '提示', { type: 'warning' });
-    await request.delete(`/admin/game/${row.id}`);
+    await adminRequest.delete(`/game/${row.id}`);
     ElMessage.success('删除成功');
     fetchList();
   } catch (error) {
