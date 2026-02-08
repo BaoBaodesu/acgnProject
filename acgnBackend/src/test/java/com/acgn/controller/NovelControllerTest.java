@@ -101,13 +101,13 @@ class NovelControllerTest {
         novel.setWordCount(0L);
 
         when(novelService.createWithContent(any(Novel.class),
-                eq("New Novel"), eq("/covers/new.png"), eq(0)))
+                eq("New Novel"), eq("/cover/new.png"), eq(0)))
                 .thenReturn(9L);
 
         String requestBody = objectMapper.writeValueAsString(new NovelController.NovelPayload() {{
             setNovel(novel);
             setTitle("New Novel");
-            setCoverUrl("/covers/new.png");
+            setCoverUrl("/cover/new.png");
             setStatus(NovelStatusEnum.ONGOING);
         }});
 
@@ -132,13 +132,13 @@ class NovelControllerTest {
         novel.setTitle("Updated");
         novel.setStatus(1);
 
-        when(novelService.updateWithContent(any(Novel.class), eq("Updated"), eq("/covers/updated.png"), eq(1)))
+        when(novelService.updateWithContent(any(Novel.class), eq("Updated"), eq("/cover/updated.png"), eq(1)))
                 .thenReturn(true);
 
         String requestBody = objectMapper.writeValueAsString(new NovelController.NovelPayload() {{
             setNovel(novel);
             setTitle("Updated");
-            setCoverUrl("/covers/updated.png");
+            setCoverUrl("/cover/updated.png");
             setStatus(NovelStatusEnum.COMPLETED);
         }});
 

@@ -9,7 +9,7 @@
 
     <div class="meta-grid">
       <div class="cover">
-        <el-image :src="cover || '/covers/demo.jpg'" fit="cover" />
+        <el-image :src="cover || '/cover/demo.jpg'" fit="cover" />
       </div>
       <div class="info">
         <div class="row"><span class="label">番剧：</span><span class="val">{{ seriesTitle }}</span></div>

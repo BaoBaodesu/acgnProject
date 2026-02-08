@@ -109,7 +109,7 @@ class ComicControllerTest {
         req.setSeriesType(1);
         req.setStatus(1);
         req.setTitle("Sample Comic");
-        req.setCoverUrl("/covers/sample.jpg");
+        req.setCoverUrl("/cover/sample.jpg");
         req.setReadingMode(ReadingMode.HORIZONTAL_FLIP);
         req.setPageTurnDirection(PageTurnDirection.NORMAL);
 
@@ -140,7 +140,7 @@ class ComicControllerTest {
 
         UpdateComicRequest req = new UpdateComicRequest();
         req.setTitle("Updated!");
-        req.setCoverUrl("/covers/u.jpg");
+        req.setCoverUrl("/cover/u.jpg");
         req.setStatus(2);
         req.setReadingMode(ReadingMode.VERTICAL_SCROLL);
 
@@ -534,7 +534,7 @@ class ComicControllerTest {
         Content c = new Content();
         c.setId(id);
         c.setTitle("Comic-" + id);
-        c.setCoverUrl("/covers/" + id + ".jpg");
+        c.setCoverUrl("/cover/" + id + ".jpg");
         c.setStatus(1);
         return c;
     }
