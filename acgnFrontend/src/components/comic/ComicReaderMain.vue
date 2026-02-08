@@ -1,17 +1,17 @@
 <template>
   <!-- Comic Reader Area -->
   <div
-    ref="readerRef"
-    class="absolute inset-0 bg-neutral-900 text-white pt-20 pb-16 px-2 sm:px-4 lg:px-8 xl:px-12"
-    :class="{
+      ref="readerRef"
+      class="absolute inset-0 bg-neutral-900 text-white pt-20 pb-16 px-2 sm:px-4 lg:px-8 xl:px-12"
+      :class="{
       'flex flex-col items-center justify-start overflow-y-auto': store.readingMode === 'upDown',
       'flex items-center justify-center overflow-hidden': store.readingMode === 'leftRight'
     }"
-    @click="handleReaderClick"
-    @wheel="handleWheelScroll"
-    @auxclick="handleAuxClick"
-    @mousemove="handleMouseMoveEvent"
-    :style="{ cursor: getCursorStyle() }"
+      @click="handleReaderClick"
+      @wheel="handleWheelScroll"
+      @auxclick="handleAuxClick"
+      @mousemove="handleMouseMoveEvent"
+      :style="{ cursor: getCursorStyle() }"
   >
     <!-- 左右翻页模式 -->
     <template v-if="store.readingMode === 'leftRight'">
@@ -30,6 +30,7 @@
                   :src="displayImages[store.currentPage - 1]"
                   :alt="`Page ${store.currentPage}`"
                   class="max-h-screen w-full object-contain select-none"
+                  :class="{ 'image-smoothing': store.imageSmoothing }"
                   draggable="false"
               />
             </div>
@@ -52,11 +53,12 @@
                         ? (index === 0 ? 'border-r-0' : 'border-l-0')
                         : ''
                     ]"
-                            >
+            >
               <img
                   :src="img"
                   :alt="`Page ${store.currentPage + index}`"
                   class="block max-h-screen w-full object-contain select-none"
+                  :class="{ 'image-smoothing': store.imageSmoothing }"
                   draggable="false"
               />
             </div>
@@ -84,6 +86,7 @@
                 :src="img"
                 :alt="`Page ${index + 1}`"
                 class="w-full object-contain select-none"
+                :class="{ 'image-smoothing': store.imageSmoothing }"
                 draggable="false"
                 loading="lazy"
             />
@@ -237,11 +240,11 @@ const tryGoToPrevPage = () => {
 }
 
 const tryGoToNextPage = () => {
-    if (store.currentPage >= store.totalPages) {
-        if (nextChapterTitle.value) {
-            showNextConfirm.value = true
-        } else {
-            showPageHint('没有下一话了')
+  if (store.currentPage >= store.totalPages) {
+    if (nextChapterTitle.value) {
+      showNextConfirm.value = true
+    } else {
+      showPageHint('没有下一话了')
     }
     return
   }
@@ -271,7 +274,7 @@ const handleReaderClick = (e) => {
   const isLeft = clickX < width / 2
   const isManga = store.flipMode === 'manga'
 
-  // 普通模式（normal）：左半区 → 上一页，右半区 → 下一页
+  // 普通模式（normal）：左半区 → 上一页,右半区 → 下一页
   // 日漫模式（manga）：右半区 → 上一页，左半区 → 下一页
   const isPrev = isManga ? !isLeft : isLeft
   const isNext = isManga ? isLeft : !isLeft
@@ -353,4 +356,30 @@ button:hover {
   transform: scale(1.05);
 }
 
+/* ==========================================
+   图片降噪样式（兼容性修复版）
+   ========================================== */
+.image-smoothing {
+  /* CSS 滤镜组合：减少噪点、增强对比度 */
+  filter:
+      blur(0.3px)           /* 轻微模糊减少噪点 */
+      contrast(1.05)        /* 微调对比度 */
+      brightness(1.02);     /* 轻微提亮 */
+
+  /* 图像渲染优化（移除废弃属性，仅保留标准属性） */
+  image-rendering: auto;
+
+  /* 平滑过渡 */
+  transition: filter 0.3s ease;
+}
+
+/* 针对高分辨率屏幕优化 */
+@media (-webkit-min-device-pixel-ratio: 2), (min-resolution: 192dpi) {
+  .image-smoothing {
+    filter:
+        blur(0.2px)
+        contrast(1.03)
+        brightness(1.01);
+  }
+}
 </style>

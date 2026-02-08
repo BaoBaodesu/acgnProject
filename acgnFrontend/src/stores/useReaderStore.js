@@ -26,6 +26,9 @@ export const useReaderStore = defineStore('reader', () => {
     // 页面模式：single（单页） 或 double（双页）
     const pageMode = ref('single')
 
+    // 图片降噪开关
+    const imageSmoothing = ref(false)
+
     // 设置页面列表
     const setPages = (list = []) => {
         pages.value = Array.isArray(list) ? list : []
@@ -90,6 +93,7 @@ export const useReaderStore = defineStore('reader', () => {
         prevPage,
         progress,
         setLoading,
+        imageSmoothing,
         setPages
     }
 })

@@ -1009,3 +1009,191 @@ const handleZoomOut = () => {
   store.zoom = Math.max(store.zoom - 10, 50)
 }
 </script>
+
+<style scoped>
+/* 原有样式保持不变 ... */
+
+/* 评论面板容器 - 深色背景 */
+.fixed.inset-0.z-50 :deep(.bg-white) {
+  background: linear-gradient(180deg, #1a1a1a 0%, #0f0f0f 100%) !important;
+  color: #e5e7eb !important;
+}
+
+/* 评论面板顶部标题区 */
+.fixed.inset-0.z-50 :deep(.border-b) {
+  border-color: rgba(255, 255, 255, 0.08) !important;
+}
+
+.fixed.inset-0.z-50 :deep(.text-slate-800) {
+  color: #f3f4f6 !important;
+}
+
+.fixed.inset-0.z-50 :deep(.text-slate-500) {
+  color: #9ca3af !important;
+}
+
+.fixed.inset-0.z-50 :deep(.text-slate-400) {
+  color: #6b7280 !important;
+}
+
+/* 评论输入框样式 */
+.fixed.inset-0.z-50 :deep(textarea),
+.fixed.inset-0.z-50 :deep(input[type="text"]) {
+  background: rgba(255, 255, 255, 0.05) !important;
+  border: 1px solid rgba(255, 255, 255, 0.1) !important;
+  color: #e5e7eb !important;
+  transition: all 0.2s ease;
+}
+
+.fixed.inset-0.z-50 :deep(textarea:focus),
+.fixed.inset-0.z-50 :deep(input[type="text"]:focus) {
+  background: rgba(255, 255, 255, 0.08) !important;
+  border-color: rgba(59, 130, 246, 0.5) !important;
+  outline: none !important;
+}
+
+.fixed.inset-0.z-50 :deep(textarea::placeholder),
+.fixed.inset-0.z-50 :deep(input::placeholder) {
+  color: #6b7280 !important;
+}
+
+/* 发送按钮 */
+.fixed.inset-0.z-50 :deep(button[type="submit"]),
+.fixed.inset-0.z-50 :deep(.bg-blue-500) {
+  background: linear-gradient(135deg, #3b82f6 0%, #2563eb 100%) !important;
+  color: #ffffff !important;
+  border: none !important;
+  box-shadow: 0 2px 8px rgba(59, 130, 246, 0.3) !important;
+}
+
+.fixed.inset-0.z-50 :deep(button[type="submit"]:hover),
+.fixed.inset-0.z-50 :deep(.bg-blue-500:hover) {
+  background: linear-gradient(135deg, #2563eb 0%, #1d4ed8 100%) !important;
+  box-shadow: 0 4px 12px rgba(59, 130, 246, 0.4) !important;
+  transform: translateY(-1px);
+}
+
+/* 评论项背景 */
+.fixed.inset-0.z-50 :deep(.comment-item),
+.fixed.inset-0.z-50 :deep([class*="bg-gray"]) {
+  background: rgba(255, 255, 255, 0.03) !important;
+  border-radius: 8px;
+  border: 1px solid rgba(255, 255, 255, 0.06);
+}
+
+.fixed.inset-0.z-50 :deep(.comment-item:hover),
+.fixed.inset-0.z-50 :deep([class*="bg-gray"]:hover) {
+  background: rgba(255, 255, 255, 0.05) !important;
+  border-color: rgba(255, 255, 255, 0.1);
+}
+
+/* 用户名和内容文字 */
+.fixed.inset-0.z-50 :deep(.font-semibold),
+.fixed.inset-0.z-50 :deep(.font-medium) {
+  color: #f9fafb !important;
+}
+
+.fixed.inset-0.z-50 :deep(.text-gray-700),
+.fixed.inset-0.z-50 :deep(.text-gray-600),
+.fixed.inset-0.z-50 :deep(.text-gray-800) {
+  color: #d1d5db !important;
+}
+
+/* 时间戳 */
+.fixed.inset-0.z-50 :deep(.text-xs) {
+  color: #9ca3af !important;
+}
+
+/* 点赞/踩/回复按钮 */
+.fixed.inset-0.z-50 :deep(button[class*="text-gray"]) {
+  color: #9ca3af !important;
+  transition: all 0.2s ease;
+}
+
+.fixed.inset-0.z-50 :deep(button[class*="text-gray"]:hover) {
+  color: #3b82f6 !important;
+  background: rgba(59, 130, 246, 0.1) !important;
+}
+
+/* 激活状态（已点赞/踩） */
+.fixed.inset-0.z-50 :deep(button[class*="text-blue"]) {
+  color: #60a5fa !important;
+  background: rgba(59, 130, 246, 0.15) !important;
+}
+
+.fixed.inset-0.z-50 :deep(button[class*="text-red"]) {
+  color: #f87171 !important;
+  background: rgba(239, 68, 68, 0.15) !important;
+}
+
+/* 头像边框 */
+.fixed.inset-0.z-50 :deep(img[alt*="avatar"]),
+.fixed.inset-0.z-50 :deep(.rounded-full) {
+  border: 2px solid rgba(255, 255, 255, 0.1) !important;
+}
+
+/* 排序选择器 */
+.fixed.inset-0.z-50 :deep(select),
+.fixed.inset-0.z-50 :deep(.select) {
+  background: rgba(255, 255, 255, 0.05) !important;
+  border: 1px solid rgba(255, 255, 255, 0.1) !important;
+  color: #e5e7eb !important;
+}
+
+.fixed.inset-0.z-50 :deep(select:hover),
+.fixed.inset-0.z-50 :deep(.select:hover) {
+  background: rgba(255, 255, 255, 0.08) !important;
+  border-color: rgba(255, 255, 255, 0.15) !important;
+}
+
+/* 加载更多按钮 */
+.fixed.inset-0.z-50 :deep(.load-more-btn) {
+  background: rgba(255, 255, 255, 0.05) !important;
+  border: 1px solid rgba(255, 255, 255, 0.1) !important;
+  color: #9ca3af !important;
+}
+
+.fixed.inset-0.z-50 :deep(.load-more-btn:hover) {
+  background: rgba(255, 255, 255, 0.08) !important;
+  color: #e5e7eb !important;
+  border-color: rgba(255, 255, 255, 0.15) !important;
+}
+
+/* 分隔线 */
+.fixed.inset-0.z-50 :deep(hr),
+.fixed.inset-0.z-50 :deep(.border-t),
+.fixed.inset-0.z-50 :deep(.divide-y > *) {
+  border-color: rgba(255, 255, 255, 0.08) !important;
+}
+
+/* 空状态提示 */
+.fixed.inset-0.z-50 :deep(.empty-state),
+.fixed.inset-0.z-50 :deep([class*="text-center"]) {
+  color: #6b7280 !important;
+}
+
+/* 滚动条样式（适配深色主题） */
+.fixed.inset-0.z-50 :deep(*::-webkit-scrollbar) {
+  width: 6px;
+}
+
+.fixed.inset-0.z-50 :deep(*::-webkit-scrollbar-track) {
+  background: rgba(255, 255, 255, 0.03);
+}
+
+.fixed.inset-0.z-50 :deep(*::-webkit-scrollbar-thumb) {
+  background: rgba(255, 255, 255, 0.15);
+  border-radius: 3px;
+}
+
+.fixed.inset-0.z-50 :deep(*::-webkit-scrollbar-thumb:hover) {
+  background: rgba(255, 255, 255, 0.25);
+}
+
+/* 过渡动画优化 */
+.fixed.inset-0.z-50 :deep(*) {
+  transition-property: background-color, border-color, color, transform, box-shadow;
+  transition-duration: 200ms;
+  transition-timing-function: cubic-bezier(0.4, 0, 0.2, 1);
+}
+</style>
