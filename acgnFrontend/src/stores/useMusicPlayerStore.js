@@ -158,6 +158,7 @@ export const useMusicPlayerStore = defineStore('musicPlayer', {
                         resolvedTrack.duration = resolvedTrack.duration ?? data?.durationSeconds ?? pickDurationFromSources(data?.sources);
                         resolvedTrack.title = resolvedTrack.title ?? data?.title;
                         resolvedTrack.artistName = resolvedTrack.artistName ?? data?.primaryArtistName;
+                        resolvedTrack.primaryArtistId = resolvedTrack.primaryArtistId ?? data?.primaryArtistId ?? data?.artistId;
                         resolvedTrack.albumName = resolvedTrack.albumName ?? data?.albumTitle;
                         resolvedTrack.albumId = resolvedTrack.albumId ?? data?.albumId;
                         resolvedTrack.coverUrl = resolvedTrack.coverUrl ?? data?.coverUrl;

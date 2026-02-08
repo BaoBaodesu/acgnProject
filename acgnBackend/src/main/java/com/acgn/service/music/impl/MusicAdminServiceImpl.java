@@ -270,12 +270,23 @@ public class MusicAdminServiceImpl implements MusicAdminService {
             return;
         }
         musicArtistMapper.deleteByMusicId(trackId);
-        if (CollectionUtils.isEmpty(artistIds)) {
+        List<Long> resolvedIds = artistIds == null ? Collections.emptyList()
+                : artistIds.stream()
+                .filter(Objects::nonNull)
+                .distinct()
+                .collect(Collectors.toList());
+        if (CollectionUtils.isEmpty(resolvedIds)) {
+            Music music = musicMapper.selectById(trackId);
+            if (music != null) {
+                music.setPrimaryArtistId(null);
+                music.setArtist(null);
+                musicMapper.updateById(music);
+            }
             return;
         }
         List<MusicArtist> relations = new ArrayList<>();
         int index = 0;
-        for (Long artistId : artistIds) {
+        for (Long artistId : resolvedIds) {
             if (artistId == null) {
                 continue;
             }
@@ -289,6 +300,12 @@ public class MusicAdminServiceImpl implements MusicAdminService {
         }
         if (!relations.isEmpty()) {
             musicArtistMapper.batchInsert(relations);
+        }
+        Music music = musicMapper.selectById(trackId);
+        if (music != null) {
+            music.setPrimaryArtistId(resolvedIds.get(0));
+            music.setArtist(resolveArtistNamesByIds(resolvedIds));
+            musicMapper.updateById(music);
         }
     }
 
