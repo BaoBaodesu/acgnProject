@@ -21,8 +21,12 @@ import lombok.RequiredArgsConstructor;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
 import org.springframework.util.StringUtils;
+import org.springframework.web.multipart.MultipartFile;
 
+import java.io.IOException;
 import java.util.List;
+import java.util.Map;
+import java.util.function.Function;
 import java.util.stream.Collectors;
 
 @Service
@@ -124,7 +128,9 @@ public class NovelServiceImpl extends ServiceImpl<NovelMapper, Novel> implements
         }
 
         applySort(wrapper, normalizedSort);
-        return this.page(page, wrapper);
+        Page<Novel> result = this.page(page, wrapper);
+        attachCoverUrls(result.getRecords());
+        return result;
     }
 
     @Override
@@ -173,6 +179,46 @@ public class NovelServiceImpl extends ServiceImpl<NovelMapper, Novel> implements
         return removed;
     }
 
+    @Override
+    @Transactional(rollbackFor = Exception.class)
+    public String updateCover(Long novelId, MultipartFile file) {
+        if (file == null || file.isEmpty()) {
+            throw new IllegalArgumentException("封面文件不能为空");
+        }
+        if (novelId == null) {
+            throw new IllegalArgumentException("缺少小说ID");
+        }
+        Novel novel = getById(novelId);
+        if (novel == null) {
+            throw new IllegalArgumentException("小说不存在");
+        }
+        Content content = contentService.getById(novelId);
+        if (content == null) {
+            throw new IllegalArgumentException("小说内容不存在");
+        }
+        String oldCoverUrl = content.getCoverUrl();
+        String newCoverUrl;
+        try {
+            newCoverUrl = storageService.saveCover(file, "novel", novelId, novel.getTitle());
+        } catch (IOException e) {
+            throw new RuntimeException("上传封面失败: " + e.getMessage(), e);
+        }
+
+        Content update = new Content();
+        update.setId(novelId);
+        update.setCoverUrl(newCoverUrl);
+        boolean updated = contentService.updateById(update);
+        if (!updated) {
+            storageService.deleteCoverByUrl(newCoverUrl);
+            throw new RuntimeException("更新封面失败");
+        }
+
+        if (StringUtils.hasText(oldCoverUrl) && !oldCoverUrl.equals(newCoverUrl)) {
+            txCallbacks.runAfterCommit(() -> storageService.deleteCoverByUrl(oldCoverUrl));
+        }
+        return newCoverUrl;
+    }
+
     private void applySort(LambdaQueryWrapper<Novel> wrapper, String sort) {
         if (!StringUtils.hasText(sort)) {
             wrapper.orderByDesc(Novel::getUpdateTime);
@@ -205,5 +251,25 @@ public class NovelServiceImpl extends ServiceImpl<NovelMapper, Novel> implements
         }
         String trimmed = value.trim();
         return trimmed.isEmpty() ? null : trimmed;
+    }
+
+    private void attachCoverUrls(List<Novel> novels) {
+        if (novels == null || novels.isEmpty()) {
+            return;
+        }
+        List<Long> ids = novels.stream()
+                .map(Novel::getId)
+                .collect(Collectors.toList());
+        if (ids.isEmpty()) {
+            return;
+        }
+        Map<Long, Content> contentMap = contentService.listByIds(ids).stream()
+                .collect(Collectors.toMap(Content::getId, Function.identity(), (a, b) -> a));
+        novels.forEach(novel -> {
+            Content content = contentMap.get(novel.getId());
+            if (content != null) {
+                novel.setCoverUrl(content.getCoverUrl());
+            }
+        });
     }
 }
