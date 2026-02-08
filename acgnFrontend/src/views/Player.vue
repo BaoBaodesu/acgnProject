@@ -12,7 +12,7 @@
           <div class="module-box">
             <ArtNicoPlayer
                 :src="currentPlayUrl || testVideo"
-                :poster="animeDetail?.cover || '/covers/demo.jpg'"
+                :poster="animeDetail?.cover || '/cover/demo.jpg'"
                 :autoPlay="false"
                 :muted="false"
                 :initialTime="0"
@@ -423,7 +423,7 @@ async function loadEpisode() {
         ? episodesData.map(item => ({
           ...item,
           id: String(item.id),
-          cover: item.cover || detailData?.cover || '/covers/demo.jpg'
+          cover: item.cover || detailData?.cover || '/cover/demo.jpg'
         }))
         : []
 

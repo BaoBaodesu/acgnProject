@@ -119,7 +119,7 @@ class MusicControllerTest {
         PlaylistDetailDto detail = PlaylistDetailDto.builder()
                 .id(21L)
                 .title("Favorites")
-                .coverUrl("/covers/fav.png")
+                .coverUrl("/cover/fav.png")
                 .trackCount(2)
                 .tracks(Arrays.asList(sampleTrackDto(201L), sampleTrackDto(202L)))
                 .build();
@@ -139,7 +139,7 @@ class MusicControllerTest {
         TrackDetailDto detail = TrackDetailDto.builder()
                 .contentId(31L)
                 .title("Sample Track")
-                .coverUrl("/covers/track.png")
+                .coverUrl("/cover/track.png")
                 .sources(Collections.singletonList(sampleSourceDto(1L)))
                 .build();
 
@@ -158,7 +158,7 @@ class MusicControllerTest {
         AlbumDetailDto detail = AlbumDetailDto.builder()
                 .id(41L)
                 .title("Album Title")
-                .coverUrl("/covers/album.png")
+                .coverUrl("/cover/album.png")
                 .tracks(Collections.singletonList(sampleTrackDto(411L)))
                 .build();
 
@@ -374,7 +374,7 @@ class MusicControllerTest {
     void shouldCreatePlaylist() throws Exception {
         PlaylistAdminSaveRequest request = new PlaylistAdminSaveRequest();
         request.setTitle("New Playlist");
-        request.setCoverUrl("/covers/new-list.png");
+        request.setCoverUrl("/cover/new-list.png");
 
         when(musicAdminService.createPlaylist(any(PlaylistAdminSaveRequest.class))).thenReturn(220L);
 
@@ -507,7 +507,7 @@ class MusicControllerTest {
         return TrackDto.builder()
                 .contentId(id)
                 .title("Track " + id)
-                .coverUrl("/covers/" + id + ".png")
+                .coverUrl("/cover/" + id + ".png")
                 .primaryArtistName("Artist")
                 .durationSeconds(180)
                 .playCount(1000L)
@@ -518,7 +518,7 @@ class MusicControllerTest {
         return PlaylistCardDto.builder()
                 .id(2L)
                 .title("Playlist")
-                .coverUrl("/covers/playlist.png")
+                .coverUrl("/cover/playlist.png")
                 .trackCount(10)
                 .isPublic(true)
                 .build();
@@ -528,7 +528,7 @@ class MusicControllerTest {
         return AlbumCardDto.builder()
                 .id(3L)
                 .title("Album")
-                .coverUrl("/covers/album-card.png")
+                .coverUrl("/cover/album-card.png")
                 .artistName("Artist")
                 .trackCount(8)
                 .totalDurationSeconds(2000)

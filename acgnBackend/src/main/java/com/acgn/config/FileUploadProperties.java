@@ -14,9 +14,9 @@ public class FileUploadProperties {
     /** /avatars/** */
     private String accessPath;
 
-    /** file:FileData/images/covers/ */
+    /** file:FileData/images/cover/ */
     private String coverPath;
-    /** /covers/** */
+    /** /cover/** */
     private String coverAccessPath;
 
     /** file:FileData/video/ */

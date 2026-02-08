@@ -23,9 +23,9 @@ public class WebMvcConfig implements WebMvcConfigurer {
     private String accessPath;           // e.g. /avatars/**
 
     @Value("${file.upload.cover-path}")
-    private String coverPath;            // e.g. FileData/images/covers/
+    private String coverPath;            // e.g. FileData/images/cover/
     @Value("${file.upload.cover-access-path}")
-    private String coverAccessPath;      // e.g. /covers/**
+    private String coverAccessPath;      // e.g. /cover/**
 
     @Value("${file.upload.video-path}")
     private String videoPath;            // e.g. FileData/video/
@@ -70,7 +70,7 @@ public class WebMvcConfig implements WebMvcConfigurer {
         registerStaticResource(registry, videoAccessPath, videoPath, storageProperties.getLocalRoot() + "/video");
         registerStaticResource(registry, comicAccessPath, comicPath, storageProperties.getLocalRoot() + "/comic");
 
-        // 封面：标准 covers + 兼容旧 images/covers + 兼容可能的拼写 cocers
+        // 封面：标准 cover + 兼容旧 covers + 兼容旧 images/covers + 兼容可能的拼写 cocers
         registerStaticResource(registry, coverAccessPath,
                 coverPath,
                 "FileData/images/covers/",
@@ -92,6 +92,7 @@ public class WebMvcConfig implements WebMvcConfigurer {
         registerStaticResource(registry, "/video/**", storageProperties.getLocalRoot() + "/video", videoPath);
         registerStaticResource(registry, "/comic/**", storageProperties.getLocalRoot() + "/comic", comicPath);
         registerStaticResource(registry, "/music/**", audioPath);
+        registerStaticResource(registry, "/covers/**", coverPath, "FileData/images/covers/");
 
         String publicPrefix = storageProperties.getPublicPrefix();
         if (publicPrefix != null && !publicPrefix.trim().isEmpty()) {

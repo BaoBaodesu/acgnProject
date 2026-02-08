@@ -14,7 +14,7 @@ import java.util.concurrent.CompletableFuture;
 public interface StorageService {
 
     /**
-     * 保存封面图片。返回可外部访问的相对 URL（例如 /covers/...）
+     * 保存封面图片。返回可外部访问的相对 URL（例如 /cover/...）
      * @param file         上传文件
      * @param category     分类（如 "video" / "anime"...）
      * @param contentId    内容ID（可为番剧/视频的 contentId）

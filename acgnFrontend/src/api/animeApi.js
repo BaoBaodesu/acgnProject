@@ -4,7 +4,7 @@
 import request, { BASE_URL } from "@/api/request.js"
 import { adminRequest } from "@/api/adminRequest.js"
 
-const PLACEHOLDER_COVER = "/covers/demo.jpg"
+const PLACEHOLDER_COVER = "/cover/demo.jpg"
 
 const TYPE_TAG_CONFIG = {
     continue: { label: "续作", className: "tag-continue" },

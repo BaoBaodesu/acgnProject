@@ -35,7 +35,7 @@ public class CoverStorageServiceImpl implements CoverStorageService {
         String safe = stamp + "_" + StorageFileUtils.sanitizeForFileName(hint, "cover") + "." + ext;
 
         String idSegment = contentId == null ? "0" : String.valueOf(contentId);
-        String relativePath = localStorageService.save(file, "covers/" + categoryDir + "/" + idSegment, safe);
+        String relativePath = localStorageService.saveWithoutDate(file, "cover/" + categoryDir + "/" + idSegment, safe);
 
         return StoragePathUtils.normalizeUrl(storageProperties.getPublicPrefix(), relativePath);
     }
@@ -65,7 +65,10 @@ public class CoverStorageServiceImpl implements CoverStorageService {
             String rel = u.substring(prefix.length()).replaceFirst("^/+", "");
             return "/" + rel;
         }
-        if (u.startsWith("/covers/") || u.startsWith("/images/covers/") || u.startsWith("/cocers/")) {
+        if (u.startsWith("/cover/")
+                || u.startsWith("/covers/")
+                || u.startsWith("/images/covers/")
+                || u.startsWith("/cocers/")) {
             return u;
         }
         return null;

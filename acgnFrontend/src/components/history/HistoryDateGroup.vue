@@ -20,7 +20,7 @@
         <div class="flex gap-3 items-center">
           <div class="w-28 h-16 rounded overflow-hidden bg-gray-100 dark:bg-gray-800 flex-shrink-0">
             <img
-                :src="item.coverUrl || '/covers/demo.jpg'"
+                :src="item.coverUrl || '/cover/demo.jpg'"
                 :alt="item.title"
                 class="w-full h-full object-cover"
             />

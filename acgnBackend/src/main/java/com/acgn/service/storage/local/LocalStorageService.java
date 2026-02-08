@@ -13,6 +13,11 @@ public interface LocalStorageService {
     String save(MultipartFile file, String bizDir, String filename) throws IOException;
 
     /**
+     * Save a file without creating a date directory.
+     */
+    String saveWithoutDate(MultipartFile file, String bizDir, String filename) throws IOException;
+
+    /**
      * Open a file stream by relative path.
      */
     InputStream open(String relativePath) throws IOException;

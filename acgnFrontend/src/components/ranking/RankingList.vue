@@ -104,7 +104,7 @@ const getHighlightValue = (item: RankingItem): number => {
 
 // 封面完整地址：支持 http/https 或相对路径拼接 BASE_URL
 const resolveCoverUrl = (url: string): string => {
-  if (!url) return '/covers/demo.jpg'
+  if (!url) return '/cover/demo.jpg'
   return /^https?:\/\//i.test(url) ? url : `${BASE_URL}${url}`
 }
 </script>
