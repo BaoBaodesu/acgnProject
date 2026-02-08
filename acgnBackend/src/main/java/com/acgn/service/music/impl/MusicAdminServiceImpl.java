@@ -565,22 +565,30 @@ public class MusicAdminServiceImpl implements MusicAdminService {
 
     @Override
     public Page<PlaylistAdminDto> pagePlaylists(PlaylistAdminQuery query) {
-        Page<Playlist> page = new Page<>(query.getPageNo() == null ? 1 : query.getPageNo(), query.getPageSize() == null ? 10 : query.getPageSize());
-        QueryWrapper<Playlist> wrapper = new QueryWrapper<>();
-        wrapper.eq("is_deleted", 0);
-        if (StringUtils.hasText(query.getKeyword())) {
-            wrapper.like("title", query.getKeyword());
+        int pageNo = query.getPageNo() == null ? 1 : query.getPageNo();
+        int pageSize = query.getPageSize() == null ? 10 : query.getPageSize();
+        Page<PlaylistAdminDto> page = new Page<>(pageNo, pageSize);
+        List<PlaylistAdminDto> records = playlistMapper.selectAdminPlaylists(page, query);
+        if (records == null) {
+            records = Collections.emptyList();
         }
-        if (query.getStatus() != null) {
-            wrapper.eq("status", query.getStatus());
+        List<Long> playlistIds = records.stream()
+                .map(PlaylistAdminDto::getId)
+                .filter(Objects::nonNull)
+                .collect(Collectors.toList());
+        Map<Long, List<Long>> playlistTrackMap = loadPlaylistTrackIdsByIds(playlistIds);
+        for (PlaylistAdminDto dto : records) {
+            List<Long> trackIds = playlistTrackMap.getOrDefault(dto.getId(), Collections.emptyList());
+            dto.setTrackIds(trackIds);
+            if (dto.getTrackCount() == null) {
+                dto.setTrackCount(trackIds.size());
+            }
+            if (dto.getTags() == null || dto.getTags().isEmpty()) {
+                dto.setTags(parseTags(dto.getTagText()));
+            }
         }
-        Page<Playlist> result = playlistMapper.selectPage(page, wrapper);
-        Map<Long, List<Long>> playlistTrackMap = loadPlaylistTrackIds(result.getRecords());
-        Page<PlaylistAdminDto> dtoPage = new Page<>(page.getCurrent(), page.getSize(), page.getTotal());
-        dtoPage.setRecords(result.getRecords().stream()
-                .map(playlist -> toPlaylistAdmin(playlist, playlistTrackMap.getOrDefault(playlist.getId(), Collections.emptyList())))
-                .collect(Collectors.toList()));
-        return dtoPage;
+        page.setRecords(records);
+        return page;
     }
 
     @Override
@@ -1247,16 +1255,8 @@ public class MusicAdminServiceImpl implements MusicAdminService {
                 .collect(Collectors.toMap(Album::getTitle, Function.identity(), (a, b) -> a));
     }
 
-    private Map<Long, List<Long>> loadPlaylistTrackIds(List<Playlist> playlists) {
-        if (CollectionUtils.isEmpty(playlists)) {
-            return Collections.emptyMap();
-        }
-        List<Long> playlistIds = playlists.stream()
-                .map(Playlist::getId)
-                .filter(Objects::nonNull)
-                .distinct()
-                .collect(Collectors.toList());
-        if (playlistIds.isEmpty()) {
+    private Map<Long, List<Long>> loadPlaylistTrackIdsByIds(List<Long> playlistIds) {
+        if (CollectionUtils.isEmpty(playlistIds)) {
             return Collections.emptyMap();
         }
         List<PlaylistTrack> mappings = playlistTrackMapper.selectList(new QueryWrapper<PlaylistTrack>()

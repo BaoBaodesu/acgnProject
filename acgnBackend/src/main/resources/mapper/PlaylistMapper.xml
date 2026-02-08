@@ -94,6 +94,58 @@
         ORDER BY p.update_time DESC
     </select>
 
+    <select id="selectAdminPlaylists" resultType="com.acgn.dto.music.PlaylistAdminDto">
+        SELECT
+            p.id,
+            p.title,
+            p.cover_url AS coverUrl,
+            p.description,
+            p.owner_id AS ownerId,
+            p.type,
+            p.tag_text AS tagText,
+            p.status,
+            p.is_public AS isPublic,
+            u.nickname AS ownerName,
+            COALESCE(ptc.track_count, 0) AS trackCount
+        FROM playlist p
+        LEFT JOIN user u ON p.owner_id = u.uid
+        LEFT JOIN (
+            SELECT playlist_id, COUNT(1) AS track_count
+            FROM playlist_track
+            GROUP BY playlist_id
+        ) ptc ON p.id = ptc.playlist_id
+        <where>
+            p.is_deleted = 0
+            <if test="query != null and query.keyword != null and query.keyword != ''">
+                AND p.title LIKE CONCAT('%', #{query.keyword}, '%')
+            </if>
+            <if test="query != null and query.status != null">
+                AND p.status = #{query.status}
+            </if>
+            <if test="query != null and query.type != null">
+                AND p.type = #{query.type}
+            </if>
+            <if test="query != null and query.ownerId != null">
+                AND p.owner_id = #{query.ownerId}
+            </if>
+            <if test="query != null and query.ownerKeyword != null and query.ownerKeyword != ''">
+                AND (u.nickname LIKE CONCAT('%', #{query.ownerKeyword}, '%')
+                     OR u.username LIKE CONCAT('%', #{query.ownerKeyword}, '%'))
+            </if>
+            <if test="query != null and query.scope != null and query.scope != ''">
+                <choose>
+                    <when test="query.scope == 'system'">
+                        AND (p.owner_id IS NULL OR p.owner_id = 0)
+                    </when>
+                    <when test="query.scope == 'user'">
+                        AND p.owner_id IS NOT NULL AND p.owner_id != 0
+                    </when>
+                </choose>
+            </if>
+        </where>
+        ORDER BY p.update_time DESC, p.id DESC
+    </select>
+
     <update id="logicDeletePlaylist">
         UPDATE playlist
         SET is_deleted = 1,
