@@ -23,33 +23,82 @@
     </div>
 
     <el-table
-      :data="artistList"
-      border
-      stripe
-      row-key="id"
-      v-loading="artistLoading"
+        :data="artistList"
+        border
+        stripe
+        v-loading="artistLoading"
+        style="width: 100%; table-layout: fixed;"
+        row-key="id"
     >
-      <el-table-column prop="id" label="ID" width="120" />
-      <el-table-column label="艺人" min-width="220">
+      <el-table-column label="艺人信息" min-width="720">
         <template #default="{ row }">
-          <div class="flex items-center gap-3">
-            <el-avatar :size="36" :src="resolveAvatar(row.avatar)" />
-            <div>
-              <div class="font-medium">{{ row.name || '-' }}</div>
-              <div class="text-xs text-gray-500">{{ row.type || '未分类' }}</div>
+          <div
+              class="admin-card-row"
+              :class="{ 'is-hover': hoverRowId === row.id }"
+              @mouseenter="hoverRowId = row.id"
+              @mouseleave="hoverRowId = null"
+          >
+            <!-- 1:1 头像 -->
+            <div class="admin-card-thumb admin-card-thumb-1x1">
+              <el-image
+                  v-if="resolveAvatar(row.avatar)"
+                  :src="resolveAvatar(row.avatar)"
+                  fit="cover"
+                  :preview-src-list="[resolveAvatar(row.avatar)]"
+                  :preview-teleported="true"
+              >
+                <template #error>
+                  <div class="admin-thumb-placeholder">无头像</div>
+                </template>
+              </el-image>
+              <div v-else class="admin-thumb-placeholder">无头像</div>
+            </div>
+
+            <!-- 信息 -->
+            <div class="admin-card-info">
+              <div class="admin-card-title-row">
+                <div class="admin-card-title" :title="row.name || '-'">
+                  {{ row.name || '-' }}
+                </div>
+                <el-tag type="info">{{ row.type || '未分类' }}</el-tag>
+              </div>
+
+              <div class="admin-card-meta">
+                <span>ID：{{ row.id }}</span>
+                <span>国籍：{{ row.nationality || '-' }}</span>
+                <span>生日：{{ row.birthDate || '-' }}</span>
+              </div>
+
+              <div v-if="row.description" class="admin-card-desc">
+                {{ row.description }}
+              </div>
+
+              <!-- 操作按钮：按专辑管理的 hover 显示 -->
+              <div
+                  class="admin-card-action-bar"
+                  :class="{ 'is-visible': adminSettings.actionButtonMode === 'always' || hoverRowId === row.id }"
+              >
+                <div class="admin-card-action-buttons">
+                  <el-button
+                      class="admin-card-action-btn"
+                      type="primary"
+                      size="small"
+                      @click="openArtistDialog(row)"
+                  >
+                    编辑
+                  </el-button>
+                  <el-button
+                      class="admin-card-delete-btn"
+                      type="danger"
+                      size="small"
+                      @click="handleArtistDelete(row)"
+                  >
+                    删除
+                  </el-button>
+                </div>
+              </div>
             </div>
           </div>
-        </template>
-      </el-table-column>
-      <el-table-column prop="nationality" label="国籍" min-width="120" />
-      <el-table-column prop="birthDate" label="生日" min-width="140" />
-      <el-table-column prop="description" label="简介" min-width="240" show-overflow-tooltip />
-      <el-table-column label="操作" width="220" fixed="right">
-        <template #default="{ row }">
-          <el-space :size="8">
-            <el-button type="primary" size="small" @click="openArtistDialog(row)">编辑</el-button>
-            <el-button type="danger" size="small" @click="handleArtistDelete(row)">删除</el-button>
-          </el-space>
         </template>
       </el-table-column>
     </el-table>
@@ -253,4 +302,24 @@ onMounted(() => {
   align-items: center;
   margin-bottom: 16px;
 }
+.music-manage { padding: 16px 12px; }
+.music-title { font-size: 20px; font-weight: 600; margin-bottom: 12px; }
+
+.toolbar {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 12px;
+  align-items: center;
+  margin-bottom: 16px;
+}
+
+/* 关键：补上这一句，艺人管理才会像专辑管理那样紧凑一排 */
+.toolbar-input { width: 220px; }
+
+.pagination { margin-top: 16px; display: flex; justify-content: flex-end; }
+
+.music-form { padding-right: 12px; }
+.form-grid { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 12px 16px; }
+.form-grid .full { grid-column: 1 / -1; }
+
 </style>
