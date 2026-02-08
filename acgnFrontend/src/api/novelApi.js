@@ -103,6 +103,7 @@ export async function getNovelPageAdmin(params = {}) {
                 : []
     const items = records.map(record => {
         const coverUrl = record.coverUrl ?? record.cover ?? record.cover_url ?? ""
+        const categoryValue = record.category ?? record.categoryName ?? ""
         return ({
         id: record.id ?? record.novelId,
         novelId: record.id ?? record.novelId,
@@ -111,7 +112,7 @@ export async function getNovelPageAdmin(params = {}) {
         coverUrl,
         cover: toAbsoluteUrl(coverUrl),
         status: record.status ?? null,
-        categories: record.categories || record.categoryList || [],
+        categories: record.categories || record.categoryList || (categoryValue ? [categoryValue] : []),
         tags: record.tags || record.tagList || [],
         totalChapters: record.totalChapters ?? record.chapterCount ?? 0,
         totalWords: record.totalWords ?? record.wordCount ?? 0,
@@ -286,6 +287,8 @@ export async function importNovelChapters(novelId, payload = {}) {
     if (!novelId) throw new Error("缺少小说ID")
     const {
         file,
+        encoding,
+        isVip,
         strategy,
         regex,
         mode,
@@ -308,6 +311,9 @@ export async function importNovelChapters(novelId, payload = {}) {
         splitStrategy,
         chapterPattern: regex || "",
         continueIndex: resolvedContinueIndex,
+        encoding: encoding || "UTF-8",
+        startIndex: startIndex ?? 1,
+        isVip: typeof isVip === "boolean" ? isVip : undefined,
     }
     const formData = new FormData()
     if (file) formData.append("file", file)

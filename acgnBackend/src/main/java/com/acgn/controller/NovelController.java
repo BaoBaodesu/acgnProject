@@ -7,6 +7,7 @@ import com.acgn.dto.schedule.WeeklyScheduleRequest;
 import com.acgn.entity.ContentWeeklySchedule;
 import com.acgn.entity.Novel;
 import com.acgn.entity.NovelChapter;
+import com.acgn.entity.Tag;
 import com.acgn.service.content.ContentService;
 import com.acgn.service.novel.NovelChapterService;
 import com.acgn.service.novel.NovelImportService;
@@ -14,6 +15,8 @@ import com.acgn.service.novel.NovelService;
 import com.acgn.service.novel.dto.NovelImportOptions;
 import com.acgn.service.novel.dto.NovelImportResult;
 import com.acgn.service.schedule.ContentWeeklyScheduleService;
+import com.acgn.service.tag.ContentTagService;
+import com.acgn.service.tag.TagService;
 import com.baomidou.mybatisplus.extension.plugins.pagination.Page;
 import com.fasterxml.jackson.databind.ObjectMapper;
 import lombok.Data;
@@ -24,7 +27,10 @@ import org.springframework.web.bind.annotation.*;
 import org.springframework.web.multipart.MultipartFile;
 
 import java.io.IOException;
+import java.util.Collections;
 import java.util.List;
+import java.util.Objects;
+import java.util.stream.Collectors;
 
 @RestController
 @RequestMapping("/admin/novel")
@@ -37,6 +43,8 @@ public class NovelController {
     private final NovelImportService importService;
     private final ContentWeeklyScheduleService scheduleService;
     private final ContentService contentService;
+    private final TagService tagService;
+    private final ContentTagService contentTagService;
     private final ObjectMapper objectMapper;
 
     @GetMapping("/page")
@@ -60,17 +68,20 @@ public class NovelController {
         if (payload == null || !StringUtils.hasText(payload.getTitle())) {
             return CustomResponse.error("title不能为空");
         }
-        Long id = novelService.createWithContent(payload.getNovel(), payload.getTitle(), payload.getCoverUrl(), toStatusCode(payload));
+        Novel novel = buildNovelFromPayload(payload);
+        Long id = novelService.createWithContent(novel, payload.getTitle(), payload.getCoverUrl(), toStatusCode(payload));
+        replaceTags(id, payload);
         return CustomResponse.success("创建成功", id);
     }
 
     @PostMapping("/update")
     public CustomResponse<Boolean> update(@RequestBody NovelPayload payload) {
-        Novel novel = payload.getNovel();
+        Novel novel = buildNovelFromPayload(payload);
         if (novel == null || novel.getId() == null) {
             return CustomResponse.error("缺少小说ID");
         }
         boolean updated = novelService.updateWithContent(novel, payload.getTitle(), payload.getCoverUrl(), toStatusCode(payload));
+        replaceTags(novel.getId(), payload);
         return CustomResponse.success("更新成功", updated);
     }
 
@@ -162,10 +173,76 @@ public class NovelController {
         return payload.getStatus().getCode();
     }
 
+    private Novel buildNovelFromPayload(NovelPayload payload) {
+        if (payload == null) {
+            return null;
+        }
+        Novel novel = payload.getNovel() != null ? payload.getNovel() : new Novel();
+        if (StringUtils.hasText(payload.getTitle())) {
+            novel.setTitle(payload.getTitle());
+        }
+        if (StringUtils.hasText(payload.getAuthor())) {
+            novel.setAuthor(payload.getAuthor());
+        }
+        String category = resolveCategory(payload);
+        if (StringUtils.hasText(category)) {
+            novel.setCategory(category);
+        }
+        if (payload.getStatus() != null) {
+            novel.setStatus(payload.getStatus().getCode());
+        }
+        return novel;
+    }
+
+    private String resolveCategory(NovelPayload payload) {
+        if (payload == null) {
+            return null;
+        }
+        if (StringUtils.hasText(payload.getCategory())) {
+            return payload.getCategory().trim();
+        }
+        if (payload.getCategories() != null) {
+            return payload.getCategories().stream()
+                    .filter(StringUtils::hasText)
+                    .findFirst()
+                    .orElse(null);
+        }
+        return null;
+    }
+
+    private void replaceTags(Long novelId, NovelPayload payload) {
+        if (novelId == null || payload == null) {
+            return;
+        }
+        List<Tag> tags = resolveTags(payload);
+        contentTagService.replaceTags(novelId, ContentType.NOVEL.getCode(), tags);
+    }
+
+    private List<Tag> resolveTags(NovelPayload payload) {
+        if (payload == null || payload.getTags() == null) {
+            return Collections.emptyList();
+        }
+        List<Tag> candidates = payload.getTags().stream()
+                .filter(Objects::nonNull)
+                .map(tag -> {
+                    Tag entity = new Tag();
+                    entity.setName(tag.trim());
+                    return entity;
+                })
+                .filter(tag -> StringUtils.hasText(tag.getName()))
+                .collect(Collectors.toList());
+        return tagService.ensureTags(candidates);
+    }
+
     @Data
     public static class NovelPayload {
         private Novel novel;
         private String title;
+        private String author;
+        private List<String> categories;
+        private String category;
+        private List<String> tags;
+        private String description;
         private String coverUrl;
         private NovelStatusEnum status;
     }

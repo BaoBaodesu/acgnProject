@@ -482,11 +482,11 @@ const applyNovelDisplayFields = () => {
   novel.value.categoryLabel = categoryLabel
 }
 
-const normalizeChapter = (chapter) => {
+const normalizeChapter = (chapter, idx = 0) => {
   const wordCount = chapter.wordCount ?? 0
   return {
     id: chapter.id ?? chapter.chapterId,
-    index: chapter.chapterIndex ?? chapter.orderNo ?? 0,
+    index: chapter.chapterIndex ?? chapter.orderNo ?? idx + 1,
     title: chapter.title ?? '',
     publishTime: formatDate(chapter.publishTime),
     wordCount,
@@ -526,7 +526,7 @@ const loadChapters = async () => {
   if (!novelId.value) return
   const { items } = await getNovelChapters(novelId.value)
   chapters.value = items
-      .map(normalizeChapter)
+      .map((item, idx) => normalizeChapter(item, idx))
       .sort((a, b) => (a.index || 0) - (b.index || 0))
 }
 
