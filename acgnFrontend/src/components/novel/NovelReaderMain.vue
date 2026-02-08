@@ -3,13 +3,14 @@
   <!-- 阅读区域 -->
   <div
       ref="readerRef"
-      class="absolute inset-0 overflow-y-auto px-2 sm:px-4 lg:px-8 xl:px-12"
+      class="absolute inset-0 overflow-y-auto transition-all duration-300"
       :class="paddingClass"
+      @scroll="handleScroll"
       @click="handleClick"
       @wheel="handleWheel"
       @mousemove="handleMouseMove"
   >
-    <div class="flex justify-center">
+    <div class="flex justify-center px-2 sm:px-4 lg:px-8 xl:px-12">
       <!-- 文章主体 -->
       <article
           :class="[
@@ -19,43 +20,89 @@
         ]"
           :style="textStyle"
       >
-        <!-- 章节标题（可选） -->
-        <header v-if="chapterTitle" class="mb-4 border-b pb-3 border-white/5">
-          <h1 class="text-xl font-semibold leading-tight">
+        <!-- 章节标题（居中显示） -->
+        <header v-if="chapterTitle" class="mb-8 pb-6 border-b border-current/10">
+          <h1 class="text-2xl font-bold leading-tight text-center mb-4">
             {{ chapterTitle }}
           </h1>
+          <!-- 章节信息：更新时间、字数 -->
+          <div class="flex items-center justify-center gap-6 text-xs text-gray-500">
+            <div v-if="chapterInfo.publishTime" class="flex items-center gap-1">
+              <svg class="w-4 h-4" fill="none" viewBox="0 0 24 24" stroke="currentColor">
+                <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M12 8v4l3 3m6-3a9 9 0 1 1-18 0 9 9 0 0 1 18 0Z" />
+              </svg>
+              <span>更新时间：{{ chapterInfo.publishTime }}</span>
+            </div>
+            <div v-if="chapterInfo.wordCount" class="flex items-center gap-1">
+              <svg class="w-4 h-4" fill="none" viewBox="0 0 24 24" stroke="currentColor">
+                <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M12 6.042A8.967 8.967 0 0 0 6 3.75c-1.052 0-2.062.18-3 .512v14.25A8.987 8.987 0 0 1 6 18c2.305 0 4.408.867 6 2.292m0-14.25a8.966 8.966 0 0 1 6-2.292c1.052 0 2.062.18 3 .512v14.25A8.987 8.987 0 0 0 18 18a8.967 8.967 0 0 0-6 2.292m0-14.25v14.25" />
+              </svg>
+              <span>本章字数：{{ chapterInfo.wordCount }}</span>
+            </div>
+          </div>
         </header>
 
-        <!-- 正文段落 -->
-        <section>
+        <!-- 正文段落（首行缩进） -->
+        <section class="novel-content">
           <p
               v-for="(para, index) in paragraphs"
               :key="index"
-              class="mb-4 last:mb-0 whitespace-pre-wrap"
+              class="mb-6 last:mb-0 whitespace-pre-wrap leading-relaxed"
+              style="text-indent: 2em;"
           >
             {{ para }}
           </p>
+
+          <!-- 章节末尾提示：下一章 -->
+          <div v-if="hasReachedEnd && hasNextChapter" class="mt-16 mb-8 flex flex-col items-center gap-4">
+            <div class="text-center text-sm text-gray-400">
+              本章已读完
+            </div>
+            <button
+                class="px-6 py-3 rounded-full bg-blue-500 hover:bg-blue-600 text-white font-medium transition-all transform hover:scale-105"
+                @click.stop="$emit('next-chapter')"
+            >
+              下一章
+            </button>
+          </div>
+
+          <!-- 最后一章提示 -->
+          <div v-else-if="hasReachedEnd && !hasNextChapter" class="mt-16 mb-8 text-center text-sm text-gray-400">
+            已经是最后一章了
+          </div>
         </section>
       </article>
+    </div>
+
+    <!-- 滚动进度条（左侧） -->
+    <div class="fixed left-0 top-0 bottom-0 w-1 bg-slate-800/50 z-20">
+      <div
+          class="bg-blue-500 transition-all duration-150 ease-out"
+          :style="{ height: scrollProgress + '%' }"
+      ></div>
     </div>
   </div>
 </template>
 
 <script setup>
-import { computed, ref } from 'vue'
+import { computed, ref, watch, nextTick } from 'vue'
 
 const props = defineProps({
-  // 正文内容：可以是字符串或段落数组
   content: {
     type: [String, Array],
     default: () => []
   },
-  // 当前章节标题（用于可选显示）
   chapterTitle: {
     type: String,
     default: ''
   },
-  // 阅读设置：{ fontSize, lineHeight, theme, widthMode }
+  chapterInfo: {
+    type: Object,
+    default: () => ({
+      publishTime: '',
+      wordCount: 0
+    })
+  },
   settings: {
     type: Object,
     default: () => ({
@@ -65,16 +112,25 @@ const props = defineProps({
       widthMode: 'medium'
     })
   },
-  // 头部 / 工具栏是否显示，用于调整上下内边距
   showUi: {
     type: Boolean,
     default: true
+  },
+  hasNextChapter: {
+    type: Boolean,
+    default: false
+  },
+  hasPrevChapter: {
+    type: Boolean,
+    default: false
   }
 })
 
-const emit = defineEmits(['user-activity'])
+const emit = defineEmits(['user-activity', 'scroll-progress', 'reach-end', 'next-chapter', 'prev-chapter'])
 
 const readerRef = ref(null)
+const scrollProgress = ref(0)
+const hasReachedEnd = ref(false)
 
 // 将内容统一转换为段落数组
 const paragraphs = computed(() => {
@@ -82,7 +138,6 @@ const paragraphs = computed(() => {
     return props.content.filter((p) => p != null && String(p).trim() !== '')
   }
   if (!props.content) return []
-  // 按空行或换行分段
   return String(props.content)
       .split(/\n{2,}|\r?\n/)
       .map((s) => s.trim())
@@ -93,24 +148,23 @@ const paragraphs = computed(() => {
 const widthClass = computed(() => {
   const mode = props.settings.widthMode || 'medium'
   if (mode === 'narrow') return 'max-w-[640px]'
-  if (mode === 'wide') return 'max-w-[960px]'
-  return 'max-w-[760px]'
+  if (mode === 'wide') return 'max-w-[1000px]'
+  return 'max-w-[800px]'
 })
 
 // 主题样式
 const themeClass = computed(() => {
   const theme = props.settings.theme || 'dark'
   if (theme === 'light') {
-    return 'bg-slate-50 border-slate-200 text-slate-900'
+    return 'bg-white border-gray-200 text-gray-900 px-12 py-10'
   }
   if (theme === 'eye') {
-    return 'bg-[#f5f1dd] border-[#e2d7b0] text-[#3f3a2f]'
+    return 'bg-[#f5f1dd] border-[#e2d7b0] text-[#3f3a2f] px-12 py-10'
   }
-  // 默认深色
-  return 'bg-slate-900/95 border-slate-800 text-gray-100'
+  return 'bg-slate-900/95 border-slate-800 text-gray-100 px-12 py-10'
 })
 
-// 文本样式：字号和行距
+// 文本样式
 const textStyle = computed(() => {
   const size = Number(props.settings.fontSize) || 18
   const lh = Number(props.settings.lineHeight) || 1.8
@@ -122,10 +176,43 @@ const textStyle = computed(() => {
 
 // 根据 UI 显示状态调整上下 padding
 const paddingClass = computed(() =>
-    props.showUi ? 'pt-20 pb-16' : 'pt-4 pb-6'
+    props.showUi ? 'pt-24 pb-32' : 'pt-8 pb-12'
 )
 
-// 统一触发用户活动事件，用于外层控制 UI 显示/隐藏
+// 滚动处理
+let scrollThrottle = null
+function handleScroll() {
+  notifyActivity()
+
+  // 节流计算滚动进度
+  if (scrollThrottle) return
+  scrollThrottle = setTimeout(() => {
+    scrollThrottle = null
+    calculateScrollProgress()
+  }, 100)
+}
+
+function calculateScrollProgress() {
+  const el = readerRef.value
+  if (!el) return
+  const scrollTop = el.scrollTop
+  const scrollHeight = el.scrollHeight - el.clientHeight
+  if (scrollHeight <= 0) {
+    scrollProgress.value = 0
+    return
+  }
+  const percent = Math.min(Math.max((scrollTop / scrollHeight) * 100, 0), 100)
+  scrollProgress.value = percent
+  emit('scroll-progress', percent)
+
+  // 检测是否到达末尾（90%以上算末尾）
+  if (percent >= 90 && !hasReachedEnd.value) {
+    hasReachedEnd.value = true
+    emit('reach-end')
+  }
+}
+
+// 统一触发用户活动事件
 function notifyActivity() {
   emit('user-activity')
 }
@@ -138,7 +225,30 @@ function handleWheel() {
   notifyActivity()
 }
 
+let mouseMoveThrottle = null
 function handleMouseMove() {
-  notifyActivity()
+  if (mouseMoveThrottle) return
+  mouseMoveThrottle = setTimeout(() => {
+    mouseMoveThrottle = null
+    notifyActivity()
+  }, 100)
 }
+
+// 内容变化时重置状态并回到顶部
+watch(() => props.content, () => {
+  hasReachedEnd.value = false
+  scrollProgress.value = 0
+  nextTick(() => {
+    if (readerRef.value) {
+      readerRef.value.scrollTop = 0
+    }
+  })
+})
 </script>
+
+<style scoped>
+/* 确保段落首行缩进在所有主题下都生效 */
+.novel-content p {
+  text-indent: 2em;
+}
+</style>

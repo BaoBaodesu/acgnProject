@@ -6,14 +6,18 @@
       'transition-transform duration-300',
       showToolbar ? 'translate-y-0' : 'translate-y-full'
     ]"
+      @mouseenter="$emit('mouseenter')"
+      @mouseleave="$emit('mouseleave')"
   >
     <div class="pointer-events-none">
       <div
           class="pointer-events-auto max-w-5xl mx-auto mb-4 px-3 sm:px-4"
       >
         <div
-            class="rounded-2xl bg-slate-900/95 border border-slate-700/80
+            class="rounded-2xl bg-slate-900/95 backdrop-blur border border-slate-700/80
                  shadow-lg px-3 sm:px-4 py-2.5 flex flex-col gap-2"
+            @click="$emit('user-activity')"
+            @mousedown="$emit('user-activity')"
         >
           <!-- 上：章节控制 -->
           <div class="flex items-center justify-between gap-3 text-xs sm:text-sm">
@@ -48,12 +52,9 @@
               <span>
                 第 {{ safeCurrent }} / {{ safeTotal }} 章
               </span>
-              <span class="hidden sm:inline text-gray-500">
-                单击屏幕可显示 / 隐藏工具栏
-              </span>
             </div>
 
-            <!-- 目录按钮（移动端也能快速打开） -->
+            <!-- 目录按钮 -->
             <div class="flex items-center gap-2">
               <button
                   type="button"
@@ -179,11 +180,11 @@ const props = defineProps({
   },
   theme: {
     type: String,
-    default: 'dark' // dark / light / eye
+    default: 'dark'
   },
   widthMode: {
     type: String,
-    default: 'medium' // narrow / medium / wide
+    default: 'medium'
   },
   currentChapterIndex: {
     type: Number,
@@ -195,37 +196,17 @@ const props = defineProps({
   }
 })
 
-const emit = defineEmits(['update-setting', 'prev-chapter', 'next-chapter', 'open-directory'])
+const emit = defineEmits(['update-setting', 'prev-chapter', 'next-chapter', 'open-directory', 'mouseenter', 'mouseleave', 'user-activity'])
 
 const localFontSize = ref(props.fontSize)
 const localLineHeight = ref(props.lineHeight)
 const localTheme = ref(props.theme)
 const localWidthMode = ref(props.widthMode)
 
-watch(
-    () => props.fontSize,
-    (v) => {
-      localFontSize.value = v
-    }
-)
-watch(
-    () => props.lineHeight,
-    (v) => {
-      localLineHeight.value = v
-    }
-)
-watch(
-    () => props.theme,
-    (v) => {
-      localTheme.value = v
-    }
-)
-watch(
-    () => props.widthMode,
-    (v) => {
-      localWidthMode.value = v
-    }
-)
+watch(() => props.fontSize, (v) => { localFontSize.value = v })
+watch(() => props.lineHeight, (v) => { localLineHeight.value = v })
+watch(() => props.theme, (v) => { localTheme.value = v })
+watch(() => props.widthMode, (v) => { localWidthMode.value = v })
 
 const lineHeightOptions = [
   { label: '紧凑', value: 1.6 },

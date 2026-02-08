@@ -7,6 +7,8 @@
       'transition-transform duration-300',
       showHeader ? 'translate-y-0' : '-translate-y-full'
     ]"
+      @mouseenter="$emit('mouseenter')"
+      @mouseleave="$emit('mouseleave')"
   >
     <div
         class="w-full max-w-6xl xl:max-w-7xl 2xl:max-w-[1400px] mx-auto
@@ -139,7 +141,7 @@ const props = defineProps({
   }
 })
 
-const emit = defineEmits(['back', 'toggle-directory'])
+const emit = defineEmits(['back', 'toggle-directory', 'mouseenter', 'mouseleave'])
 
 const displayAvatar = computed(() => props.userAvatar || defaultAvatar)
 const displayNickname = computed(() => props.userNickname || '游客')

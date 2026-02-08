@@ -11,17 +11,34 @@
         :user-status="user.status"
         @back="goDetail"
         @toggle-directory="toggleDirectory"
+        @mouseenter="handleToolbarEnter"
+        @mouseleave="handleToolbarLeave"
     />
+
+    <!-- 中间：正文阅读区域 -->
+    <!-- 在 NovelReader.vue 中找到 NovelReaderMain 组件调用处，修改如下： -->
 
     <!-- 中间：正文阅读区域 -->
     <NovelReaderMain
         :content="currentChapter.content"
+        :chapter-title="currentChapter.title"
+        :chapter-info="{
+      publishTime: currentChapter.publishTime,
+      wordCount: currentChapter.wordCount
+    }"
         :settings="settings"
         :show-ui="showUi"
+        :has-next-chapter="currentIndex < chapters.length - 1"
+        :has-prev-chapter="currentIndex > 0"
         @user-activity="handleUserActivity"
+        @toggle-ui="toggleUiManually"
+        @scroll-progress="handleScrollProgress"
+        @reach-end="handleReachEnd"
+        @next-chapter="goNextChapter"
+        @prev-chapter="goPrevChapter"
     />
 
-    <!-- 底部：工具栏（字体、行距、上一章 / 下一章等） -->
+    <!-- 底部：工具栏 -->
     <NovelReaderToolbar
         :show-toolbar="showUi"
         :font-size="settings.fontSize"
@@ -34,16 +51,22 @@
         @prev-chapter="goPrevChapter"
         @next-chapter="goNextChapter"
         @open-directory="toggleDirectory"
+        @mouseenter="handleToolbarEnter"
+        @mouseleave="handleToolbarLeave"
+        @user-activity="handleToolbarActivity"
     />
 
+    <!-- 右侧固定按钮：始终显示，不随UI隐藏 -->
     <div class="fixed right-6 bottom-32 z-40 flex flex-col gap-3">
+      <!-- 收藏本章 -->
       <button
-          class="flex items-center gap-2 rounded-full border border-white/15 bg-white/10 backdrop-blur px-4 py-2 text-xs font-medium transition hover:bg-white/20"
+          class="flex items-center gap-3 rounded-full border border-white/15 bg-slate-900/90 backdrop-blur px-5 py-3 text-sm font-medium transition hover:bg-slate-800/90 min-w-[140px]"
           :disabled="chapterFavoriteLoading || !currentChapter"
           :class="chapterFavoriteLoading ? 'opacity-60 cursor-not-allowed' : ''"
           @click="toggleChapterFavorite"
+          title="收藏本章"
       >
-        <span class="w-4 h-4">
+        <span class="w-5 h-5 flex-shrink-0">
           <svg v-if="currentChapter?.favorited" xmlns="http://www.w3.org/2000/svg" fill="currentColor" viewBox="0 0 20 20">
             <path d="M5 2a2 2 0 0 0-2 2v13l7-3 7 3V4a2 2 0 0 0-2-2H5Z" />
           </svg>
@@ -51,15 +74,49 @@
             <path stroke-linecap="round" stroke-linejoin="round" stroke-width="1.5" d="M6 4.5A1.5 1.5 0 0 1 7.5 3h9A1.5 1.5 0 0 1 18 4.5V20l-6-3-6 3V4.5Z" />
           </svg>
         </span>
-        <span>{{ currentChapter?.favorited ? '已收藏本章' : '收藏本章' }}</span>
+        <span>收藏本章</span>
+      </button>
+
+      <!-- 快捷键说明 -->
+      <button
+          class="flex items-center gap-3 rounded-full border border-white/15 bg-slate-900/90 backdrop-blur px-5 py-3 text-sm font-medium transition hover:bg-slate-800/90 min-w-[140px]"
+          @click="showShortcutGuide = true"
+          title="快捷键说明"
+      >
+        <span class="w-5 h-5 flex-shrink-0">
+          <svg xmlns="http://www.w3.org/2000/svg" fill="none" viewBox="0 0 24 24" stroke="currentColor">
+            <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M9.879 7.519c1.171-1.025 3.071-1.025 4.242 0 1.172 1.025 1.172 2.687 0 3.712-.203.179-.43.326-.67.442-.745.361-1.45.999-1.45 1.827v.75M21 12a9 9 0 1 1-18 0 9 9 0 0 1 18 0Zm-9 5.25h.008v.008H12v-.008Z" />
+          </svg>
+        </span>
+        <span>快捷键说明</span>
+      </button>
+
+      <!-- 显示/隐藏工具栏 -->
+      <button
+          class="flex items-center gap-3 rounded-full border border-white/15 bg-slate-900/90 backdrop-blur px-5 py-3 text-sm font-medium transition hover:bg-slate-800/90 min-w-[140px]"
+          @click="toggleUiManually"
+          :title="showUi ? '隐藏工具栏' : '显示工具栏'"
+      >
+        <span class="w-5 h-5 flex-shrink-0">
+          <!-- 显示工具栏图标 -->
+          <svg v-if="!showUi" xmlns="http://www.w3.org/2000/svg" fill="none" viewBox="0 0 24 24" stroke="currentColor">
+            <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M2.036 12.322a1.012 1.012 0 0 1 0-.639C3.423 7.51 7.36 4.5 12 4.5c4.638 0 8.573 3.007 9.963 7.178.07.207.07.431 0 .639C20.577 16.49 16.64 19.5 12 19.5c-4.638 0-8.573-3.007-9.963-7.178Z" />
+            <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M15 12a3 3 0 1 1-6 0 3 3 0 0 1 6 0Z" />
+          </svg>
+          <!-- 隐藏工具栏图标 -->
+          <svg v-else xmlns="http://www.w3.org/2000/svg" fill="none" viewBox="0 0 24 24" stroke="currentColor">
+            <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M3.98 8.223A10.477 10.477 0 0 0 1.934 12C3.226 16.338 7.244 19.5 12 19.5c.993 0 1.953-.138 2.863-.395M6.228 6.228A10.451 10.451 0 0 1 12 4.5c4.756 0 8.773 3.162 10.065 7.498a10.522 10.522 0 0 1-4.293 5.774M6.228 6.228 3 3m3.228 3.228 3.65 3.65m7.894 7.894L21 21m-3.228-3.228-3.65-3.65m0 0a3 3 0 1 0-4.243-4.243m4.242 4.242L9.88 9.88" />
+          </svg>
+        </span>
+        <span>{{ showUi ? '隐藏工具栏' : '显示工具栏' }}</span>
       </button>
     </div>
 
-    <!-- 右侧：章节目录抽屉，复用 ChapterList 组件 -->
+    <!-- 右侧：章节目录抽屉 -->
     <transition name="fade-slide">
       <aside
           v-if="showDirectory"
-          class="fixed top-0 right-0 bottom-0 w-full sm:w-80 bg-slate-900/95 border-l border-slate-800 z-40 flex flex-col"
+          class="fixed top-0 right-0 bottom-0 w-full sm:w-80 bg-slate-900/95 backdrop-blur border-l border-slate-800 z-50 flex flex-col"
       >
         <header class="px-4 py-3 flex items-center justify-between border-b border-slate-800">
           <h2 class="text-sm font-semibold text-gray-100">章节目录</h2>
@@ -71,22 +128,58 @@
             关闭
           </button>
         </header>
-        <div class="flex-1 p-3">
+        <div class="flex-1 overflow-hidden p-3">
           <ChapterList
               :chapters="chapters"
               :current-id="currentChapter.id"
               :show-header="false"
-              max-height="max-h-[calc(100vh-4rem)]"
+              max-height="max-h-full"
               @select="handleChapterSelect"
           />
         </div>
       </aside>
     </transition>
+
+    <!-- 快捷键说明弹窗 -->
+    <transition name="fade">
+      <div
+          v-if="showShortcutGuide"
+          class="fixed inset-0 z-50 flex items-center justify-center bg-black/60 backdrop-blur-sm"
+          @click.self="showShortcutGuide = false"
+      >
+        <div class="bg-slate-900 border border-slate-700 rounded-2xl p-6 max-w-md w-full mx-4 shadow-2xl">
+          <div class="flex items-center justify-between mb-4">
+            <h3 class="text-lg font-semibold text-gray-100">快捷键说明</h3>
+            <button
+                class="text-gray-400 hover:text-gray-200"
+                @click="showShortcutGuide = false"
+            >
+              <svg class="w-5 h-5" fill="none" viewBox="0 0 24 24" stroke="currentColor">
+                <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M6 18 18 6M6 6l12 12" />
+              </svg>
+            </button>
+          </div>
+          <div class="space-y-3 text-sm">
+            <div v-for="item in shortcutGroups" :key="item.title" class="space-y-1.5">
+              <h4 class="text-xs font-semibold text-gray-400 uppercase">{{ item.title }}</h4>
+              <div class="space-y-1">
+                <div v-for="shortcut in item.shortcuts" :key="shortcut.key" class="flex items-center justify-between">
+                  <span class="text-gray-300">{{ shortcut.desc }}</span>
+                  <kbd class="px-2 py-0.5 rounded bg-slate-800 border border-slate-600 text-xs font-mono text-gray-200">
+                    {{ shortcut.key }}
+                  </kbd>
+                </div>
+              </div>
+            </div>
+          </div>
+        </div>
+      </div>
+    </transition>
   </div>
 </template>
 
 <script setup>
-import { ref, computed, onMounted, onBeforeUnmount, watch } from 'vue'
+import { ref, computed, onMounted, onBeforeUnmount, watch, nextTick } from 'vue'
 import { useRoute, useRouter } from 'vue-router'
 import { ElMessage } from 'element-plus'
 import NovelReaderHeader from '@/components/novel/NovelReaderHeader.vue'
@@ -107,34 +200,211 @@ import { toIdString } from '@/js/id'
 const route = useRoute()
 const router = useRouter()
 
-// 路由里的小说 id（实际项目中可用于请求后端）
+// ========== 基础数据 ==========
 const novelId = ref(toIdString(route.params.id))
 const contentId = ref(novelId.value)
 const chapterFavoriteLoading = ref(false)
 let historyLoginPrompted = false
 
-// 静态测试用小说信息，接接口后替换为接口数据即可
 const novel = ref({
   id: novelId.value,
   title: '',
   coverUrl: ''
 })
 
-// 用户信息（先用静态数据）
 const user = ref({
   avatar: '',
   nickname: '测试用户',
   status: '已登录'
 })
 
-// 章节列表（实际使用时从 /novel/:id/chapters 接口获取）
 const chapters = ref([])
-
-// 当前章节 index（在 chapters 中的下标）
 const currentIndex = ref(0)
+const currentChapter = computed(() => chapters.value[currentIndex.value] || {})
 
-const currentChapter = computed(() => chapters.value[currentIndex.value] || chapters.value[0] || {})
+// ========== UI 状态 ==========
+const showUi = ref(true)
+const showDirectory = ref(false)
+const showShortcutGuide = ref(false)
 
+// ========== 自动隐藏机制（新逻辑：隐藏后不自动显示） ==========
+let hideTimer = null
+let isOverToolbar = false
+const AUTO_HIDE_DELAY = 3000 // 3秒无活动自动隐藏
+
+// 清除自动隐藏定时器
+function clearHideTimer() {
+  if (hideTimer) {
+    clearTimeout(hideTimer)
+    hideTimer = null
+  }
+}
+
+// 启动自动隐藏定时器
+function startHideTimer() {
+  clearHideTimer()
+  // 如果鼠标在工具栏上，或者打开了目录/弹窗，不启动隐藏
+  if (isOverToolbar || showDirectory.value || showShortcutGuide.value) {
+    return
+  }
+  hideTimer = setTimeout(() => {
+    showUi.value = false
+  }, AUTO_HIDE_DELAY)
+}
+
+// 处理用户活动（鼠标移动、滚动等）
+// 关键变化：不再自动显示UI，只在UI已显示时重置计时器
+function handleUserActivity() {
+  // 如果UI已经显示，则重置隐藏计时器
+  if (showUi.value) {
+    startHideTimer()
+  }
+  // 如果UI已隐藏，不做任何操作（不显示UI）
+}
+
+// 工具栏活动（在工具栏上操作）
+function handleToolbarActivity() {
+  // 工具栏上的操作重新计时
+  if (showUi.value) {
+    clearHideTimer()
+    startHideTimer()
+  }
+}
+
+// 鼠标进入工具栏区域
+function handleToolbarEnter() {
+  isOverToolbar = true
+  clearHideTimer()
+}
+
+// 鼠标离开工具栏区域
+function handleToolbarLeave() {
+  isOverToolbar = false
+  if (showUi.value) {
+    startHideTimer()
+  }
+}
+
+// 手动切换UI显隐（点击右侧按钮）
+function toggleUiManually() {
+  showUi.value = !showUi.value
+  if (showUi.value) {
+    // 显示后启动自动隐藏计时
+    startHideTimer()
+  } else {
+    // 手动隐藏时清除计时器
+    clearHideTimer()
+  }
+}
+
+// 手动显示UI（用于打开目录等操作）
+function showUiManually() {
+  showUi.value = true
+  startHideTimer()
+}
+
+// ========== 快捷键 ==========
+const shortcutGroups = [
+  {
+    title: '界面控制',
+    shortcuts: [
+      { key: 'H', desc: '显示/隐藏工具栏' },
+      { key: 'F11', desc: '全屏/退出全屏' },
+      { key: 'Esc', desc: '关闭弹窗' }
+    ]
+  },
+  {
+    title: '章节翻页',
+    shortcuts: [
+      { key: '↑ / PageUp', desc: '上一章' },
+      { key: '↓ / PageDown', desc: '下一章' }
+    ]
+  },
+  {
+    title: '其他操作',
+    shortcuts: [
+      { key: 'C', desc: '收藏/取消收藏本章' },
+      { key: 'D', desc: '打开/关闭目录' }
+    ]
+  }
+]
+
+function handleKeydown(e) {
+  // 如果正在输入，不处理快捷键
+  const tagName = e.target.tagName.toLowerCase()
+  if (tagName === 'input' || tagName === 'textarea') {
+    return
+  }
+
+  // ESC: 关闭所有弹窗（优先级：快捷键说明 → 目录）
+  if (e.key === 'Escape') {
+    if (showShortcutGuide.value) {
+      showShortcutGuide.value = false
+      e.preventDefault()
+      return
+    }
+    if (showDirectory.value) {
+      showDirectory.value = false
+      e.preventDefault()
+      return
+    }
+  }
+
+  // H: 切换UI显隐
+  if (e.key === 'h' || e.key === 'H') {
+    e.preventDefault()
+    toggleUiManually()
+    return
+  }
+
+  // F11: 全屏
+  if (e.key === 'F11') {
+    e.preventDefault()
+    toggleFullscreen()
+    return
+  }
+
+  // 上一章
+  if (e.key === 'ArrowUp' || e.key === 'PageUp') {
+    e.preventDefault()
+    goPrevChapter()
+    return
+  }
+
+  // 下一章
+  if (e.key === 'ArrowDown' || e.key === 'PageDown') {
+    e.preventDefault()
+    goNextChapter()
+    return
+  }
+
+  // C: 收藏本章
+  if (e.key === 'c' || e.key === 'C') {
+    e.preventDefault()
+    toggleChapterFavorite()
+    return
+  }
+
+  // D: 目录
+  if (e.key === 'd' || e.key === 'D') {
+    e.preventDefault()
+    toggleDirectory()
+    return
+  }
+}
+
+// 全屏切换
+function toggleFullscreen() {
+  if (!document.fullscreenElement) {
+    document.documentElement.requestFullscreen().catch((err) => {
+      console.warn('全屏失败:', err)
+    })
+  } else {
+    document.exitFullscreen()
+  }
+}
+
+// ========== 数据加载 ==========
 const resolveChapterIndex = (chapter) => {
   if (!chapter) return 0
   const index = chapter.index ?? chapter.chapterIndex ?? 0
@@ -154,48 +424,62 @@ const formatChapterContent = (text) => {
 
 const loadNovelDetail = async () => {
   if (!novelId.value) return
-  const detail = await getNovelDetail(novelId.value)
-  if (!detail) return
-  novel.value = {
-    id: toIdString(detail.id ?? novelId.value),
-    title: detail.title ?? '',
-    coverUrl: resolveCoverUrl(detail.coverUrl)
+  try {
+    const detail = await getNovelDetail(novelId.value)
+    if (!detail) return
+    novel.value = {
+      id: toIdString(detail.id ?? novelId.value),
+      title: detail.title ?? '',
+      coverUrl: resolveCoverUrl(detail.coverUrl)
+    }
+  } catch (err) {
+    console.error('加载小说详情失败:', err)
   }
 }
 
 const loadChapters = async () => {
   if (!novelId.value) return
-  const { items } = await getNovelChapters(novelId.value)
-  chapters.value = items.map((item, idx) => ({
-    id: toIdString(item.id ?? item.chapterId),
-    index: item.chapterIndex ?? item.orderNo ?? idx + 1,
-    title: item.title ?? '',
-    publishTime: item.publishTime ?? '',
-    wordCount: item.wordCount ?? 0,
-    isVip: Boolean(item.isVip),
-    content: []
-  }))
-  const targetId = route.query.chapterId ? toIdString(route.query.chapterId) : ''
-  const initialIndex = targetId
-      ? chapters.value.findIndex((c) => toIdString(c.id) === targetId)
-      : 0
-  currentIndex.value = initialIndex >= 0 ? initialIndex : 0
-  const activeChapter = chapters.value[currentIndex.value]
-  if (activeChapter && (!route.query.chapterId || toIdString(route.query.chapterId) !== toIdString(activeChapter.id))) {
-    router.replace({
-      path: route.path,
-      query: { ...route.query, chapterId: toIdString(activeChapter.id) }
-    })
+  try {
+    const { items } = await getNovelChapters(novelId.value)
+    chapters.value = items.map((item, idx) => ({
+      id: toIdString(item.id ?? item.chapterId),
+      index: item.chapterIndex ?? item.orderNo ?? idx + 1,
+      title: item.title ?? '',
+      publishTime: item.publishTime ?? '',
+      wordCount: item.wordCount ?? 0,
+      isVip: Boolean(item.isVip),
+      favorited: Boolean(item.favorited),
+      content: []
+    }))
+    const targetId = route.query.chapterId ? toIdString(route.query.chapterId) : ''
+    const initialIndex = targetId
+        ? chapters.value.findIndex((c) => toIdString(c.id) === targetId)
+        : 0
+    currentIndex.value = initialIndex >= 0 ? initialIndex : 0
+    const activeChapter = chapters.value[currentIndex.value]
+    if (activeChapter && (!route.query.chapterId || toIdString(route.query.chapterId) !== toIdString(activeChapter.id))) {
+      router.replace({
+        path: route.path,
+        query: { ...route.query, chapterId: toIdString(activeChapter.id) }
+      })
+    }
+  } catch (err) {
+    console.error('加载章节列表失败:', err)
   }
 }
 
 const loadChapterContent = async (chapter) => {
   if (!chapter || !chapter.id) return
   if (chapter.content && chapter.content.length) return
-  const res = await getNovelChapterContent(chapter.id)
-  chapter.content = formatChapterContent(res?.contentText)
+  try {
+    const res = await getNovelChapterContent(chapter.id)
+    chapter.content = formatChapterContent(res?.contentText)
+  } catch (err) {
+    console.error('加载章节内容失败:', err)
+  }
 }
 
+// ========== 交互操作 ==========
 const toggleChapterFavorite = async () => {
   const chapter = currentChapter.value
   if (!chapter || !chapter.id || chapterFavoriteLoading.value) return
@@ -204,17 +488,37 @@ const toggleChapterFavorite = async () => {
     const res = await toggleNovelChapterFavorite(contentId.value, chapter.id, resolveChapterIndex(chapter))
     if (res.code === 200) {
       chapter.favorited = res.data
+      ElMessage.success(res.data ? '已收藏本章' : '已取消收藏')
     }
+  } catch (err) {
+    console.error('收藏操作失败:', err)
   } finally {
     chapterFavoriteLoading.value = false
   }
+}
+
+// 滚动进度保存（节流）
+let progressSaveTimer = null
+const PROGRESS_SAVE_DELAY = 5000 // 5秒保存一次
+
+function handleScrollProgress(percent) {
+  if (progressSaveTimer) {
+    clearTimeout(progressSaveTimer)
+  }
+  progressSaveTimer = setTimeout(() => {
+    saveProgress(currentChapter.value, percent)
+  }, PROGRESS_SAVE_DELAY)
 }
 
 const saveProgress = async (chapter, percent = 0) => {
   if (!chapter || !chapter.id) return
   const idx = resolveChapterIndex(chapter)
   if (!idx) return
-  await saveNovelChapterProgress(contentId.value, chapter.id, idx, percent)
+  try {
+    await saveNovelChapterProgress(contentId.value, chapter.id, idx, percent)
+  } catch (err) {
+    console.error('保存进度失败:', err)
+  }
 }
 
 const recordNovelHistory = async (chapter) => {
@@ -238,38 +542,30 @@ const recordNovelHistory = async (chapter) => {
         chapterTitle: chapter.title
       }
     })
-  } catch {}
+  } catch (err) {
+    console.error('记录历史失败:', err)
+  }
 }
 
-// 阅读设置（字体大小、行距、主题、版面宽度）
+// ========== 阅读设置 ==========
 const settings = ref({
-  fontSize: 18, // px
+  fontSize: 18,
   lineHeight: 1.8,
-  theme: 'dark', // dark / light / eye
-  widthMode: 'medium' // narrow / medium / wide
+  theme: 'dark',
+  widthMode: 'medium'
 })
 
-// UI 显示控制（头部 + 底部工具栏）
-const showUi = ref(true)
-const showDirectory = ref(false)
-let hideTimer = null
-
-const handleUserActivity = () => {
-  showUi.value = true
-  if (hideTimer) clearTimeout(hideTimer)
-  hideTimer = setTimeout(() => {
-    showUi.value = false
-  }, 2500)
-}
-
-// 更新阅读设置（从底部工具栏传入部分字段）
 const updateSettings = (partial) => {
   settings.value = { ...settings.value, ...partial }
+  handleToolbarActivity() // 设置改变时重新计时
 }
 
-// 切换章节相关
+// ========== 章节切换 ==========
 const goPrevChapter = async () => {
-  if (currentIndex.value <= 0) return
+  if (currentIndex.value <= 0) {
+    ElMessage.info('已经是第一章了')
+    return
+  }
   await saveProgress(currentChapter.value, 0)
   const prev = chapters.value[currentIndex.value - 1]
   if (!prev) return
@@ -277,8 +573,11 @@ const goPrevChapter = async () => {
 }
 
 const goNextChapter = async () => {
-  if (currentIndex.value >= chapters.value.length - 1) return
-  await saveProgress(currentChapter.value, 0)
+  if (currentIndex.value >= chapters.value.length - 1) {
+    ElMessage.info('已经是最后一章了')
+    return
+  }
+  await saveProgress(currentChapter.value, 100)
   const next = chapters.value[currentIndex.value + 1]
   if (!next) return
   router.replace({ path: route.path, query: { ...route.query, chapterId: toIdString(next.id) } })
@@ -290,37 +589,59 @@ const handleChapterSelect = async (id) => {
   if (idx !== -1) {
     await saveProgress(currentChapter.value, 0)
     router.replace({ path: route.path, query: { ...route.query, chapterId: normalizedId } })
+    showDirectory.value = false
   }
 }
 
-// 展开 / 关闭章节目录
-const toggleDirectory = () => {
-  showDirectory.value = !showDirectory.value
+// 章节末尾触发
+function handleReachEnd() {
+  // 可以在这里做额外处理，比如预加载下一章
 }
 
-// 返回小说详情页
+const toggleDirectory = () => {
+  showDirectory.value = !showDirectory.value
+  if (showDirectory.value) {
+    // 打开目录时显示UI
+    showUiManually()
+  } else {
+    // 关闭目录后恢复计时
+    if (showUi.value) {
+      startHideTimer()
+    }
+  }
+}
+
 const goDetail = () => {
   router.push(`/novel/${toIdString(novel.value.id)}`)
 }
 
-// 回到正文顶部
 const scrollToTop = () => {
-  // 具体滚动逻辑放在 NovelReaderMain 里会更细致，
-  // 这里通过事件通知子组件自行处理也可以。
-  // 先简单触发一次 UI 显示，避免用户不知道章节切换了。
   handleUserActivity()
 }
 
+// ========== 生命周期 ==========
 onMounted(() => {
-  handleUserActivity()
+  // 初始显示UI并启动3秒计时
+  showUiManually()
   loadNovelDetail()
   loadChapters().then(() => {
     if (currentChapter.value) {
       loadChapterContent(currentChapter.value)
     }
   })
+  // 监听键盘事件
+  window.addEventListener('keydown', handleKeydown)
 })
 
+onBeforeUnmount(() => {
+  clearHideTimer()
+  if (progressSaveTimer) {
+    clearTimeout(progressSaveTimer)
+  }
+  window.removeEventListener('keydown', handleKeydown)
+})
+
+// ========== 监听器 ==========
 watch(
     () => route.query.chapterId,
     (next) => {
@@ -328,7 +649,9 @@ watch(
       const idx = targetId ? chapters.value.findIndex((c) => toIdString(c.id) === targetId) : -1
       if (idx >= 0) {
         currentIndex.value = idx
-        scrollToTop()
+        nextTick(() => {
+          scrollToTop()
+        })
       }
     }
 )
@@ -358,8 +681,18 @@ watch(
     }
 )
 
-onBeforeUnmount(() => {
-  if (hideTimer) clearTimeout(hideTimer)
+// 监听弹窗状态，弹窗打开时阻止自动隐藏
+watch([showDirectory, showShortcutGuide], ([dir, guide]) => {
+  if (dir || guide) {
+    clearHideTimer()
+    if (!showUi.value) {
+      showUi.value = true
+    }
+  } else {
+    if (showUi.value) {
+      startHideTimer()
+    }
+  }
 })
 </script>
 
@@ -372,5 +705,14 @@ onBeforeUnmount(() => {
 .fade-slide-leave-to {
   opacity: 0;
   transform: translateX(20px);
+}
+
+.fade-enter-active,
+.fade-leave-active {
+  transition: opacity 0.2s ease;
+}
+.fade-enter-from,
+.fade-leave-to {
+  opacity: 0;
 }
 </style>
