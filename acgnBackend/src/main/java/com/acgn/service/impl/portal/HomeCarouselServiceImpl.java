@@ -3,8 +3,10 @@ package com.acgn.service.impl.portal;
 import com.acgn.common.Result;
 import com.acgn.dto.CarouselItemDTO;
 import com.acgn.dto.PageResult;
+import com.acgn.entity.Content;
 import com.acgn.entity.HomeCarouselItem;
 import com.acgn.mapper.HomeCarouselItemMapper;
+import com.acgn.service.content.ContentService;
 import com.acgn.service.portal.HomeCarouselService;
 import com.acgn.util.FileUploadUtil;
 import com.acgn.vo.CarouselItemVO;
@@ -14,9 +16,13 @@ import java.util.ArrayList;
 import java.util.HashMap;
 import java.util.List;
 import java.util.Map;
+import java.util.Objects;
+import java.util.function.Function;
+import java.util.stream.Collectors;
 import lombok.RequiredArgsConstructor;
 import org.springframework.stereotype.Service;
 import org.springframework.util.CollectionUtils;
+import org.springframework.util.StringUtils;
 import org.springframework.web.multipart.MultipartFile;
 
 @Service
@@ -25,6 +31,7 @@ public class HomeCarouselServiceImpl implements HomeCarouselService {
 
     private final HomeCarouselItemMapper carouselItemMapper;
     private final FileUploadUtil fileUploadUtil;
+    private final ContentService contentService;
 
     @Override
     public List<CarouselItemVO> getCarouselList(Long configId) {
@@ -48,7 +55,7 @@ public class HomeCarouselServiceImpl implements HomeCarouselService {
         item.setClickCount(0);
         item.setExposureCount(0);
         carouselItemMapper.insert(item);
-        return toVo(item);
+        return toVo(item, findContent(item.getContentId()));
     }
 
     @Override
@@ -59,7 +66,7 @@ public class HomeCarouselServiceImpl implements HomeCarouselService {
         }
         applyDto(item, dto);
         carouselItemMapper.updateById(item);
-        return toVo(item);
+        return toVo(item, findContent(item.getContentId()));
     }
 
     @Override
@@ -98,7 +105,7 @@ public class HomeCarouselServiceImpl implements HomeCarouselService {
         if (item == null) {
             throw new RuntimeException("轮播图不存在");
         }
-        return toVo(item);
+        return toVo(item, findContent(item.getContentId()));
     }
 
     @Override
@@ -127,7 +134,7 @@ public class HomeCarouselServiceImpl implements HomeCarouselService {
         Integer maxSort = carouselItemMapper.selectMaxSortOrder(item.getConfigId());
         copy.setSortOrder(maxSort == null ? 1 : maxSort + 1);
         carouselItemMapper.insert(copy);
-        return toVo(copy);
+        return toVo(copy, findContent(copy.getContentId()));
     }
 
     @Override
@@ -214,13 +221,35 @@ public class HomeCarouselServiceImpl implements HomeCarouselService {
         if (items == null) {
             return results;
         }
+        Map<Long, Content> contentMap = loadContentMap(items);
         for (HomeCarouselItem item : items) {
-            results.add(toVo(item));
+            results.add(toVo(item, contentMap.get(item.getContentId())));
         }
         return results;
     }
 
-    private CarouselItemVO toVo(HomeCarouselItem item) {
+    private Map<Long, Content> loadContentMap(List<HomeCarouselItem> items) {
+        List<Long> contentIds = items.stream()
+                .map(HomeCarouselItem::getContentId)
+                .filter(Objects::nonNull)
+                .distinct()
+                .collect(Collectors.toList());
+        if (CollectionUtils.isEmpty(contentIds)) {
+            return new HashMap<>();
+        }
+        return contentService.listByIds(contentIds).stream()
+                .filter(Objects::nonNull)
+                .collect(Collectors.toMap(Content::getId, Function.identity(), (a, b) -> a));
+    }
+
+    private Content findContent(Long contentId) {
+        if (contentId == null) {
+            return null;
+        }
+        return contentService.getById(contentId);
+    }
+
+    private CarouselItemVO toVo(HomeCarouselItem item, Content content) {
         CarouselItemVO vo = new CarouselItemVO();
         vo.setId(item.getId());
         vo.setConfigId(item.getConfigId());
@@ -242,7 +271,18 @@ public class HomeCarouselServiceImpl implements HomeCarouselService {
         vo.setExposureCount(item.getExposureCount());
         vo.setCreatedAt(item.getCreatedAt());
         vo.setUpdatedAt(item.getUpdatedAt());
-        vo.setDisplayImageUrl(item.getCustomImageUrl());
+        if (content != null) {
+            vo.setContentTitle(content.getTitle());
+            vo.setContentCoverUrl(content.getCoverUrl());
+            if (vo.getContentType() == null) {
+                vo.setContentType(content.getContentType());
+            }
+        }
+        String displayImageUrl = item.getCustomImageUrl();
+        if (!StringUtils.hasText(displayImageUrl) && content != null) {
+            displayImageUrl = content.getCoverUrl();
+        }
+        vo.setDisplayImageUrl(displayImageUrl);
         vo.setResolvedLink(item.getLinkTarget());
         vo.setStatusText(item.getEnabled() != null && item.getEnabled() == 1 ? "启用" : "停用");
         vo.setIsActive(item.getEnabled() != null && item.getEnabled() == 1);

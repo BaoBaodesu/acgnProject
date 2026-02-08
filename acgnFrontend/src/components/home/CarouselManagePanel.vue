@@ -12,9 +12,9 @@
     <el-table :data="items" v-loading="loading" border style="width: 100%">
       <el-table-column prop="id" label="ID" width="120" />
       <el-table-column prop="title" label="标题" min-width="200" />
-      <el-table-column prop="customImageUrl" label="封面" width="140">
+      <el-table-column prop="displayImageUrl" label="封面" width="140">
         <template #default="{ row }">
-          <img :src="row.customImageUrl" class="w-20 h-12 object-cover rounded" />
+          <img :src="row.displayImageUrl || row.customImageUrl" class="w-20 h-12 object-cover rounded" />
         </template>
       </el-table-column>
       <el-table-column prop="sortOrder" label="排序" width="80" />
@@ -206,10 +206,11 @@ const openCreate = () => {
 
 const openEdit = (row) => {
   dialogTitle.value = '编辑轮播图'
+  const previewImage = row.customImageUrl || row.contentCoverUrl || row.displayImageUrl || ''
   form.value = {
     id: row.id,
     title: row.title,
-    customImageUrl: row.customImageUrl,
+    customImageUrl: previewImage,
     linkTarget: row.linkTarget,
     enabled: row.enabled,
     contentId: row.contentId,
@@ -221,12 +222,13 @@ const openEdit = (row) => {
       id: row.contentId,
       title: row.title,
       contentType: row.contentType,
-      coverUrl: row.customImageUrl
+      coverUrl: row.contentCoverUrl || row.customImageUrl
     }
   } else {
     selectedContent.value = null
   }
-  imageSource.value = row.customImageUrl && row.contentId ? 'content' : 'upload'
+  const isContentCover = row.contentId && (!row.customImageUrl || row.customImageUrl === row.contentCoverUrl)
+  imageSource.value = isContentCover ? 'content' : 'upload'
   dialogVisible.value = true
 }
 
