@@ -100,13 +100,15 @@ export async function getNovelPageAdmin(params = {}) {
         : Array.isArray(body?.items) ? body.items
             : Array.isArray(body) ? body
                 : []
-    const items = records.map(record => ({
+    const items = records.map(record => {
+        const coverUrl = record.coverUrl ?? record.cover ?? record.cover_url ?? ""
+        return ({
         id: record.id ?? record.novelId,
         novelId: record.id ?? record.novelId,
         title: record.title ?? record.name ?? "",
         author: record.author ?? "",
-        coverUrl: record.coverUrl ?? "",
-        cover: toAbsoluteUrl(record.coverUrl),
+        coverUrl,
+        cover: toAbsoluteUrl(coverUrl),
         status: record.status ?? null,
         categories: record.categories || record.categoryList || [],
         tags: record.tags || record.tagList || [],
@@ -115,7 +117,8 @@ export async function getNovelPageAdmin(params = {}) {
         latestChapter: record.latestChapter ?? record.lastChapterTitle ?? "",
         latestUpdateTime: record.latestUpdateTime ?? record.updateTime ?? record.lastUpdateTime ?? null,
         raw: record,
-    }))
+    })
+    })
     return {
         items,
         total: body?.total ?? res?.total ?? items.length,

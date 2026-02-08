@@ -3,13 +3,17 @@ package com.acgn.service.impl.novel;
 import com.acgn.common.ContentType;
 import com.acgn.entity.Content;
 import com.acgn.entity.ContentStats;
+import com.acgn.entity.ContentWeeklySchedule;
 import com.acgn.entity.Novel;
 import com.acgn.mapper.NovelMapper;
 import com.acgn.service.content.ContentService;
 import com.acgn.service.content.ContentStatsService;
+import com.acgn.service.impl.anime.TxCallbacks;
 import com.acgn.service.novel.NovelChapterContentService;
 import com.acgn.service.novel.NovelChapterService;
 import com.acgn.service.novel.NovelService;
+import com.acgn.service.schedule.ContentWeeklyScheduleService;
+import com.acgn.service.storage.StorageService;
 import com.baomidou.mybatisplus.core.conditions.query.LambdaQueryWrapper;
 import com.baomidou.mybatisplus.extension.plugins.pagination.Page;
 import com.baomidou.mybatisplus.extension.service.impl.ServiceImpl;
@@ -29,6 +33,9 @@ public class NovelServiceImpl extends ServiceImpl<NovelMapper, Novel> implements
     private final ContentStatsService statsService;
     private final NovelChapterService chapterService;
     private final NovelChapterContentService contentServiceHelper;
+    private final ContentWeeklyScheduleService scheduleService;
+    private final StorageService storageService;
+    private final TxCallbacks txCallbacks;
 
     @Override
     @Transactional
@@ -126,6 +133,10 @@ public class NovelServiceImpl extends ServiceImpl<NovelMapper, Novel> implements
         if (id == null) {
             throw new IllegalArgumentException("缺少小说ID");
         }
+        Content content = contentService.getById(id);
+        String oldCover = content != null ? content.getCoverUrl() : null;
+        boolean existed = content != null || this.getById(id) != null;
+
         List<Long> chapterIds = chapterService.listByNovel(id).stream()
                 .map(com.acgn.entity.NovelChapter::getId)
                 .collect(Collectors.toList());
@@ -136,8 +147,30 @@ public class NovelServiceImpl extends ServiceImpl<NovelMapper, Novel> implements
 
         statsService.remove(new LambdaQueryWrapper<ContentStats>()
                 .eq(ContentStats::getContentId, id));
+        scheduleService.remove(new LambdaQueryWrapper<ContentWeeklySchedule>()
+                .eq(ContentWeeklySchedule::getContentId, id));
         contentService.removeByIdForce(id);
-        return this.removeById(id);
+        boolean removed = this.removeById(id);
+
+        if (existed) {
+            if (StringUtils.hasText(oldCover)) {
+                boolean stillReferenced = contentService.lambdaQuery()
+                        .eq(Content::getCoverUrl, oldCover)
+                        .ne(Content::getId, id)
+                        .count() > 0;
+                if (!stillReferenced) {
+                    txCallbacks.runAfterCommit(() -> storageService.deleteCoverByUrl(oldCover));
+                }
+            }
+            txCallbacks.runAfterCommit(() -> {
+                try {
+                    storageService.deleteNovelRaw(id);
+                } catch (Exception ignored) {
+                }
+            });
+        }
+
+        return removed;
     }
 
     private void applySort(LambdaQueryWrapper<Novel> wrapper, String sort) {

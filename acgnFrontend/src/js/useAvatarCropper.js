@@ -50,13 +50,18 @@ export function useAvatarCropper(options = {}) {
 
     const triggerSelectFile = () => fileInputRef.value && fileInputRef.value.click()
 
-    const onFileChange = (e) => {
-        const file = e.target.files && e.target.files[0]
+    const openWithFile = (file) => {
         if (!file) return
         if (objectUrlCache) URL.revokeObjectURL(objectUrlCache)
         objectUrlCache = URL.createObjectURL(file)
         cropperPreviewUrl.value = objectUrlCache
         cropperVisible.value = true
+    }
+
+    const onFileChange = (e) => {
+        const file = e.target.files && e.target.files[0]
+        if (!file) return
+        openWithFile(file)
         e.target.value = ""
     }
 
@@ -201,6 +206,7 @@ export function useAvatarCropper(options = {}) {
         // methods（用于交互）
         triggerSelectFile,
         onFileChange,
+        openWithFile,
         initCropper,
         destroyCropper,
         cancelCrop,

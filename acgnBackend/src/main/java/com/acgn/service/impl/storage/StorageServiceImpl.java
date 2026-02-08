@@ -54,6 +54,11 @@ public class StorageServiceImpl implements StorageService {
     }
 
     @Override
+    public boolean deleteNovelRaw(Long novelId) throws IOException {
+        return novelStorageService.deleteNovelRaw(novelId);
+    }
+
+    @Override
     public boolean deleteComicAssets(Long contentId, Integer chapterNo, Long chapterId) throws IOException {
         return comicStorageService.deleteComicAssets(contentId, chapterNo, chapterId);
     }
