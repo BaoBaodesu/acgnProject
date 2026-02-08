@@ -45,6 +45,7 @@ public class CarouselItemVO {
     private String resolvedLink;
     private String contentTitle;
     private String contentCoverUrl;
+    private Long albumId;
     private String statusText;
     private Boolean isActive;
 }

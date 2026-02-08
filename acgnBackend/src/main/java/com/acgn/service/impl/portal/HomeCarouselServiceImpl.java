@@ -3,9 +3,13 @@ package com.acgn.service.impl.portal;
 import com.acgn.common.Result;
 import com.acgn.dto.CarouselItemDTO;
 import com.acgn.dto.PageResult;
+import com.acgn.entity.Album;
 import com.acgn.entity.Content;
 import com.acgn.entity.HomeCarouselItem;
+import com.acgn.entity.Music;
+import com.acgn.mapper.AlbumMapper;
 import com.acgn.mapper.HomeCarouselItemMapper;
+import com.acgn.mapper.MusicMapper;
 import com.acgn.service.content.ContentService;
 import com.acgn.service.portal.HomeCarouselService;
 import com.acgn.util.FileUploadUtil;
@@ -32,6 +36,8 @@ public class HomeCarouselServiceImpl implements HomeCarouselService {
     private final HomeCarouselItemMapper carouselItemMapper;
     private final FileUploadUtil fileUploadUtil;
     private final ContentService contentService;
+    private final MusicMapper musicMapper;
+    private final AlbumMapper albumMapper;
     private static final int IMAGE_TYPE_CONTENT = 1;
     private static final int IMAGE_TYPE_UPLOAD = 2;
 
@@ -231,8 +237,16 @@ public class HomeCarouselServiceImpl implements HomeCarouselService {
             return results;
         }
         Map<Long, Content> contentMap = loadContentMap(items);
+        Map<Long, Long> albumIdMap = loadAlbumIdMapByContentIds(contentMap.values().stream()
+                .filter(content -> Objects.equals(content.getContentType(), 6))
+                .map(Content::getId)
+                .collect(Collectors.toList()));
         for (HomeCarouselItem item : items) {
-            results.add(toVo(item, contentMap.get(item.getContentId())));
+            CarouselItemVO vo = toVo(item, contentMap.get(item.getContentId()));
+            if (vo.getAlbumId() == null && Objects.equals(vo.getContentType(), 6)) {
+                vo.setAlbumId(albumIdMap.get(item.getContentId()));
+            }
+            results.add(vo);
         }
         return results;
     }
@@ -299,6 +313,36 @@ public class HomeCarouselServiceImpl implements HomeCarouselService {
         int clickCount = item.getClickCount() == null ? 0 : item.getClickCount();
         vo.setCtr(exposureCount == 0 ? "0" : String.format("%.2f%%", (clickCount * 100.0) / exposureCount));
         return vo;
+    }
+
+    private Map<Long, Long> loadAlbumIdMapByContentIds(List<Long> contentIds) {
+        if (CollectionUtils.isEmpty(contentIds)) {
+            return new HashMap<>();
+        }
+        List<Music> musics = musicMapper.selectBatchIds(contentIds);
+        Map<Long, String> albumTitleByContent = musics.stream()
+                .filter(Objects::nonNull)
+                .filter(music -> StringUtils.hasText(music.getAlbum()))
+                .collect(Collectors.toMap(Music::getId, Music::getAlbum, (a, b) -> a));
+        if (albumTitleByContent.isEmpty()) {
+            return new HashMap<>();
+        }
+        List<String> titles = albumTitleByContent.values().stream().distinct().collect(Collectors.toList());
+        Map<String, Long> albumIdByTitle = albumMapper.selectList(
+                        Wrappers.<Album>lambdaQuery()
+                                .in(Album::getTitle, titles)
+                                .eq(Album::getIsDeleted, 0))
+                .stream()
+                .filter(Objects::nonNull)
+                .collect(Collectors.toMap(Album::getTitle, Album::getId, (a, b) -> a));
+        Map<Long, Long> albumIdMap = new HashMap<>();
+        for (Map.Entry<Long, String> entry : albumTitleByContent.entrySet()) {
+            Long albumId = albumIdByTitle.get(entry.getValue());
+            if (albumId != null) {
+                albumIdMap.put(entry.getKey(), albumId);
+            }
+        }
+        return albumIdMap;
     }
 
     private void cleanupCustomImage(String oldUrl, String newUrl, Integer oldType, Integer newType) {
