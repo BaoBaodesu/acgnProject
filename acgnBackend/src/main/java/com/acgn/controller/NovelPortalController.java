@@ -2,6 +2,7 @@ package com.acgn.controller;
 
 import com.acgn.common.ContentType;
 import com.acgn.common.CustomResponse;
+import com.acgn.common.enums.NovelStatusEnum;
 import com.acgn.entity.Content;
 import com.acgn.entity.ContentStats;
 import com.acgn.entity.Novel;
@@ -53,9 +54,8 @@ public class NovelPortalController {
                                                             @RequestParam(required = false) String sort,
                                                             @RequestParam(required = false) Integer status) {
         long pageIndex = resolvePage(page, pageNum);
-        Integer resolvedStatus = status != null ? status : 1;
-        Page<Novel> pageResult = novelService.pageQuery(new Page<>(pageIndex, pageSize),
-                keyword, title, author, category, resolvedStatus, sort);
+        Page<Novel> pageResult = novelService.pageQueryVisible(new Page<>(pageIndex, pageSize),
+                keyword, title, author, category, status, sort);
         List<Long> contentIds = pageResult.getRecords().stream()
                 .map(Novel::getId)
                 .collect(Collectors.toList());
@@ -87,6 +87,9 @@ public class NovelPortalController {
         if (novel == null) {
             return CustomResponse.error("小说不存在");
         }
+        if (isOffShelf(novel)) {
+            return CustomResponse.error("小说已下架");
+        }
         Content content = contentService.getById(id);
         ContentStats stats = contentStatsService.getById(id);
         List<Tag> tags = contentTagService.listTags(id, ContentType.NOVEL.getCode());
@@ -97,6 +100,13 @@ public class NovelPortalController {
     public CustomResponse<List<NovelChapter>> chapters(@PathVariable Long id) {
         if (id == null) {
             return CustomResponse.error("缺少小说ID");
+        }
+        Novel novel = novelService.getById(id);
+        if (novel == null) {
+            return CustomResponse.error("小说不存在");
+        }
+        if (isOffShelf(novel)) {
+            return CustomResponse.error("小说已下架");
         }
         return CustomResponse.success(chapterService.listByNovel(id));
     }
@@ -180,6 +190,12 @@ public class NovelPortalController {
             detail.setTags(tags.stream().map(Tag::getName).collect(Collectors.toList()));
         }
         return detail;
+    }
+
+    private boolean isOffShelf(Novel novel) {
+        return novel != null
+                && novel.getStatus() != null
+                && novel.getStatus() == NovelStatusEnum.OFF_SHELF.getCode();
     }
 
     @Data

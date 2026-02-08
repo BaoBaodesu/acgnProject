@@ -1,6 +1,7 @@
 package com.acgn.service.impl.novel;
 
 import com.acgn.common.ContentType;
+import com.acgn.common.enums.NovelStatusEnum;
 import com.acgn.entity.Content;
 import com.acgn.entity.ContentStats;
 import com.acgn.entity.ContentWeeklySchedule;
@@ -108,6 +109,15 @@ public class NovelServiceImpl extends ServiceImpl<NovelMapper, Novel> implements
 
     @Override
     public Page<Novel> pageQuery(Page<Novel> page, String keyword, String title, String author, String category, Integer status, String sort) {
+        return pageQuery(page, keyword, title, author, category, status, sort, false);
+    }
+
+    @Override
+    public Page<Novel> pageQueryVisible(Page<Novel> page, String keyword, String title, String author, String category, Integer status, String sort) {
+        return pageQuery(page, keyword, title, author, category, status, sort, true);
+    }
+
+    private Page<Novel> pageQuery(Page<Novel> page, String keyword, String title, String author, String category, Integer status, String sort, boolean excludeOffShelf) {
         String normalizedKeyword = normalize(keyword);
         String normalizedTitle = normalize(title);
         String normalizedAuthor = normalize(author);
@@ -115,8 +125,12 @@ public class NovelServiceImpl extends ServiceImpl<NovelMapper, Novel> implements
         String normalizedSort = normalize(sort);
 
         LambdaQueryWrapper<Novel> wrapper = new LambdaQueryWrapper<>();
-        wrapper.eq(status != null, Novel::getStatus, status)
-                .eq(normalizedCategory != null, Novel::getCategory, normalizedCategory);
+        if (status != null) {
+            wrapper.eq(Novel::getStatus, status);
+        } else if (excludeOffShelf) {
+            wrapper.ne(Novel::getStatus, NovelStatusEnum.OFF_SHELF.getCode());
+        }
+        wrapper.eq(normalizedCategory != null, Novel::getCategory, normalizedCategory);
 
         if (StringUtils.hasText(normalizedKeyword)) {
             wrapper.and(w -> w.like(Novel::getTitle, normalizedKeyword)
