@@ -76,7 +76,7 @@
               <!-- 操作按钮：按专辑管理的 hover 显示 -->
               <div
                   class="admin-card-action-bar"
-                  :class="{ 'is-visible': adminSettings.actionButtonMode === 'always' || hoverRowId === row.id }"
+                  :class="{ 'is-visible': actionButtonMode === 'always' || hoverRowId === row.id }"
               >
                 <div class="admin-card-action-buttons">
                   <el-button
@@ -156,8 +156,9 @@
 </template>
 
 <script setup>
-import { onMounted, reactive, ref } from 'vue'
+import { computed, onMounted, reactive, ref } from 'vue'
 import { ElMessage, ElMessageBox } from 'element-plus'
+import { useAdminSettings } from '@/js/adminSettings.js'
 import { toAbsoluteUrl } from '@/api/animeApi'
 import {
   createAdminArtist,
@@ -166,6 +167,14 @@ import {
   updateAdminArtist,
 } from '@/api/adminMusicApi'
 
+const DEFAULT_ACTION_BUTTON_MODE = 'hover'
+const { getSettings } = useAdminSettings()
+const adminSettings = getSettings()
+const actionButtonMode = computed(() => {
+  return adminSettings?.actionButtonMode ?? DEFAULT_ACTION_BUTTON_MODE
+})
+
+const hoverRowId = ref(null)
 const artistKeyword = ref('')
 const artistType = ref('')
 const artistList = ref([])
@@ -222,12 +231,14 @@ const openArtistDialog = (row) => {
 const fetchArtists = async () => {
   artistLoading.value = true
   try {
-    const { items, total } = await fetchAdminArtists({
+    const response = await fetchAdminArtists({
       pageNo: artistPage.value,
       pageSize: artistPageSize.value,
       keyword: artistKeyword.value || undefined,
       type: artistType.value || undefined,
     })
+    const items = response?.items ?? []
+    const total = response?.total ?? 0
     artistList.value = items
     artistTotal.value = total
   } catch (error) {
