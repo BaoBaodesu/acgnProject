@@ -10,9 +10,13 @@ public class PlaylistAdminDto {
     private String title;
     private String coverUrl;
     private String description;
+    private Long ownerId;
+    private String ownerName;
+    private Integer type;
     private Integer trackCount;
     private List<Long> trackIds;
     private List<String> tags;
+    private String tagText;
     private Integer status;
     private Boolean isPublic;
 }

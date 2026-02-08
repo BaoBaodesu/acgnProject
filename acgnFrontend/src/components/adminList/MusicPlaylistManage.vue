@@ -2,6 +2,15 @@
   <div class="music-manage">
     <h3 class="music-title">歌单管理</h3>
 
+    <el-tabs v-model="activeScope" class="scope-tabs" @tab-change="handleScopeChange">
+      <el-tab-pane
+          v-for="tab in playlistScopeTabs"
+          :key="tab.value"
+          :label="tab.label"
+          :name="tab.value"
+      />
+    </el-tabs>
+
     <div class="toolbar">
       <el-input
           v-model="playlistKeyword"
@@ -10,9 +19,31 @@
           class="toolbar-input"
           @keyup.enter="fetchPlaylists"
       />
+      <el-input
+          v-model="ownerKeyword"
+          placeholder="搜索归属用户"
+          clearable
+          class="toolbar-input"
+          @keyup.enter="fetchPlaylists"
+      />
+      <el-input
+          v-model="ownerId"
+          placeholder="用户ID"
+          clearable
+          class="toolbar-input"
+          @keyup.enter="fetchPlaylists"
+      />
+      <el-select v-model="playlistTypeFilter" placeholder="歌单类型" clearable class="toolbar-select">
+        <el-option
+            v-for="option in playlistTypeOptions"
+            :key="option.value"
+            :label="option.label"
+            :value="option.value"
+        />
+      </el-select>
       <el-button type="primary" @click="fetchPlaylists">查询</el-button>
       <el-button @click="resetPlaylistFilters">重置</el-button>
-      <el-button type="success" @click="openPlaylistDialog()">新增歌单</el-button>
+      <el-button v-if="!isUserScope" type="success" @click="openPlaylistDialog()">新增歌单</el-button>
     </div>
 
     <el-table
@@ -31,6 +62,17 @@
       <el-table-column label="歌曲数" width="120">
         <template #default="{ row }">
           {{ resolveTrackCount(row) }}
+        </template>
+      </el-table-column>
+      <el-table-column label="类型" width="120">
+        <template #default="{ row }">
+          {{ playlistTypeLabelMap[row.type] || '未知' }}
+        </template>
+      </el-table-column>
+      <el-table-column label="归属用户" min-width="180">
+        <template #default="{ row }">
+          <div>{{ row.ownerName || '-' }}</div>
+          <div class="muted">ID: {{ row.ownerId ?? '-' }}</div>
         </template>
       </el-table-column>
       <el-table-column label="描述" min-width="200" show-overflow-tooltip>
@@ -52,7 +94,7 @@
       </el-table-column>
       <el-table-column label="操作" width="240" fixed="right">
         <template #default="{ row }">
-          <el-button type="primary" size="small" @click="openPlaylistDialog(row)">编辑</el-button>
+          <el-button v-if="!isUserScope" type="primary" size="small" @click="openPlaylistDialog(row)">编辑</el-button>
           <el-button type="warning" size="small" @click="togglePlaylistStatus(row)">
             {{ row.status === 0 ? '下架' : '上架' }}
           </el-button>
@@ -186,6 +228,10 @@ import {
 import CoverUploadCropper from '../music/CoverUploadCropper.vue'
 
 const playlistKeyword = ref('')
+const activeScope = ref('all')
+const ownerKeyword = ref('')
+const ownerId = ref('')
+const playlistTypeFilter = ref('')
 const playlistList = ref([])
 const playlistTotal = ref(0)
 const playlistPage = ref(1)
@@ -218,6 +264,22 @@ const playlistStatusOptions = [
   { label: '下架', value: 1 },
 ]
 const playlistStatusLabelMap = { 0: '上架', 1: '下架' }
+const playlistScopeTabs = [
+  { label: '全部', value: 'all' },
+  { label: '系统歌单', value: 'system' },
+  { label: '用户歌单', value: 'user' },
+]
+const playlistTypeOptions = [
+  { label: '官方推荐', value: 0 },
+  { label: '用户创建', value: 1 },
+  { label: '专题精选', value: 2 },
+]
+const playlistTypeLabelMap = {
+  0: '官方推荐',
+  1: '用户创建',
+  2: '专题精选',
+}
+const isUserScope = computed(() => activeScope.value === 'user')
 
 const playlistCoverModel = computed({
   get: () => {
@@ -283,6 +345,10 @@ async function fetchPlaylists() {
       page: playlistPage.value,
       pageSize: playlistPageSize.value,
       keyword: playlistKeyword.value || undefined,
+      scope: activeScope.value === 'all' ? undefined : activeScope.value,
+      ownerKeyword: ownerKeyword.value || undefined,
+      ownerId: ownerId.value ? ownerId.value : undefined,
+      type: playlistTypeFilter.value !== '' ? playlistTypeFilter.value : undefined,
     })
     playlistList.value = items
     playlistTotal.value = total
@@ -291,6 +357,14 @@ async function fetchPlaylists() {
 }
 function resetPlaylistFilters() {
   playlistKeyword.value = ''
+  ownerKeyword.value = ''
+  ownerId.value = ''
+  playlistTypeFilter.value = ''
+  activeScope.value = 'all'
+  playlistPage.value = 1
+  fetchPlaylists()
+}
+function handleScopeChange() {
   playlistPage.value = 1
   fetchPlaylists()
 }
@@ -409,12 +483,15 @@ async function togglePlaylistStatus(row) {
 /* 与 MusicTrackManage 共用大部分样式 */
 .music-manage { padding: 16px 12px; }
 .music-title { font-size: 20px; font-weight: 600; margin-bottom: 12px; }
+.scope-tabs { margin-bottom: 12px; }
 .toolbar { display: flex; flex-wrap: wrap; gap: 12px; margin-bottom: 16px; align-items: center; }
 .toolbar-input { width: 220px; }
+.toolbar-select { width: 160px; }
 .pagination { margin-top: 16px; display: flex; justify-content: flex-end; }
 .music-form { padding-right: 12px; }
 .form-grid { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 12px 16px; }
 .form-grid .full { grid-column: 1 / -1; }
+.muted { color: #909399; font-size: 12px; }
 .tag-selector { display: flex; flex-wrap: wrap; gap: 8px; align-items: center; min-height: 32px; border: 1px solid #dcdfe6; border-radius: 4px; padding: 4px 11px; width: 100%; }
 .selected-tags { display: flex; flex-wrap: wrap; gap: 6px; }
 .selected-tags.empty .placeholder { color: #909399; font-size: 13px; }
