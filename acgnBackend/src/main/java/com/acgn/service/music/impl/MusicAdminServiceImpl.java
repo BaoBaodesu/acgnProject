@@ -921,7 +921,7 @@ public class MusicAdminServiceImpl implements MusicAdminService {
         }
         String fileName = UUID.randomUUID().toString().replace("-", "") + "." + ext;
         try {
-            String relativePath = localStorageService.save(file, "avatar/artist", fileName);
+            String relativePath = localStorageService.saveWithoutDate(file, "avatar/artist", fileName);
             return StoragePathUtils.normalizeUrl(storageProperties.getPublicPrefix(), relativePath);
         } catch (IOException e) {
             throw new IllegalArgumentException("保存头像失败");

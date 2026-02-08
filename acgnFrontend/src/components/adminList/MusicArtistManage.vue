@@ -142,7 +142,9 @@
           <el-form-item label="头像" class="full">
             <CoverUploadCropper
               v-model="artistAvatarModel"
+              v-model:pendingFile="artistAvatarPending"
               :uploader="uploadArtistAvatar"
+              :defer-upload="true"
             />
           </el-form-item>
           <el-form-item label="简介" class="full">
@@ -190,6 +192,7 @@ const artistTotal = ref(0)
 const artistDialogVisible = ref(false)
 const artistDialogMode = ref('create')
 const artistSaving = ref(false)
+const artistAvatarPending = ref(null)
 
 const artistForm = reactive({
   id: null,
@@ -225,6 +228,7 @@ const resetArtistForm = () => {
   artistForm.birthDate = ''
   artistForm.nationality = ''
   artistForm.type = ''
+  artistAvatarPending.value = null
 }
 
 const openArtistDialog = (row) => {
@@ -237,6 +241,7 @@ const openArtistDialog = (row) => {
     artistForm.birthDate = row.birthDate || ''
     artistForm.nationality = row.nationality || ''
     artistForm.type = row.type || ''
+    artistAvatarPending.value = null
   } else {
     artistDialogMode.value = 'create'
     resetArtistForm()
@@ -278,16 +283,29 @@ const saveArtist = async () => {
   }
   artistSaving.value = true
   try {
+    let avatarValue = artistForm.avatar
+    if (artistAvatarPending.value) {
+      const resp = await uploadArtistAvatar(artistAvatarPending.value)
+      avatarValue = typeof resp === 'string' ? resp : (resp?.url || resp?.data?.url || resp?.data || '')
+      if (!avatarValue) {
+        throw new Error('上传头像失败：未返回头像地址')
+      }
+      artistForm.avatar = avatarValue
+      artistAvatarPending.value = null
+    }
+    if (avatarValue?.startsWith('blob:') || avatarValue?.startsWith('data:')) {
+      avatarValue = ''
+    }
     const payload = {
       name: artistForm.name.trim(),
-      avatar: artistForm.avatar,
+      avatar: avatarValue || undefined,
       description: artistForm.description || undefined,
       birthDate: artistForm.birthDate || undefined,
       nationality: artistForm.nationality || undefined,
       type: artistForm.type || undefined,
     }
     if (artistDialogMode.value === 'create') {
-      if (!artistForm.avatar) {
+      if (!avatarValue) {
         delete payload.avatar
       }
       await createAdminArtist(payload)
