@@ -192,6 +192,11 @@ const routes = [
                 meta: { title: "专辑管理", hideNavbar: true, hideFooter: true, requiresAuth: true, breadcrumb: false, hideBreadcrumb: true },
             },
             {
+                path: "music/artists",
+                component: () => import("@/components/adminList/MusicArtistManage.vue"),
+                meta: { title: "艺人管理", hideNavbar: true, hideFooter: true, requiresAuth: true, breadcrumb: false, hideBreadcrumb: true },
+            },
+            {
                 path: "novels",
                 component: () => import("@/components/adminList/NovelManage.vue"),
                 meta: { title: "小说列表", hideNavbar: true, hideFooter: true, requiresAuth: true, breadcrumb: false, hideBreadcrumb: true },

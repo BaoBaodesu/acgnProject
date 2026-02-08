@@ -157,6 +157,39 @@ export const saveAdminPlaylistTracks = (id, items) =>
 export const fetchAdminAlbums = (params = {}) =>
   request.get('/admin/music/albums', { params }).then(normalizeList)
 
+export const fetchAdminArtists = (params = {}) => {
+  const pageNo = params.pageNo ?? params.page ?? params.pageNum
+  return request.get('/admin/music/artists', {
+    params: {
+      ...params,
+      pageNo,
+    },
+  }).then(normalizeList)
+}
+
+export const createAdminArtist = (payload) =>
+  request.post('/admin/music/artists', {
+    name: payload?.name,
+    avatar: payload?.avatar,
+    description: payload?.description,
+    birthDate: payload?.birthDate,
+    nationality: payload?.nationality,
+    type: payload?.type,
+  }).then(unwrap)
+
+export const updateAdminArtist = (id, payload) =>
+  request.put(`/admin/music/artists/${encodeURIComponent(String(id))}`, {
+    name: payload?.name,
+    avatar: payload?.avatar,
+    description: payload?.description,
+    birthDate: payload?.birthDate,
+    nationality: payload?.nationality,
+    type: payload?.type,
+  }).then(unwrap)
+
+export const deleteAdminArtist = (id) =>
+  request.delete(`/admin/music/artists/${encodeURIComponent(String(id))}`).then(unwrap)
+
 export const createAdminAlbum = (payload) =>
   request.post('/admin/music/albums', {
     title: payload?.title ?? payload?.name ?? '',

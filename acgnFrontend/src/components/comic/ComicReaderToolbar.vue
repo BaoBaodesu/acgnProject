@@ -13,7 +13,10 @@
         class="pointer-events-auto flex items-center gap-6 px-6 py-2
            bg-black/80 backdrop-blur rounded-full shadow-lg"
     >
-      <button class="common-btn flex flex-col items-center text-xs space-y-0.5">
+      <button
+          class="common-btn flex flex-col items-center text-xs space-y-0.5"
+          @click="$emit('toggle-comments')"
+      >
         <Menu class="w-5 h-5" />
         <span>单话评论</span>
       </button>
@@ -358,7 +361,8 @@ defineEmits([
   'prev-page',
   'next-page',
   'update:currentPage',
-  'toggle-fullscreen'
+  'toggle-fullscreen',
+  'toggle-comments'
 ])
 
 const store = useReaderStore()
@@ -400,4 +404,3 @@ input[type='range']::-moz-range-thumb {
 }
 
 </style>
-

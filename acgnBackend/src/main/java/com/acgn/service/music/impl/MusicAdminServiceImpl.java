@@ -34,6 +34,7 @@ import com.acgn.service.storage.support.StorageFileUtils;
 import com.acgn.service.storage.support.StoragePathUtils;
 import com.acgn.service.tag.ContentTagService;
 import com.baomidou.mybatisplus.core.conditions.query.QueryWrapper;
+import com.baomidou.mybatisplus.core.toolkit.IdWorker;
 import com.baomidou.mybatisplus.extension.plugins.pagination.Page;
 import lombok.RequiredArgsConstructor;
 import org.springframework.beans.factory.annotation.Value;
@@ -695,6 +696,88 @@ public class MusicAdminServiceImpl implements MusicAdminService {
     }
 
     @Override
+    public Page<ArtistAdminDto> pageArtists(ArtistAdminQuery query) {
+        Page<Person> page = new Page<>(query.getPageNo() == null ? 1 : query.getPageNo(), query.getPageSize() == null ? 10 : query.getPageSize());
+        QueryWrapper<Person> wrapper = new QueryWrapper<>();
+        wrapper.eq("is_deleted", 0);
+        if (StringUtils.hasText(query.getKeyword())) {
+            wrapper.like("name", query.getKeyword());
+        }
+        if (StringUtils.hasText(query.getType())) {
+            wrapper.eq("type", query.getType());
+        }
+        wrapper.orderByDesc("id");
+
+        Page<Person> result = personMapper.selectPage(page, wrapper);
+        Page<ArtistAdminDto> dtoPage = new Page<>(page.getCurrent(), page.getSize(), page.getTotal());
+        dtoPage.setRecords(result.getRecords().stream()
+                .map(this::toArtistAdminDto)
+                .collect(Collectors.toList()));
+        return dtoPage;
+    }
+
+    @Override
+    public Long createArtist(ArtistAdminSaveRequest request) {
+        if (!StringUtils.hasText(request.getName())) {
+            throw new IllegalArgumentException("艺人名称不能为空");
+        }
+        Person person = new Person();
+        person.setId(IdWorker.getId());
+        person.setName(request.getName());
+        person.setAvatar(request.getAvatar());
+        person.setDescription(request.getDescription());
+        person.setBirthDate(request.getBirthDate());
+        person.setNationality(request.getNationality());
+        person.setType(request.getType());
+        person.setIsDeleted(0);
+        personMapper.insert(person);
+        return person.getId();
+    }
+
+    @Override
+    public void updateArtist(Long id, ArtistAdminSaveRequest request) {
+        if (id == null) {
+            throw new IllegalArgumentException("艺人ID不能为空");
+        }
+        Person person = personMapper.selectById(id);
+        if (person == null || person.getIsDeleted() != null && person.getIsDeleted() == 1) {
+            throw new IllegalArgumentException("艺人不存在");
+        }
+        if (StringUtils.hasText(request.getName())) {
+            person.setName(request.getName());
+        }
+        if (request.getAvatar() != null) {
+            person.setAvatar(request.getAvatar());
+        }
+        if (request.getDescription() != null) {
+            person.setDescription(request.getDescription());
+        }
+        if (request.getBirthDate() != null) {
+            person.setBirthDate(request.getBirthDate());
+        }
+        if (request.getNationality() != null) {
+            person.setNationality(request.getNationality());
+        }
+        if (request.getType() != null) {
+            person.setType(request.getType());
+        }
+        personMapper.updateById(person);
+    }
+
+    @Override
+    public boolean deleteArtist(Long id) {
+        if (id == null) {
+            return false;
+        }
+        Person person = personMapper.selectById(id);
+        if (person == null || person.getIsDeleted() != null && person.getIsDeleted() == 1) {
+            return false;
+        }
+        person.setIsDeleted(1);
+        return personMapper.updateById(person) > 0;
+    }
+
+    @Override
     public Long createAlbum(AlbumAdminSaveRequest request) {
         Album album = new Album();
         album.setTitle(request.getTitle());
@@ -887,6 +970,23 @@ public class MusicAdminServiceImpl implements MusicAdminService {
         dto.setTrackIds(trackIds);
         dto.setTags(parseTags(album.getLabel()));
         dto.setStatus(album.getStatus());
+        return dto;
+    }
+
+    private ArtistAdminDto toArtistAdminDto(Person person) {
+        if (person == null) {
+            return null;
+        }
+        ArtistAdminDto dto = new ArtistAdminDto();
+        dto.setId(person.getId());
+        dto.setName(person.getName());
+        dto.setAvatar(person.getAvatar());
+        dto.setDescription(person.getDescription());
+        dto.setBirthDate(person.getBirthDate());
+        dto.setNationality(person.getNationality());
+        dto.setType(person.getType());
+        dto.setCreateTime(person.getCreateTime());
+        dto.setUpdateTime(person.getUpdateTime());
         return dto;
     }
 
