@@ -27,7 +27,12 @@
           </span>
           <span v-else class="font-medium text-[14px] text-gray-400">未播放</span>
         </div>
-        <span v-if="track" class="text-[12px] text-[#8e8e93] truncate cursor-pointer hover:underline hover:text-[#fa233b]" :title="track.artistName">
+        <span
+          v-if="track"
+          class="text-[12px] text-[#8e8e93] truncate cursor-pointer hover:underline hover:text-[#fa233b]"
+          :title="track.artistName"
+          @click="handleArtistClick"
+        >
           {{ track.artistName }}
         </span>
         <span v-else class="text-[12px] text-gray-300">ACGN Music</span>
@@ -169,6 +174,7 @@
 
 <script setup>
 import { computed, ref } from 'vue';
+import { useRouter } from 'vue-router';
 import {
   Play, Pause, SkipBack, SkipForward,
   Volume2, Volume1, VolumeX,
@@ -235,6 +241,8 @@ const QUALITY_LABELS = {
   4: 'Hi-Res'
 };
 
+const router = useRouter();
+
 const qualityOptions = computed(() => {
   const sources = props.track?.sources || [];
   const map = new Map();
@@ -252,6 +260,13 @@ const qualityOptions = computed(() => {
 
 const handleCoverClick = () => {
   emit('toggle-fullscreen');
+};
+
+const handleArtistClick = () => {
+  const artistId = props.track?.primaryArtistId ?? props.track?.artistId;
+  if (artistId) {
+    router.push({ name: 'artist-detail', params: { id: String(artistId) } });
+  }
 };
 
 // 适配 Apple Music 风格的独立按钮逻辑

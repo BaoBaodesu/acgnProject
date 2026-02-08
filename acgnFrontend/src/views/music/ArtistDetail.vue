@@ -46,6 +46,18 @@
                 {{ artistData.artist.description }}
               </p>
 
+              <div class="flex flex-wrap items-center gap-x-4 gap-y-1 text-xs md:text-sm text-gray-500 mb-4">
+                <span v-if="artistData.artist.type" class="flex items-center">
+                  类型：{{ artistData.artist.type }}
+                </span>
+                <span v-if="artistData.artist.nationality" class="flex items-center">
+                  国籍：{{ artistData.artist.nationality }}
+                </span>
+                <span v-if="artistData.artist.birthDate" class="flex items-center">
+                  生日：{{ artistData.artist.birthDate }}
+                </span>
+              </div>
+
               <!-- 统计数据 -->
               <div class="flex items-center space-x-4 text-xs font-semibold text-gray-500 uppercase tracking-wider mb-5">
                 <span class="flex items-center"><Mic2 class="w-3.5 h-3.5 mr-1" /> {{ artistData.artist.stats.songs }} 歌曲</span>
@@ -195,9 +207,12 @@ const fetchArtistDetail = async (id) => {
       artist: {
         id: data?.artist?.id,
         name: data?.artist?.name,
-        avatarUrl: data?.artist?.avatarUrl,
-        bannerUrl: data?.artist?.bannerUrl || data?.artist?.avatarUrl,
+        avatarUrl: toAbsoluteUrl(data?.artist?.avatarUrl),
+        bannerUrl: toAbsoluteUrl(data?.artist?.bannerUrl || data?.artist?.avatarUrl),
         description: data?.artist?.description,
+        birthDate: data?.artist?.birthDate,
+        nationality: data?.artist?.nationality,
+        type: data?.artist?.type,
         stats: {
           songs: hotTracks.length,
           albums: albums.length,
