@@ -24,7 +24,9 @@ import org.springframework.util.CollectionUtils;
 import org.springframework.util.StringUtils;
 import org.springframework.web.multipart.MultipartFile;
 
+import java.io.ByteArrayOutputStream;
 import java.io.IOException;
+import java.nio.charset.Charset;
 import java.nio.charset.StandardCharsets;
 import java.time.LocalDateTime;
 import java.util.ArrayList;
@@ -34,6 +36,8 @@ import java.util.Locale;
 import java.util.Map;
 import java.util.Objects;
 import java.util.Optional;
+import java.util.zip.ZipEntry;
+import java.util.zip.ZipInputStream;
 import java.util.stream.Collectors;
 
 @Slf4j
@@ -70,7 +74,7 @@ public class NovelImportServiceImpl implements NovelImportService {
             throw new IllegalStateException("原始文件保存失败", e);
         }
 
-        String content = readText(file);
+        String content = readText(file, options);
         List<ChapterChunk> chunks = splitChapters(content, options.resolvedPattern());
         if (CollectionUtils.isEmpty(chunks)) {
             throw new IllegalArgumentException("未解析到章节内容");
@@ -99,6 +103,10 @@ public class NovelImportServiceImpl implements NovelImportService {
 
         int inserted = 0;
         int replaced = 0;
+        int nextIndex = resolveStartIndex(options);
+        if (options.getImportMode() == NovelImportOptions.ImportMode.APPEND && options.isContinueIndex()) {
+            maxIndex = Math.max(maxIndex, nextIndex - 1);
+        }
         LocalDateTime now = LocalDateTime.now();
 
         for (ChapterChunk chunk : chunks) {
@@ -106,7 +114,7 @@ public class NovelImportServiceImpl implements NovelImportService {
             if (options.getImportMode() == NovelImportOptions.ImportMode.APPEND && options.isContinueIndex()) {
                 targetIndex = ++maxIndex;
             } else if (targetIndex <= 0) {
-                targetIndex = byIndex.size() + 1;
+                targetIndex = nextIndex++;
             }
 
             NovelChapter existingChapter = byIndex.get(targetIndex);
@@ -114,25 +122,27 @@ public class NovelImportServiceImpl implements NovelImportService {
                 existingChapter.setTitle(chunk.getTitle());
                 existingChapter.setWordCount(chunk.getWordCount());
                 existingChapter.setUpdateTime(now);
+                applyVipOption(existingChapter, options);
                 chapterService.updateById(existingChapter);
                 saveOrUpdateContent(existingChapter.getId(), chunk.getText());
                 replaced++;
             } else if (existingChapter != null && options.getImportMode() == NovelImportOptions.ImportMode.APPEND) {
                 targetIndex = ++maxIndex;
-                NovelChapter chapter = buildChapter(novel.getId(), targetIndex, chunk, now);
+                NovelChapter chapter = buildChapter(novel.getId(), targetIndex, chunk, now, options);
                 chapterService.save(chapter);
                 saveOrUpdateContent(chapter.getId(), chunk.getText());
                 inserted++;
             } else {
                 NovelChapter chapter = existingChapter;
                 if (chapter == null) {
-                    chapter = buildChapter(novel.getId(), targetIndex, chunk, now);
+                    chapter = buildChapter(novel.getId(), targetIndex, chunk, now, options);
                     chapterService.save(chapter);
                     inserted++;
                 } else {
                     chapter.setTitle(chunk.getTitle());
                     chapter.setWordCount(chunk.getWordCount());
                     chapter.setUpdateTime(now);
+                    applyVipOption(chapter, options);
                     chapterService.updateById(chapter);
                     replaced++;
                 }
@@ -215,28 +225,127 @@ public class NovelImportServiceImpl implements NovelImportService {
         }
     }
 
-    private NovelChapter buildChapter(Long novelId, int index, ChapterChunk chunk, LocalDateTime now) {
+    private NovelChapter buildChapter(Long novelId, int index, ChapterChunk chunk, LocalDateTime now, NovelImportOptions options) {
         NovelChapter chapter = new NovelChapter();
         chapter.setNovelId(novelId);
         chapter.setChapterIndex(index);
         chapter.setTitle(chunk.getTitle());
-        chapter.setIsVip(0);
+        chapter.setIsVip(resolveVipValue(options));
         chapter.setWordCount(chunk.getWordCount());
         chapter.setPublishTime(now);
         return chapter;
     }
 
-    private String readText(MultipartFile file) {
-        String ext = getExt(file.getOriginalFilename());
-        if (!"txt".equals(ext)) {
-            throw new IllegalArgumentException("暂不支持的小说格式: " + ext);
+    private void applyVipOption(NovelChapter chapter, NovelImportOptions options) {
+        if (chapter == null || options == null || options.getIsVip() == null) {
+            return;
         }
+        chapter.setIsVip(options.getIsVip() ? 1 : 0);
+    }
+
+    private Integer resolveVipValue(NovelImportOptions options) {
+        if (options == null || options.getIsVip() == null) {
+            return 0;
+        }
+        return options.getIsVip() ? 1 : 0;
+    }
+
+    private int resolveStartIndex(NovelImportOptions options) {
+        if (options == null || options.getStartIndex() == null || options.getStartIndex() < 1) {
+            return 1;
+        }
+        return options.getStartIndex();
+    }
+
+    private String readText(MultipartFile file, NovelImportOptions options) {
+        String ext = getExt(file.getOriginalFilename());
+        if ("txt".equals(ext)) {
+            return readTextFile(file, resolveEncoding(options));
+        }
+        if ("zip".equals(ext) || "epub".equals(ext)) {
+            return readTextFromArchive(file, resolveEncoding(options));
+        }
+        throw new IllegalArgumentException("暂不支持的小说格式: " + ext);
+    }
+
+    private String readTextFile(MultipartFile file, Charset charset) {
         try {
             byte[] bytes = file.getBytes();
-            return new String(bytes, StandardCharsets.UTF_8);
+            return new String(bytes, charset);
         } catch (IOException e) {
             throw new IllegalStateException("读取小说文件失败", e);
         }
+    }
+
+    private Charset resolveEncoding(NovelImportOptions options) {
+        if (options == null || !StringUtils.hasText(options.getEncoding())) {
+            return StandardCharsets.UTF_8;
+        }
+        try {
+            return Charset.forName(options.getEncoding());
+        } catch (Exception ex) {
+            return StandardCharsets.UTF_8;
+        }
+    }
+
+    private String readTextFromArchive(MultipartFile file, Charset charset) {
+        List<ArchiveEntry> entries = new ArrayList<>();
+        try (ZipInputStream zis = new ZipInputStream(file.getInputStream())) {
+            ZipEntry entry;
+            while ((entry = zis.getNextEntry()) != null) {
+                if (entry.isDirectory()) {
+                    continue;
+                }
+                String name = entry.getName();
+                String ext = getExt(name);
+                if (!isTextEntry(ext)) {
+                    continue;
+                }
+                String raw = readZipEntry(zis, charset);
+                String content = isHtmlEntry(ext) ? stripHtml(raw) : raw;
+                if (StringUtils.hasText(content)) {
+                    entries.add(new ArchiveEntry(name, content));
+                }
+            }
+        } catch (IOException e) {
+            throw new IllegalStateException("读取压缩包失败", e);
+        }
+        if (entries.isEmpty()) {
+            throw new IllegalArgumentException("压缩包内未找到可解析文本");
+        }
+        entries.sort(Comparator.comparing(ArchiveEntry::getName));
+        return entries.stream()
+                .map(ArchiveEntry::getContent)
+                .collect(Collectors.joining("\n\n"));
+    }
+
+    private String readZipEntry(ZipInputStream zis, Charset charset) throws IOException {
+        ByteArrayOutputStream outputStream = new ByteArrayOutputStream();
+        byte[] buffer = new byte[4096];
+        int len;
+        while ((len = zis.read(buffer)) > 0) {
+            outputStream.write(buffer, 0, len);
+        }
+        return new String(outputStream.toByteArray(), charset);
+    }
+
+    private boolean isTextEntry(String ext) {
+        return "txt".equals(ext) || "html".equals(ext) || "htm".equals(ext) || "xhtml".equals(ext);
+    }
+
+    private boolean isHtmlEntry(String ext) {
+        return "html".equals(ext) || "htm".equals(ext) || "xhtml".equals(ext);
+    }
+
+    private String stripHtml(String raw) {
+        if (!StringUtils.hasText(raw)) {
+            return "";
+        }
+        String cleaned = raw.replaceAll("(?is)<script[^>]*>.*?</script>", " ");
+        cleaned = cleaned.replaceAll("(?is)<style[^>]*>.*?</style>", " ");
+        cleaned = cleaned.replaceAll("(?is)<[^>]+>", " ");
+        cleaned = cleaned.replace("&nbsp;", " ");
+        return cleaned.replaceAll("\\s+", " ").trim();
     }
 
     private List<ChapterChunk> splitChapters(String text, String pattern) {
@@ -283,5 +392,23 @@ public class NovelImportServiceImpl implements NovelImportService {
             return "";
         }
         return name.substring(i).toLowerCase(Locale.ROOT);
+    }
+
+    private static class ArchiveEntry {
+        private final String name;
+        private final String content;
+
+        private ArchiveEntry(String name, String content) {
+            this.name = name;
+            this.content = content;
+        }
+
+        public String getName() {
+            return name;
+        }
+
+        public String getContent() {
+            return content;
+        }
     }
 }

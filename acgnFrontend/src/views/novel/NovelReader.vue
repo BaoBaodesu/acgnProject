@@ -137,7 +137,10 @@ const currentChapter = computed(() => chapters.value[currentIndex.value] || chap
 
 const resolveChapterIndex = (chapter) => {
   if (!chapter) return 0
-  return chapter.index ?? chapter.chapterIndex ?? 0
+  const index = chapter.index ?? chapter.chapterIndex ?? 0
+  if (index) return index
+  const fallback = currentIndex.value + 1
+  return fallback > 0 ? fallback : 0
 }
 
 const formatChapterContent = (text) => {
@@ -163,9 +166,9 @@ const loadNovelDetail = async () => {
 const loadChapters = async () => {
   if (!novelId.value) return
   const { items } = await getNovelChapters(novelId.value)
-  chapters.value = items.map((item) => ({
+  chapters.value = items.map((item, idx) => ({
     id: toIdString(item.id ?? item.chapterId),
-    index: item.chapterIndex ?? item.orderNo ?? 0,
+    index: item.chapterIndex ?? item.orderNo ?? idx + 1,
     title: item.title ?? '',
     publishTime: item.publishTime ?? '',
     wordCount: item.wordCount ?? 0,

@@ -18,6 +18,15 @@ public class NovelImportOptions {
     /** 当 append 时是否继承已有章节索引，否则从 1 开始 */
     private boolean continueIndex = true;
 
+    /** 文件编码，默认 UTF-8 */
+    private String encoding = "UTF-8";
+
+    /** 起始章节序号 */
+    private Integer startIndex = 1;
+
+    /** 是否将导入章节设置为 VIP */
+    private Boolean isVip;
+
     public String resolvedPattern() {
         if (splitStrategy == SplitStrategy.REGEX && StringUtils.hasText(chapterPattern)) {
             return chapterPattern;
