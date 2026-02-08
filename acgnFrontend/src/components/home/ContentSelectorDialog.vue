@@ -23,7 +23,7 @@
       <el-table-column type="selection" width="55" />
       <el-table-column label="封面" width="100">
         <template #default="{ row }">
-          <img :src="row.coverUrl" class="w-16 h-16 object-cover rounded" />
+          <img :src="resolveCoverUrl(row.coverUrl)" class="w-16 h-16 object-cover rounded" />
         </template>
       </el-table-column>
       <el-table-column prop="title" label="标题" min-width="200" />
@@ -56,6 +56,7 @@
 <script setup>
 import { ref, watch } from 'vue'
 import { searchHomeContent } from '@/api/homeAdminApi'
+import { toAbsoluteUrl } from '@/api/animeApi'
 
 const props = defineProps({
   modelValue: Boolean,
@@ -72,6 +73,12 @@ const pageSize = ref(10)
 const total = ref(0)
 const contentList = ref([])
 const selectedContent = ref(null)
+
+const resolveCoverUrl = (url) => {
+  if (!url) return ''
+  if (url.startsWith('blob:') || url.startsWith('data:')) return url
+  return toAbsoluteUrl(url)
+}
 
 watch(() => props.modelValue, (val) => {
   visible.value = val

@@ -64,14 +64,20 @@ public class HomeCarouselServiceImpl implements HomeCarouselService {
         if (item == null) {
             throw new RuntimeException("轮播图不存在");
         }
+        String oldCustomImageUrl = item.getCustomImageUrl();
         applyDto(item, dto);
         carouselItemMapper.updateById(item);
+        cleanupCustomImage(oldCustomImageUrl, item.getCustomImageUrl());
         return toVo(item, findContent(item.getContentId()));
     }
 
     @Override
     public void deleteCarouselItem(Long id) {
+        HomeCarouselItem item = carouselItemMapper.selectById(id);
         carouselItemMapper.deleteById(id);
+        if (item != null) {
+            cleanupCustomImage(item.getCustomImageUrl(), null);
+        }
     }
 
     @Override
@@ -290,5 +296,17 @@ public class HomeCarouselServiceImpl implements HomeCarouselService {
         int clickCount = item.getClickCount() == null ? 0 : item.getClickCount();
         vo.setCtr(exposureCount == 0 ? "0" : String.format("%.2f%%", (clickCount * 100.0) / exposureCount));
         return vo;
+    }
+
+    private void cleanupCustomImage(String oldUrl, String newUrl) {
+        if (!StringUtils.hasText(oldUrl)) {
+            return;
+        }
+        if (Objects.equals(oldUrl, newUrl)) {
+            return;
+        }
+        if (fileUploadUtil.isManagedUrl(oldUrl)) {
+            fileUploadUtil.deleteFile(oldUrl);
+        }
     }
 }
