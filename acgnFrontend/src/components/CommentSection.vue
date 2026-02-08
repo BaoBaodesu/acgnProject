@@ -67,13 +67,6 @@
 
     <!-- 列表 -->
     <div v-else class="mt-4 space-y-4">
-      <!-- 空态：图2那句提示 -->
-      <div v-if="!comments || comments.length === 0" class="flex items-start gap-3">
-        <img class="h-10 w-10 rounded-full object-cover bg-slate-100" :src="resolveAvatar(userAvatar)" alt="" />
-        <div class="rounded-xl bg-slate-100 px-4 py-3 text-sm text-slate-500">
-          这里是评论区，不是无人区;-)
-        </div>
-      </div>
 
       <!-- 评论项：头像 + 气泡 -->
       <article
