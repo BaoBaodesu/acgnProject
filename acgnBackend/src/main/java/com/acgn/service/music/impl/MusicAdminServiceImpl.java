@@ -49,6 +49,7 @@ import java.io.IOException;
 import java.nio.file.Files;
 import java.nio.file.Path;
 import java.nio.file.Paths;
+import java.nio.file.StandardCopyOption;
 import java.util.ArrayList;
 import java.util.Arrays;
 import java.util.Collections;
@@ -821,6 +822,13 @@ public class MusicAdminServiceImpl implements MusicAdminService {
         album.setLabel(request.getLabel());
         album.setStatus(request.getStatus() == null ? 0 : request.getStatus());
         albumMapper.insert(album);
+        if (StringUtils.hasText(album.getCoverUrl())) {
+            String renamedCover = renameAlbumCoverIfNeeded(album.getId(), album.getTitle(), album.getCoverUrl());
+            if (!Objects.equals(renamedCover, album.getCoverUrl())) {
+                album.setCoverUrl(renamedCover);
+                albumMapper.updateById(album);
+            }
+        }
         bindAlbumTracks(album, null, request.getTrackIds());
         return album.getId();
     }
@@ -835,7 +843,11 @@ public class MusicAdminServiceImpl implements MusicAdminService {
             }
             if (request.getCoverUrl() != null && !request.getCoverUrl().equals(album.getCoverUrl())) {
                 String oldCoverUrl = album.getCoverUrl();
-                album.setCoverUrl(request.getCoverUrl());
+                String newCoverUrl = request.getCoverUrl();
+                String renamedCover = renameAlbumCoverIfNeeded(album.getId(),
+                        StringUtils.hasText(request.getTitle()) ? request.getTitle() : album.getTitle(),
+                        newCoverUrl);
+                album.setCoverUrl(renamedCover);
                 if (StringUtils.hasText(oldCoverUrl)) {
                     storageService.deleteCoverByUrl(oldCoverUrl);
                 }
@@ -960,6 +972,39 @@ public class MusicAdminServiceImpl implements MusicAdminService {
         String rel = value.substring(prefix.length());
         rel = rel.replaceFirst("^/+", "");
         return "/" + rel;
+    }
+
+    private String renameAlbumCoverIfNeeded(Long albumId, String albumTitle, String coverUrl) {
+        if (albumId == null || !StringUtils.hasText(coverUrl)) {
+            return coverUrl;
+        }
+        String relativePath = resolveRelativePath(coverUrl);
+        if (!StringUtils.hasText(relativePath) || !relativePath.startsWith("/cover/music/")) {
+            return coverUrl;
+        }
+        String ext = StorageFileUtils.getExt(relativePath);
+        if (!StringUtils.hasText(ext) || !ALLOWED_IMAGE_EXT.contains(ext)) {
+            ext = "jpg";
+        }
+        String safeTitle = StorageFileUtils.sanitizeForFileName(albumTitle, "album");
+        String fileName = albumId + "_" + safeTitle + "." + ext;
+        String targetRelative = "/cover/music/" + fileName;
+        if (targetRelative.equals(relativePath)) {
+            return coverUrl;
+        }
+        Path base = Paths.get(storageProperties.getLocalRoot()).toAbsolutePath().normalize();
+        Path source = base.resolve(relativePath.replaceFirst("^/+", "")).normalize();
+        Path target = base.resolve(targetRelative.replaceFirst("^/+", "")).normalize();
+        if (!target.startsWith(base) || !source.startsWith(base)) {
+            return coverUrl;
+        }
+        try {
+            Files.createDirectories(target.getParent());
+            Files.move(source, target, StandardCopyOption.REPLACE_EXISTING);
+            return StoragePathUtils.normalizeUrl(storageProperties.getPublicPrefix(), targetRelative);
+        } catch (IOException e) {
+            return coverUrl;
+        }
     }
 
     @Override
