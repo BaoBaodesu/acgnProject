@@ -32,6 +32,8 @@ public class HomeCarouselServiceImpl implements HomeCarouselService {
     private final HomeCarouselItemMapper carouselItemMapper;
     private final FileUploadUtil fileUploadUtil;
     private final ContentService contentService;
+    private static final int IMAGE_TYPE_CONTENT = 1;
+    private static final int IMAGE_TYPE_UPLOAD = 2;
 
     @Override
     public List<CarouselItemVO> getCarouselList(Long configId) {
@@ -65,9 +67,10 @@ public class HomeCarouselServiceImpl implements HomeCarouselService {
             throw new RuntimeException("轮播图不存在");
         }
         String oldCustomImageUrl = item.getCustomImageUrl();
+        Integer oldImageType = item.getImageType();
         applyDto(item, dto);
         carouselItemMapper.updateById(item);
-        cleanupCustomImage(oldCustomImageUrl, item.getCustomImageUrl());
+        cleanupCustomImage(oldCustomImageUrl, item.getCustomImageUrl(), oldImageType, item.getImageType());
         return toVo(item, findContent(item.getContentId()));
     }
 
@@ -76,7 +79,7 @@ public class HomeCarouselServiceImpl implements HomeCarouselService {
         HomeCarouselItem item = carouselItemMapper.selectById(id);
         carouselItemMapper.deleteById(id);
         if (item != null) {
-            cleanupCustomImage(item.getCustomImageUrl(), null);
+            cleanupCustomImageOnDelete(item.getCustomImageUrl(), item.getImageType());
         }
     }
 
@@ -298,15 +301,41 @@ public class HomeCarouselServiceImpl implements HomeCarouselService {
         return vo;
     }
 
-    private void cleanupCustomImage(String oldUrl, String newUrl) {
+    private void cleanupCustomImage(String oldUrl, String newUrl, Integer oldType, Integer newType) {
         if (!StringUtils.hasText(oldUrl)) {
             return;
         }
         if (Objects.equals(oldUrl, newUrl)) {
             return;
         }
+        if (!shouldDeleteOldImage(oldType, newType)) {
+            return;
+        }
         if (fileUploadUtil.isManagedUrl(oldUrl)) {
             fileUploadUtil.deleteFile(oldUrl);
         }
+    }
+
+    private void cleanupCustomImageOnDelete(String oldUrl, Integer imageType) {
+        if (!StringUtils.hasText(oldUrl)) {
+            return;
+        }
+        if (!isUploadImage(imageType)) {
+            return;
+        }
+        if (fileUploadUtil.isManagedUrl(oldUrl)) {
+            fileUploadUtil.deleteFile(oldUrl);
+        }
+    }
+
+    private boolean shouldDeleteOldImage(Integer oldType, Integer newType) {
+        if (!isUploadImage(newType)) {
+            return false;
+        }
+        return isUploadImage(oldType);
+    }
+
+    private boolean isUploadImage(Integer imageType) {
+        return imageType != null && imageType == IMAGE_TYPE_UPLOAD;
     }
 }

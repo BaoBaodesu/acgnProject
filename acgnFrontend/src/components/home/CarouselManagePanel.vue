@@ -148,6 +148,8 @@ import ContentSelectorDialog from '@/components/home/ContentSelectorDialog.vue'
 
 const LINK_INTERNAL = 1
 const LINK_EXTERNAL = 2
+const IMAGE_TYPE_CONTENT = 1
+const IMAGE_TYPE_UPLOAD = 2
 
 const configId = ref(1)
 const items = ref([])
@@ -247,7 +249,7 @@ const submit = async () => {
     customImageUrl: form.value.customImageUrl,
     linkTarget: form.value.linkTarget,
     enabled: form.value.enabled,
-    imageType: 1,
+    imageType: imageSource.value === 'upload' ? IMAGE_TYPE_UPLOAD : IMAGE_TYPE_CONTENT,
     linkType: form.value.linkType,
     contentId: form.value.contentId,
     contentType: form.value.contentType

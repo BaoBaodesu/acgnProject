@@ -59,10 +59,16 @@ export const useHomeStore = defineStore('home', {
     normalizeItem(item) {
       if (!item) return item
       const coverUrl = this.normalizeCover(item)
+      const displayImageUrl = item.displayImageUrl ? toAbsoluteUrl(item.displayImageUrl) : ''
+      const customImageUrl = item.customImageUrl ? toAbsoluteUrl(item.customImageUrl) : ''
+      const image = item.image ? toAbsoluteUrl(item.image) : ''
       return {
         ...item,
         coverUrl: coverUrl || item.coverUrl || '',
-        cover: coverUrl || item.cover || ''
+        cover: coverUrl || item.cover || '',
+        displayImageUrl: displayImageUrl || item.displayImageUrl || '',
+        customImageUrl: customImageUrl || item.customImageUrl || '',
+        image: image || item.image || ''
       }
     },
 
