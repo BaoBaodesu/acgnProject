@@ -13,6 +13,7 @@ import org.springframework.web.multipart.MultipartFile;
 import java.io.IOException;
 import java.time.LocalDateTime;
 import java.time.format.DateTimeFormatter;
+import java.util.UUID;
 
 @Service
 @RequiredArgsConstructor
@@ -34,7 +35,12 @@ public class CoverStorageServiceImpl implements CoverStorageService {
         String stamp = DateTimeFormatter.ofPattern("yyyyMMddHHmmss").format(LocalDateTime.now());
         String safe = stamp + "_" + StorageFileUtils.sanitizeForFileName(hint, "cover") + "." + ext;
 
-        String idSegment = contentId == null ? "0" : String.valueOf(contentId);
+        String idSegment;
+        if (contentId != null && contentId > 0) {
+            idSegment = String.valueOf(contentId);
+        } else {
+            idSegment = "temp-" + stamp + "-" + UUID.randomUUID().toString().replace("-", "");
+        }
         String relativePath = localStorageService.save(file, "covers/" + categoryDir + "/" + idSegment, safe);
 
         return StoragePathUtils.normalizeUrl(storageProperties.getPublicPrefix(), relativePath);
