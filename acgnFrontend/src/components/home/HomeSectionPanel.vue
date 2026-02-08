@@ -317,6 +317,7 @@ const addItem = (row) => {
     contentId: row.id,
     title: row.title,
     coverUrl: row.coverUrl,
+    albumId: row.albumId,
     contentType: row.contentType,
     status: row.status,
     sort: nextSort,

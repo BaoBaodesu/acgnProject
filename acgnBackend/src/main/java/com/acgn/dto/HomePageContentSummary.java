@@ -14,6 +14,8 @@ public class HomePageContentSummary {
 
     private String coverUrl;
 
+    private Long albumId;
+
     private Integer status;
 
     private LocalDateTime updateTime;

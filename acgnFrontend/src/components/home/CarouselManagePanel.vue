@@ -82,7 +82,7 @@
         <el-form-item label="图片管理">
           <div class="flex flex-col gap-3 w-full">
             <div v-if="imageSource === 'content'" class="text-sm text-gray-600">
-              {{ form.customImageUrl ? '已使用内容封面' : '请选择内容后自动填充封面' }}
+              {{ selectedContent?.coverUrl ? '已使用内容封面' : '请选择内容后自动填充封面' }}
             </div>
             <div v-else class="flex flex-col gap-2">
               <el-upload
@@ -215,11 +215,12 @@ const openCreate = () => {
 
 const openEdit = (row) => {
   dialogTitle.value = '编辑轮播图'
-  const previewImage = row.customImageUrl || row.contentCoverUrl || row.displayImageUrl || ''
+  const isUploadImage = row.imageType === IMAGE_TYPE_UPLOAD
+  const previewImage = isUploadImage ? row.customImageUrl || '' : row.contentCoverUrl || row.displayImageUrl || ''
   form.value = {
     id: row.id,
     title: row.title,
-    customImageUrl: previewImage,
+    customImageUrl: isUploadImage ? previewImage : '',
     linkTarget: row.linkTarget,
     enabled: row.enabled,
     contentId: row.contentId,
@@ -231,7 +232,7 @@ const openEdit = (row) => {
       id: row.contentId,
       title: row.title,
       contentType: row.contentType,
-      coverUrl: row.contentCoverUrl || row.customImageUrl
+      coverUrl: row.contentCoverUrl || row.displayImageUrl || row.customImageUrl
     }
   } else {
     selectedContent.value = null
@@ -242,11 +243,12 @@ const openEdit = (row) => {
 }
 
 const submit = async () => {
+  const resolvedCustomImageUrl = imageSource.value === 'upload' ? form.value.customImageUrl : ''
   const payload = {
     id: form.value.id,
     configId: configId.value,
     title: form.value.title,
-    customImageUrl: form.value.customImageUrl,
+    customImageUrl: resolvedCustomImageUrl,
     linkTarget: form.value.linkTarget,
     enabled: form.value.enabled,
     imageType: imageSource.value === 'upload' ? IMAGE_TYPE_UPLOAD : IMAGE_TYPE_CONTENT,
@@ -323,7 +325,8 @@ const buildInternalLink = (content) => {
   }
   const base = baseMap[content.contentType] || '/player'
   if (content.contentType === 6) {
-    return base
+    const albumId = content.albumId || content.album_id
+    return albumId ? `${base}/album/${albumId}` : base
   }
   return `${base}/${content.id}`
 }
@@ -339,9 +342,7 @@ const handleContentConfirm = (content) => {
     form.value.linkTarget = buildInternalLink(content)
   }
   if (imageSource.value === 'content') {
-    if (content.coverUrl) {
-      form.value.customImageUrl = content.coverUrl
-    } else {
+    if (!content.coverUrl) {
       ElMessage.warning('该内容暂无封面，请上传自定义图片')
     }
   }
@@ -433,8 +434,8 @@ const confirmCropUpload = async () => {
 }
 
 watch(imageSource, (val) => {
-  if (val === 'content' && selectedContent.value?.coverUrl) {
-    form.value.customImageUrl = selectedContent.value.coverUrl
+  if (val === 'content') {
+    form.value.customImageUrl = ''
   }
 })
 

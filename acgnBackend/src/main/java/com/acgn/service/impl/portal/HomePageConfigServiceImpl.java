@@ -4,14 +4,19 @@ import com.acgn.common.Result;
 import com.acgn.dto.HomeConfigDTO;
 import com.acgn.dto.HomePageContentSummary;
 import com.acgn.dto.PageResult;
+import com.acgn.entity.Album;
 import com.acgn.entity.Content;
 import com.acgn.entity.HomeCacheSnapshot;
 import com.acgn.entity.HomeConfigHistory;
 import com.acgn.entity.HomePageConfig;
+import com.acgn.entity.Music;
 import com.acgn.mapper.HomeCacheSnapshotMapper;
 import com.acgn.mapper.HomeConfigHistoryMapper;
 import com.acgn.mapper.HomePageConfigMapper;
+import com.acgn.mapper.AlbumMapper;
+import com.acgn.mapper.MusicMapper;
 import com.acgn.service.content.ContentService;
+import com.acgn.service.portal.HomeCarouselService;
 import com.acgn.service.portal.HomePageConfigService;
 import com.baomidou.mybatisplus.core.conditions.query.QueryWrapper;
 import com.baomidou.mybatisplus.core.toolkit.Wrappers;
@@ -47,6 +52,9 @@ public class HomePageConfigServiceImpl implements HomePageConfigService {
     private final HomeCacheSnapshotMapper cacheSnapshotMapper;
     private final ObjectMapper objectMapper;
     private final ContentService contentService;
+    private final AlbumMapper albumMapper;
+    private final MusicMapper musicMapper;
+    private final HomeCarouselService homeCarouselService;
 
     @Override
     public HomeConfigDTO getPortalConfig() {
@@ -160,6 +168,13 @@ public class HomePageConfigServiceImpl implements HomePageConfigService {
                 .orderByDesc(Content::getUpdateTime)
                 .page(new Page<>(resolvedPage, resolvedPageSize));
 
+        Map<Long, Long> albumIdMap = loadAlbumIdMapByContentIds(
+                data.getRecords().stream()
+                        .filter(content -> Objects.equals(content.getContentType(), 6))
+                        .map(Content::getId)
+                        .collect(Collectors.toList())
+        );
+
         List<HomePageContentSummary> summaries = new ArrayList<>();
         for (Content content : data.getRecords()) {
             HomePageContentSummary summary = new HomePageContentSummary();
@@ -167,6 +182,9 @@ public class HomePageConfigServiceImpl implements HomePageConfigService {
             summary.setContentType(content.getContentType());
             summary.setTitle(content.getTitle());
             summary.setCoverUrl(content.getCoverUrl());
+            if (Objects.equals(content.getContentType(), 6)) {
+                summary.setAlbumId(albumIdMap.get(content.getId()));
+            }
             summary.setStatus(content.getStatus());
             summary.setUpdateTime(content.getUpdateTime());
             summaries.add(summary);
@@ -283,6 +301,7 @@ public class HomePageConfigServiceImpl implements HomePageConfigService {
             sections.putAll(cachedSections);
             payload.put("sections", sections);
         }
+        injectCarouselSection(payload, config.getId());
         enrichContentMeta(payload);
         HomeConfigDTO dto = toDto(config, defaultPayload());
         dto.setPayload(payload);
@@ -402,6 +421,10 @@ public class HomePageConfigServiceImpl implements HomePageConfigService {
                 .stream()
                 .filter(Objects::nonNull)
                 .collect(Collectors.toMap(Content::getId, Function.identity(), (a, b) -> a));
+        Map<Long, Long> albumIdMap = loadAlbumIdMapByContentIds(contentMap.values().stream()
+                .filter(content -> Objects.equals(content.getContentType(), 6))
+                .map(Content::getId)
+                .collect(Collectors.toList()));
         for (Object sectionObj : sections.values()) {
             if (!(sectionObj instanceof Map)) {
                 continue;
@@ -432,8 +455,62 @@ public class HomePageConfigServiceImpl implements HomePageConfigService {
                 if (item.get("contentType") == null && content.getContentType() != null) {
                     item.put("contentType", content.getContentType());
                 }
+                Integer contentType = content.getContentType();
+                if (Objects.equals(contentType, 6) && item.get("albumId") == null) {
+                    Long albumId = albumIdMap.get(contentId);
+                    if (albumId != null) {
+                        item.put("albumId", albumId);
+                    }
+                }
             }
         }
+    }
+
+    private void injectCarouselSection(Map<String, Object> payload, Long configId) {
+        if (payload == null) {
+            return;
+        }
+        Object sectionsObj = payload.get("sections");
+        Map<String, Object> sections = sectionsObj instanceof Map ? (Map<String, Object>) sectionsObj : new HashMap<>();
+        Long resolvedConfigId = configId != null ? configId : 1L;
+        List<?> carouselItems = homeCarouselService.getActiveCarouselList(resolvedConfigId);
+        if (carouselItems.isEmpty() && !Objects.equals(resolvedConfigId, 1L)) {
+            carouselItems = homeCarouselService.getActiveCarouselList(1L);
+        }
+        Map<String, Object> carouselSection = new HashMap<>();
+        carouselSection.put("items", carouselItems);
+        sections.put("carousel", carouselSection);
+        payload.put("sections", sections);
+    }
+
+    private Map<Long, Long> loadAlbumIdMapByContentIds(List<Long> contentIds) {
+        if (CollectionUtils.isEmpty(contentIds)) {
+            return new HashMap<>();
+        }
+        List<Music> musics = musicMapper.selectBatchIds(contentIds);
+        Map<Long, String> albumTitleByContent = musics.stream()
+                .filter(Objects::nonNull)
+                .filter(music -> StringUtils.hasText(music.getAlbum()))
+                .collect(Collectors.toMap(Music::getId, Music::getAlbum, (a, b) -> a));
+        if (albumTitleByContent.isEmpty()) {
+            return new HashMap<>();
+        }
+        List<String> titles = albumTitleByContent.values().stream().distinct().collect(Collectors.toList());
+        Map<String, Long> albumIdByTitle = albumMapper.selectList(
+                        new QueryWrapper<Album>()
+                                .in("title", titles)
+                                .eq("is_deleted", 0))
+                .stream()
+                .filter(Objects::nonNull)
+                .collect(Collectors.toMap(Album::getTitle, Album::getId, (a, b) -> a));
+        Map<Long, Long> albumIdMap = new HashMap<>();
+        for (Map.Entry<Long, String> entry : albumTitleByContent.entrySet()) {
+            Long albumId = albumIdByTitle.get(entry.getValue());
+            if (albumId != null) {
+                albumIdMap.put(entry.getKey(), albumId);
+            }
+        }
+        return albumIdMap;
     }
 
     private Long parseContentId(Object raw) {
