@@ -20,66 +20,74 @@
 
     <el-table
         :data="tableData"
-        border
-        stripe
         v-loading="isLoading"
-        style="width: 100%; table-layout: fixed;"
+        style="width: 100%;"
+        row-key="id"
     >
-      <!-- ID 列：完整显示 -->
-      <el-table-column
-          prop="id"
-          label="ID"
-          width="180"
-          show-overflow-tooltip
-      >
+      <el-table-column label="番剧信息" min-width="640">
         <template #default="{ row }">
-          <span style="word-break: break-all;">{{ row.id }}</span>
-        </template>
-      </el-table-column>
+          <div
+              class="admin-card-row"
+              :class="{ 'is-hover': hoverRowId === row.id }"
+              @mouseenter="hoverRowId = row.id"
+              @mouseleave="hoverRowId = null"
+          >
+            <!-- 16:9 封面 -->
+            <div class="admin-card-thumb admin-card-thumb-16x9">
+              <el-image
+                  :src="row.cover"
+                  fit="cover"
+                  :preview-src-list="row.cover ? [row.cover] : []"
+                  :preview-teleported="true"
+              >
+                <template #error>
+                  <div class="admin-thumb-placeholder">无封面</div>
+                </template>
+              </el-image>
+            </div>
 
-      <!-- 封面列：完整显示、固定大小 -->
-      <el-table-column label="封面" width="180" align="center">
-        <template #default="{ row }">
-          <el-image
-              :src="row.cover"
-              fit="cover"
-              style="
-          width: 150px;
-          height: 90px;
-          object-fit: cover;
-          border-radius: 8px;
-          display: block;
-          margin: 0 auto;
-        "
-              :preview-src-list="[row.cover]"
-          />
-        </template>
-      </el-table-column>
+            <!-- 信息部分 -->
+            <div class="admin-card-info">
+              <div class="admin-card-title-row">
+                <div class="admin-card-title" :title="row.title">
+                  {{ row.title || '未命名番剧' }}
+                </div>
+                <el-tag size="small" :type="statusTagType(row.status)">
+                  {{ animeStatusMap[row.status] || '未知状态' }}
+                </el-tag>
+              </div>
 
-      <!-- 标题 -->
-      <el-table-column
-          prop="title"
-          label="标题"
-          min-width="150"
-          show-overflow-tooltip
-      />
+              <div class="admin-card-meta">
+                <span>番剧 ID：{{ row.id }}</span>
+              </div>
+              <div class="admin-card-meta">
+                <span>类型：{{ row.type || '-' }}</span>
+                <span>地区：{{ row.region || '-' }}</span>
+                <span>总集数：{{ row.totalEpisodes ?? 0 }}</span>
+              </div>
+              <div class="admin-card-meta">
+                <span>首播日期：{{ row.releaseDate || '-' }}</span>
+              </div>
 
-      <!-- 地区 -->
-      <el-table-column prop="region" label="地区" width="100" />
-      <el-table-column prop="type" label="类型" width="100" />
-      <el-table-column prop="totalEpisodes" label="总集数" width="100" />
-      <el-table-column prop="releaseDate" label="首播日期" width="140" />
-      <el-table-column prop="status" label="状态" width="120" />
-
-      <!-- 操作 -->
-      <el-table-column label="操作" width="220" fixed="right">
-        <template #default="scope">
-          <el-button type="primary" size="small" @click="openEditDialog(scope.row)">编辑</el-button>
-          <el-button type="danger" size="small" @click="deleteAnimeRow(scope.row)">删除</el-button>
+              <!-- 操作按钮 -->
+              <div
+                  class="admin-card-action-bar"
+                  :class="{ 'is-visible': adminSettings.actionButtonMode === 'always' || hoverRowId === row.id }"
+              >
+                <div class="admin-card-action-buttons">
+                  <el-button class="admin-card-action-btn" type="primary" size="small" @click="openEditDialog(row)">
+                    编辑信息
+                  </el-button>
+                  <el-button class="admin-card-delete-btn" size="small" type="danger" @click="deleteAnimeRow(row)">
+                    删除
+                  </el-button>
+                </div>
+              </div>
+            </div>
+          </div>
         </template>
       </el-table-column>
     </el-table>
-
 
     <div class="pagination">
       <el-pagination
@@ -326,6 +334,8 @@ import {
   updateAnimeWeeklySchedule,
 } from '@/api/animeApi.js'
 import { useAvatarCropper } from '@/js/useAvatarCropper.js'
+import { useAdminSettings } from '@/js/adminSettings.js'
+import '@/assets/styles/admin-card.css'
 import dayjs from 'dayjs'
 import { listTags } from '@/api/tag.js'
 
@@ -337,6 +347,19 @@ const pageSize = ref(10)
 const total = ref(0)
 const tableData = ref([])
 const isLoading = ref(false)
+
+const hoverRowId = ref(null)
+const { getSettings } = useAdminSettings()
+const adminSettings = getSettings()
+
+const animeStatusMap = { 0: '草稿', 1: '连载中', 2: '已完结', 3: '已下架' }
+
+function statusTagType(status) {
+  if (status === 1) return 'success'
+  if (status === 2) return 'info'
+  if (status === 3) return 'warning'
+  return 'info'
+}
 
 const statusOptions = [
   { label: '草稿', value: 0 },
