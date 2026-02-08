@@ -110,6 +110,14 @@ public class NovelController {
         return CustomResponse.success("导入完成", result);
     }
 
+    @PostMapping("/{id:\\d+}/cover")
+    @PreAuthorize("hasAnyRole('ADMIN','SUPER_ADMIN')")
+    public CustomResponse<String> uploadNovelCover(@PathVariable("id") Long id,
+                                                   @RequestParam("file") MultipartFile file) {
+        String coverUrl = novelService.updateCover(id, file);
+        return CustomResponse.success(coverUrl);
+    }
+
     @GetMapping("/{id:\\d+}/weekly-schedule")
     public CustomResponse<List<ContentWeeklySchedule>> weeklySchedule(@PathVariable Long id) {
         return CustomResponse.success(scheduleService.listByContentId(id));

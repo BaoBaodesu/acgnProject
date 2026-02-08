@@ -389,7 +389,6 @@ import { nextTick, onBeforeUnmount, onMounted, reactive, ref, watch } from 'vue'
 import { ElMessage, ElMessageBox } from 'element-plus'
 import Sortable from 'sortablejs'
 import { useAvatarCropper } from '@/js/useAvatarCropper.js'
-import { uploadCover } from '@/api/animeApi.js'
 import {
   deleteNovel,
   getNovelChaptersAdmin,
@@ -400,6 +399,7 @@ import {
   toAbsoluteUrl,
   updateChapter,
   updateNovel,
+  uploadNovelCover,
   getNovelWeeklySchedule,
   saveNovelWeeklySchedule,
 } from '@/api/novelApi.js'
@@ -762,48 +762,59 @@ function sanitizeFileName(name) {
   return name.replace(/[\\/:*?"<>|]/g, '').replace(/\s+/g, '')
 }
 
+async function uploadCoverForNovel(targetId) {
+  if (!coverBlob.value) return ''
+  const blob = coverBlob.value
+  const ext = blob.type === 'image/png' ? 'png' : 'jpg'
+  const fileNameBase = sanitizeFileName(novelForm.title || `novel-${targetId || ''}`)
+  const file = new File([blob], `${fileNameBase || 'novel-cover'}.${ext}`, { type: blob.type })
+  const res = await uploadNovelCover(targetId, file)
+  if (!res || res.code !== 200 || !res.data) {
+    throw new Error(res?.message || '封面上传失败')
+  }
+  const url = res.data
+  novelForm.coverUrl = url
+  setCoverPreview(url)
+  coverBlob.value = null
+  return url
+}
+
 async function saveNovelInfo() {
   if (!novelForm.title) {
     ElMessage.warning('请填写书名')
     return
   }
   try {
-    if (coverBlob.value) {
-      const blob = coverBlob.value
-      const ext = blob.type === 'image/png' ? 'png' : 'jpg'
-      const fileNameBase = sanitizeFileName(novelForm.title || `novel-${novelForm.id || ''}`)
-      const file = new File([blob], `${fileNameBase || 'novel-cover'}.${ext}`, { type: blob.type })
-      const res = await uploadCover({
-        file,
-        type: 'novel',
-        contentId: novelForm.id || undefined,
-        title: novelForm.title,
-      })
-      if (res?.code && res.code !== 200) throw new Error(res.message || '封面上传失败')
-      const url = res?.data ?? ''
-      if (url) {
-        novelForm.coverUrl = url
-        setCoverPreview(url)
-      }
-      coverBlob.value = null
-    }
-
-    const payload = {
-      title: novelForm.title,
-      author: novelForm.author,
-      categories: novelForm.categories,
-      tags: novelForm.tags,
-      status: normalizeStatusValue(novelForm.status),
-      description: novelForm.description,
-      coverUrl: novelForm.coverUrl,
-    }
-
     let targetId = novelForm.id
     if (dialogMode.value === 'create') {
+      const payload = {
+        title: novelForm.title,
+        author: novelForm.author,
+        categories: novelForm.categories,
+        tags: novelForm.tags,
+        status: normalizeStatusValue(novelForm.status),
+        description: novelForm.description,
+        coverUrl: novelForm.coverUrl,
+      }
       const res = await saveNovel(payload)
       targetId = res?.data?.id ?? res?.data?.data?.id ?? res?.data ?? res
       ElMessage.success('添加成功')
+      if (coverBlob.value && targetId) {
+        await uploadCoverForNovel(targetId)
+      }
     } else {
+      if (coverBlob.value) {
+        await uploadCoverForNovel(novelForm.id)
+      }
+      const payload = {
+        title: novelForm.title,
+        author: novelForm.author,
+        categories: novelForm.categories,
+        tags: novelForm.tags,
+        status: normalizeStatusValue(novelForm.status),
+        description: novelForm.description,
+        coverUrl: novelForm.coverUrl,
+      }
       await updateNovel(novelForm.id, payload)
       ElMessage.success('更新成功')
     }

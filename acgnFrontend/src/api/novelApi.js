@@ -233,6 +233,16 @@ export function deleteNovel(novelId) {
     return request.delete(`/novel/${novelId}`)
 }
 
+export async function uploadNovelCover(novelId, file) {
+    if (!novelId) throw new Error("缺少小说ID")
+    if (!file) throw new Error("缺少上传文件")
+    const formData = new FormData()
+    formData.append("file", file)
+    return request.post(`/novel/${novelId}/cover`, formData, {
+        headers: { "Content-Type": "multipart/form-data" },
+    })
+}
+
 export async function getNovelChaptersAdmin(novelId) {
     if (!novelId) throw new Error("缺少小说ID")
     const res = await request.get(`/novel/${novelId}/chapters`)
