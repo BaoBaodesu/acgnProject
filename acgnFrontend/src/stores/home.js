@@ -49,6 +49,8 @@ export const useHomeStore = defineStore('home', {
         item.coverPath ||
         item.image ||
         item.pic ||
+        item.displayImageUrl ||
+        item.contentCoverUrl ||
         item.customImageUrl ||
         ''
       return toAbsoluteUrl(rawCover)

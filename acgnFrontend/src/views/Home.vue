@@ -47,7 +47,7 @@
                   @click="handleCarouselClick(item)"
               >
                 <img
-                    :src="item.image || item.coverUrl || item.customImageUrl"
+                    :src="item.image || item.displayImageUrl || item.coverUrl || item.customImageUrl"
                     class="w-full h-full object-cover"
                 />
                 <div
