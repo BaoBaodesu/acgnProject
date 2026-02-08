@@ -58,6 +58,7 @@ import java.util.Locale;
 import java.util.Objects;
 import java.util.Map;
 import java.util.Set;
+import java.util.UUID;
 import java.util.function.Function;
 import java.util.stream.Collectors;
 
@@ -896,8 +897,10 @@ public class MusicAdminServiceImpl implements MusicAdminService {
         if (!StringUtils.hasText(ext) || !ALLOWED_IMAGE_EXT.contains(ext)) {
             ext = "jpg";
         }
+        String fileName = UUID.randomUUID().toString().replace("-", "") + "." + ext;
         try {
-            return storageService.saveCover(file, "music", null, "music-cover");
+            String relativePath = localStorageService.save(file, "cover/music", fileName);
+            return StoragePathUtils.normalizeUrl(storageProperties.getPublicPrefix(), relativePath);
         } catch (IOException e) {
             throw new IllegalArgumentException("保存封面失败");
         }
@@ -916,8 +919,10 @@ public class MusicAdminServiceImpl implements MusicAdminService {
         if (!StringUtils.hasText(ext) || !ALLOWED_IMAGE_EXT.contains(ext)) {
             ext = "jpg";
         }
+        String fileName = UUID.randomUUID().toString().replace("-", "") + "." + ext;
         try {
-            return storageService.saveCover(file, "artist", null, "artist-avatar");
+            String relativePath = localStorageService.save(file, "avatar/artist", fileName);
+            return StoragePathUtils.normalizeUrl(storageProperties.getPublicPrefix(), relativePath);
         } catch (IOException e) {
             throw new IllegalArgumentException("保存头像失败");
         }
