@@ -5,6 +5,9 @@ import com.acgn.dto.music.AlbumAdminDto;
 import com.acgn.dto.music.AlbumAdminQuery;
 import com.acgn.dto.music.AlbumAdminSaveRequest;
 import com.acgn.dto.common.IdListStringRequest;
+import com.acgn.dto.music.ArtistAdminDto;
+import com.acgn.dto.music.ArtistAdminQuery;
+import com.acgn.dto.music.ArtistAdminSaveRequest;
 import com.acgn.dto.music.ArtistDto;
 import com.acgn.dto.music.MusicSourceDto;
 import com.acgn.dto.music.PlaylistAdminDto;
@@ -139,6 +142,31 @@ public class AdminMusicController {
     @GetMapping("/albums")
     public CustomResponse<Page<AlbumAdminDto>> pageAlbums(AlbumAdminQuery query) {
         return CustomResponse.success(musicAdminService.pageAlbums(query));
+    }
+
+    @GetMapping("/artists")
+    public CustomResponse<Page<ArtistAdminDto>> pageArtists(ArtistAdminQuery query) {
+        return CustomResponse.success(musicAdminService.pageArtists(query));
+    }
+
+    @PostMapping("/artists")
+    public CustomResponse<Long> createArtist(@RequestBody @Validated ArtistAdminSaveRequest request) {
+        return CustomResponse.success(musicAdminService.createArtist(request));
+    }
+
+    @PutMapping("/artists/{id:\\d+}")
+    public CustomResponse<Void> updateArtist(@PathVariable Long id, @RequestBody @Validated ArtistAdminSaveRequest request) {
+        musicAdminService.updateArtist(id, request);
+        return CustomResponse.success();
+    }
+
+    @DeleteMapping("/artists/{id:\\d+}")
+    public CustomResponse<Void> deleteArtist(@PathVariable Long id) {
+        boolean ok = musicAdminService.deleteArtist(id);
+        if (!ok) {
+            throw new IllegalArgumentException("删除失败：艺人不存在或已删除（可能是前端ID精度丢失）");
+        }
+        return CustomResponse.success();
     }
 
     @PostMapping("/albums")

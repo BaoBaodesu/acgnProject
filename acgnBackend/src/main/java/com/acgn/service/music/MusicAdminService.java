@@ -3,6 +3,9 @@ package com.acgn.service.music;
 import com.acgn.dto.music.AlbumAdminDto;
 import com.acgn.dto.music.AlbumAdminQuery;
 import com.acgn.dto.music.AlbumAdminSaveRequest;
+import com.acgn.dto.music.ArtistAdminDto;
+import com.acgn.dto.music.ArtistAdminQuery;
+import com.acgn.dto.music.ArtistAdminSaveRequest;
 import com.acgn.dto.music.ArtistDto;
 import com.acgn.dto.music.MusicSourceDto;
 import com.acgn.dto.music.PlaylistAdminDto;
@@ -73,4 +76,12 @@ public interface MusicAdminService {
     void setTrackArtists(Long trackId, List<Long> artistIds);
 
     List<ArtistDto> getTrackArtists(Long trackId);
+
+    Page<ArtistAdminDto> pageArtists(ArtistAdminQuery query);
+
+    Long createArtist(ArtistAdminSaveRequest request);
+
+    void updateArtist(Long id, ArtistAdminSaveRequest request);
+
+    boolean deleteArtist(Long id);
 }

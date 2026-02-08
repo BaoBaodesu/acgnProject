@@ -81,7 +81,40 @@
         @update:currentPage="store.currentPage = $event"
         @match="handleMatchRequest"
         @toggle-fullscreen="toggleFullscreen"
+        @toggle-comments="toggleCommentPanel"
     />
+
+    <Transition name="fade">
+      <div v-if="showCommentPanel" class="fixed inset-0 z-50">
+        <div class="absolute inset-0 bg-black/60" @click="closeCommentPanel"></div>
+        <div class="absolute right-0 top-0 h-full w-full max-w-md bg-white text-slate-800 shadow-2xl flex flex-col">
+          <div class="flex items-center justify-between px-5 py-4 border-b border-slate-200">
+            <div>
+              <p class="text-base font-semibold">单话评论</p>
+              <p class="text-xs text-slate-500">{{ currentChapterTitle || '当前章节' }}</p>
+            </div>
+            <button class="text-slate-400 hover:text-slate-600" @click="closeCommentPanel">
+              <X class="w-5 h-5" />
+            </button>
+          </div>
+          <div class="flex-1 overflow-y-auto px-5 py-4">
+            <CommentSection
+              :total="commentDisplayTotal"
+              :comments="commentList"
+              v-model:order="commentOrder"
+              :loading="commentLoading"
+              :showLoadMore="commentHasMore"
+              :userAvatar="commentUserAvatar"
+              @submit="handlePostComment"
+              @like="handleCommentLike"
+              @dislike="handleCommentDislike"
+              @reply="handleCommentReply"
+              @load-more="loadMoreComments"
+            />
+          </div>
+        </div>
+      </div>
+    </Transition>
 
     <!-- Shortcut & toolbar helper buttons -->
     <div class="fixed right-6 bottom-32 z-50 flex flex-col gap-3">
@@ -195,11 +228,22 @@ import { BASE_URL } from '@/api/request.js'
 import { getComicDetail, getComicChapters, getChapterPages, toAbsoluteUrl } from '@/api/comicApi.js'
 import { saveComicChapterProgress, toggleComicChapterFavorite } from '@/api/comicInteraction'
 import { recordHistory } from '@/api/historyApi'
+import CommentSection from '@/components/CommentSection.vue'
 import ComicReaderHeader from '@/components/comic/ComicReaderHeader.vue'
 import ComicReaderMain from '@/components/comic/ComicReaderMain.vue'
 import ComicReaderToolbar from '@/components/comic/ComicReaderToolbar.vue'
 import { toIdString } from '@/js/id'
 import { fetchComicInteraction } from '@/api/comicInteraction'
+import defaultAvatar from '@/assets/avatar.png'
+import {
+  CommentTargetType,
+  cancelDislikeComment,
+  cancelLikeComment,
+  dislikeComment as dislikeCommentApi,
+  fetchComments,
+  likeComment as likeCommentApi,
+  postComment
+} from '@/api/comment'
 
 // 初始化 Pinia 状态
 const store = useReaderStore()
@@ -305,6 +349,24 @@ const resolveAvatarUrl = (avatarPath) => {
   return /^https?:\/\//i.test(avatarPath) ? avatarPath : `${BASE_URL}${avatarPath}`
 }
 
+const mapComment = (item = {}) => {
+  const like = Number(item.likeCount ?? item.like ?? 0)
+  const dislike = Number(item.unlikeCount ?? item.dislikeCount ?? 0)
+  return {
+    id: toIdString(item.id),
+    username: item.username || '匿名用户',
+    avatar: item.avatar ? resolveAvatarUrl(item.avatar) : defaultAvatar,
+    content: item.content || '',
+    timeText: item.timeText || '',
+    likeCount: Number.isFinite(like) ? like : 0,
+    dislikeCount: Number.isFinite(dislike) ? dislike : 0,
+    likedByCurrentUser: !!item.likedByCurrentUser,
+    dislikedByCurrentUser: !!item.dislikedByCurrentUser,
+    replyCount: item.replyCount ?? item.replyTotal ?? 0,
+    pinned: !!item.pinned,
+  }
+}
+
 const userAvatar = computed(() => resolveAvatarUrl(userStore.user?.avatar))
 const userNickname = computed(() => userStore.user?.nickname || userStore.user?.username || '未登录用户')
 const userStatus = computed(() => {
@@ -313,6 +375,20 @@ const userStatus = computed(() => {
   if (userStore.user.vip === 1) return '会员用户'
   return '普通用户'
 })
+
+const COMMENT_PAGE_SIZE = 10
+const commentList = ref([])
+const commentLoading = ref(false)
+const commentOrder = ref('hot')
+const commentPage = ref(1)
+const commentPageSize = ref(COMMENT_PAGE_SIZE)
+const commentDisplayTotal = ref(0)
+const commentPageTotal = ref(0)
+const commentHasMore = computed(() => commentList.value.length < commentPageTotal.value)
+const commentUserAvatar = computed(() => userAvatar.value || defaultAvatar)
+const showCommentPanel = ref(false)
+let commentFetchId = 0
+let lastCommentChapterId = null
 
 const applyReadingPreferences = (comic) => {
   if (!comic) return
@@ -388,6 +464,147 @@ const recordComicHistory = async (chapter) => {
       }
     })
   } catch {}
+}
+
+const loadComments = async (reset = false) => {
+  const chapterId = currentChapterId.value
+  if (!chapterId) return
+  if (commentLoading.value && !reset) return
+  if (reset) {
+    commentPage.value = 1
+    commentList.value = []
+  }
+  commentLoading.value = true
+  const fetchId = ++commentFetchId
+  try {
+    const res = await fetchComments({
+      targetType: CommentTargetType.COMIC_CHAPTER,
+      targetId: toIdString(chapterId),
+      page: commentPage.value,
+      size: commentPageSize.value,
+      order: commentOrder.value
+    })
+    const data = res?.data ?? res
+    if (fetchId !== commentFetchId) return
+    const list = Array.isArray(data?.list) ? data.list.map(mapComment) : []
+    const nextPageTotal = Number(data?.total ?? commentPageTotal.value ?? 0) || 0
+    commentPageTotal.value = nextPageTotal
+    if (!commentDisplayTotal.value || commentDisplayTotal.value < nextPageTotal) {
+      commentDisplayTotal.value = nextPageTotal
+    }
+    const nextPage = Number(data?.page ?? commentPage.value) || commentPage.value
+    const nextSize = Number(data?.size ?? commentPageSize.value) || commentPageSize.value
+    commentPageSize.value = nextSize
+    commentPage.value = nextPage + 1
+    if (reset) {
+      commentList.value = list
+    } else {
+      const merged = [...commentList.value, ...list]
+      const seen = new Set()
+      commentList.value = merged.filter(item => {
+        if (!item?.id) return false
+        if (seen.has(item.id)) return false
+        seen.add(item.id)
+        return true
+      })
+    }
+  } catch (error) {
+    console.error('加载评论失败', error)
+    ElMessage.error(error?.message || '评论加载失败')
+  } finally {
+    if (fetchId === commentFetchId) {
+      commentLoading.value = false
+    }
+  }
+}
+
+const loadMoreComments = async () => {
+  if (!commentHasMore.value || commentLoading.value) return
+  await loadComments(false)
+}
+
+const toggleCommentPanel = () => {
+  showCommentPanel.value = !showCommentPanel.value
+  if (showCommentPanel.value) {
+    loadComments(true)
+  }
+}
+
+const closeCommentPanel = () => {
+  showCommentPanel.value = false
+}
+
+const handlePostComment = async (text) => {
+  const content = typeof text === 'string' ? text.trim() : ''
+  if (!content || !currentChapterId.value) return
+  try {
+    const res = await postComment({
+      targetType: CommentTargetType.COMIC_CHAPTER,
+      targetId: toIdString(currentChapterId.value),
+      content
+    })
+    if (res?.code === 200 && res.data) {
+      commentList.value = [mapComment(res.data), ...commentList.value]
+      commentDisplayTotal.value += 1
+      commentPageTotal.value += 1
+      ElMessage.success('评论已发布')
+    }
+  } catch (error) {
+    console.error('发布评论失败', error)
+    ElMessage.error(error?.message || '发布失败')
+  }
+}
+
+const handleCommentLike = async (id) => {
+  const normalizedId = toIdString(id)
+  const target = commentList.value.find(item => toIdString(item.id) === normalizedId)
+  if (!target) return
+  try {
+    if (target.likedByCurrentUser) {
+      await cancelLikeComment(normalizedId)
+      target.likeCount = Math.max(0, target.likeCount - 1)
+      target.likedByCurrentUser = false
+    } else {
+      await likeCommentApi(normalizedId)
+      target.likeCount += 1
+      if (target.dislikedByCurrentUser) {
+        target.dislikedByCurrentUser = false
+        target.dislikeCount = Math.max(0, target.dislikeCount - 1)
+      }
+      target.likedByCurrentUser = true
+    }
+  } catch (error) {
+    console.error('更新评论点赞失败', error)
+    ElMessage.error(error?.message || '操作失败')
+  }
+}
+
+const handleCommentDislike = async (id) => {
+  const normalizedId = toIdString(id)
+  const target = commentList.value.find(item => toIdString(item.id) === normalizedId)
+  if (!target) return
+  try {
+    if (target.dislikedByCurrentUser) {
+      await cancelDislikeComment(normalizedId)
+      target.dislikeCount = Math.max(0, target.dislikeCount - 1)
+      target.dislikedByCurrentUser = false
+    } else {
+      await dislikeCommentApi(normalizedId)
+      target.dislikeCount += 1
+      if (target.likedByCurrentUser) {
+        target.likedByCurrentUser = false
+        target.likeCount = Math.max(0, target.likeCount - 1)
+      }
+      target.dislikedByCurrentUser = true
+    }
+  } catch (error) {
+    console.error('更新评论点踩失败', error)
+    ElMessage.error(error?.message || '操作失败')
+  }
+}
+
+const handleCommentReply = () => {
+  ElMessage.info('回复功能即将上线，敬请期待')
 }
 
 const onToggleChapterFavorite = async () => {
@@ -710,9 +927,20 @@ watch(() => route.query.chapterId, (next) => {
   }
 })
 
+watch(commentOrder, () => {
+  loadComments(true)
+})
+
 watch(currentChapter, (next) => {
   if (next) {
     recordComicHistory(next)
+    const chapterKey = getChapterKey(next)
+    if (chapterKey && chapterKey !== lastCommentChapterId) {
+      lastCommentChapterId = chapterKey
+      commentDisplayTotal.value = 0
+      commentPageTotal.value = 0
+      loadComments(true)
+    }
   }
 })
 

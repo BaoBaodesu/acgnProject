@@ -104,6 +104,7 @@
           <el-menu-item index="/admin/music/albums">专辑管理</el-menu-item>
           <el-menu-item index="/admin/music/tracks">歌曲管理</el-menu-item>
           <el-menu-item index="/admin/music/playlists">歌单管理</el-menu-item>
+          <el-menu-item index="/admin/music/artists">艺人管理</el-menu-item>
         </el-sub-menu>
 
         <el-sub-menu index="novel">
