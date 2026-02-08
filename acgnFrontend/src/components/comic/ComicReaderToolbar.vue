@@ -21,9 +21,18 @@
         <span>单话评论</span>
       </button>
 
-      <button class="common-btn flex flex-col items-center text-xs space-y-0.5">
-        <Star class="w-5 h-5" />
-        <span>收藏本话</span>
+      <button
+          class="common-btn flex flex-col items-center text-xs space-y-0.5"
+          :class="chapterFavoriteLoading ? 'opacity-60 cursor-not-allowed' : ''"
+          :disabled="chapterFavoriteLoading"
+          @click="$emit('toggle-chapter-favorite')"
+      >
+        <Star
+            class="w-5 h-5"
+            :class="chapterFavorited ? 'text-yellow-400' : ''"
+            :fill="chapterFavorited ? 'currentColor' : 'none'"
+        />
+        <span>{{ chapterFavorited ? '已收藏本话' : '收藏本话' }}</span>
       </button>
 
       <button
@@ -349,7 +358,9 @@ defineProps({
   pageMode: String,
   chapters: Array,
   isFullscreen: Boolean,
-  currentChapterTitle: String
+  currentChapterTitle: String,
+  chapterFavorited: Boolean,
+  chapterFavoriteLoading: Boolean
 })
 
 defineEmits([
@@ -366,7 +377,8 @@ defineEmits([
   'next-page',
   'update:currentPage',
   'toggle-fullscreen',
-  'toggle-comments'
+  'toggle-comments',
+  'toggle-chapter-favorite'
 ])
 
 const store = useReaderStore()

@@ -68,6 +68,8 @@
         :chapters="chapters"
         :isFullscreen="isFullscreen"
         :current-chapter-title="currentChapterTitle"
+        :chapter-favorited="currentChapter?.favorited"
+        :chapter-favorite-loading="chapterFavoriteLoading"
         @update:showSettings="showSettings = $event"
         @update:readingMode="store.readingMode = $event"
         @update:pageMode="pageMode = $event"
@@ -82,6 +84,7 @@
         @match="handleMatchRequest"
         @toggle-fullscreen="toggleFullscreen"
         @toggle-comments="toggleCommentPanel"
+        @toggle-chapter-favorite="onToggleChapterFavorite"
     />
 
     <Transition name="fade">
@@ -311,14 +314,35 @@ const formatChapterName = (item) => {
   return [no, item.title].filter(Boolean).join(' · ') || item.title || ''
 }
 
-const loadComicFollowed = async () => {
+const favoriteChapterIds = ref(new Set())
+
+const normalizeFavoriteChapterId = (val) => {
+  const normalized = normalizeChapterId(val)
+  return normalized ? toIdString(normalized) : null
+}
+
+const applyFavoriteChapterIds = (ids = []) => {
+  const normalizedIds = Array.isArray(ids)
+    ? ids.map(normalizeFavoriteChapterId).filter(Boolean)
+    : []
+  favoriteChapterIds.value = new Set(normalizedIds)
+  chapters.value.forEach((chapter) => {
+    const key = normalizeFavoriteChapterId(getChapterKey(chapter))
+    chapter.favorited = key ? favoriteChapterIds.value.has(key) : false
+  })
+}
+
+const loadComicInteraction = async () => {
   if (!comicId.value) return
   try {
     const res = await fetchComicInteraction(toIdString(comicId.value))
     if (res && res.code === 200 && res.data) {
       comicFollowed.value = !!res.data.followed
+      applyFavoriteChapterIds(res.data.favoriteChapterIds)
     }
-  } catch {}
+  } catch {
+    applyFavoriteChapterIds([])
+  }
 }
 
 const normalizeChapterId = (val) => {
@@ -621,6 +645,16 @@ const onToggleChapterFavorite = async () => {
     )
     if (res.code === 200) {
       chapter.favorited = res.data
+      const favoriteKey = normalizeFavoriteChapterId(chapterIdentifier)
+      if (favoriteKey) {
+        const nextSet = new Set(favoriteChapterIds.value)
+        if (res.data) {
+          nextSet.add(favoriteKey)
+        } else {
+          nextSet.delete(favoriteKey)
+        }
+        favoriteChapterIds.value = nextSet
+      }
     }
   } finally {
     chapterFavoriteLoading.value = false
@@ -638,7 +672,6 @@ const loadComicData = async () => {
       getComicChapters(comicId.value, { pageSize: 200 })
     ])
     detail.value = detailRes
-    await loadComicFollowed()
     applyReadingPreferences(detailRes)
 
     const fromDetail = Array.isArray(detailRes?.chapters) ? detailRes.chapters : []
@@ -652,6 +685,8 @@ const loadComicData = async () => {
       }
     })
     chapters.value = normalizedChapters.sort((a, b) => (a.chapterNo ?? 0) - (b.chapterNo ?? 0))
+    applyFavoriteChapterIds([])
+    await loadComicInteraction()
 
     const targetChapterId = normalizeChapterId(route.query.chapterId)
         ?? normalizeChapterId(chapters.value[0]?.id)
