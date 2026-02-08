@@ -1,6 +1,6 @@
 package com.acgn.controller;
 
-import com.acgn.Utils.JwtUtil;
+import com.acgn.util.JwtUtil;
 import com.acgn.common.CustomResponse;
 import com.acgn.config.RedisConfig;
 import com.acgn.entity.User;
@@ -15,7 +15,6 @@ import org.springframework.security.crypto.password.PasswordEncoder;
 import org.springframework.util.StringUtils;
 import org.springframework.web.bind.annotation.*;
 
-import javax.servlet.http.HttpSession;
 import java.util.Date;
 import java.util.HashMap;
 import java.util.Map;

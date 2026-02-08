@@ -1,6 +1,6 @@
 package com.acgn.config.security;
 
-import com.acgn.Utils.JwtUtil;
+import com.acgn.util.JwtUtil;
 import com.acgn.common.security.RoleAuthorities;
 import com.acgn.service.security.AdminUserDetailsService;
 import com.acgn.service.token.TokenStore;

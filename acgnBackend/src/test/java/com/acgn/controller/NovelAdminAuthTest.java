@@ -1,6 +1,6 @@
 package com.acgn.controller;
 
-import com.acgn.Utils.JwtUtil;
+import com.acgn.util.JwtUtil;
 import com.acgn.entity.User;
 import com.acgn.service.token.TokenStore;
 import com.acgn.service.user.UserService;

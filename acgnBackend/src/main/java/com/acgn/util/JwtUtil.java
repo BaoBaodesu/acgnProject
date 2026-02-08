@@ -1,4 +1,4 @@
-package com.acgn.Utils;
+package com.acgn.util;
 
 import io.jsonwebtoken.Claims;
 import io.jsonwebtoken.Jwts;

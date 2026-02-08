@@ -1,6 +1,6 @@
 package com.acgn.common;
 
-import com.acgn.Utils.JwtUtil;
+import com.acgn.util.JwtUtil;
 import com.acgn.service.token.TokenStore;
 import io.jsonwebtoken.Claims;
 import lombok.RequiredArgsConstructor;
