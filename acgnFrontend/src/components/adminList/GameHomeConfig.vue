@@ -67,7 +67,7 @@
 import { onMounted, reactive } from 'vue';
 import { ElMessage } from 'element-plus';
 import { Check, Plus } from '@element-plus/icons-vue';
-import request from '@/api/request';
+import { adminRequest } from '@/api/adminRequest';
 import '@/assets/styles/admin-card.css';
 
 const defaultItem = () => ({ refId: '', weight: 0, display: true });
@@ -89,7 +89,7 @@ const removeItem = (list, index) => {
 
 const loadConfig = async () => {
   try {
-    const resp = await request.get('/admin/game/home-config');
+    const resp = await adminRequest.get('/game/home-config');
     const data = resp?.data || {};
     Object.assign(config, {
       bannerList: data.bannerList?.length ? data.bannerList : [defaultItem()],
@@ -104,7 +104,7 @@ const loadConfig = async () => {
 
 const saveAll = async () => {
   try {
-    await request.post('/admin/game/home-config', config);
+    await adminRequest.post('/game/home-config', config);
     ElMessage.success('配置已保存');
   } catch (error) {
     ElMessage.error(error?.message || '保存失败');

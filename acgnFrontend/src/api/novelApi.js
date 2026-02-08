@@ -1,4 +1,5 @@
 import request, { BASE_URL } from "@/api/request.js"
+import { adminRequest } from "@/api/adminRequest"
 
 const unwrap = (res) => {
     if (res && typeof res === "object" && "code" in res) {
@@ -83,7 +84,7 @@ export async function getNovelPageAdmin(params = {}) {
     const hasSpecificFilters = Boolean(
         (title && title.trim()) || (author && author.trim())
     )
-    const res = await request.get("/novel/page", {
+    const res = await adminRequest.get("/novel/page", {
         params: {
             page,
             pageSize,
@@ -189,14 +190,14 @@ export async function getNovelChapterContent(chapterId) {
 
 export async function getNovelWeeklySchedule(novelId) {
     if (!novelId) return []
-    const res = await request.get(`/novel/${novelId}/weekly-schedule`)
+    const res = await adminRequest.get(`/novel/${novelId}/weekly-schedule`)
     const data = unwrap(res)
     return Array.isArray(data) ? data : []
 }
 
 export async function updateNovelWeeklySchedule(novelId, items) {
     if (!novelId) throw new Error("缺少小说ID")
-    return request.post(`/novel/${novelId}/weekly-schedule`, {
+    return adminRequest.post(`/novel/${novelId}/weekly-schedule`, {
         items: Array.isArray(items) ? items : [],
     })
 }
@@ -210,17 +211,17 @@ export function saveNovelWeeklySchedule(novelId, payload) {
         throw new Error('saveNovelWeeklySchedule: novelId is empty')
     }
 
-    return request.post(`/novel/${encodeURIComponent(String(id))}/weekly-schedule`, payload)
+    return adminRequest.post(`/novel/${encodeURIComponent(String(id))}/weekly-schedule`, payload)
 }
 
 export const resolveCoverUrl = (coverUrl) => toAbsoluteUrl(coverUrl)
 
 export function saveNovel(payload) {
-    return request.post("/novel/save", payload)
+    return adminRequest.post("/novel/save", payload)
 }
 
 export function updateNovel(novelId, payload) {
-    return request.post("/novel/update", {
+    return adminRequest.post("/novel/update", {
         ...payload,
         novel: {
             ...(payload?.novel || {}),
@@ -230,7 +231,7 @@ export function updateNovel(novelId, payload) {
 }
 
 export function deleteNovel(novelId) {
-    return request.delete(`/novel/${novelId}`)
+    return adminRequest.delete(`/novel/${novelId}`)
 }
 
 export async function uploadNovelCover(novelId, file) {
@@ -238,14 +239,12 @@ export async function uploadNovelCover(novelId, file) {
     if (!file) throw new Error("缺少上传文件")
     const formData = new FormData()
     formData.append("file", file)
-    return request.post(`/novel/${novelId}/cover`, formData, {
-        headers: { "Content-Type": "multipart/form-data" },
-    })
+    return adminRequest.post(`/novel/${novelId}/cover`, formData)
 }
 
 export async function getNovelChaptersAdmin(novelId) {
     if (!novelId) throw new Error("缺少小说ID")
-    const res = await request.get(`/novel/${novelId}/chapters`)
+    const res = await adminRequest.get(`/novel/${novelId}/chapters`)
     const body = unwrap(res)
     const records = Array.isArray(body?.records) ? body.records
         : Array.isArray(body?.items) ? body.items
@@ -267,7 +266,7 @@ export async function getNovelChaptersAdmin(novelId) {
 export function updateChapter(novelId, chapterId, payload) {
     if (!novelId) throw new Error("缺少小说ID")
     if (chapterId) {
-        return request.post("/novel/chapter/update", {
+        return adminRequest.post("/novel/chapter/update", {
             ...payload,
             id: chapterId,
             novelId,
@@ -278,7 +277,7 @@ export function updateChapter(novelId, chapterId, payload) {
 
 export function reorderChapters(novelId, orderedChapterIds = []) {
     if (!novelId) throw new Error("缺少小说ID")
-    return request.post(`/novel/${novelId}/chapters/reorder`, {
+    return adminRequest.post(`/novel/${novelId}/chapters/reorder`, {
         orderedChapterIds,
     })
 }
@@ -313,9 +312,7 @@ export async function importNovelChapters(novelId, payload = {}) {
     const formData = new FormData()
     if (file) formData.append("file", file)
     formData.append("options", new Blob([JSON.stringify(options)], { type: "application/json" }))
-    return request.post(`/novel/${novelId}/import`, formData, {
-        headers: { "Content-Type": "multipart/form-data" },
-    })
+    return adminRequest.post(`/novel/${novelId}/import`, formData)
 }
 
 export default {

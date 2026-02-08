@@ -43,6 +43,7 @@ import { ref } from "vue";
 import { useRouter } from "vue-router";
 import { ElMessage } from "element-plus";
 import request from "@/api/request";
+import { useAdminStore } from "@/stores/admin";
 
 // 新增：引入认证与用户仓库
 import { saveAuth, scheduleAutoLogout, clearAuth } from "@/js/auth";
@@ -77,7 +78,7 @@ const handleAdminLogin = async () => {
 
       // 1) 保存认证信息（expiresAt 若后端未返回，会从 JWT exp 解出）
       saveAuth({ token, expiresAt, user });
-      localStorage.setItem("adminToken", token);
+      useAdminStore().setToken(token);
 
       // 2) 同步到 Pinia
       const store = useUserStore();

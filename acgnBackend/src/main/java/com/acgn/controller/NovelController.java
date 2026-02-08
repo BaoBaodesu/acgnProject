@@ -27,7 +27,7 @@ import java.io.IOException;
 import java.util.List;
 
 @RestController
-@RequestMapping("/novel")
+@RequestMapping("/admin/novel")
 @RequiredArgsConstructor
 @PreAuthorize("hasRole('ADMIN')")
 public class NovelController {
@@ -111,7 +111,7 @@ public class NovelController {
     }
 
     @PostMapping("/{id:\\d+}/cover")
-    @PreAuthorize("hasAnyRole('ADMIN','SUPER_ADMIN')")
+    @PreAuthorize("hasRole('ADMIN')")
     public CustomResponse<String> uploadNovelCover(@PathVariable("id") Long id,
                                                    @RequestParam("file") MultipartFile file) {
         String coverUrl = novelService.updateCover(id, file);

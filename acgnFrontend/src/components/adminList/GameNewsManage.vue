@@ -117,7 +117,7 @@
 import { onMounted, reactive, ref } from 'vue';
 import { ElMessage, ElMessageBox } from 'element-plus';
 import { Delete, Edit, Plus, View } from '@element-plus/icons-vue';
-import request from '@/api/request';
+import { adminRequest } from '@/api/adminRequest';
 import '@/assets/styles/admin-card.css';
 
 const loading = ref(false);
@@ -168,7 +168,7 @@ const rules = {
 
 const fetchGameOptions = async () => {
   try {
-    const resp = await request.get('/admin/game/page', { params: { pageNum: 1, pageSize: 100 } });
+    const resp = await adminRequest.get('/game/page', { params: { pageNum: 1, pageSize: 100 } });
     gameOptions.value = resp?.data?.records || resp?.data?.list || [];
   } catch (error) {
     console.error(error);
@@ -178,7 +178,7 @@ const fetchGameOptions = async () => {
 const fetchList = async () => {
   loading.value = true;
   try {
-    const resp = await request.get('/admin/game/news/page', {
+    const resp = await adminRequest.get('/game/news/page', {
       params: {
         pageNum: pagination.pageNum,
         pageSize: pagination.pageSize,
@@ -215,7 +215,7 @@ const openEditDialog = async (row) => {
   isEdit.value = true;
   currentId.value = row.id;
   try {
-    const resp = await request.get(`/admin/game/news/${row.id}`);
+    const resp = await adminRequest.get(`/game/news/${row.id}`);
     const data = resp?.data || row;
     Object.assign(form, {
       title: data.title,
@@ -257,10 +257,10 @@ const submitForm = () => {
     if (!valid) return;
     try {
       if (isEdit.value && currentId.value) {
-        await request.put(`/admin/game/news/${currentId.value}`, form);
+        await adminRequest.put(`/game/news/${currentId.value}`, form);
         ElMessage.success('更新成功');
       } else {
-        await request.post('/admin/game/news', form);
+        await adminRequest.post('/game/news', form);
         ElMessage.success('新增成功');
       }
       dialogVisible.value = false;
@@ -279,7 +279,7 @@ const previewRow = (row) => {
 const deleteRow = async (row) => {
   try {
     await ElMessageBox.confirm(`确认删除新闻【${row.title}】吗？`, '提示', { type: 'warning' });
-    await request.delete(`/admin/game/news/${row.id}`);
+    await adminRequest.delete(`/game/news/${row.id}`);
     ElMessage.success('删除成功');
     fetchList();
   } catch (error) {

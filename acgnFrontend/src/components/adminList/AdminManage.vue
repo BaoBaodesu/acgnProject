@@ -111,7 +111,7 @@
 <script setup>
 import { ref, reactive, watch, computed } from 'vue'
 import { ElMessage, ElMessageBox } from 'element-plus'
-import request from '@/api/request.js'
+import { adminRequest } from '@/api/adminRequest'
 
 const searchText = ref('')
 const roleFilter = ref('all')
@@ -154,7 +154,7 @@ async function fetchAdmins() {
       return
     }
     const roleParam = roleFilter.value === 'all' ? undefined : roleFilter.value
-    const res = await request.get('/user/list', {
+    const res = await adminRequest.get('/user/list', {
       params: {
         page: currentPage.value,
         size: pageSize.value,
@@ -226,7 +226,7 @@ async function saveAdmin() {
   }
   try {
     if (dialogMode.value === 'create') {
-      const res = await request.post('/user/add', {
+      const res = await adminRequest.post('/user/add', {
         username: form.username,
         password: form.password,
         nickname: form.nickname,
@@ -245,7 +245,7 @@ async function saveAdmin() {
         role: form.role,
         status: form.status,
       }
-      const res = await request.put(`/user/${form.uid}`, payload)
+      const res = await adminRequest.put(`/user/${form.uid}`, payload)
       if (res?.code !== 200) throw new Error(res?.message || '更新失败')
       ElMessage.success('更新成功')
     }
@@ -263,7 +263,7 @@ async function deleteAdmin(row) {
     await ElMessageBox.confirm(`确定删除管理员【${row.nickname || row.username}】吗？`, '提示', {
       type: 'warning',
     })
-    const res = await request.delete(`/user/${row.uid}`)
+    const res = await adminRequest.delete(`/user/${row.uid}`)
     if (res?.code !== 200) throw new Error(res?.message || '删除失败')
     ElMessage.success('删除成功')
     fetchAdmins()
@@ -278,7 +278,7 @@ async function deleteAdmin(row) {
 async function updateStatus(row, value) {
   if (!ensureSuperAdmin()) return
   try {
-    const res = await request.put(`/user/${row.uid}`, { status: value, role: row.role })
+    const res = await adminRequest.put(`/user/${row.uid}`, { status: value, role: row.role })
     if (res?.code !== 200) throw new Error(res?.message || '更新失败')
     ElMessage.success('状态已更新')
   } catch (error) {

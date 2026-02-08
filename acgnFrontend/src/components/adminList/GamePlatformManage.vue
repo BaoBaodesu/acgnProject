@@ -82,7 +82,7 @@
 import { onMounted, reactive, ref } from 'vue';
 import { ElMessage, ElMessageBox } from 'element-plus';
 import { Delete, Edit, Plus } from '@element-plus/icons-vue';
-import request from '@/api/request';
+import { adminRequest } from '@/api/adminRequest';
 import '@/assets/styles/admin-card.css';
 
 const tableData = ref([]);
@@ -116,7 +116,7 @@ const rules = {
 const fetchList = async () => {
   loading.value = true;
   try {
-    const resp = await request.get('/admin/game/platform/page', {
+    const resp = await adminRequest.get('/game/platform/page', {
       params: { pageNum: pagination.pageNum, pageSize: pagination.pageSize },
     });
     tableData.value = resp?.data?.records || resp?.data?.list || [];
@@ -171,10 +171,10 @@ const submitForm = () => {
     if (!valid) return;
     try {
       if (isEdit.value && currentId.value) {
-        await request.put(`/admin/game/platform/${currentId.value}`, form);
+        await adminRequest.put(`/game/platform/${currentId.value}`, form);
         ElMessage.success('更新成功');
       } else {
-        await request.post('/admin/game/platform', form);
+        await adminRequest.post('/game/platform', form);
         ElMessage.success('新增成功');
       }
       dialogVisible.value = false;
@@ -188,7 +188,7 @@ const submitForm = () => {
 
 const updateEnable = async (row, value) => {
   try {
-    await request.put(`/admin/game/platform/${row.id}`, { ...row, enabled: value });
+    await adminRequest.put(`/game/platform/${row.id}`, { ...row, enabled: value });
     ElMessage.success('状态已更新');
   } catch (error) {
     row.enabled = !value;
@@ -199,7 +199,7 @@ const updateEnable = async (row, value) => {
 const deleteRow = async (row) => {
   try {
     await ElMessageBox.confirm(`确认删除平台【${row.name}】吗？`, '提示', { type: 'warning' });
-    await request.delete(`/admin/game/platform/${row.id}`);
+    await adminRequest.delete(`/game/platform/${row.id}`);
     ElMessage.success('删除成功');
     fetchList();
   } catch (error) {

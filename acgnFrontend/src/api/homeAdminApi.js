@@ -1,68 +1,69 @@
 import request from '@/api/request.js'
+import { adminRequest } from '@/api/adminRequest.js'
 
 export function getHomeConfig() {
-  return request({
-    url: '/admin/home/config',
+  return adminRequest({
+    url: '/home/config',
     method: 'get'
   })
 }
 
 export function getDraftConfig() {
-  return request({
-    url: '/admin/home/config',
+  return adminRequest({
+    url: '/home/config',
     method: 'get'
   })
 }
 
 export function saveHomeConfig(data) {
-  return request({
-    url: '/admin/home/config',
+  return adminRequest({
+    url: '/home/config',
     method: 'put',
     data
   })
 }
 
 export function publishHomeConfig(data) {
-  return request({
-    url: '/admin/home/publish',
+  return adminRequest({
+    url: '/home/publish',
     method: 'post',
     data
   })
 }
 
 export function getConfigHistory(page = 1, pageSize = 10) {
-  return request({
-    url: '/admin/home/config/history',
+  return adminRequest({
+    url: '/home/config/history',
     method: 'get',
     params: { page, pageSize }
   })
 }
 
 export function rollbackConfig(historyId) {
-  return request({
-    url: `/admin/home/config/rollback/${historyId}`,
+  return adminRequest({
+    url: `/home/config/rollback/${historyId}`,
     method: 'post'
   })
 }
 
 export function searchHomeContent(params) {
-  return request({
-    url: '/admin/home/content/search',
+  return adminRequest({
+    url: '/home/content/search',
     method: 'get',
     params
   })
 }
 
 export function refreshSectionCache(sectionKey) {
-  return request({
-    url: `/admin/home/cache/refresh/${sectionKey}`,
+  return adminRequest({
+    url: `/home/cache/refresh/${sectionKey}`,
     method: 'post'
   })
 }
 
 export function refreshAllCache() {
-  return request({
-    url: '/admin/home/cache/refresh-all',
+  return adminRequest({
+    url: '/home/cache/refresh-all',
     method: 'post'
   })
 }

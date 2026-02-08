@@ -26,6 +26,7 @@ export function useAvatarCropper(options = {}) {
         setNewPath,
         uploadUrl = "/user/upload/avatar",
         deleteUrl = "/user/delete/avatar",
+        requestClient,
         size = 400,
         toPNG = true,
         aspectRatio = 1,
@@ -152,7 +153,8 @@ export function useAvatarCropper(options = {}) {
         formData.append("uid", String(uid))
 
         // 上传
-        const uploadRes = await request.post(uploadUrl, formData)
+        const client = requestClient || request
+        const uploadRes = await client.post(uploadUrl, formData)
         if (uploadRes.code !== 200) {
             throw new Error(uploadRes.message || "上传失败")
         }
@@ -162,7 +164,7 @@ export function useAvatarCropper(options = {}) {
         const oldPath = getOldPath()
         if (oldPath && oldPath !== newUrl) {
             try {
-                await request.delete(deleteUrl, { params: { path: oldPath } })
+                await client.delete(deleteUrl, { params: { path: oldPath } })
             } catch (_) { /* 忽略删除失败 */ }
         }
 
