@@ -14,7 +14,7 @@
       <el-table-column prop="title" label="标题" min-width="200" />
       <el-table-column prop="displayImageUrl" label="封面" width="140">
         <template #default="{ row }">
-          <img :src="row.displayImageUrl || row.customImageUrl" class="w-20 h-12 object-cover rounded" />
+          <img :src="resolveImageUrl(row.displayImageUrl || row.customImageUrl)" class="w-20 h-12 object-cover rounded" />
         </template>
       </el-table-column>
       <el-table-column prop="sortOrder" label="排序" width="80" />
@@ -46,7 +46,7 @@
             <el-button type="primary" plain @click="openContentSelect">选择内容</el-button>
             <div v-if="selectedContent" class="flex items-center gap-3 bg-gray-50 p-3 rounded-lg">
               <img
-                :src="selectedContent.coverUrl || form.customImageUrl"
+                :src="resolveImageUrl(selectedContent.coverUrl || form.customImageUrl)"
                 class="w-20 h-12 object-cover rounded"
               />
               <div class="flex-1">
@@ -100,7 +100,7 @@
                 </template>
               </el-upload>
               <div v-if="form.customImageUrl" class="flex items-center gap-3">
-                <img :src="form.customImageUrl" class="w-32 h-20 object-cover rounded" />
+                <img :src="resolveImageUrl(form.customImageUrl)" class="w-32 h-20 object-cover rounded" />
                 <el-button text type="danger" @click="form.customImageUrl = ''">移除图片</el-button>
               </div>
             </div>
@@ -143,6 +143,7 @@ import {
   toggleCarouselItem,
   uploadCarouselImage
 } from '@/api/homeCarouselApi'
+import { toAbsoluteUrl } from '@/api/animeApi'
 import ContentSelectorDialog from '@/components/home/ContentSelectorDialog.vue'
 
 const LINK_INTERNAL = 1
@@ -172,6 +173,12 @@ const form = ref({
   contentType: null,
   linkType: LINK_INTERNAL
 })
+
+const resolveImageUrl = (url) => {
+  if (!url) return ''
+  if (url.startsWith('blob:') || url.startsWith('data:')) return url
+  return toAbsoluteUrl(url)
+}
 
 const fetchList = async () => {
   loading.value = true
