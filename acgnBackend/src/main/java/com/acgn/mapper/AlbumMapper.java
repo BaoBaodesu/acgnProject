@@ -15,6 +15,8 @@ public interface AlbumMapper extends BaseMapper<Album> {
 
     List<AlbumCardDto> selectAlbumsByArtist(@Param("artistId") Long artistId);
 
+    List<AlbumCardDto> selectAlbumsByArtistName(@Param("artistName") String artistName);
+
     List<AlbumCardDto> selectLibraryAlbums(@Param("userId") Long userId);
 
     List<AlbumCardDto> selectAlbumsByKeyword(@Param("keyword") String keyword);

@@ -180,7 +180,7 @@ public class MusicController {
         return CustomResponse.success(musicService.favoriteTracks(userId, ids));
     }
 
-    @PostMapping(value = "/playlists/cover", consumes = MediaType.MULTIPART_FORM_DATA_VALUE)
+    @PostMapping(value = {"/playlists/cover", "/playlist/cover"}, consumes = MediaType.MULTIPART_FORM_DATA_VALUE)
     public CustomResponse<String> uploadPlaylistCover(@RequestPart("file") MultipartFile file,
                                                       @RequestParam(value = "title", required = false) String title) {
         if (file == null || file.isEmpty()) {

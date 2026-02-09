@@ -196,6 +196,8 @@ const mapAlbumCard = (album) => ({
   type: 'album'
 });
 
+const DEFAULT_ARTIST_COVER = '/cover/demo.jpg'
+
 const fetchArtistDetail = async (id) => {
   loading.value = true;
   try {
@@ -207,8 +209,8 @@ const fetchArtistDetail = async (id) => {
       artist: {
         id: data?.artist?.id,
         name: data?.artist?.name,
-        avatarUrl: toAbsoluteUrl(data?.artist?.avatarUrl),
-        bannerUrl: toAbsoluteUrl(data?.artist?.bannerUrl || data?.artist?.avatarUrl),
+        avatarUrl: toAbsoluteUrl(data?.artist?.avatarUrl) || toAbsoluteUrl(DEFAULT_ARTIST_COVER),
+        bannerUrl: toAbsoluteUrl(data?.artist?.bannerUrl || data?.artist?.avatarUrl || DEFAULT_ARTIST_COVER),
         description: data?.artist?.description,
         birthDate: data?.artist?.birthDate,
         nationality: data?.artist?.nationality,
