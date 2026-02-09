@@ -40,16 +40,47 @@ const maxEpisodeNo = computed(() => {
   return props.episodes.reduce((max, ep) => Math.max(max, ep?.epNo || 0), 0)
 })
 const segs = computed(() => {
-  if (maxEpisodeNo.value <= 12) return ['1-12']
-  if (maxEpisodeNo.value <= 24) return ['1-12', '13-24']
-  return ['1-12', '13-24', '全部']
+  const max = maxEpisodeNo.value
+  if (max === 0) return ['1-12']
+
+  const segments = []
+  const totalSegments = Math.ceil(max / 12)
+
+  for (let i = 0; i < totalSegments; i++) {
+    const start = i * 12 + 1
+    const end = (i + 1) * 12
+    segments.push(`${start}-${end}`)
+  }
+
+  return segments.length > 0 ? segments : ['1-12']
 })
 const view = computed(() => {
-  if (seg.value==='全部') return props.episodes;
-  const [a,b] = seg.value.split('-').map(Number);
-  return props.episodes.filter(e => e.epNo>=a && e.epNo<=b);
-});
+  if (!seg.value) return []
 
+  const [start, end] = seg.value.split('-').map(Number)
+  const result = []
+
+  // 只显示到实际最大集数（避免过度补全）
+  const actualEnd = Math.min(end, maxEpisodeNo.value)
+
+  for (let epNo = start; epNo <= actualEnd; epNo++) {
+    const existing = props.episodes.find(e => e.epNo === epNo)
+
+    if (existing) {
+      result.push(existing)
+    } else {
+      // 创建占位对象：无媒资时显示"敬请期待"
+      result.push({
+        epNo,
+        title: `第 ${epNo} 集`,
+        sources: [], // 空数组触发"敬请期待"
+        placeholder: true // 标记为占位
+      })
+    }
+  }
+
+  return result
+})
 watch(segs, (list) => {
   if (!list.includes(seg.value)) {
     seg.value = list[0]

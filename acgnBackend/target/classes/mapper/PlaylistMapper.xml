@@ -164,4 +164,41 @@
         </foreach>
           AND is_deleted = 0
     </update>
+
+    <select id="countAdminPlaylists" resultType="long">
+        SELECT COUNT(DISTINCT p.id)
+        FROM playlist p
+        <if test="query != null and (query.ownerKeyword != null and query.ownerKeyword != '')">
+            LEFT JOIN user u ON p.owner_id = u.uid
+        </if>
+        <where>
+            p.is_deleted = 0
+            <if test="query != null and query.keyword != null and query.keyword != ''">
+                AND p.title LIKE CONCAT('%', #{query.keyword}, '%')
+            </if>
+            <if test="query != null and query.status != null">
+                AND p.status = #{query.status}
+            </if>
+            <if test="query != null and query.type != null">
+                AND p.type = #{query.type}
+            </if>
+            <if test="query != null and query.ownerId != null">
+                AND p.owner_id = #{query.ownerId}
+            </if>
+            <if test="query != null and query.ownerKeyword != null and query.ownerKeyword != ''">
+                AND (u.nickname LIKE CONCAT('%', #{query.ownerKeyword}, '%')
+                OR u.username LIKE CONCAT('%', #{query.ownerKeyword}, '%'))
+            </if>
+            <if test="query != null and query.scope != null and query.scope != ''">
+                <choose>
+                    <when test="query.scope == 'system'">
+                        AND (p.owner_id IS NULL OR p.owner_id = 0)
+                    </when>
+                    <when test="query.scope == 'user'">
+                        AND p.owner_id IS NOT NULL AND p.owner_id != 0
+                    </when>
+                </choose>
+            </if>
+        </where>
+    </select>
 </mapper>
