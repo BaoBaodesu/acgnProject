@@ -875,6 +875,10 @@ public class MusicAdminServiceImpl implements MusicAdminService {
             albumMapper.updateById(album);
             if (request.getTrackIds() != null) {
                 bindAlbumTracks(album, previousTitle, request.getTrackIds());
+            } else if (StringUtils.hasText(previousTitle) && !Objects.equals(previousTitle, album.getTitle())) {
+                List<Long> trackIds = updateAlbumTitleOnTracks(previousTitle, album.getTitle());
+                refreshAlbumStats(album, trackIds);
+                syncAlbumCoverForTracksIfMissing(album, trackIds);
             }
             if (updatedCoverUrl != null) {
                 syncAlbumCoverToTracks(previousTitle, album.getTitle(), previousCoverUrl, updatedCoverUrl,
@@ -1514,6 +1518,82 @@ public class MusicAdminServiceImpl implements MusicAdminService {
             if (!targetIds.contains(music.getId())) {
                 music.setAlbum(null);
                 musicMapper.updateById(music);
+            }
+        }
+
+        refreshAlbumStats(album, targetIds);
+        syncAlbumCoverForTracksIfMissing(album, targetIds);
+    }
+
+    private List<Long> updateAlbumTitleOnTracks(String previousTitle, String currentTitle) {
+        if (!StringUtils.hasText(previousTitle) || !StringUtils.hasText(currentTitle)) {
+            return Collections.emptyList();
+        }
+        if (Objects.equals(previousTitle, currentTitle)) {
+            return Collections.emptyList();
+        }
+        List<Music> existing = musicMapper.selectList(new QueryWrapper<Music>()
+                .eq("album", previousTitle)
+                .eq("is_deleted", 0));
+        if (existing.isEmpty()) {
+            return Collections.emptyList();
+        }
+        List<Long> ids = new ArrayList<>();
+        for (Music music : existing) {
+            if (music == null || music.getId() == null) {
+                continue;
+            }
+            music.setAlbum(currentTitle);
+            musicMapper.updateById(music);
+            ids.add(music.getId());
+        }
+        return ids;
+    }
+
+    private void refreshAlbumStats(Album album, List<Long> trackIds) {
+        if (album == null || album.getIsDeleted() != null && album.getIsDeleted() == 1) {
+            return;
+        }
+        List<Long> ids = trackIds == null ? Collections.emptyList() : trackIds.stream()
+                .filter(Objects::nonNull)
+                .distinct()
+                .collect(Collectors.toList());
+        if (ids.isEmpty()) {
+            album.setTotalTracks(0);
+            album.setTotalDuration(0);
+            albumMapper.updateById(album);
+            return;
+        }
+        List<Music> tracks = musicMapper.selectBatchIds(ids);
+        int totalDuration = tracks.stream()
+                .filter(Objects::nonNull)
+                .map(Music::getDurationSeconds)
+                .filter(Objects::nonNull)
+                .mapToInt(Integer::intValue)
+                .sum();
+        album.setTotalTracks(ids.size());
+        album.setTotalDuration(totalDuration);
+        albumMapper.updateById(album);
+    }
+
+    private void syncAlbumCoverForTracksIfMissing(Album album, List<Long> trackIds) {
+        if (album == null || !StringUtils.hasText(album.getCoverUrl())) {
+            return;
+        }
+        if (trackIds == null || trackIds.isEmpty()) {
+            return;
+        }
+        List<Content> contents = contentMapper.selectBatchIds(trackIds);
+        for (Content content : contents) {
+            if (content == null || content.getIsDeleted() != null && content.getIsDeleted() == 1) {
+                continue;
+            }
+            if (!ContentType.isAnyOf(content.getContentType(), ContentType.MUSIC)) {
+                continue;
+            }
+            if (!StringUtils.hasText(content.getCoverUrl())) {
+                content.setCoverUrl(album.getCoverUrl());
+                contentMapper.updateById(content);
             }
         }
     }
