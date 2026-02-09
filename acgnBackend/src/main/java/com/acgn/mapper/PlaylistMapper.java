@@ -24,6 +24,8 @@ public interface PlaylistMapper extends BaseMapper<Playlist> {
 
     List<PlaylistAdminDto> selectAdminPlaylists(Page<?> page, @Param("query") PlaylistAdminQuery query);
 
+    Long countAdminPlaylists(@Param("query") PlaylistAdminQuery query);
+
     int logicDeletePlaylist(@Param("id") Long id);
 
     int logicDeletePlaylistsBatch(@Param("ids") List<Long> ids);

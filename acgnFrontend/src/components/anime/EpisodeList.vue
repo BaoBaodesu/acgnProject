@@ -7,22 +7,25 @@
       </div>
     </div>
     <div class="grid">
-      <router-link
+      <component
+          :is="hasMedia(ep) ? 'router-link' : 'div'"
           v-for="ep in view"
           :key="ep.id ?? ep.epNo"
           class="ep"
-          :to="buildLink(ep)"
+          :class="{ 'is-coming': !hasMedia(ep) }"
+          :to="hasMedia(ep) ? buildLink(ep) : undefined"
       >
         <div class="num">#{{ ep.epNo }}</div>
-        <div class="title">{{ ep.title }}</div>
-        <div class="meta">{{ formatDuration(ep.duration) }}</div>
-      </router-link>
+        <div class="title">{{ ep.title || '未命名分集' }}</div>
+        <div class="meta" v-if="hasMedia(ep)">{{ formatDuration(ep.duration) }}</div>
+        <div class="meta coming" v-else>敬请期待</div>
+      </component>
     </div>
   </div>
 </template>
 
 <script setup>
-import { ref, computed } from 'vue'
+import { ref, computed, watch } from 'vue'
 import { toggleEpisodeFavorite } from '@/api/animeInteraction'
 import { BookmarkIcon as BookmarkSolid } from '@heroicons/vue/24/solid'
 import { BookmarkIcon as BookmarkOutline } from '@heroicons/vue/24/outline'
@@ -31,14 +34,29 @@ const props = defineProps({
   episodes: { type:Array, default:()=>[] },
   contentId: { type:[String, Number], default:null }
 });
-const segs = ['1-12','13-24','全部'];
-const seg = ref('全部');
+const seg = ref('1-12');
 const episodeLoading = ref(false)
+const maxEpisodeNo = computed(() => {
+  return props.episodes.reduce((max, ep) => Math.max(max, ep?.epNo || 0), 0)
+})
+const segs = computed(() => {
+  if (maxEpisodeNo.value <= 12) return ['1-12']
+  if (maxEpisodeNo.value <= 24) return ['1-12', '13-24']
+  return ['1-12', '13-24', '全部']
+})
 const view = computed(() => {
   if (seg.value==='全部') return props.episodes;
   const [a,b] = seg.value.split('-').map(Number);
   return props.episodes.filter(e => e.epNo>=a && e.epNo<=b);
 });
+
+watch(segs, (list) => {
+  if (!list.includes(seg.value)) {
+    seg.value = list[0]
+  }
+}, { immediate: true })
+
+const hasMedia = (ep) => Array.isArray(ep?.sources) && ep.sources.length > 0
 
 const buildLink = (ep) => {
   const episodeId = ep?.id ? toIdString(ep.id) : '';
@@ -122,6 +140,14 @@ h3 { margin: 0; }
 .ep:hover{
   transform: scale(1.05);
 }
+.ep.is-coming {
+  border-style: dashed;
+  background: #f8fafc;
+  cursor: default;
+}
+.ep.is-coming:hover {
+  transform: none;
+}
 .num { font-weight: 700; color: #e9a100; }
 .title {
   margin-top: 4px;
@@ -132,6 +158,7 @@ h3 { margin: 0; }
   overflow: hidden;
 }
 .meta { font-size: 12px; color: #888; margin-top: 4px; }
+.meta.coming { color: #94a3b8; }
 
 @media (max-width: 1024px) { .grid { grid-template-columns: repeat(3, 1fr); } }
 @media (max-width: 600px)  { .grid { grid-template-columns: repeat(2, 1fr); } }
