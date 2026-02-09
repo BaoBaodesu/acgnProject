@@ -838,6 +838,8 @@ public class MusicAdminServiceImpl implements MusicAdminService {
         Album album = albumMapper.selectById(id);
         if (album != null) {
             String previousTitle = album.getTitle();
+            String previousCoverUrl = album.getCoverUrl();
+            String updatedCoverUrl = null;
             if (request.getTitle() != null) {
                 album.setTitle(request.getTitle());
             }
@@ -848,6 +850,7 @@ public class MusicAdminServiceImpl implements MusicAdminService {
                         StringUtils.hasText(request.getTitle()) ? request.getTitle() : album.getTitle(),
                         newCoverUrl);
                 album.setCoverUrl(renamedCover);
+                updatedCoverUrl = renamedCover;
                 if (StringUtils.hasText(oldCoverUrl)) {
                     storageService.deleteCoverByUrl(oldCoverUrl);
                 }
@@ -872,6 +875,10 @@ public class MusicAdminServiceImpl implements MusicAdminService {
             albumMapper.updateById(album);
             if (request.getTrackIds() != null) {
                 bindAlbumTracks(album, previousTitle, request.getTrackIds());
+            }
+            if (updatedCoverUrl != null) {
+                syncAlbumCoverToTracks(previousTitle, album.getTitle(), previousCoverUrl, updatedCoverUrl,
+                        request.getTrackIds());
             }
         }
     }
@@ -1507,6 +1514,58 @@ public class MusicAdminServiceImpl implements MusicAdminService {
             if (!targetIds.contains(music.getId())) {
                 music.setAlbum(null);
                 musicMapper.updateById(music);
+            }
+        }
+    }
+
+    private void syncAlbumCoverToTracks(String previousTitle, String currentTitle, String oldCoverUrl, String newCoverUrl,
+                                        List<Long> trackIds) {
+        if (!StringUtils.hasText(oldCoverUrl) && !StringUtils.hasText(newCoverUrl)) {
+            return;
+        }
+        List<Long> targetIds;
+        if (trackIds != null) {
+            targetIds = trackIds.stream()
+                    .filter(Objects::nonNull)
+                    .distinct()
+                    .collect(Collectors.toList());
+            if (targetIds.isEmpty()) {
+                return;
+            }
+        } else {
+            Set<String> titles = new HashSet<>();
+            if (StringUtils.hasText(previousTitle)) {
+                titles.add(previousTitle);
+            }
+            if (StringUtils.hasText(currentTitle)) {
+                titles.add(currentTitle);
+            }
+            if (titles.isEmpty()) {
+                return;
+            }
+            targetIds = musicMapper.selectList(new QueryWrapper<Music>()
+                            .in("album", titles)
+                            .eq("is_deleted", 0))
+                    .stream()
+                    .map(Music::getId)
+                    .filter(Objects::nonNull)
+                    .collect(Collectors.toList());
+            if (targetIds.isEmpty()) {
+                return;
+            }
+        }
+        List<Content> contents = contentMapper.selectBatchIds(targetIds);
+        for (Content content : contents) {
+            if (content == null || !ContentType.isAnyOf(content.getContentType(), ContentType.MUSIC)) {
+                continue;
+            }
+            if (content.getIsDeleted() != null && content.getIsDeleted() == 1) {
+                continue;
+            }
+            String coverUrl = content.getCoverUrl();
+            if (!StringUtils.hasText(coverUrl) || Objects.equals(coverUrl, oldCoverUrl)) {
+                content.setCoverUrl(newCoverUrl);
+                contentMapper.updateById(content);
             }
         }
     }
