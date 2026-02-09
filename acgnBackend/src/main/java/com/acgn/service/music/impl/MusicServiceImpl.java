@@ -551,7 +551,7 @@ public class MusicServiceImpl implements MusicService {
         if (!CollectionUtils.isEmpty(relatedMusicIds)) {
             tracks.addAll(defaultList(musicMapper.selectTracksByIds(relatedMusicIds)));
         }
-        if (hasArtistName(artistName)) {
+        if (tracks.isEmpty() && hasArtistName(artistName)) {
             tracks.addAll(defaultList(musicMapper.selectTracksByArtistName(artistName, queryLimit)));
         }
         if (tracks.isEmpty()) {
