@@ -43,12 +43,11 @@
         </header>
 
         <!-- 正文段落（首行缩进） -->
-        <section class="novel-content">
+        <section class="novel-content space-y-6">
           <p
               v-for="(para, index) in paragraphs"
               :key="index"
-              class="mb-6 last:mb-0 whitespace-pre-wrap leading-relaxed"
-              style="text-indent: 2em;"
+              class="whitespace-pre-wrap leading-relaxed"
           >
             {{ para }}
           </p>
@@ -139,8 +138,8 @@ const paragraphs = computed(() => {
   }
   if (!props.content) return []
   return String(props.content)
-      .split(/\n{2,}|\r?\n/)
-      .map((s) => s.trim())
+      .split(/\r?\n\s*\r?\n/)
+      .map((s) => s.replace(/\r?\n/g, '').trim())
       .filter(Boolean)
 })
 
@@ -250,5 +249,9 @@ watch(() => props.content, () => {
 /* 确保段落首行缩进在所有主题下都生效 */
 .novel-content p {
   text-indent: 2em;
+}
+.novel-content {
+  text-align: justify;
+  text-justify: inter-ideograph;
 }
 </style>
