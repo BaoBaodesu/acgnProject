@@ -498,8 +498,12 @@ public class MusicServiceImpl implements MusicService {
         if (artist == null) {
             throw new RuntimeException("Artist not found");
         }
+        String artistName = artist.getName();
         List<AlbumCardDto> albums = albumMapper.selectAlbumsByArtist(artistId);
-        List<TrackDto> tracks = buildArtistTracks(artistId, 10);
+        if (CollectionUtils.isEmpty(albums) && hasArtistName(artistName)) {
+            albums = albumMapper.selectAlbumsByArtistName(artistName);
+        }
+        List<TrackDto> tracks = buildArtistTracks(artistId, artistName, 10);
         return ArtistDetailDto.builder()
                 .artist(artist)
                 .hotTracks(defaultList(tracks))
@@ -512,7 +516,15 @@ public class MusicServiceImpl implements MusicService {
         if (artistId == null) {
             return Collections.emptyList();
         }
-        return defaultList(albumMapper.selectAlbumsByArtist(artistId));
+        List<AlbumCardDto> albums = albumMapper.selectAlbumsByArtist(artistId);
+        if (!CollectionUtils.isEmpty(albums)) {
+            return defaultList(albums);
+        }
+        ArtistDto artist = personMapper.getById(artistId);
+        if (artist == null || !hasArtistName(artist.getName())) {
+            return Collections.emptyList();
+        }
+        return defaultList(albumMapper.selectAlbumsByArtistName(artist.getName()));
     }
 
     @Override
@@ -520,19 +532,27 @@ public class MusicServiceImpl implements MusicService {
         if (artistId == null) {
             return Collections.emptyList();
         }
-        return defaultList(buildArtistTracks(artistId, null));
+        ArtistDto artist = personMapper.getById(artistId);
+        String artistName = artist == null ? null : artist.getName();
+        return defaultList(buildArtistTracks(artistId, artistName, null));
     }
 
-    private List<TrackDto> buildArtistTracks(Long artistId, Integer limit) {
-        if (artistId == null) {
+    private List<TrackDto> buildArtistTracks(Long artistId, String artistName, Integer limit) {
+        if (artistId == null && !hasArtistName(artistName)) {
             return Collections.emptyList();
         }
         Integer queryLimit = limit == null ? null : Math.max(limit, 20);
         List<TrackDto> tracks = new ArrayList<>();
-        tracks.addAll(defaultList(musicMapper.selectTracksByPrimaryArtistId(artistId, queryLimit)));
-        List<Long> relatedMusicIds = musicArtistMapper.getMusicIdsByArtistId(artistId);
+        if (artistId != null) {
+            tracks.addAll(defaultList(musicMapper.selectTracksByPrimaryArtistId(artistId, queryLimit)));
+        }
+        List<Long> relatedMusicIds = artistId == null ? Collections.emptyList()
+                : musicArtistMapper.getMusicIdsByArtistId(artistId);
         if (!CollectionUtils.isEmpty(relatedMusicIds)) {
             tracks.addAll(defaultList(musicMapper.selectTracksByIds(relatedMusicIds)));
+        }
+        if (tracks.isEmpty() && hasArtistName(artistName)) {
+            tracks.addAll(defaultList(musicMapper.selectTracksByArtistName(artistName, queryLimit)));
         }
         if (tracks.isEmpty()) {
             return Collections.emptyList();
@@ -548,6 +568,10 @@ public class MusicServiceImpl implements MusicService {
             return deduped.subList(0, limit);
         }
         return deduped;
+    }
+
+    private boolean hasArtistName(String artistName) {
+        return artistName != null && !artistName.trim().isEmpty();
     }
 
     @Override
