@@ -417,8 +417,8 @@ const formatChapterContent = (text) => {
   if (!text) return []
   if (Array.isArray(text)) return text
   return String(text)
-      .split(/\n{2,}|\r?\n/)
-      .map((s) => s.trim())
+      .split(/\r?\n\s*\r?\n/)
+      .map((s) => s.replace(/\r?\n/g, '').trim())
       .filter(Boolean)
 }
 
@@ -630,7 +630,7 @@ onMounted(() => {
     }
   })
   // 监听键盘事件
-  window.addEventListener('keydown', handleKeydown)
+  document.addEventListener('keydown', handleKeydown, { passive: false })
 })
 
 onBeforeUnmount(() => {
@@ -638,7 +638,7 @@ onBeforeUnmount(() => {
   if (progressSaveTimer) {
     clearTimeout(progressSaveTimer)
   }
-  window.removeEventListener('keydown', handleKeydown)
+  document.removeEventListener('keydown', handleKeydown)
 })
 
 // ========== 监听器 ==========

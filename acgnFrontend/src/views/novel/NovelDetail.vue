@@ -99,16 +99,6 @@
 
               <button
                   class="inline-flex items-center gap-1 rounded-full border px-3 py-1 transition hover:bg-gray-100 disabled:opacity-60"
-                  :class="isFavoriteTarget ? 'border-pink-500 text-pink-600 bg-pink-50' : 'border-gray-300 text-gray-700'"
-                  @click="onToggleFavorite"
-                  :disabled="interactionLoading"
-              >
-                <component :is="isFavoriteTarget ? HeartIcon : HeartOutline" class="h-5 w-5" />
-                <span>收藏</span>
-              </button>
-
-              <button
-                  class="inline-flex items-center gap-1 rounded-full border px-3 py-1 transition hover:bg-gray-100 disabled:opacity-60"
                   :class="interaction.subscribed ? 'border-emerald-500 text-emerald-600 bg-emerald-50' : 'border-gray-300 text-gray-700'"
                   @click="onToggleSubscribe"
                   :disabled="interactionLoading"
@@ -136,15 +126,6 @@
                 @click="continueReading"
             >
               续看：{{ novel.lastReadChapterTitle }}
-            </button>
-
-            <button
-                type="button"
-                class="inline-flex items-center justify-center rounded-full border border-gray-300
-                     px-4 py-2 text-xs text-gray-700 bg-white hover:bg-gray-50 transition"
-                @click="toggleShelf"
-            >
-              {{ inShelf ? '已在书架' : '加入书架' }}
             </button>
           </div>
         </div>
@@ -286,13 +267,11 @@ import { useRoute, useRouter } from 'vue-router'
 import {
   HandThumbUpIcon,
   HandThumbDownIcon,
-  HeartIcon,
   BookmarkIcon,
 } from '@heroicons/vue/24/solid'
 import {
   HandThumbUpIcon as HandThumbUpOutline,
   HandThumbDownIcon as HandThumbDownOutline,
-  HeartIcon as HeartOutline,
   BookmarkIcon as BookmarkOutline,
 } from '@heroicons/vue/24/outline'
 import { getNovelChapters, getNovelDetail, resolveCoverUrl } from '@/api/novelApi'
@@ -300,7 +279,6 @@ import {
   fetchNovelInteraction,
   toggleNovelDislike,
   toggleNovelLike,
-  toggleNovelChapterFavorite,
   toggleNovelSubscribe,
 } from '@/api/novelInteraction'
 import { toIdString } from '@/js/id'
@@ -382,37 +360,6 @@ async function onToggleDislike() {
   }
 }
 
-async function onToggleFavorite() {
-  if (!contentId.value || interactionLoading.value) return
-  const target = favoriteTargetChapter.value
-  if (!target) return
-  interactionLoading.value = true
-  try {
-    const res = await toggleNovelChapterFavorite(
-      toIdString(contentId.value),
-      toIdString(target.id),
-      Number(target.index || 0)
-    )
-    if (res.code === 200) {
-      const normalizedId = toIdString(target.id)
-      const current = Array.isArray(interaction.value.favoriteChapterIds)
-        ? interaction.value.favoriteChapterIds.map(item => toIdString(item)).filter(Boolean)
-        : []
-      if (res.data) {
-        if (!current.includes(normalizedId)) {
-          current.push(normalizedId)
-        }
-      } else {
-        interaction.value.favoriteChapterIds = current.filter(id => id !== normalizedId)
-        return
-      }
-      interaction.value.favoriteChapterIds = current
-    }
-  } finally {
-    interactionLoading.value = false
-  }
-}
-
 async function onToggleSubscribe() {
   if (!contentId.value || interactionLoading.value) return
   interactionLoading.value = true
@@ -427,8 +374,6 @@ async function onToggleSubscribe() {
 }
 
 const chapters = ref([])
-
-const inShelf = ref(false)
 
 const statusLabelMap = {
   0: '连载',
@@ -537,23 +482,6 @@ const orderedChapters = computed(() => {
   return ascOrder.value ? arr : arr.slice().reverse()
 })
 
-const favoriteTargetChapter = computed(() => {
-  if (novel.value.lastReadChapterId) {
-    const match = chapters.value.find(item => toIdString(item.id) === toIdString(novel.value.lastReadChapterId))
-    if (match) return match
-  }
-  return chapters.value[0] || null
-})
-
-const isFavoriteTarget = computed(() => {
-  const target = favoriteTargetChapter.value
-  if (!target) return false
-  const ids = Array.isArray(interaction.value.favoriteChapterIds)
-    ? interaction.value.favoriteChapterIds.map(item => toIdString(item))
-    : []
-  return ids.includes(toIdString(target.id))
-})
-
 const goHome = () => {
   router.push('/')
 }
@@ -582,10 +510,6 @@ const readChapter = (chapterId) => {
     path: `/novel/${novel.value.id}/read`,
     query: { chapterId: toIdString(chapterId) }
   })
-}
-
-const toggleShelf = () => {
-  inShelf.value = !inShelf.value
 }
 
 const toggleOrder = () => {
