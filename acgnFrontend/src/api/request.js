@@ -72,12 +72,13 @@ request.interceptors.response.use(
 
     (resp) => {
         // 后端格式 { code, message, data }
-        if (resp?.data?.code === 401) {
-            ElMessage.error(resp.data.message || '登录已过期，请重新登录');
+        const body = resp?.data ?? resp
+        if (body && body.code === 401) {
+            ElMessage.error(body.message || '登录已过期，请重新登录');
             clearSession();
             router.replace({ name: 'LoginRegister', query: { redirect: router.currentRoute.value.fullPath } });
         }
-        return resp.data ?? resp;
+        return body;
     },
     (error) => {
         const status = error?.response?.status;
