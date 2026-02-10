@@ -150,14 +150,19 @@ public class NovelServiceImpl extends ServiceImpl<NovelMapper, Novel> implements
     }
 
     @Override
-    @Transactional
+    @Transactional(rollbackFor = Exception.class)
     public boolean removeAll(Long id) {
         if (id == null) {
-            throw new IllegalArgumentException("缺少小说ID");
+            return false;
         }
+
+        Novel novel = this.getById(id);
+        if (novel == null) {
+            return false;
+        }
+
         Content content = contentService.getById(id);
         String oldCover = content != null ? content.getCoverUrl() : null;
-        boolean existed = content != null || this.getById(id) != null;
 
         List<Long> chapterIds = chapterService.listAllChapterIdsByNovel(id);
         if (!chapterIds.isEmpty()) {
@@ -170,28 +175,34 @@ public class NovelServiceImpl extends ServiceImpl<NovelMapper, Novel> implements
         scheduleService.remove(new LambdaQueryWrapper<ContentWeeklySchedule>()
                 .eq(ContentWeeklySchedule::getContentId, id));
         contentTagService.replaceTags(id, ContentType.NOVEL.getCode(), java.util.Collections.emptyList());
-        contentService.removeByIdForce(id);
-        boolean removed = this.removeById(id);
 
-        if (existed) {
-            if (StringUtils.hasText(oldCover)) {
-                boolean stillReferenced = contentService.lambdaQuery()
-                        .eq(Content::getCoverUrl, oldCover)
-                        .ne(Content::getId, id)
-                        .count() > 0;
-                if (!stillReferenced) {
-                    txCallbacks.runAfterCommit(() -> storageService.deleteCoverByUrl(oldCover));
-                }
-            }
-            txCallbacks.runAfterCommit(() -> {
-                try {
-                    storageService.deleteNovelRaw(id);
-                } catch (Exception ignored) {
-                }
-            });
+        boolean removedNovel = baseMapper.deletePhysicalById(id) > 0;
+        if (!removedNovel) {
+            throw new RuntimeException("删除小说失败");
         }
 
-        return existed && removed;
+        boolean removedContent = contentService.removeByIdForce(id);
+        if (!removedContent) {
+            throw new RuntimeException("删除内容失败");
+        }
+
+        if (StringUtils.hasText(oldCover)) {
+            boolean stillReferenced = contentService.lambdaQuery()
+                    .eq(Content::getCoverUrl, oldCover)
+                    .ne(Content::getId, id)
+                    .count() > 0;
+            if (!stillReferenced) {
+                txCallbacks.runAfterCommit(() -> storageService.deleteCoverByUrl(oldCover));
+            }
+        }
+        txCallbacks.runAfterCommit(() -> {
+            try {
+                storageService.deleteNovelRaw(id);
+            } catch (Exception ignored) {
+            }
+        });
+
+        return true;
     }
 
     @Override

@@ -20,6 +20,12 @@ adminRequest.interceptors.request.use((config) => {
 })
 
 adminRequest.interceptors.response.use(
-  (resp) => resp.data ?? resp,
+  (resp) => {
+    const body = resp?.data ?? resp
+    if (body && body.code !== undefined && body.code !== 200) {
+      return Promise.reject(body)
+    }
+    return body
+  },
   (error) => Promise.reject(error)
 )
