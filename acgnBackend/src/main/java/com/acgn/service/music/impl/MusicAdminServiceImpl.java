@@ -917,13 +917,11 @@ public class MusicAdminServiceImpl implements MusicAdminService {
             throw new IllegalArgumentException("仅支持图片文件");
         }
         String ext = StorageFileUtils.getExt(file.getOriginalFilename());
-        if (!StringUtils.hasText(ext) || !ALLOWED_IMAGE_EXT.contains(ext)) {
-            ext = "jpg";
+        if (StringUtils.hasText(ext) && !ALLOWED_IMAGE_EXT.contains(ext)) {
+            throw new IllegalArgumentException("仅支持 jpg/jpeg/png/webp 图片");
         }
-        String fileName = UUID.randomUUID().toString().replace("-", "") + "." + ext;
         try {
-            String relativePath = localStorageService.saveWithoutDate(file, "cover/music", fileName);
-            return StoragePathUtils.normalizeUrl(storageProperties.getPublicPrefix(), relativePath);
+            return storageService.saveCover(file, "music", null, "music_cover");
         } catch (IOException e) {
             throw new IllegalArgumentException("保存封面失败");
         }
