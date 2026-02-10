@@ -18,4 +18,6 @@ public interface NovelChapterService extends IService<NovelChapter> {
     boolean removeByNovelId(Long novelId);
 
     boolean removeByNovelIdForce(Long novelId);
+
+    boolean removeByIdsForce(List<Long> chapterIds);
 }

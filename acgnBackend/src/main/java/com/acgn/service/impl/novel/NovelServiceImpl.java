@@ -168,7 +168,7 @@ public class NovelServiceImpl extends ServiceImpl<NovelMapper, Novel> implements
             if (!removedChapterContent) {
                 throw new RuntimeException("删除小说章节内容失败");
             }
-            boolean removedChapters = chapterService.removeByIds(chapterIds);
+            boolean removedChapters = chapterService.removeByIdsForce(chapterIds);
             if (!removedChapters) {
                 throw new RuntimeException("删除小说章节失败");
             }

@@ -187,7 +187,7 @@ public class NovelImportServiceImpl implements NovelImportService {
         int cleared = 0;
         if (!chapterIds.isEmpty()) {
             boolean removedContents = chapterContentService.removeByChapterIdsForce(chapterIds);
-            boolean removedChapters = chapterService.removeByIds(chapterIds);
+            boolean removedChapters = chapterService.removeByIdsForce(chapterIds);
             if (!removedContents || !removedChapters) {
                 throw new IllegalStateException("清理旧章节失败");
             }
@@ -195,7 +195,13 @@ public class NovelImportServiceImpl implements NovelImportService {
         }
 
         int inserted = 0;
-        AtomicInteger chapterIndexSeed = new AtomicInteger(chapterService.listByNovel(novelId).size());
+        int maxChapterIndex = chapterService.listByNovel(novelId).stream()
+                .map(NovelChapter::getChapterIndex)
+                .filter(Objects::nonNull)
+                .mapToInt(Integer::intValue)
+                .max()
+                .orElse(0);
+        AtomicInteger chapterIndexSeed = new AtomicInteger(maxChapterIndex);
         LocalDateTime now = LocalDateTime.now();
         for (int i = 0; i < toc.size(); i++) {
             TocItem item = toc.get(i);
