@@ -8,6 +8,7 @@ import org.springframework.security.access.AccessDeniedException;
 import org.springframework.http.converter.HttpMessageNotReadableException;
 import org.springframework.util.StringUtils;
 import org.springframework.validation.BindException;
+import org.springframework.dao.DataIntegrityViolationException;
 import org.springframework.validation.FieldError;
 import org.springframework.web.bind.MethodArgumentNotValidException;
 import org.springframework.web.bind.annotation.ExceptionHandler;
@@ -52,19 +53,29 @@ public class GlobalExceptionHandler {
     }
 
     @ExceptionHandler({IllegalArgumentException.class, MultipartException.class})
-    public CustomResponse<Void> handleIllegalArgument(Exception ex) {
-        return CustomResponse.error(ex.getMessage());
+    public ResponseEntity<CustomResponse<Void>> handleIllegalArgument(Exception ex) {
+        return ResponseEntity.status(HttpStatus.BAD_REQUEST)
+                .body(CustomResponse.error(400, ex.getMessage()));
     }
 
     @ExceptionHandler(NoSuchElementException.class)
-    public CustomResponse<Void> handleNotFound(NoSuchElementException ex) {
-        return CustomResponse.error(404, ex.getMessage());
+    public ResponseEntity<CustomResponse<Void>> handleNotFound(NoSuchElementException ex) {
+        return ResponseEntity.status(HttpStatus.NOT_FOUND)
+                .body(CustomResponse.error(404, ex.getMessage()));
     }
 
     @ExceptionHandler({IOException.class, HttpMessageNotReadableException.class})
-    public CustomResponse<Void> handleIo(Exception ex) {
+    public ResponseEntity<CustomResponse<Void>> handleIo(Exception ex) {
         log.warn("请求处理失败", ex);
-        return CustomResponse.error("请求处理失败: " + ex.getMessage());
+        return ResponseEntity.status(HttpStatus.BAD_REQUEST)
+                .body(CustomResponse.error(400, "请求处理失败: " + ex.getMessage()));
+    }
+
+    @ExceptionHandler(DataIntegrityViolationException.class)
+    public ResponseEntity<CustomResponse<Void>> handleDataIntegrity(DataIntegrityViolationException ex) {
+        log.error("数据完整性约束异常", ex);
+        return ResponseEntity.status(HttpStatus.INTERNAL_SERVER_ERROR)
+                .body(CustomResponse.error(500, "数据完整性约束异常"));
     }
 
     @ExceptionHandler(AccessDeniedException.class)
@@ -74,10 +85,18 @@ public class GlobalExceptionHandler {
                 .body(CustomResponse.error(403, "不允许访问"));
     }
 
+    @ExceptionHandler(RuntimeException.class)
+    public ResponseEntity<CustomResponse<Void>> handleRuntime(RuntimeException ex) {
+        log.error("运行时异常", ex);
+        return ResponseEntity.status(HttpStatus.INTERNAL_SERVER_ERROR)
+                .body(CustomResponse.error(500, ex.getMessage()));
+    }
+
     @ExceptionHandler(Exception.class)
-    public CustomResponse<Void> handleGeneric(Exception ex) {
+    public ResponseEntity<CustomResponse<Void>> handleGeneric(Exception ex) {
         log.error("未处理异常", ex);
-        return CustomResponse.error("服务器内部错误，请稍后再试");
+        return ResponseEntity.status(HttpStatus.INTERNAL_SERVER_ERROR)
+                .body(CustomResponse.error(500, "服务器内部错误，请稍后再试"));
     }
 
     private String formatFieldError(FieldError error) {

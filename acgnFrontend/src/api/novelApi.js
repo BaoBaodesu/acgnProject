@@ -187,6 +187,7 @@ export async function getNovelChapterContent(chapterId) {
         renderType: body?.renderType ?? 'TEXT',
         contentText: body?.contentText ?? "",
         resourceUrl: body?.resourceUrl ? toAbsoluteUrl(body.resourceUrl) : '',
+        contentRootUrl: body?.contentRootUrl ? toAbsoluteUrl(body.contentRootUrl) : '',
         coverUrl: body?.coverUrl ? toAbsoluteUrl(body.coverUrl) : '',
         raw: body,
     }

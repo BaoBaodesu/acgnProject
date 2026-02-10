@@ -164,9 +164,15 @@ public class NovelServiceImpl extends ServiceImpl<NovelMapper, Novel> implements
 
         List<Long> chapterIds = chapterService.listAllChapterIdsByNovel(id);
         if (chapterIds != null && !chapterIds.isEmpty()) {
-            contentServiceHelper.removeByChapterIdsForce(chapterIds);
+            boolean removedChapterContent = contentServiceHelper.removeByChapterIdsForce(chapterIds);
+            if (!removedChapterContent) {
+                throw new RuntimeException("删除小说章节内容失败");
+            }
+            boolean removedChapters = chapterService.removeByIds(chapterIds);
+            if (!removedChapters) {
+                throw new RuntimeException("删除小说章节失败");
+            }
         }
-        chapterService.removeByNovelIdForce(id);
 
         statsService.remove(new LambdaQueryWrapper<ContentStats>()
                 .eq(ContentStats::getContentId, id));
