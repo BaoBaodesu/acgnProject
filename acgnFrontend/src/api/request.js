@@ -73,16 +73,10 @@ request.interceptors.response.use(
     (resp) => {
         // 后端格式 { code, message, data }
         const body = resp?.data ?? resp
-        if (body && typeof body.code !== 'undefined' && body.code !== 200) {
-            if (body.code === 401) {
-                ElMessage.error(body.message || '登录已过期，请重新登录');
-                clearSession();
-                router.replace({ name: 'LoginRegister', query: { redirect: router.currentRoute.value.fullPath } });
-            }
-            const error = new Error(body.message || '请求失败')
-            error.bizCode = body.code
-            error.data = body
-            return Promise.reject(error)
+        if (body && body.code === 401) {
+            ElMessage.error(body.message || '登录已过期，请重新登录');
+            clearSession();
+            router.replace({ name: 'LoginRegister', query: { redirect: router.currentRoute.value.fullPath } });
         }
         return body;
     },
