@@ -28,6 +28,7 @@ import org.w3c.dom.NodeList;
 
 import javax.xml.parsers.DocumentBuilderFactory;
 import java.io.ByteArrayInputStream;
+import java.io.ByteArrayOutputStream;
 import java.io.IOException;
 import java.nio.charset.Charset;
 import java.nio.charset.StandardCharsets;
@@ -45,6 +46,8 @@ import java.util.Optional;
 import java.util.regex.Matcher;
 import java.util.regex.Pattern;
 import java.util.stream.Collectors;
+import java.util.zip.ZipEntry;
+import java.util.zip.ZipInputStream;
 
 @Slf4j
 @Service
@@ -81,6 +84,9 @@ public class NovelImportServiceImpl implements NovelImportService {
         if ("epub".equals(ext)) {
             return importEpub(file, novel, options);
         }
+        if ("zip".equals(ext)) {
+            return importArchiveText(file, novel, options);
+        }
         return importPlainText(file, novel, options);
     }
 
@@ -98,7 +104,7 @@ public class NovelImportServiceImpl implements NovelImportService {
             throw new IllegalArgumentException("未解析到章节内容");
         }
 
-        ImportStats stats = rewriteChapters(novel.getId(), chunks, RENDER_TYPE_TEXT, null);
+        ImportStats stats = rewriteChapters(novel.getId(), chunks, RENDER_TYPE_TEXT, options);
         refreshNovelStats(novel.getId());
 
         NovelImportResult result = new NovelImportResult();
@@ -111,6 +117,33 @@ public class NovelImportServiceImpl implements NovelImportService {
         return result;
     }
 
+    private NovelImportResult importArchiveText(MultipartFile file, Novel novel, NovelImportOptions options) {
+        String rawPath;
+        try {
+            rawPath = storageService.saveNovelRaw(file, options.getNovelId(), file.getOriginalFilename());
+        } catch (IOException e) {
+            throw new IllegalStateException("原始文件保存失败", e);
+        }
+
+        String content = readTextFromArchive(file, options);
+        List<ChapterChunk> chunks = splitChapters(content, options.resolvedPattern());
+        if (chunks.isEmpty()) {
+            throw new IllegalArgumentException("压缩包内未解析到章节内容");
+        }
+
+        ImportStats stats = rewriteChapters(novel.getId(), chunks, RENDER_TYPE_TEXT, options);
+        refreshNovelStats(novel.getId());
+
+        NovelImportResult result = new NovelImportResult();
+        result.setNovelId(novel.getId());
+        result.setInsertedCount(stats.inserted);
+        result.setReplacedCount(stats.replaced);
+        result.setClearedCount(stats.cleared);
+        result.setErrorCount(0);
+        result.setMessage("压缩包导入完成: " + rawPath);
+        return result;
+    }
+
     private NovelImportResult importEpub(MultipartFile file, Novel novel, NovelImportOptions options) {
         Long novelId = novel.getId();
         Long volumeId = DEFAULT_VOLUME_ID;
@@ -119,7 +152,7 @@ public class NovelImportServiceImpl implements NovelImportService {
             Path extractRoot = storageService.extractNovelEpub(novelId, volumeId, epubPath);
 
             String opfPath = parseContainer(extractRoot);
-            OpfData opf = parseOpf(extractRoot.resolve(opfPath));
+            OpfData opf = parseOpf(extractRoot, opfPath);
             List<TocItem> toc = parseNcx(extractRoot.resolve(opf.ncxPath), opf.contentRoot);
             if (toc.isEmpty()) {
                 throw new IllegalArgumentException("未解析到NCX目录");
@@ -128,12 +161,12 @@ public class NovelImportServiceImpl implements NovelImportService {
             List<ChapterChunk> chunks = new ArrayList<>();
             for (int i = 0; i < toc.size(); i++) {
                 TocItem item = toc.get(i);
-                ChapterChunk c = new ChapterChunk();
-                c.setIndex(i + 1);
-                c.setTitle(item.title);
-                c.setText(toEpubMetaContent(opf.coverRelPath, item.resourcePath));
-                c.setWordCount(0L);
-                chunks.add(c);
+                ChapterChunk chunk = new ChapterChunk();
+                chunk.setIndex(i + 1);
+                chunk.setTitle(item.title);
+                chunk.setText(toEpubMetaContent(opf.coverRelPath, item.resourcePath));
+                chunk.setWordCount(0L);
+                chunks.add(chunk);
             }
 
             ImportStats stats = rewriteChapters(novelId, chunks, RENDER_TYPE_EPUB_HTML, options);
@@ -190,15 +223,21 @@ public class NovelImportServiceImpl implements NovelImportService {
             throw new IllegalArgumentException("container.xml缺少rootfile");
         }
         Element root = (Element) roots.item(0);
-        return root.getAttribute("full-path");
+        return normalizeRel(root.getAttribute("full-path"));
     }
 
-    private OpfData parseOpf(Path opfFile) throws IOException {
+    private OpfData parseOpf(Path extractRoot, String opfPath) throws IOException {
+        Path opfFile = extractRoot.resolve(opfPath).normalize();
         String xml = new String(Files.readAllBytes(opfFile), StandardCharsets.UTF_8);
         xml = stripBom(xml).replace(" mlns=\"http://www.idpf.org/2007/opf\"", " xmlns=\"http://www.idpf.org/2007/opf\"");
         Document doc = parseXml(xml.getBytes(StandardCharsets.UTF_8));
 
-        String contentRoot = normalizeRel(opfFile.getParent().toString().replace('\\', '/'));
+        String contentRoot = "";
+        int idx = opfPath.lastIndexOf('/');
+        if (idx >= 0) {
+            contentRoot = normalizeRel(opfPath.substring(0, idx));
+        }
+
         NodeList manifests = doc.getElementsByTagName("item");
         Map<String, String> idToHref = new HashMap<>();
         String ncxHref = null;
@@ -275,6 +314,58 @@ public class NovelImportServiceImpl implements NovelImportService {
         } catch (IOException e) {
             throw new IllegalStateException("读取小说文件失败", e);
         }
+    }
+
+    private String readTextFromArchive(MultipartFile file, NovelImportOptions options) {
+        Charset charset = resolveEncoding(options);
+        List<String> texts = new ArrayList<>();
+        try (ZipInputStream zis = new ZipInputStream(file.getInputStream())) {
+            ZipEntry entry;
+            while ((entry = zis.getNextEntry()) != null) {
+                if (entry.isDirectory()) {
+                    continue;
+                }
+                String ext = getExt(entry.getName());
+                if (!isTextExt(ext)) {
+                    continue;
+                }
+                byte[] bytes = readAllBytes(zis);
+                String raw = new String(bytes, charset);
+                texts.add(isHtmlExt(ext) ? stripHtml(raw) : raw);
+            }
+        } catch (IOException e) {
+            throw new IllegalStateException("读取压缩包失败", e);
+        }
+        return texts.stream().filter(StringUtils::hasText).collect(Collectors.joining("\n\n"));
+    }
+
+    private byte[] readAllBytes(ZipInputStream zis) throws IOException {
+        ByteArrayOutputStream os = new ByteArrayOutputStream();
+        byte[] buf = new byte[4096];
+        int len;
+        while ((len = zis.read(buf)) != -1) {
+            os.write(buf, 0, len);
+        }
+        return os.toByteArray();
+    }
+
+    private boolean isTextExt(String ext) {
+        return "txt".equals(ext) || "html".equals(ext) || "htm".equals(ext) || "xhtml".equals(ext);
+    }
+
+    private boolean isHtmlExt(String ext) {
+        return "html".equals(ext) || "htm".equals(ext) || "xhtml".equals(ext);
+    }
+
+    private String stripHtml(String raw) {
+        if (!StringUtils.hasText(raw)) {
+            return "";
+        }
+        String cleaned = raw.replaceAll("(?is)<script[^>]*>.*?</script>", " ");
+        cleaned = cleaned.replaceAll("(?is)<style[^>]*>.*?</style>", " ");
+        cleaned = cleaned.replaceAll("(?is)<[^>]+>", " ");
+        cleaned = cleaned.replace("&nbsp;", " ");
+        return cleaned.replaceAll("\\s+", " ").trim();
     }
 
     private Charset resolveEncoding(NovelImportOptions options) {
