@@ -14,4 +14,6 @@ public interface NovelChapterService extends IService<NovelChapter> {
     boolean reorderChapters(Long novelId, List<Long> orderedChapterIds);
 
     boolean removeByNovelId(Long novelId);
+
+    boolean removeByNovelIdForce(Long novelId);
 }

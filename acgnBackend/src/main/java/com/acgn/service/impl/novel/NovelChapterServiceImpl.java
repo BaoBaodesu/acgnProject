@@ -5,11 +5,13 @@ import com.acgn.mapper.NovelChapterMapper;
 import com.acgn.service.novel.NovelChapterService;
 import com.baomidou.mybatisplus.core.conditions.query.LambdaQueryWrapper;
 import com.baomidou.mybatisplus.extension.service.impl.ServiceImpl;
+import com.baomidou.mybatisplus.extension.toolkit.SqlHelper;
 import lombok.RequiredArgsConstructor;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
 
 import java.util.ArrayList;
+import java.util.Collections;
 import java.util.List;
 import java.util.Objects;
 
@@ -32,6 +34,14 @@ public class NovelChapterServiceImpl extends ServiceImpl<NovelChapterMapper, Nov
                 .eq(NovelChapter::getNovelId, novelId)
                 .eq(volumeId != null, NovelChapter::getVolumeId, volumeId)
                 .orderByAsc(NovelChapter::getChapterIndex));
+    }
+
+    @Override
+    public List<Long> listAllChapterIdsByNovel(Long novelId) {
+        if (novelId == null) {
+            return Collections.emptyList();
+        }
+        return this.getBaseMapper().selectAllChapterIdsByNovelId(novelId);
     }
 
     @Override
@@ -69,5 +79,14 @@ public class NovelChapterServiceImpl extends ServiceImpl<NovelChapterMapper, Nov
     public boolean removeByNovelId(Long novelId) {
         return this.remove(new LambdaQueryWrapper<NovelChapter>()
                 .eq(NovelChapter::getNovelId, novelId));
+    }
+
+    @Override
+    @Transactional
+    public boolean removeByNovelIdForce(Long novelId) {
+        if (novelId == null) {
+            return false;
+        }
+        return SqlHelper.retBool(this.getBaseMapper().deletePhysicalByNovelId(novelId));
     }
 }

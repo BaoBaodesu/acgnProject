@@ -28,4 +28,12 @@ public class NovelChapterContentServiceImpl extends ServiceImpl<NovelChapterCont
         return this.remove(new LambdaQueryWrapper<NovelChapterContent>()
                 .in(NovelChapterContent::getChapterId, chapterIds));
     }
+
+    @Override
+    public boolean removeByChapterIdsForce(Collection<Long> chapterIds) {
+        if (chapterIds == null || chapterIds.isEmpty()) {
+            return false;
+        }
+        return this.getBaseMapper().deletePhysicalByChapterIds(new java.util.ArrayList<>(chapterIds)) >= 0;
+    }
 }

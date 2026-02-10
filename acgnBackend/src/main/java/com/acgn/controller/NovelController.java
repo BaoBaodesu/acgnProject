@@ -91,6 +91,9 @@ public class NovelController {
     @DeleteMapping("/{id:\\d+}")
     public CustomResponse<Boolean> delete(@PathVariable Long id) {
         boolean removed = novelService.removeAll(id);
+        if (!removed) {
+            throw new IllegalArgumentException("删除失败：记录不存在或已删除（可能是前端ID精度丢失）");
+        }
         return CustomResponse.success("删除成功", removed);
     }
 

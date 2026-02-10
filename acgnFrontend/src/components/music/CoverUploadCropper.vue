@@ -161,7 +161,7 @@ const confirmCrop = async () => {
       const previewUrl = URL.createObjectURL(croppedFile)
       emit('update:pendingFile', croppedFile)
       emit('update:modelValue', previewUrl)
-      ElMessage.success('封面已暂存')
+      ElMessage.info('封面已暂存，请点击页面“保存”后才会正式生效')
       cropVisible.value = false
       return
     }
