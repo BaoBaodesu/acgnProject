@@ -1610,26 +1610,13 @@ public class MusicAdminServiceImpl implements MusicAdminService {
                     .distinct()
                     .collect(Collectors.toList());
             if (targetIds.isEmpty()) {
-                return;
+                targetIds = loadMusicIdsByAlbumTitles(previousTitle, currentTitle);
+                if (targetIds.isEmpty()) {
+                    return;
+                }
             }
         } else {
-            Set<String> titles = new HashSet<>();
-            if (StringUtils.hasText(previousTitle)) {
-                titles.add(previousTitle);
-            }
-            if (StringUtils.hasText(currentTitle)) {
-                titles.add(currentTitle);
-            }
-            if (titles.isEmpty()) {
-                return;
-            }
-            targetIds = musicMapper.selectList(new QueryWrapper<Music>()
-                            .in("album", titles)
-                            .eq("is_deleted", 0))
-                    .stream()
-                    .map(Music::getId)
-                    .filter(Objects::nonNull)
-                    .collect(Collectors.toList());
+            targetIds = loadMusicIdsByAlbumTitles(previousTitle, currentTitle);
             if (targetIds.isEmpty()) {
                 return;
             }
@@ -1648,6 +1635,26 @@ public class MusicAdminServiceImpl implements MusicAdminService {
                 contentMapper.updateById(content);
             }
         }
+    }
+
+    private List<Long> loadMusicIdsByAlbumTitles(String previousTitle, String currentTitle) {
+        Set<String> titles = new HashSet<>();
+        if (StringUtils.hasText(previousTitle)) {
+            titles.add(previousTitle);
+        }
+        if (StringUtils.hasText(currentTitle)) {
+            titles.add(currentTitle);
+        }
+        if (titles.isEmpty()) {
+            return Collections.emptyList();
+        }
+        return musicMapper.selectList(new QueryWrapper<Music>()
+                        .in("album", titles)
+                        .eq("is_deleted", 0))
+                .stream()
+                .map(Music::getId)
+                .filter(Objects::nonNull)
+                .collect(Collectors.toList());
     }
 
     @Override
