@@ -104,6 +104,7 @@
 import { computed, onMounted, reactive, ref, watch } from 'vue'
 import { ElMessage } from 'element-plus'
 import { getHomeConfig, publishHomeConfig, saveHomeConfig, searchHomeContent } from '@/api/homeAdminApi.js'
+import { toIdString } from '@/js/id'
 
 const props = defineProps({
   title: {
@@ -308,13 +309,18 @@ const fetchSearch = async () => {
 }
 
 const addItem = (row) => {
-  if (items.value.some((item) => item.contentId === row.id)) {
+  const targetId = toIdString(row?.id)
+  if (!targetId) {
+    ElMessage.warning('内容ID无效，无法添加')
+    return
+  }
+  if (items.value.some((item) => toIdString(item?.contentId) === targetId)) {
     ElMessage.warning('该内容已存在于列表中')
     return
   }
   const nextSort = items.value.length + 1
   items.value.push({
-    contentId: row.id,
+    contentId: targetId,
     title: row.title,
     coverUrl: row.coverUrl,
     albumId: row.albumId,
@@ -326,7 +332,11 @@ const addItem = (row) => {
   })
 }
 
-const isAdded = (row) => items.value.some((item) => item.contentId === row.id)
+const isAdded = (row) => {
+  const targetId = toIdString(row?.id)
+  if (!targetId) return false
+  return items.value.some((item) => toIdString(item?.contentId) === targetId)
+}
 
 onMounted(() => {
   loadConfig()

@@ -44,6 +44,7 @@ export const useHomeStore = defineStore('home', {
       if (!item) return ''
       const rawCover =
         item.coverUrl ||
+        item.cover_url ||
         item.cover ||
         item.cover_path ||
         item.coverPath ||
