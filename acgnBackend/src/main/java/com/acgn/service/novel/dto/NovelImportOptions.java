@@ -8,6 +8,9 @@ public class NovelImportOptions {
 
     private Long novelId;
 
+    /** EPUB 导入目标卷ID，未指定时默认 1 */
+    private Long volumeId;
+
     private ImportMode importMode = ImportMode.APPEND;
 
     private SplitStrategy splitStrategy = SplitStrategy.AUTO;

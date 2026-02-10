@@ -40,9 +40,9 @@ import java.util.Comparator;
 import java.util.HashMap;
 import java.util.List;
 import java.util.Locale;
+import java.util.concurrent.atomic.AtomicInteger;
 import java.util.Map;
 import java.util.Objects;
-import java.util.Optional;
 import java.util.regex.Matcher;
 import java.util.regex.Pattern;
 import java.util.stream.Collectors;
@@ -55,8 +55,8 @@ import java.util.zip.ZipInputStream;
 public class NovelImportServiceImpl implements NovelImportService {
 
     private static final Long DEFAULT_VOLUME_ID = 1L;
+    private static final String EPUB_META_PREFIX = "renderType=EPUB_HTML\n";
     private static final String RENDER_TYPE_TEXT = "TEXT";
-    private static final String RENDER_TYPE_EPUB_HTML = "EPUB_HTML";
 
     private final StorageService storageService;
     private final NovelService novelService;
@@ -146,7 +146,7 @@ public class NovelImportServiceImpl implements NovelImportService {
 
     private NovelImportResult importEpub(MultipartFile file, Novel novel, NovelImportOptions options) {
         Long novelId = novel.getId();
-        Long volumeId = DEFAULT_VOLUME_ID;
+        Long volumeId = options != null && options.getVolumeId() != null ? options.getVolumeId() : DEFAULT_VOLUME_ID;
         try {
             Path epubPath = storageService.saveNovelVolumeRawEpub(file, novelId, volumeId);
             Path extractRoot = storageService.extractNovelEpub(novelId, volumeId, epubPath);
@@ -158,31 +158,71 @@ public class NovelImportServiceImpl implements NovelImportService {
                 throw new IllegalArgumentException("未解析到NCX目录");
             }
 
-            List<ChapterChunk> chunks = new ArrayList<>();
-            for (int i = 0; i < toc.size(); i++) {
-                TocItem item = toc.get(i);
-                ChapterChunk chunk = new ChapterChunk();
-                chunk.setIndex(i + 1);
-                chunk.setTitle(item.title);
-                chunk.setText(toEpubMetaContent(opf.coverRelPath, item.resourcePath));
-                chunk.setWordCount(0L);
-                chunks.add(chunk);
-            }
-
-            ImportStats stats = rewriteChapters(novelId, chunks, RENDER_TYPE_EPUB_HTML, options);
+            ImportStats stats = rewriteEpubVolume(novelId, volumeId, opf, toc, options);
             refreshNovelStats(novelId);
 
             NovelImportResult result = new NovelImportResult();
             result.setNovelId(novelId);
+            result.setVolumeId(volumeId);
             result.setInsertedCount(stats.inserted);
             result.setReplacedCount(stats.replaced);
             result.setClearedCount(stats.cleared);
             result.setErrorCount(0);
+            result.setTotalChapters(toc.size());
+            result.setTotalParsed(toc.size());
             result.setMessage("EPUB导入成功");
             return result;
         } catch (IOException e) {
             throw new IllegalStateException("EPUB导入失败", e);
         }
+    }
+
+    private ImportStats rewriteEpubVolume(Long novelId,
+                                          Long volumeId,
+                                          OpfData opf,
+                                          List<TocItem> toc,
+                                          NovelImportOptions options) {
+        List<NovelChapter> existing = chapterService.listByVolume(novelId, volumeId);
+        List<Long> chapterIds = existing.stream().map(NovelChapter::getId).collect(Collectors.toList());
+        int cleared = 0;
+        if (!chapterIds.isEmpty()) {
+            boolean removedContents = chapterContentService.removeByChapterIdsForce(chapterIds);
+            boolean removedChapters = chapterService.removeByIdsForce(chapterIds);
+            if (!removedContents || !removedChapters) {
+                throw new IllegalStateException("清理旧章节失败");
+            }
+            cleared = chapterIds.size();
+        }
+
+        int inserted = 0;
+        int maxChapterIndex = chapterService.listByNovel(novelId).stream()
+                .map(NovelChapter::getChapterIndex)
+                .filter(Objects::nonNull)
+                .mapToInt(Integer::intValue)
+                .max()
+                .orElse(0);
+        AtomicInteger chapterIndexSeed = new AtomicInteger(maxChapterIndex);
+        LocalDateTime now = LocalDateTime.now();
+        for (int i = 0; i < toc.size(); i++) {
+            TocItem item = toc.get(i);
+            NovelChapter chapter = new NovelChapter();
+            chapter.setNovelId(novelId);
+            chapter.setVolumeId(volumeId);
+            chapter.setChapterInVolume(i + 1);
+            chapter.setChapterIndex(chapterIndexSeed.incrementAndGet());
+            chapter.setTitle(item.title);
+            chapter.setIsVip(options != null && Boolean.TRUE.equals(options.getIsVip()) ? 1 : 0);
+            chapter.setWordCount(0L);
+            chapter.setPublishTime(now);
+            chapterService.save(chapter);
+
+            NovelChapterContent content = new NovelChapterContent();
+            content.setChapterId(chapter.getId());
+            content.setContentText(toEpubMetaContent(opf.coverRelPath, opf.contentRoot, item.resourcePath));
+            chapterContentService.save(content);
+            inserted++;
+        }
+        return new ImportStats(inserted, 0, cleared);
     }
 
     private ImportStats rewriteChapters(Long novelId, List<ChapterChunk> chunks, String renderType, NovelImportOptions options) {
@@ -302,8 +342,11 @@ public class NovelImportServiceImpl implements NovelImportService {
         }
     }
 
-    private String toEpubMetaContent(String coverRelPath, String resourcePath) {
-        return "coverRelPath=" + (coverRelPath == null ? "" : coverRelPath) + "\nresourcePath=" + resourcePath;
+    private String toEpubMetaContent(String coverRelPath, String contentRoot, String resourcePath) {
+        return EPUB_META_PREFIX
+                + "coverRelPath=" + (coverRelPath == null ? "" : coverRelPath)
+                + "\ncontentRoot=" + (contentRoot == null ? "" : contentRoot)
+                + "\nresourcePath=" + resourcePath;
     }
 
     private String readText(MultipartFile file, NovelImportOptions options) {

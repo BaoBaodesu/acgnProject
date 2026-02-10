@@ -94,4 +94,13 @@ public class NovelChapterServiceImpl extends ServiceImpl<NovelChapterMapper, Nov
         }
         return SqlHelper.retBool(this.getBaseMapper().deletePhysicalByNovelId(novelId));
     }
+
+    @Override
+    @Transactional
+    public boolean removeByIdsForce(List<Long> chapterIds) {
+        if (chapterIds == null || chapterIds.isEmpty()) {
+            return false;
+        }
+        return SqlHelper.retBool(this.getBaseMapper().deletePhysicalByIds(chapterIds));
+    }
 }

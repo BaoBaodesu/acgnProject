@@ -137,7 +137,7 @@ public class NovelPortalController {
         NovelChapterContentResponse response = new NovelChapterContentResponse();
         response.setChapterId(chapterId);
         response.setNovelId(chapter.getNovelId());
-        response.setVolumeId(1L);
+        response.setVolumeId(chapter.getVolumeId() == null ? 1L : chapter.getVolumeId());
         parseChapterContentPayload(response, content.map(NovelChapterContent::getContentText).orElse(""));
         return CustomResponse.success(response);
     }
@@ -168,7 +168,7 @@ public class NovelPortalController {
                 : CacheControl.noCache();
         return ResponseEntity.ok()
                 .cacheControl(cache)
-                .header(HttpHeaders.CONTENT_TYPE, mediaType.toString())
+                .header(HttpHeaders.CONTENT_TYPE, resolveContentType(resolved, mediaType))
                 .body(new FileSystemResource(resolved.toFile()));
     }
 
@@ -181,9 +181,17 @@ public class NovelPortalController {
         String[] lines = raw.split("\n");
         if (lines.length >= 3 && lines[0].startsWith("renderType=EPUB_HTML")) {
             String coverRelPath = lines[1].replace("coverRelPath=", "").trim();
-            String resourcePath = lines[2].replace("resourcePath=", "").trim();
+            String contentRoot = "";
+            String resourcePath;
+            if (lines.length >= 4 && lines[2].startsWith("contentRoot=")) {
+                contentRoot = lines[2].replace("contentRoot=", "").trim();
+                resourcePath = lines[3].replace("resourcePath=", "").trim();
+            } else {
+                resourcePath = lines[2].replace("resourcePath=", "").trim();
+            }
             response.setRenderType("EPUB_HTML");
             response.setResourceUrl(buildResUrl(response.getNovelId(), response.getVolumeId(), resourcePath));
+            response.setContentRootUrl(buildResUrl(response.getNovelId(), response.getVolumeId(), contentRoot));
             if (StringUtils.hasText(coverRelPath)) {
                 response.setCoverUrl(buildResUrl(response.getNovelId(), response.getVolumeId(), coverRelPath));
             }
@@ -201,6 +209,17 @@ public class NovelPortalController {
     private String buildResUrl(Long novelId, Long volumeId, String resourcePath) {
         String normalized = resourcePath == null ? "" : resourcePath.replace("\\", "/").replaceAll("^/+", "");
         return "/portal/novels/" + novelId + "/volumes/" + volumeId + "/res/" + normalized;
+    }
+
+    private String resolveContentType(Path file, MediaType fallback) {
+        String name = file.getFileName() == null ? "" : file.getFileName().toString().toLowerCase();
+        if (name.endsWith(".html") || name.endsWith(".htm") || name.endsWith(".xhtml")) {
+            return "text/html;charset=UTF-8";
+        }
+        if (name.endsWith(".css")) {
+            return "text/css;charset=UTF-8";
+        }
+        return fallback.toString();
     }
 
     private boolean isStaticAsset(String path) {
@@ -331,6 +350,7 @@ public class NovelPortalController {
         private String renderType;
         private String contentText;
         private String resourceUrl;
+        private String contentRootUrl;
         private String coverUrl;
     }
 
