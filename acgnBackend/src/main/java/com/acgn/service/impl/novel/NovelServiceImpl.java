@@ -15,6 +15,7 @@ import com.acgn.service.novel.NovelChapterService;
 import com.acgn.service.novel.NovelService;
 import com.acgn.service.schedule.ContentWeeklyScheduleService;
 import com.acgn.service.storage.StorageService;
+import com.acgn.service.tag.ContentTagService;
 import com.baomidou.mybatisplus.core.conditions.query.LambdaQueryWrapper;
 import com.baomidou.mybatisplus.extension.plugins.pagination.Page;
 import com.baomidou.mybatisplus.extension.service.impl.ServiceImpl;
@@ -39,6 +40,7 @@ public class NovelServiceImpl extends ServiceImpl<NovelMapper, Novel> implements
     private final NovelChapterService chapterService;
     private final NovelChapterContentService contentServiceHelper;
     private final ContentWeeklyScheduleService scheduleService;
+    private final ContentTagService contentTagService;
     private final StorageService storageService;
     private final TxCallbacks txCallbacks;
 
@@ -157,18 +159,17 @@ public class NovelServiceImpl extends ServiceImpl<NovelMapper, Novel> implements
         String oldCover = content != null ? content.getCoverUrl() : null;
         boolean existed = content != null || this.getById(id) != null;
 
-        List<Long> chapterIds = chapterService.listByNovel(id).stream()
-                .map(com.acgn.entity.NovelChapter::getId)
-                .collect(Collectors.toList());
+        List<Long> chapterIds = chapterService.listAllChapterIdsByNovel(id);
         if (!chapterIds.isEmpty()) {
-            contentServiceHelper.removeByChapterIds(chapterIds);
+            contentServiceHelper.removeByChapterIdsForce(chapterIds);
         }
-        chapterService.removeByNovelId(id);
+        chapterService.removeByNovelIdForce(id);
 
         statsService.remove(new LambdaQueryWrapper<ContentStats>()
                 .eq(ContentStats::getContentId, id));
         scheduleService.remove(new LambdaQueryWrapper<ContentWeeklySchedule>()
                 .eq(ContentWeeklySchedule::getContentId, id));
+        contentTagService.replaceTags(id, ContentType.NOVEL.getCode(), java.util.Collections.emptyList());
         contentService.removeByIdForce(id);
         boolean removed = this.removeById(id);
 
@@ -190,7 +191,7 @@ public class NovelServiceImpl extends ServiceImpl<NovelMapper, Novel> implements
             });
         }
 
-        return removed;
+        return existed && removed;
     }
 
     @Override

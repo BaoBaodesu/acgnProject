@@ -11,4 +11,6 @@ public interface NovelChapterContentService extends IService<NovelChapterContent
     Optional<NovelChapterContent> findByChapterId(Long chapterId);
 
     boolean removeByChapterIds(Collection<Long> chapterIds);
+
+    boolean removeByChapterIdsForce(Collection<Long> chapterIds);
 }
