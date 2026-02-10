@@ -21,6 +21,17 @@
         </button>
       </div>
 
+      <div class="filter-bar" v-if="!isLoading">
+        <label>地区</label>
+        <select v-model="activeRegion">
+          <option v-for="region in regionOptions" :key="region" :value="region">{{ region === "all" ? "全部" : region }}</option>
+        </select>
+        <label>类型</label>
+        <select v-model="activeType">
+          <option v-for="type in typeOptions" :key="type" :value="type">{{ type === "all" ? "全部" : type }}</option>
+        </select>
+      </div>
+
       <div v-if="isLoading" class="status-tip">正在加载新番数据...</div>
       <div v-else-if="loadError" class="status-tip error">{{ loadError }}</div>
 
@@ -51,12 +62,13 @@
 </template>
 
 <script setup>
-import { ref, computed, onMounted } from "vue"
-import { useRouter } from "vue-router"
+import { ref, computed, onMounted, watch } from "vue"
+import { useRoute, useRouter } from "vue-router"
 import NewSeasonAnime from "@/components/anime/NewSeasonAnime.vue"
 import { getSeasonAnimeConfig } from "@/api/animeApi.js"
 
 const router = useRouter()
+const route = useRoute()
 const seasons = ref([])
 const fallbackTitle = ref("本季新番")
 const activeSeasonId = ref("")
@@ -73,7 +85,37 @@ const activeSeason = computed(() =>
 )
 const activeTitle = computed(() => activeSeason.value?.title || fallbackTitle.value)
 const activeDescription = computed(() => activeSeason.value?.description || "")
-const activeList = computed(() => activeSeason.value?.list ?? [])
+const activeRegion = ref("all")
+const activeType = ref("all")
+
+const regionOptions = computed(() => {
+  const set = new Set(["all"])
+  filteredSeasons.value.forEach((season) => {
+    season.list.forEach((item) => {
+      if (item?.raw?.region) set.add(item.raw.region)
+    })
+  })
+  return Array.from(set)
+})
+
+const typeOptions = computed(() => {
+  const set = new Set(["all"])
+  filteredSeasons.value.forEach((season) => {
+    season.list.forEach((item) => {
+      if (item?.raw?.type) set.add(item.raw.type)
+    })
+  })
+  return Array.from(set)
+})
+
+const activeList = computed(() => {
+  const list = activeSeason.value?.list ?? []
+  return list.filter((item) => {
+    const regionMatch = activeRegion.value === "all" || item?.raw?.region === activeRegion.value
+    const typeMatch = activeType.value === "all" || item?.raw?.type === activeType.value
+    return regionMatch && typeMatch
+  })
+})
 const historySeasons = computed(() =>
     filteredSeasons.value.filter((season) => season.id !== (activeSeason.value?.id))
 )
@@ -84,6 +126,14 @@ const seasonTabs = computed(() => filteredSeasons.value.map((season) => ({
 
 const goDetail = (id) => router.push(`/anime/${id}`)
 const goBackToAnime = () => router.push("/anime")
+
+watch(() => route.query.season, (seasonId) => {
+  if (!seasonId) return
+  const target = String(seasonId)
+  if (filteredSeasons.value.some((season) => season.id === target)) {
+    activeSeasonId.value = target
+  }
+})
 
 async function loadSeasonConfig() {
   isLoading.value = true
@@ -120,8 +170,11 @@ async function loadSeasonConfig() {
     seasons.value = validSeasons
     fallbackTitle.value = config?.activeTitle || config?.title || fallbackTitle.value
 
+    const querySeasonId = route.query.season ? String(route.query.season) : ""
     const presetId = config?.activeSeasonId
-    if (presetId && validSeasons.some((season) => season.id === presetId)) {
+    if (querySeasonId && validSeasons.some((season) => season.id === querySeasonId)) {
+      activeSeasonId.value = querySeasonId
+    } else if (presetId && validSeasons.some((season) => season.id === presetId)) {
       activeSeasonId.value = presetId
     } else {
       activeSeasonId.value = validSeasons[0]?.id || ""
@@ -188,6 +241,26 @@ onMounted(loadSeasonConfig)
   background: #1f2933;
   color: #fff;
   border-color: #1f2933;
+}
+
+.filter-bar {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  margin-bottom: 16px;
+}
+
+.filter-bar label {
+  font-size: 13px;
+  color: #6b7280;
+}
+
+.filter-bar select {
+  border: 1px solid rgba(15, 23, 42, 0.18);
+  border-radius: 8px;
+  height: 32px;
+  padding: 0 10px;
+  background: #fff;
 }
 
 .status-tip {

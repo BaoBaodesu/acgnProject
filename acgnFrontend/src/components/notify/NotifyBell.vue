@@ -65,7 +65,7 @@
 </template>
 
 <script setup lang="ts">
-import { onMounted, ref } from "vue";
+import { onBeforeUnmount, onMounted, ref } from "vue";
 import { RouterLink, useRouter } from "vue-router";
 import { BellIcon } from "@heroicons/vue/24/outline";
 import {
@@ -75,12 +75,15 @@ import {
   markNotifyRead,
   type NotifyItem,
 } from "@/api/notify";
+import { useNotifyStore } from "@/stores/notifyStore";
 import { toIdString } from "@/js/id";
 
 const router = useRouter();
 const open = ref(false);
+const notifyStore = useNotifyStore();
 const unreadCount = ref(0);
 const items = ref<NotifyItem[]>([]);
+let pollingTimer: number | undefined;
 const loading = ref(false);
 
 function loadData() {
@@ -88,6 +91,7 @@ function loadData() {
   fetchUnreadCount()
     .then((res: any) => {
       unreadCount.value = res?.data ?? 0;
+      notifyStore.unreadCount = unreadCount.value;
     })
     .catch(() => {
       unreadCount.value = 0;
@@ -161,6 +165,17 @@ function formatTime(t?: string) {
 
 onMounted(() => {
   loadData();
+  pollingTimer = window.setInterval(() => {
+    notifyStore.fetchUnreadCount().then((count) => {
+      unreadCount.value = count;
+    }).catch(() => void 0);
+  }, 45000);
+});
+
+onBeforeUnmount(() => {
+  if (pollingTimer) {
+    window.clearInterval(pollingTimer);
+  }
 });
 </script>
 

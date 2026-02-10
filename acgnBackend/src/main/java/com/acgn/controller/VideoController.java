@@ -13,6 +13,7 @@ import com.acgn.service.video.VideoMediaService;
 import com.acgn.service.video.VideoService;
 import com.acgn.service.content.ContentService;
 import com.acgn.service.storage.StorageService;
+import com.acgn.service.notify.AnimeUpdateNotifyService;
 import com.acgn.service.storage.video.VideoTranscodeService;
 import lombok.RequiredArgsConstructor;
 import org.springframework.http.HttpStatus;
@@ -38,6 +39,7 @@ public class VideoController {
     private final ContentService contentService;
     private final StorageService storageService;
     private final VideoTranscodeService transcodeService;
+    private final AnimeUpdateNotifyService animeUpdateNotifyService;
 
     @PostMapping
     public Long create(@RequestBody CreateVideoReq req) {
@@ -92,13 +94,26 @@ public class VideoController {
     @PostMapping("/{contentId:\\d+}/episodes")
     public boolean addEpisode(@PathVariable Long contentId, @RequestBody VideoEpisode ep) {
         ep.setContentId(contentId);
-        return episodeService.save(ep);
+        boolean saved = episodeService.save(ep);
+        if (saved && isEpisodePublished(ep)) {
+            animeUpdateNotifyService.onEpisodePublished(ep, false);
+        }
+        return saved;
     }
 
     @PutMapping("/episodes/{episodeId:\\d+}")
     public boolean updateEpisode(@PathVariable Long episodeId, @RequestBody VideoEpisode ep) {
+        VideoEpisode before = episodeService.getById(episodeId);
         ep.setId(episodeId);
-        return episodeService.updateById(ep);
+        boolean updated = episodeService.updateById(ep);
+        if (!updated) {
+            return false;
+        }
+        VideoEpisode after = episodeService.getById(episodeId);
+        if (shouldTriggerEpisodeNotify(before, after)) {
+            animeUpdateNotifyService.onEpisodePublished(after, false);
+        }
+        return true;
     }
 
     @DeleteMapping("/episodes/{episodeId:\\d+}")
@@ -187,6 +202,31 @@ public class VideoController {
                                                                                            @RequestParam(required = false) Long episodeId) {
         List<VideoTranscodeService.TranscodeProgress> progressList = transcodeService.getProgress(contentId, episodeId);
         return CustomResponse.success("OK", progressList);
+    }
+
+
+    private boolean isEpisodePublished(VideoEpisode episode) {
+        return episode != null
+                && episode.getStatus() != null
+                && episode.getStatus() == 1
+                && episode.getEpNo() != null
+                && episode.getEpNo() > 0;
+    }
+
+    private boolean shouldTriggerEpisodeNotify(VideoEpisode before, VideoEpisode after) {
+        if (!isEpisodePublished(after)) {
+            return false;
+        }
+        if (before == null) {
+            return true;
+        }
+        Integer beforeStatus = before.getStatus();
+        Integer beforeEpNo = before.getEpNo();
+        Integer afterEpNo = after.getEpNo();
+        if (beforeStatus == null || beforeStatus != 1) {
+            return true;
+        }
+        return beforeEpNo == null || !beforeEpNo.equals(afterEpNo);
     }
 
     private String toWebVideoPath(String p) {

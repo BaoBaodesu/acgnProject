@@ -66,11 +66,14 @@
 <script setup lang="ts">
 import { ref, watchEffect } from "vue";
 import { useRoute, useRouter } from "vue-router";
-import { fetchNotifyList, markNotifyRead, type NotifyItem } from "@/api/notify";
+import { markNotifyRead, type NotifyItem } from "@/api/notify";
+import { useNotifyStore } from "@/stores/notifyStore";
 import { toIdString } from "@/js/id";
 
 const route = useRoute();
 const router = useRouter();
+
+const notifyStore = useNotifyStore();
 
 const tabs = [
   { label: "全部", value: 0 },
@@ -86,9 +89,8 @@ const loading = ref(false);
 function loadData() {
   loading.value = true;
   const category = activeTab.value === 0 ? undefined : activeTab.value;
-  fetchNotifyList({ category, page: 1, size: 30 })
-    .then((res: any) => {
-      const records = res?.data?.items || res?.data || [];
+  notifyStore.fetchInbox({ category, page: 1, size: 30 })
+    .then((records: any) => {
       items.value = records as NotifyItem[];
       loading.value = false;
     })

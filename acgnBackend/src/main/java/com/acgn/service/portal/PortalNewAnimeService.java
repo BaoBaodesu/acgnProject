@@ -228,6 +228,7 @@ public class PortalNewAnimeService {
 
         SeasonView activeSeason = findActiveSeason(seasonViews, config.getActiveSeasonId());
         response.setActiveSeasonId(activeSeason != null ? activeSeason.getId() : null);
+        response.setSeasonKey(response.getActiveSeasonId());
         response.setActiveTitle(activeSeason != null && StringUtils.hasText(activeSeason.getTitle())
                 ? activeSeason.getTitle()
                 : response.getTitle());
@@ -354,6 +355,7 @@ public class PortalNewAnimeService {
     public static class StoredConfig {
         private String title;
         private String activeSeasonId;
+        private String seasonKey;
         private List<StoredSeason> seasons = new ArrayList<>();
     }
 
@@ -385,6 +387,7 @@ public class PortalNewAnimeService {
         private String title;
         private String activeTitle;
         private String activeSeasonId;
+        private String seasonKey;
         private List<SeasonView> seasons = new ArrayList<>();
         private List<SeasonItemView> list = new ArrayList<>();
         private List<SeasonItemView> activeList = new ArrayList<>();
@@ -428,6 +431,7 @@ public class PortalNewAnimeService {
             this.setTitle(source.getTitle());
             this.setActiveTitle(source.getActiveTitle());
             this.setActiveSeasonId(source.getActiveSeasonId());
+            this.setSeasonKey(source.getSeasonKey());
             this.setSeasons(new ArrayList<>(source.getSeasons()));
             this.setList(new ArrayList<>(source.getList()));
             this.setActiveList(new ArrayList<>(source.getActiveList()));
