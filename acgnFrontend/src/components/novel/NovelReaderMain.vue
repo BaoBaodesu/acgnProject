@@ -42,8 +42,16 @@
           </div>
         </header>
 
+        <section v-if="props.renderType === 'EPUB_HTML'" class="mt-4">
+          <iframe
+            :src="props.resourceUrl"
+            class="w-full h-[70vh] rounded-lg border border-slate-700 bg-white"
+            sandbox="allow-same-origin"
+          />
+        </section>
+
         <!-- 正文段落（首行缩进） -->
-        <section class="novel-content space-y-6">
+        <section v-else class="novel-content space-y-6">
           <p
               v-for="(para, index) in paragraphs"
               :key="index"
@@ -52,23 +60,12 @@
             {{ para }}
           </p>
 
-          <!-- 章节末尾提示：下一章 -->
           <div v-if="hasReachedEnd && hasNextChapter" class="mt-16 mb-8 flex flex-col items-center gap-4">
-            <div class="text-center text-sm text-gray-400">
-              本章已读完
-            </div>
-            <button
-                class="px-6 py-3 rounded-full bg-blue-500 hover:bg-blue-600 text-white font-medium transition-all transform hover:scale-105"
-                @click.stop="$emit('next-chapter')"
-            >
-              下一章
-            </button>
+            <div class="text-center text-sm text-gray-400">本章已读完</div>
+            <button class="px-6 py-3 rounded-full bg-blue-500 hover:bg-blue-600 text-white font-medium transition-all transform hover:scale-105" @click.stop="$emit('next-chapter')">下一章</button>
           </div>
 
-          <!-- 最后一章提示 -->
-          <div v-else-if="hasReachedEnd && !hasNextChapter" class="mt-16 mb-8 text-center text-sm text-gray-400">
-            已经是最后一章了
-          </div>
+          <div v-else-if="hasReachedEnd && !hasNextChapter" class="mt-16 mb-8 text-center text-sm text-gray-400">已经是最后一章了</div>
         </section>
       </article>
     </div>
@@ -122,6 +119,14 @@ const props = defineProps({
   hasPrevChapter: {
     type: Boolean,
     default: false
+  },
+  renderType: {
+    type: String,
+    default: 'TEXT'
+  },
+  resourceUrl: {
+    type: String,
+    default: ''
   }
 })
 

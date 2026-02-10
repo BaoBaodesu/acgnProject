@@ -15,11 +15,20 @@ import com.acgn.service.novel.NovelChapterContentService;
 import com.acgn.service.novel.NovelChapterService;
 import com.acgn.service.novel.NovelService;
 import com.acgn.service.tag.ContentTagService;
+import com.acgn.service.storage.StorageService;
 import com.baomidou.mybatisplus.core.metadata.IPage;
 import com.baomidou.mybatisplus.extension.plugins.pagination.Page;
 import lombok.Data;
+import org.springframework.core.io.FileSystemResource;
+import org.springframework.core.io.Resource;
+import org.springframework.http.CacheControl;
+import org.springframework.http.HttpHeaders;
+import org.springframework.http.MediaType;
+import org.springframework.http.MediaTypeFactory;
+import org.springframework.http.ResponseEntity;
 import lombok.RequiredArgsConstructor;
 import org.springframework.util.CollectionUtils;
+import org.springframework.util.StringUtils;
 import org.springframework.web.bind.annotation.GetMapping;
 import org.springframework.web.bind.annotation.PathVariable;
 import org.springframework.web.bind.annotation.RequestMapping;
@@ -27,6 +36,9 @@ import org.springframework.web.bind.annotation.RequestParam;
 import org.springframework.web.bind.annotation.RestController;
 
 import java.util.Collections;
+import java.nio.file.Path;
+import java.nio.file.Files;
+import java.util.concurrent.TimeUnit;
 import java.util.List;
 import java.util.Optional;
 import java.util.stream.Collectors;
@@ -42,6 +54,7 @@ public class NovelPortalController {
     private final ContentService contentService;
     private final ContentStatsService contentStatsService;
     private final ContentTagService contentTagService;
+    private final StorageService storageService;
 
     @GetMapping("/page")
     public CustomResponse<IPage<NovelSummaryResponse>> page(@RequestParam(value = "page", required = false) Long page,
@@ -116,11 +129,84 @@ public class NovelPortalController {
         if (chapterId == null) {
             return CustomResponse.error("缺少章节信息");
         }
+        NovelChapter chapter = chapterService.getById(chapterId);
+        if (chapter == null) {
+            return CustomResponse.error("章节不存在");
+        }
         Optional<NovelChapterContent> content = chapterContentService.findByChapterId(chapterId);
         NovelChapterContentResponse response = new NovelChapterContentResponse();
         response.setChapterId(chapterId);
-        response.setContentText(content.map(NovelChapterContent::getContentText).orElse(""));
+        response.setNovelId(chapter.getNovelId());
+        response.setVolumeId(1L);
+        parseChapterContentPayload(response, content.map(NovelChapterContent::getContentText).orElse(""));
         return CustomResponse.success(response);
+    }
+
+    @GetMapping("/{novelId:\\d+}/volumes/{volumeId:\\d+}/res/**")
+    public ResponseEntity<Resource> volumeResource(@PathVariable Long novelId,
+                                                   @PathVariable Long volumeId,
+                                                   javax.servlet.http.HttpServletRequest request) throws java.io.IOException {
+        String uri = request.getRequestURI();
+        String prefix = "/portal/novels/" + novelId + "/volumes/" + volumeId + "/res/";
+        int start = uri.indexOf(prefix);
+        if (start < 0) {
+            return ResponseEntity.notFound().build();
+        }
+        String relPath = uri.substring(start + prefix.length());
+        Path root = storageService.resolveNovelExtractRoot(novelId, volumeId).toAbsolutePath().normalize();
+        Path resolved = root.resolve(relPath).normalize();
+        if (!resolved.startsWith(root)) {
+            return ResponseEntity.status(403).build();
+        }
+        if (!Files.exists(resolved) || Files.isDirectory(resolved)) {
+            return ResponseEntity.notFound().build();
+        }
+        MediaType mediaType = MediaTypeFactory.getMediaType(resolved.getFileName().toString())
+                .orElse(MediaType.APPLICATION_OCTET_STREAM);
+        CacheControl cache = isStaticAsset(relPath)
+                ? CacheControl.maxAge(7, TimeUnit.DAYS).cachePublic()
+                : CacheControl.noCache();
+        return ResponseEntity.ok()
+                .cacheControl(cache)
+                .header(HttpHeaders.CONTENT_TYPE, mediaType.toString())
+                .body(new FileSystemResource(resolved.toFile()));
+    }
+
+    private void parseChapterContentPayload(NovelChapterContentResponse response, String raw) {
+        if (!StringUtils.hasText(raw)) {
+            response.setRenderType("TEXT");
+            response.setContentText("");
+            return;
+        }
+        String[] lines = raw.split("\n");
+        if (lines.length >= 3 && lines[0].startsWith("renderType=EPUB_HTML")) {
+            String coverRelPath = lines[1].replace("coverRelPath=", "").trim();
+            String resourcePath = lines[2].replace("resourcePath=", "").trim();
+            response.setRenderType("EPUB_HTML");
+            response.setResourceUrl(buildResUrl(response.getNovelId(), response.getVolumeId(), resourcePath));
+            if (StringUtils.hasText(coverRelPath)) {
+                response.setCoverUrl(buildResUrl(response.getNovelId(), response.getVolumeId(), coverRelPath));
+            }
+            response.setContentText("");
+            return;
+        }
+        response.setRenderType("TEXT");
+        if (raw.startsWith("renderType=TEXT\n")) {
+            response.setContentText(raw.substring("renderType=TEXT\n".length()));
+        } else {
+            response.setContentText(raw);
+        }
+    }
+
+    private String buildResUrl(Long novelId, Long volumeId, String resourcePath) {
+        String normalized = resourcePath == null ? "" : resourcePath.replace("\\", "/").replaceAll("^/+", "");
+        return "/portal/novels/" + novelId + "/volumes/" + volumeId + "/res/" + normalized;
+    }
+
+    private boolean isStaticAsset(String path) {
+        String value = path == null ? "" : path.toLowerCase();
+        return value.endsWith(".css") || value.endsWith(".jpg") || value.endsWith(".jpeg")
+                || value.endsWith(".png") || value.endsWith(".gif") || value.endsWith(".svg") || value.endsWith(".webp");
     }
 
     private NovelSummaryResponse toSummary(Novel novel, List<Content> contents, List<ContentStats> statsList) {
@@ -240,7 +326,12 @@ public class NovelPortalController {
     @Data
     public static class NovelChapterContentResponse {
         private Long chapterId;
+        private Long novelId;
+        private Long volumeId;
+        private String renderType;
         private String contentText;
+        private String resourceUrl;
+        private String coverUrl;
     }
 
     private long resolvePage(Long page, Long pageNum) {

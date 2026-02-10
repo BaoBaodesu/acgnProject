@@ -58,6 +58,32 @@ public class StorageServiceImpl implements StorageService {
         return novelStorageService.deleteNovelRaw(novelId);
     }
 
+
+    @Override
+    public java.nio.file.Path saveNovelVolumeRawEpub(MultipartFile file, Long novelId, Long volumeId) throws IOException {
+        return novelStorageService.saveVolumeRawEpub(file, novelId, volumeId);
+    }
+
+    @Override
+    public java.nio.file.Path extractNovelEpub(Long novelId, Long volumeId, java.nio.file.Path epubFile) throws IOException {
+        return novelStorageService.extractEpub(novelId, volumeId, epubFile);
+    }
+
+    @Override
+    public java.nio.file.Path resolveNovelExtractRoot(Long novelId, Long volumeId) {
+        return novelStorageService.resolveExtractRoot(novelId, volumeId);
+    }
+
+    @Override
+    public java.nio.file.Path resolveNovelExtractFile(Long novelId, Long volumeId, String relPath) {
+        return novelStorageService.resolveExtractFile(novelId, volumeId, relPath);
+    }
+
+    @Override
+    public void deleteNovelAll(Long novelId) throws IOException {
+        novelStorageService.deleteNovelAll(novelId);
+    }
+
     @Override
     public boolean deleteComicAssets(Long contentId, Integer chapterNo, Long chapterId) throws IOException {
         return comicStorageService.deleteComicAssets(contentId, chapterNo, chapterId);

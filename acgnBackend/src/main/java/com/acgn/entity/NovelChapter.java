@@ -26,6 +26,14 @@ public class NovelChapter {
 
     private String title;
 
+
+    @TableField("volume_id")
+    private Long volumeId;
+
+    @TableField("chapter_in_volume")
+    private Integer chapterInVolume;
+
+
     @TableField("is_vip")
     private Integer isVip;
 
@@ -83,6 +91,22 @@ public class NovelChapter {
 
     public void setTitle(String title) {
         this.title = title;
+    }
+
+    public Long getVolumeId() {
+        return volumeId;
+    }
+
+    public void setVolumeId(Long volumeId) {
+        this.volumeId = volumeId;
+    }
+
+    public Integer getChapterInVolume() {
+        return chapterInVolume;
+    }
+
+    public void setChapterInVolume(Integer chapterInVolume) {
+        this.chapterInVolume = chapterInVolume;
     }
 
     public Integer getIsVip() {

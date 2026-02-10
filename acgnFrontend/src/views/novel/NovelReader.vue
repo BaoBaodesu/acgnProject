@@ -21,6 +21,8 @@
     <!-- 中间：正文阅读区域 -->
     <NovelReaderMain
         :content="currentChapter.content"
+        :render-type="currentChapter.renderType"
+        :resource-url="currentChapter.resourceUrl"
         :chapter-title="currentChapter.title"
         :chapter-info="{
       publishTime: currentChapter.publishTime,
@@ -449,7 +451,9 @@ const loadChapters = async () => {
       wordCount: item.wordCount ?? 0,
       isVip: Boolean(item.isVip),
       favorited: Boolean(item.favorited),
-      content: []
+      content: [],
+      renderType: 'TEXT',
+      resourceUrl: ''
     }))
     const targetId = route.query.chapterId ? toIdString(route.query.chapterId) : ''
     const initialIndex = targetId
@@ -473,7 +477,9 @@ const loadChapterContent = async (chapter) => {
   if (chapter.content && chapter.content.length) return
   try {
     const res = await getNovelChapterContent(chapter.id)
-    chapter.content = formatChapterContent(res?.contentText)
+    chapter.renderType = res?.renderType || 'TEXT'
+    chapter.resourceUrl = res?.resourceUrl || ''
+    chapter.content = chapter.renderType === 'EPUB_HTML' ? [] : formatChapterContent(res?.contentText)
   } catch (err) {
     console.error('加载章节内容失败:', err)
   }

@@ -11,12 +11,16 @@ import org.springframework.util.StringUtils;
 import org.springframework.web.multipart.MultipartFile;
 
 import java.io.IOException;
+import java.io.InputStream;
 import java.nio.file.Files;
 import java.nio.file.Path;
 import java.nio.file.Paths;
+import java.nio.file.StandardCopyOption;
 import java.time.LocalDateTime;
 import java.time.format.DateTimeFormatter;
 import java.util.Comparator;
+import java.util.zip.ZipEntry;
+import java.util.zip.ZipInputStream;
 import java.util.stream.Stream;
 
 @Service
@@ -62,6 +66,67 @@ public class NovelStorageServiceImpl implements NovelStorageService {
         }
         deleteDirectoryRecursively(target);
         return true;
+    }
+
+    @Override
+    public Path saveVolumeRawEpub(MultipartFile file, Long novelId, Long volumeId) throws IOException {
+        Path root = resolveNovelRoot(novelId, volumeId).resolve("raw");
+        Files.createDirectories(root);
+        Path target = root.resolve("book.epub").normalize();
+        try (InputStream is = file.getInputStream()) {
+            Files.copy(is, target, StandardCopyOption.REPLACE_EXISTING);
+        }
+        return target;
+    }
+
+    @Override
+    public Path extractEpub(Long novelId, Long volumeId, Path epubFile) throws IOException {
+        Path extractRoot = resolveNovelRoot(novelId, volumeId).resolve("extract").normalize();
+        if (Files.exists(extractRoot)) {
+            deleteDirectoryRecursively(extractRoot);
+        }
+        Files.createDirectories(extractRoot);
+        try (ZipInputStream zis = new ZipInputStream(Files.newInputStream(epubFile))) {
+            ZipEntry entry;
+            while ((entry = zis.getNextEntry()) != null) {
+                if (entry.isDirectory()) {
+                    continue;
+                }
+                Path output = extractRoot.resolve(entry.getName()).normalize();
+                if (!output.startsWith(extractRoot)) {
+                    throw new IllegalArgumentException("非法压缩包路径: " + entry.getName());
+                }
+                Files.createDirectories(output.getParent());
+                Files.copy(zis, output, StandardCopyOption.REPLACE_EXISTING);
+            }
+        }
+        return extractRoot;
+    }
+
+    @Override
+    public Path resolveExtractRoot(Long novelId, Long volumeId) {
+        return resolveNovelRoot(novelId, volumeId).resolve("extract").normalize();
+    }
+
+    @Override
+    public Path resolveExtractFile(Long novelId, Long volumeId, String relPath) {
+        Path root = resolveExtractRoot(novelId, volumeId);
+        return root.resolve(relPath).normalize();
+    }
+
+    @Override
+    public void deleteNovelAll(Long novelId) throws IOException {
+        Path root = Paths.get(storageProperties.getLocalRoot()).toAbsolutePath().normalize()
+                .resolve(Paths.get("novels", String.valueOf(novelId))).normalize();
+        if (!Files.exists(root)) {
+            return;
+        }
+        deleteDirectoryRecursively(root);
+    }
+
+    private Path resolveNovelRoot(Long novelId, Long volumeId) {
+        return Paths.get(storageProperties.getLocalRoot()).toAbsolutePath().normalize()
+                .resolve(Paths.get("novels", String.valueOf(novelId), "volumes", String.valueOf(volumeId))).normalize();
     }
 
     private void deleteDirectoryRecursively(Path dir) throws IOException {

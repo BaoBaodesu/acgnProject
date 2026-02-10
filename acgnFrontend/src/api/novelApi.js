@@ -184,7 +184,10 @@ export async function getNovelChapterContent(chapterId) {
     const body = unwrap(res)
     return {
         chapterId: body?.chapterId ?? chapterId,
+        renderType: body?.renderType ?? 'TEXT',
         contentText: body?.contentText ?? "",
+        resourceUrl: body?.resourceUrl ? toAbsoluteUrl(body.resourceUrl) : '',
+        coverUrl: body?.coverUrl ? toAbsoluteUrl(body.coverUrl) : '',
         raw: body,
     }
 }

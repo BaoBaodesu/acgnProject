@@ -9,7 +9,6 @@ import com.acgn.entity.Novel;
 import com.acgn.mapper.NovelMapper;
 import com.acgn.service.content.ContentService;
 import com.acgn.service.content.ContentStatsService;
-import com.acgn.service.impl.anime.TxCallbacks;
 import com.acgn.service.novel.NovelChapterContentService;
 import com.acgn.service.novel.NovelChapterService;
 import com.acgn.service.novel.NovelService;
@@ -42,7 +41,6 @@ public class NovelServiceImpl extends ServiceImpl<NovelMapper, Novel> implements
     private final ContentWeeklyScheduleService scheduleService;
     private final ContentTagService contentTagService;
     private final StorageService storageService;
-    private final TxCallbacks txCallbacks;
 
     @Override
     @Transactional
@@ -192,15 +190,15 @@ public class NovelServiceImpl extends ServiceImpl<NovelMapper, Novel> implements
                     .ne(Content::getId, id)
                     .count() > 0;
             if (!stillReferenced) {
-                txCallbacks.runAfterCommit(() -> storageService.deleteCoverByUrl(oldCover));
+                storageService.deleteCoverByUrl(oldCover);
             }
         }
-        txCallbacks.runAfterCommit(() -> {
-            try {
-                storageService.deleteNovelRaw(id);
-            } catch (Exception ignored) {
-            }
-        });
+        try {
+            storageService.deleteNovelRaw(id);
+            storageService.deleteNovelAll(id);
+        } catch (IOException e) {
+            throw new RuntimeException("删除小说文件失败", e);
+        }
 
         return true;
     }
@@ -240,7 +238,7 @@ public class NovelServiceImpl extends ServiceImpl<NovelMapper, Novel> implements
         }
 
         if (StringUtils.hasText(oldCoverUrl) && !oldCoverUrl.equals(newCoverUrl)) {
-            txCallbacks.runAfterCommit(() -> storageService.deleteCoverByUrl(oldCoverUrl));
+            storageService.deleteCoverByUrl(oldCoverUrl);
         }
         return newCoverUrl;
     }
