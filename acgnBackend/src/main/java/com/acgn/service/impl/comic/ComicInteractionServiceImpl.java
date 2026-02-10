@@ -238,7 +238,10 @@ public class ComicInteractionServiceImpl implements ComicInteractionService {
             return PageResult.empty(pageNo, pageSize);
         }
 
-        List<MyFollowComicDTO> items = page.getRecords().stream().map(record -> buildFollowDto(uid, record)).collect(Collectors.toList());
+        List<MyFollowComicDTO> items = page.getRecords().stream()
+                .map(record -> buildFollowDto(uid, record))
+                .filter(Objects::nonNull)
+                .collect(Collectors.toList());
 
         return new PageResult<MyFollowComicDTO>()
                 .setTotal(page.getTotal())
@@ -467,13 +470,15 @@ public class ComicInteractionServiceImpl implements ComicInteractionService {
         int latestIndex = Optional.ofNullable(latest).map(ch -> Optional.ofNullable(ch.getChapterNo()).orElse(0)).orElse(0);
         boolean hasUpdate = latestIndex > lastRead;
 
+        if (content == null) {
+            return null;
+        }
+
         MyFollowComicDTO dto = new MyFollowComicDTO();
         dto.setContentId(contentId);
         dto.setComicId(Optional.ofNullable(comic).map(Comic::getId).orElse(contentId));
-        if (content != null) {
-            dto.setTitle(content.getTitle());
-            dto.setCoverUrl(content.getCoverUrl());
-        }
+        dto.setTitle(content.getTitle());
+        dto.setCoverUrl(content.getCoverUrl());
         dto.setLatestChapterIndex(latestIndex);
         dto.setLastReadChapterIndex(lastRead);
         dto.setHasUpdate(hasUpdate);

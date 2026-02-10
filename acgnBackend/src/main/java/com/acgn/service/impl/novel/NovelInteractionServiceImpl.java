@@ -236,7 +236,10 @@ public class NovelInteractionServiceImpl implements NovelInteractionService {
             return PageResult.empty(pageNo, pageSize);
         }
 
-        List<MyFollowNovelDTO> items = page.getRecords().stream().map(record -> buildFollowDto(uid, record)).collect(Collectors.toList());
+        List<MyFollowNovelDTO> items = page.getRecords().stream()
+                .map(record -> buildFollowDto(uid, record))
+                .filter(Objects::nonNull)
+                .collect(Collectors.toList());
 
         return new PageResult<MyFollowNovelDTO>()
                 .setTotal(page.getTotal())
@@ -427,13 +430,15 @@ public class NovelInteractionServiceImpl implements NovelInteractionService {
         int latestIndex = Optional.ofNullable(latest).map(ch -> Optional.ofNullable(ch.getChapterIndex()).orElse(0)).orElse(0);
         boolean hasUpdate = latestIndex > lastRead;
 
+        if (content == null) {
+            return null;
+        }
+
         MyFollowNovelDTO dto = new MyFollowNovelDTO();
         dto.setContentId(contentId);
         dto.setNovelId(Optional.ofNullable(novel).map(Novel::getId).orElse(contentId));
-        if (content != null) {
-            dto.setTitle(content.getTitle());
-            dto.setCoverUrl(content.getCoverUrl());
-        }
+        dto.setTitle(content.getTitle());
+        dto.setCoverUrl(content.getCoverUrl());
         dto.setLatestChapterIndex(latestIndex);
         dto.setLastReadChapterIndex(lastRead);
         dto.setHasUpdate(hasUpdate);

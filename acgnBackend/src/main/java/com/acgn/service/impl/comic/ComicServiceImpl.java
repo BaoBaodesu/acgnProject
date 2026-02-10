@@ -122,6 +122,7 @@ public class ComicServiceImpl extends ServiceImpl<ComicMapper, Comic> implements
 
         Content update = new Content();
         update.setId(targetId);
+        update.setContentType(ContentType.COMIC.getCode());
         if (StringUtils.hasText(title)) {
             update.setTitle(title);
         }

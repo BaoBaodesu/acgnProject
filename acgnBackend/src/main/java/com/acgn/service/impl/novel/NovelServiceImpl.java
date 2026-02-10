@@ -88,6 +88,7 @@ public class NovelServiceImpl extends ServiceImpl<NovelMapper, Novel> implements
         }
         Content update = new Content();
         update.setId(novel.getId());
+        update.setContentType(ContentType.NOVEL.getCode());
         if (StringUtils.hasText(title)) {
             update.setTitle(title);
         }

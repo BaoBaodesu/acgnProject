@@ -262,7 +262,10 @@ public class AnimeInteractionServiceImpl implements AnimeInteractionService {
             return PageResult.empty(pageNo, pageSize);
         }
 
-        List<MyFollowAnimeDTO> items = buildFollowDtos(uid, page.getRecords());
+        List<MyFollowAnimeDTO> items = buildFollowDtos(uid, page.getRecords())
+                .stream()
+                .filter(Objects::nonNull)
+                .collect(Collectors.toList());
 
         return new PageResult<MyFollowAnimeDTO>()
                 .setTotal(page.getTotal())
@@ -484,13 +487,15 @@ public class AnimeInteractionServiceImpl implements AnimeInteractionService {
             int latestEpNo = Optional.ofNullable(latestEpisode).map(VideoEpisode::getEpNo).orElse(0);
             boolean hasUpdate = latestEpNo > watchedEpNo;
 
+            if (content == null) {
+                return null;
+            }
+
             MyFollowAnimeDTO dto = new MyFollowAnimeDTO();
             dto.setContentId(contentId);
             dto.setAnimeId(contentId);
-            if (content != null) {
-                dto.setTitle(content.getTitle());
-                dto.setCoverUrl(content.getCoverUrl());
-            }
+            dto.setTitle(content.getTitle());
+            dto.setCoverUrl(content.getCoverUrl());
             dto.setLatestEpNo(latestEpNo);
             dto.setWatchedEpNo(watchedEpNo);
             dto.setWatchedEpisodeId(watchedEpisodeId);
