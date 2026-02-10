@@ -27,6 +27,14 @@ public class NovelChapterServiceImpl extends ServiceImpl<NovelChapterMapper, Nov
     }
 
     @Override
+    public List<NovelChapter> listByVolume(Long novelId, Long volumeId) {
+        return this.list(new LambdaQueryWrapper<NovelChapter>()
+                .eq(NovelChapter::getNovelId, novelId)
+                .eq(volumeId != null, "volume_id", volumeId)
+                .orderByAsc(NovelChapter::getChapterIndex));
+    }
+
+    @Override
     public List<Long> listAllChapterIdsByNovel(Long novelId) {
         if (novelId == null) {
             return Collections.emptyList();

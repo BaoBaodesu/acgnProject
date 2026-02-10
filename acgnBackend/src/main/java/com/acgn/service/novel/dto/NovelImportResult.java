@@ -1,15 +1,17 @@
 package com.acgn.service.novel.dto;
 
-import lombok.Builder;
+import lombok.AllArgsConstructor;
 import lombok.Data;
+import lombok.NoArgsConstructor;
 
 @Data
-@Builder
+@NoArgsConstructor
+@AllArgsConstructor
 public class NovelImportResult {
     private Long novelId;
-    private int totalParsed;
-    private int inserted;
-    private int replaced;
-    private int cleared;
-    private String rawPath;
+    private int insertedCount;
+    private int replacedCount;
+    private int clearedCount;
+    private int errorCount;
+    private String message;
 }
