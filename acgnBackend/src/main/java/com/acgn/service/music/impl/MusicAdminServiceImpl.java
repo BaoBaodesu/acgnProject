@@ -920,8 +920,9 @@ public class MusicAdminServiceImpl implements MusicAdminService {
         if (StringUtils.hasText(ext) && !ALLOWED_IMAGE_EXT.contains(ext)) {
             throw new IllegalArgumentException("仅支持 jpg/jpeg/png/webp 图片");
         }
+        String uniqueFileNameHint = "music_cover_" + UUID.randomUUID().toString().replace("-", "");
         try {
-            return storageService.saveCover(file, "music", null, "music_cover");
+            return storageService.saveCover(file, "music", null, uniqueFileNameHint);
         } catch (IOException e) {
             throw new IllegalArgumentException("保存封面失败");
         }
