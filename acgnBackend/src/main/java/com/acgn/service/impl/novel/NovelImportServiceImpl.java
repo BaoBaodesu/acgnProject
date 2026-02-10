@@ -6,12 +6,14 @@ import com.acgn.entity.ContentStats;
 import com.acgn.entity.Novel;
 import com.acgn.entity.NovelChapter;
 import com.acgn.entity.NovelChapterContent;
+import com.acgn.entity.NovelVolume;
 import com.acgn.service.content.ContentService;
 import com.acgn.service.content.ContentStatsService;
 import com.acgn.service.novel.NovelChapterContentService;
 import com.acgn.service.novel.NovelChapterService;
 import com.acgn.service.novel.NovelImportService;
 import com.acgn.service.novel.NovelService;
+import com.acgn.service.novel.NovelVolumeService;
 import com.acgn.service.novel.dto.ChapterChunk;
 import com.acgn.service.novel.dto.NovelImportOptions;
 import com.acgn.service.novel.dto.NovelImportResult;
@@ -26,6 +28,19 @@ import org.springframework.web.multipart.MultipartFile;
 
 import java.io.ByteArrayOutputStream;
 import java.io.IOException;
+import org.w3c.dom.Document;
+import org.w3c.dom.Element;
+import org.w3c.dom.Node;
+import org.w3c.dom.NodeList;
+
+import javax.xml.parsers.DocumentBuilderFactory;
+import java.io.ByteArrayInputStream;
+import java.nio.file.Files;
+import java.nio.file.Path;
+import java.nio.file.Paths;
+import java.nio.file.StandardOpenOption;
+import java.util.LinkedHashMap;
+import java.util.HashMap;
 import java.nio.charset.Charset;
 import java.nio.charset.StandardCharsets;
 import java.time.LocalDateTime;
@@ -51,6 +66,7 @@ public class NovelImportServiceImpl implements NovelImportService {
     private final ContentStatsService statsService;
     private final NovelChapterService chapterService;
     private final NovelChapterContentService chapterContentService;
+    private final NovelVolumeService volumeService;
 
     @Override
     @Transactional
@@ -375,6 +391,281 @@ public class NovelImportServiceImpl implements NovelImportService {
         return chapters;
     }
 
+    @Override
+    @Transactional
+    public NovelImportResult importEpubVolume(Long novelId, Long volumeId, MultipartFile epubFile) {
+        if (novelId == null) {
+            throw new IllegalArgumentException("缺少小说ID");
+        }
+        if (epubFile == null || epubFile.isEmpty()) {
+            throw new IllegalArgumentException("上传文件为空");
+        }
+        Novel novel = novelService.getById(novelId);
+        if (novel == null) {
+            throw new IllegalArgumentException("小说不存在");
+        }
+        ensureNovelContentConsistency(novel);
+
+        NovelVolume volume = volumeId == null ? null : volumeService.getById(volumeId);
+        if (volume == null) {
+            volume = new NovelVolume();
+            volume.setNovelId(novelId);
+            volume.setVolumeIndex(volumeService.nextVolumeIndex(novelId));
+        } else if (!novelId.equals(volume.getNovelId())) {
+            throw new IllegalArgumentException("卷不属于当前小说");
+        }
+        volumeService.saveOrUpdate(volume);
+
+        try {
+            storageService.deleteNovelVolumeAssets(novelId, volume.getId());
+            storageService.saveNovelVolumeRaw(epubFile, novelId, volume.getId(), "book");
+            Path extractRoot = storageService.ensureNovelVolumeExtractDir(novelId, volume.getId());
+            unzip(epubFile, extractRoot);
+
+            EpubPackage pkg = parseEpubPackage(extractRoot);
+            List<TocItem> tocItems = parseNcx(extractRoot.resolve(pkg.ncxPath));
+            if (tocItems.isEmpty()) {
+                throw new IllegalArgumentException("未解析到目录");
+            }
+
+            List<NovelChapter> oldChapters = chapterService.listByVolume(novelId, volume.getId());
+            List<Long> oldIds = oldChapters.stream().map(NovelChapter::getId).collect(Collectors.toList());
+            if (!oldIds.isEmpty()) {
+                chapterContentService.removeByChapterIds(oldIds);
+                this.chapterService.removeByIds(oldIds);
+            }
+
+            int maxChapterIndex = chapterService.listByNovel(novelId).stream()
+                    .map(NovelChapter::getChapterIndex)
+                    .filter(Objects::nonNull)
+                    .max(Integer::compareTo)
+                    .orElse(0);
+            int index = maxChapterIndex + 1;
+            LocalDateTime now = LocalDateTime.now();
+            for (TocItem item : tocItems) {
+                NovelChapter chapter = new NovelChapter();
+                chapter.setNovelId(novelId);
+                chapter.setVolumeId(volume.getId());
+                chapter.setChapterIndex(index++);
+                chapter.setTitle(item.title);
+                chapter.setIsVip(0);
+                chapter.setWordCount(0L);
+                chapter.setPublishTime(now);
+                chapter.setChapterKind(resolveChapterKind(item));
+                chapterService.save(chapter);
+
+                NovelChapterContent content = new NovelChapterContent();
+                content.setChapterId(chapter.getId());
+                content.setRenderType("EPUB_HTML");
+                content.setResourcePath(joinPath(pkg.contentRoot, removeFragment(item.src)));
+                content.setContentText("");
+                chapterContentService.save(content);
+            }
+
+            volume.setTitle(StringUtils.hasText(pkg.title) ? pkg.title : novel.getTitle());
+            volume.setTotalChapters(tocItems.size());
+            volume.setContentRoot(pkg.contentRoot);
+            volume.setCoverRelPath(pkg.coverRelPath);
+            volume.setCoverUrl("/portal/novels/" + novelId + "/volumes/" + volume.getId() + "/res/" + pkg.coverRelPath);
+            volume.setExtractRootPath(extractRoot.toString());
+            volumeService.updateById(volume);
+
+            List<NovelChapter> all = chapterService.listByNovel(novelId);
+            novel.setTotalChapters(all.size());
+            if (!all.isEmpty()) {
+                NovelChapter latest = all.get(all.size() - 1);
+                novel.setLatestChapterId(latest.getId());
+                novel.setLatestChapterTitle(latest.getTitle());
+                novel.setLatestUpdateTime(now);
+            }
+            novelService.updateById(novel);
+
+            return NovelImportResult.builder()
+                    .novelId(novelId)
+                    .totalParsed(tocItems.size())
+                    .inserted(tocItems.size())
+                    .replaced(0)
+                    .cleared(oldIds.size())
+                    .rawPath(volume.getExtractRootPath())
+                    .build();
+        } catch (IOException e) {
+            throw new IllegalStateException("导入EPUB失败", e);
+        }
+    }
+
+    private void unzip(MultipartFile file, Path extractRoot) throws IOException {
+        try (ZipInputStream zis = new ZipInputStream(file.getInputStream())) {
+            ZipEntry entry;
+            while ((entry = zis.getNextEntry()) != null) {
+                if (entry.isDirectory()) {
+                    continue;
+                }
+                Path target = extractRoot.resolve(entry.getName()).normalize();
+                if (!target.startsWith(extractRoot)) {
+                    throw new IllegalArgumentException("EPUB路径非法");
+                }
+                Files.createDirectories(target.getParent());
+                byte[] data = readZipEntryBytes(zis);
+                Files.write(target, data, StandardOpenOption.CREATE, StandardOpenOption.TRUNCATE_EXISTING);
+            }
+        }
+    }
+
+    private byte[] readZipEntryBytes(ZipInputStream zis) throws IOException {
+        ByteArrayOutputStream outputStream = new ByteArrayOutputStream();
+        byte[] buffer = new byte[4096];
+        int len;
+        while ((len = zis.read(buffer)) > 0) {
+            outputStream.write(buffer, 0, len);
+        }
+        return outputStream.toByteArray();
+    }
+
+    private EpubPackage parseEpubPackage(Path extractRoot) throws IOException {
+        Path containerPath = extractRoot.resolve("META-INF/container.xml");
+        Document container = parseXml(Files.readAllBytes(containerPath), false);
+        NodeList rootfiles = container.getElementsByTagName("rootfile");
+        if (rootfiles.getLength() == 0) {
+            throw new IllegalArgumentException("未找到OPF");
+        }
+        Element rootFile = (Element) rootfiles.item(0);
+        String opfPath = rootFile.getAttribute("full-path");
+        Path opfFile = extractRoot.resolve(opfPath).normalize();
+        String opfText = new String(Files.readAllBytes(opfFile), StandardCharsets.UTF_8);
+        if (opfText.startsWith("﻿")) {
+            opfText = opfText.substring(1);
+        }
+        opfText = opfText.replace(" mlns=\"http://www.idpf.org/2007/opf\"", " xmlns=\"http://www.idpf.org/2007/opf\"");
+        Document opf = parseXml(opfText.getBytes(StandardCharsets.UTF_8), true);
+
+        String title = textByTag(opf, "dc:title");
+        String coverId = findCoverId(opf);
+        java.util.Map<String, String> manifest = parseManifest(opf);
+        String coverHref = manifest.get(coverId);
+        String ncxHref = findNcxHref(opf, manifest);
+
+        String opfDir = "";
+        int idx = opfPath.lastIndexOf('/');
+        if (idx >= 0) {
+            opfDir = opfPath.substring(0, idx + 1);
+        }
+        String contentRoot = opfDir;
+        String coverRelPath = StringUtils.hasText(coverHref) ? joinPath(opfDir, coverHref) : "";
+        String ncxPath = joinPath(opfDir, ncxHref);
+        return new EpubPackage(title, contentRoot, coverRelPath, ncxPath);
+    }
+
+    private List<TocItem> parseNcx(Path ncxPath) throws IOException {
+        Document doc = parseXml(Files.readAllBytes(ncxPath), false);
+        NodeList navPoints = doc.getElementsByTagName("navPoint");
+        List<TocItem> result = new ArrayList<>();
+        for (int i = 0; i < navPoints.getLength(); i++) {
+            Element navPoint = (Element) navPoints.item(i);
+            NodeList labels = navPoint.getElementsByTagName("text");
+            NodeList contents = navPoint.getElementsByTagName("content");
+            if (contents.getLength() == 0) {
+                continue;
+            }
+            String title = labels.getLength() > 0 ? labels.item(0).getTextContent().trim() : ("章节" + (i + 1));
+            String src = ((Element) contents.item(0)).getAttribute("src");
+            if (StringUtils.hasText(src)) {
+                result.add(new TocItem(title, src));
+            }
+        }
+        return result;
+    }
+
+    private Document parseXml(byte[] bytes, boolean namespaceAware) {
+        try {
+            DocumentBuilderFactory factory = DocumentBuilderFactory.newInstance();
+            factory.setNamespaceAware(namespaceAware);
+            return factory.newDocumentBuilder().parse(new ByteArrayInputStream(bytes));
+        } catch (Exception e) {
+            throw new IllegalArgumentException("XML解析失败", e);
+        }
+    }
+
+    private String textByTag(Document doc, String tagName) {
+        NodeList list = doc.getElementsByTagName(tagName);
+        if (list.getLength() == 0) {
+            return "";
+        }
+        return list.item(0).getTextContent().trim();
+    }
+
+    private String findCoverId(Document opf) {
+        NodeList metas = opf.getElementsByTagName("meta");
+        for (int i = 0; i < metas.getLength(); i++) {
+            Element meta = (Element) metas.item(i);
+            if ("cover".equals(meta.getAttribute("name"))) {
+                return meta.getAttribute("content");
+            }
+        }
+        return "";
+    }
+
+    private java.util.Map<String, String> parseManifest(Document opf) {
+        java.util.Map<String, String> map = new HashMap<>();
+        NodeList items = opf.getElementsByTagName("item");
+        for (int i = 0; i < items.getLength(); i++) {
+            Element item = (Element) items.item(i);
+            map.put(item.getAttribute("id"), item.getAttribute("href"));
+        }
+        return map;
+    }
+
+    private String findNcxHref(Document opf, java.util.Map<String, String> manifest) {
+        NodeList spines = opf.getElementsByTagName("spine");
+        if (spines.getLength() > 0) {
+            Element spine = (Element) spines.item(0);
+            String toc = spine.getAttribute("toc");
+            if (StringUtils.hasText(toc) && manifest.containsKey(toc)) {
+                return manifest.get(toc);
+            }
+        }
+        for (java.util.Map.Entry<String, String> entry : manifest.entrySet()) {
+            if (entry.getValue() != null && entry.getValue().toLowerCase(Locale.ROOT).endsWith(".ncx")) {
+                return entry.getValue();
+            }
+        }
+        throw new IllegalArgumentException("未找到NCX目录");
+    }
+
+    private String removeFragment(String src) {
+        if (!StringUtils.hasText(src)) {
+            return src;
+        }
+        int idx = src.indexOf('#');
+        return idx >= 0 ? src.substring(0, idx) : src;
+    }
+
+    private String joinPath(String prefix, String rel) {
+        String a = StringUtils.hasText(prefix) ? prefix : "";
+        String b = StringUtils.hasText(rel) ? rel : "";
+        if (a.startsWith("/")) {
+            a = a.substring(1);
+        }
+        if (b.startsWith("/")) {
+            b = b.substring(1);
+        }
+        if (!a.isEmpty() && !a.endsWith("/")) {
+            a = a + "/";
+        }
+        return (a + b).replaceAll("/+", "/");
+    }
+
+    private String resolveChapterKind(TocItem item) {
+        String title = item.title == null ? "" : item.title.trim();
+        String path = removeFragment(item.src);
+        if ("封面".equals(title) || "coverpage.html".equalsIgnoreCase(path)) {
+            return "COVER";
+        }
+        if ("彩插".equals(title)) {
+            return "ILLUSTRATION";
+        }
+        return "NORMAL";
+    }
+
     private long countWords(String text) {
         if (!StringUtils.hasText(text)) {
             return 0;
@@ -392,6 +683,30 @@ public class NovelImportServiceImpl implements NovelImportService {
             return "";
         }
         return name.substring(i).toLowerCase(Locale.ROOT);
+    }
+
+    private static class EpubPackage {
+        private final String title;
+        private final String contentRoot;
+        private final String coverRelPath;
+        private final String ncxPath;
+
+        private EpubPackage(String title, String contentRoot, String coverRelPath, String ncxPath) {
+            this.title = title;
+            this.contentRoot = contentRoot;
+            this.coverRelPath = coverRelPath;
+            this.ncxPath = ncxPath;
+        }
+    }
+
+    private static class TocItem {
+        private final String title;
+        private final String src;
+
+        private TocItem(String title, String src) {
+            this.title = title;
+            this.src = src;
+        }
     }
 
     private static class ArchiveEntry {

@@ -81,6 +81,15 @@ public interface StorageService {
      */
     boolean deleteNovelRaw(Long novelId) throws IOException;
 
+    String saveNovelVolumeRaw(MultipartFile file, Long novelId, Long volumeId, String fileNameHint) throws IOException;
+
+    java.nio.file.Path ensureNovelVolumeExtractDir(Long novelId, Long volumeId) throws IOException;
+
+    java.nio.file.Path resolveNovelVolumeExtractRoot(Long novelId, Long volumeId);
+
+    boolean deleteNovelVolumeAssets(Long novelId, Long volumeId) throws IOException;
+
+
     /**
      * 删除漫画章节目录。
      */

@@ -6,7 +6,7 @@ import org.springframework.boot.autoconfigure.SpringBootApplication;
 import org.springframework.boot.context.properties.EnableConfigurationProperties;
 import org.springframework.scheduling.annotation.EnableScheduling;
 
-@MapperScan({"com.acgn.mapper"})
+@MapperScan("com.acgn.mapper")
 @SpringBootApplication
 @EnableConfigurationProperties
 @EnableScheduling

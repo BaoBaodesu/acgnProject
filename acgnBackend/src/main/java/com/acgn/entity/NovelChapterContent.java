@@ -19,6 +19,12 @@ public class NovelChapterContent {
     @TableField("content_text")
     private String contentText;
 
+    @TableField("render_type")
+    private String renderType;
+
+    @TableField("resource_path")
+    private String resourcePath;
+
     public Long getId() {
         return id;
     }

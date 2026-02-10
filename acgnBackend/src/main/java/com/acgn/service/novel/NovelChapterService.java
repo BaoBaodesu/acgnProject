@@ -9,7 +9,7 @@ public interface NovelChapterService extends IService<NovelChapter> {
 
     List<NovelChapter> listByNovel(Long novelId);
 
-    List<Long> listAllChapterIdsByNovel(Long novelId);
+    List<NovelChapter> listByVolume(Long novelId, Long volumeId);
 
     boolean reorderChapters(Long novelId, List<Long> orderedChapterIds);
 

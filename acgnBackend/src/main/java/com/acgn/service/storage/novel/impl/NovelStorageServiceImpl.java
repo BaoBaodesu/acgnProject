@@ -48,20 +48,78 @@ public class NovelStorageServiceImpl implements NovelStorageService {
     }
 
     @Override
+    public String saveNovelVolumeRaw(MultipartFile file, Long novelId, Long volumeId, String fileNameHint) throws IOException {
+        if (file == null || file.isEmpty()) {
+            throw new IllegalArgumentException("上传文件为空");
+        }
+        if (novelId == null || volumeId == null) {
+            throw new IllegalArgumentException("缺少小说或卷ID");
+        }
+        String safeName = StringUtils.hasText(fileNameHint) ? fileNameHint : "book";
+        safeName = StorageFileUtils.sanitizeForFileName(safeName, "book");
+        String filename = safeName + ".epub";
+        String relativePath = localStorageService.saveWithoutDate(file,
+                "novel/raw/" + novelId + "/volumes/" + volumeId,
+                filename);
+        return StoragePathUtils.normalizeUrl(storageProperties.getPublicPrefix(), relativePath);
+    }
+
+    @Override
+    public Path ensureNovelVolumeExtractDir(Long novelId, Long volumeId) throws IOException {
+        Path extractRoot = resolveNovelVolumeExtractRoot(novelId, volumeId);
+        if (Files.exists(extractRoot)) {
+            deleteDirectoryRecursively(extractRoot);
+        }
+        Files.createDirectories(extractRoot);
+        return extractRoot;
+    }
+
+    @Override
+    public Path resolveNovelVolumeExtractRoot(Long novelId, Long volumeId) {
+        Path base = Paths.get(storageProperties.getLocalRoot()).toAbsolutePath().normalize();
+        Path target = base.resolve(Paths.get("novel", "epub", String.valueOf(novelId), "volumes", String.valueOf(volumeId))).normalize();
+        if (!target.startsWith(base)) {
+            throw new IllegalArgumentException("非法路径");
+        }
+        return target;
+    }
+
+    @Override
+    public boolean deleteNovelVolumeAssets(Long novelId, Long volumeId) throws IOException {
+        if (novelId == null || volumeId == null) {
+            return false;
+        }
+        Path raw = resolveSafePath(Paths.get("novel", "raw", String.valueOf(novelId), "volumes", String.valueOf(volumeId)));
+        Path extract = resolveNovelVolumeExtractRoot(novelId, volumeId);
+        if (Files.exists(raw)) {
+            deleteDirectoryRecursively(raw);
+        }
+        if (Files.exists(extract)) {
+            deleteDirectoryRecursively(extract);
+        }
+        return true;
+    }
+
+    @Override
     public boolean deleteNovelRaw(Long novelId) throws IOException {
         if (novelId == null) {
             return false;
         }
-        Path base = Paths.get(storageProperties.getLocalRoot()).toAbsolutePath().normalize();
-        Path target = base.resolve(Paths.get("novel", "raw", String.valueOf(novelId))).normalize();
-        if (!target.startsWith(base)) {
-            throw new IllegalArgumentException("非法路径");
-        }
+        Path target = resolveSafePath(Paths.get("novel", "raw", String.valueOf(novelId)));
         if (!Files.exists(target)) {
             return false;
         }
         deleteDirectoryRecursively(target);
         return true;
+    }
+
+    private Path resolveSafePath(Path relative) {
+        Path base = Paths.get(storageProperties.getLocalRoot()).toAbsolutePath().normalize();
+        Path target = base.resolve(relative).normalize();
+        if (!target.startsWith(base)) {
+            throw new IllegalArgumentException("非法路径");
+        }
+        return target;
     }
 
     private void deleteDirectoryRecursively(Path dir) throws IOException {
