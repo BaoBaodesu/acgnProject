@@ -33,6 +33,7 @@ import java.util.Arrays;
 import java.util.Collections;
 import java.util.Date;
 import java.util.HashMap;
+import java.util.LinkedHashMap;
 import java.util.List;
 import java.util.Map;
 import java.util.Objects;
@@ -104,6 +105,7 @@ public class AnimeInteractionServiceImpl implements AnimeInteractionService {
             record.setContentType(ANIME_TYPE);
             record.setAction(UserActionType.SUBSCRIBE.getCode());
             record.setValue(0L);
+            record.setExtra(buildFollowExtra(0));
             record.setCreatedAt(LocalDateTime.now());
             userActionMapper.insert(record);
             return true;
@@ -393,6 +395,17 @@ public class AnimeInteractionServiceImpl implements AnimeInteractionService {
             return objectMapper.writeValueAsString(map);
         } catch (JsonProcessingException e) {
             throw new IllegalStateException("序列化剧集信息失败", e);
+        }
+    }
+
+    private String buildFollowExtra(int lastNotifiedEpNo) {
+        Map<String, Object> map = new LinkedHashMap<>(2);
+        map.put("notifyEnabled", true);
+        map.put("lastNotifiedEpNo", Math.max(lastNotifiedEpNo, 0));
+        try {
+            return objectMapper.writeValueAsString(map);
+        } catch (JsonProcessingException e) {
+            return "{\"notifyEnabled\":true,\"lastNotifiedEpNo\":0}";
         }
     }
 

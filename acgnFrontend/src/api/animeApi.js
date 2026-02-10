@@ -268,6 +268,7 @@ const normalizeSeasonCardItem = (item, index = 0) => {
         badge: item.badge ?? item.cornerTag ?? item.cornerText ?? item.badgeText ?? "",
         badgeClass: item.badgeClass ?? item.cornerClass ?? "",
         type: item.type || "",
+        raw: item,
     }
 }
 
@@ -302,7 +303,8 @@ export async function getSeasonAnimeConfig() {
         ?? [],
     )
 
-    let activeSeasonId = payload.activeSeasonId
+    let activeSeasonId = payload.seasonKey
+        ?? payload.activeSeasonId
         ?? payload.currentSeasonId
         ?? payload.seasonId
         ?? payload.data?.activeSeasonId
@@ -707,6 +709,15 @@ export async function reorderVideoEpisodes(contentId, payload) {
 
 export async function deleteVideoEpisode(episodeId) {
     return request.delete(`/video/episodes/${episodeId}`)
+}
+
+
+export async function resendAnimeEpisodeNotify(animeId, epNo, force = true) {
+    if (!animeId) throw new Error("缺少番剧ID")
+    if (!epNo) throw new Error("缺少集数")
+    return request.post(`/admin/anime/${animeId}/episodes/${epNo}/notify`, null, {
+        params: { force },
+    })
 }
 
 export async function addVideoMedia(contentId, payload) {

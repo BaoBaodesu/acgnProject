@@ -246,6 +246,7 @@
           <template #default="scope">
             <el-button type="primary" size="small" @click="openEpisodeDialog('edit', scope.row)">编辑</el-button>
             <el-button type="primary" size="small" @click="openMediaDialog(scope.row)">媒资</el-button>
+            <el-button type="warning" size="small" @click="resendEpisodeNotify(scope.row)">重发通知</el-button>
             <el-button type="danger" size="small" @click="deleteEpisode(scope.row)">删除</el-button>
           </template>
         </el-table-column>
@@ -274,6 +275,9 @@
         </el-form-item>
         <el-form-item label="状态">
           <el-switch v-model="episodeForm.status" :active-value="1" :inactive-value="0" />
+        </el-form-item>
+        <el-form-item label="发布通知">
+          <el-switch v-model="episodeForm.sendNotify" :active-value="true" :inactive-value="false" />
         </el-form-item>
       </el-form>
       <template #footer>
@@ -402,6 +406,7 @@ import {
   updateVideoEpisode,
   reorderVideoEpisodes,
   deleteVideoEpisode,
+  resendAnimeEpisodeNotify,
   getVideoMediaList,
   addVideoMedia,
   updateVideoMedia,
@@ -1034,6 +1039,7 @@ const episodeForm = reactive({
   publishTime: '',
   schedulePublish: false,
   status: 1,
+  sendNotify: true,
 })
 
 function openEpisodeDialog(mode, row) {
@@ -1046,6 +1052,7 @@ function openEpisodeDialog(mode, row) {
       publishTime: row.publishTime || '',
       schedulePublish: !!row.publishTime,
       status: row.status ?? 1,
+      sendNotify: true,
     })
   } else {
     Object.assign(episodeForm, {
@@ -1055,6 +1062,7 @@ function openEpisodeDialog(mode, row) {
       publishTime: '',
       schedulePublish: false,
       status: 1,
+      sendNotify: true,
     })
   }
   episodeDialogVisible.value = true
@@ -1067,13 +1075,20 @@ async function saveEpisode() {
     title: episodeForm.title,
     publishTime: episodeForm.schedulePublish && episodeForm.publishTime ? episodeForm.publishTime : null,
     status: episodeForm.status,
+    sendNotify: episodeForm.sendNotify,
   }
   try {
     if (episodeDialogMode.value === 'create') {
       await addVideoEpisode(episodeContext.value.id, payload)
+      if (payload.sendNotify && payload.status === 1) {
+        await resendAnimeEpisodeNotify(episodeContext.value.id, payload.epNo, false)
+      }
       ElMessage.success('添加成功')
     } else {
       await updateVideoEpisode(episodeForm.id, payload)
+      if (payload.sendNotify && payload.status === 1) {
+        await resendAnimeEpisodeNotify(episodeContext.value.id, payload.epNo, false)
+      }
       ElMessage.success('更新成功')
     }
     episodeDialogVisible.value = false
@@ -1081,6 +1096,17 @@ async function saveEpisode() {
   } catch (e) {
     console.error('保存分集失败', e)
     ElMessage.error(e?.message || '保存失败')
+  }
+}
+
+async function resendEpisodeNotify(row) {
+  if (!episodeContext.value || !row?.epNo) return
+  try {
+    await resendAnimeEpisodeNotify(episodeContext.value.id, row.epNo, true)
+    ElMessage.success(`第${row.epNo}话通知已重发`)
+  } catch (e) {
+    console.error('重发分集通知失败', e)
+    ElMessage.error(e?.message || '重发通知失败')
   }
 }
 
@@ -1112,6 +1138,7 @@ const mediaForm = reactive({
   codec: '',
   bitrateKbps: 0,
   status: 1,
+  sendNotify: true,
 })
 
 async function openMediaDialog(episodeRow) {
@@ -1333,6 +1360,7 @@ function openMediaForm(mode, row) {
       codec: row.codec,
       bitrateKbps: row.bitrateKbps,
       status: row.status ?? 1,
+      sendNotify: true,
     })
   } else {
     Object.assign(mediaForm, {
@@ -1342,6 +1370,7 @@ function openMediaForm(mode, row) {
       codec: '',
       bitrateKbps: 0,
       status: 1,
+      sendNotify: true,
     })
   }
   mediaFormVisible.value = true

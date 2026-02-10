@@ -98,7 +98,8 @@ const goDetail = (id) => {
   if (normalizedId) router.push(`/anime/${normalizedId}`)
 }
 const goScheduleMore = () => router.push("/anime-list")
-const goNewAnimeView = () => router.push("/new-anime")
+const activeSeasonKey = ref("")
+const goNewAnimeView = () => router.push({ path: "/new-anime", query: activeSeasonKey.value ? { season: activeSeasonKey.value } : undefined })
 const goNewRank = () => router.push("/new-rank")
 const goHotRank = () => router.push("/hot-rank")
 const goEpisode = (animeId, episode) => {
@@ -223,6 +224,8 @@ async function loadData() {
     ])
     const items = animeRes.items
     const fallbackSeasonCards = buildSeasonCards(items)
+
+    activeSeasonKey.value = seasonConfig?.activeSeasonId || ""
 
     if (seasonConfig?.activeTitle) {
       seasonTitle.value = seasonConfig.activeTitle
