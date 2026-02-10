@@ -312,7 +312,33 @@ onMounted(createArt)
 onBeforeUnmount(() => art?.destroy?.())
 onBeforeUnmount(destroyExtraControls)
 
-watch(() => props.src, (val) => { if (art) art.switchUrl(val) })
+watch(() => props.src, (val, oldVal) => {
+  if (!art || !val || val === oldVal) return
+  const video = art.video
+  const lastTime = Number(video?.currentTime || 0)
+  const wasPlaying = !!video && !video.paused && !video.ended
+
+  art.switchUrl(val)
+
+  const nextVideo = art.video
+  if (!nextVideo) return
+
+  const restoreProgress = () => {
+    if (lastTime > 0) {
+      const duration = Number(nextVideo.duration || 0)
+      const safeTime = duration > 0 ? Math.min(lastTime, Math.max(duration - 0.5, 0)) : lastTime
+      nextVideo.currentTime = safeTime
+    }
+    if (wasPlaying) {
+      const playPromise = nextVideo.play?.()
+      if (playPromise && typeof playPromise.catch === 'function') {
+        playPromise.catch(() => {})
+      }
+    }
+  }
+
+  nextVideo.addEventListener('loadedmetadata', restoreProgress, { once: true })
+})
 watch([() => props.qualities, () => props.subtitles], () => { if (art) renderExtraControls() }, { deep: true })
 watch([() => props.quality, () => props.subtitle], () => { if (art) renderExtraControls(); applySubtitle() })
 </script>
