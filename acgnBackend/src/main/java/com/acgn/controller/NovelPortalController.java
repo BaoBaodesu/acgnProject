@@ -39,10 +39,10 @@ import org.springframework.web.servlet.HandlerMapping;
 import javax.servlet.http.HttpServletRequest;
 import java.nio.file.Path;
 import java.nio.file.Paths;
-import java.time.Duration;
 import java.util.Collections;
 import java.util.List;
 import java.util.Optional;
+import java.util.concurrent.TimeUnit;
 import java.util.stream.Collectors;
 
 @RestController
@@ -167,7 +167,7 @@ public class NovelPortalController {
         MediaType mediaType = resolveMediaType(target.getFileName().toString());
         CacheControl cacheControl = mediaType.equals(MediaType.TEXT_HTML)
                 ? CacheControl.noCache()
-                : CacheControl.maxAge(Duration.ofDays(7));
+                : CacheControl.maxAge(7, TimeUnit.DAYS).cachePublic();
         return ResponseEntity.ok()
                 .header(HttpHeaders.CONTENT_TYPE, mediaType.toString())
                 .cacheControl(cacheControl)

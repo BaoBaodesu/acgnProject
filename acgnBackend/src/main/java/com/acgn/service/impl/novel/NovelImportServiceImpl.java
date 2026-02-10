@@ -475,13 +475,14 @@ public class NovelImportServiceImpl implements NovelImportService {
             }
             novelService.updateById(novel);
 
-            NovelImportResult result = new NovelImportResult();
-            result.setNovelId(novelId);
-            result.setRawPath(volume.getExtractRootPath());
-            result.setInsertedCount(tocItems.size());
-            result.setReplacedCount(0);
-            result.setClearedCount(oldIds.size());
-            return result;
+            return NovelImportResult.builder()
+                    .novelId(novelId)
+                    .totalParsed(tocItems.size())
+                    .inserted(tocItems.size())
+                    .replaced(0)
+                    .cleared(oldIds.size())
+                    .rawPath(volume.getExtractRootPath())
+                    .build();
         } catch (IOException e) {
             throw new IllegalStateException("导入EPUB失败", e);
         }

@@ -24,6 +24,16 @@ public class NovelChapterServiceImpl extends ServiceImpl<NovelChapterMapper, Nov
                 .orderByAsc(NovelChapter::getChapterIndex));
     }
 
+
+
+    @Override
+    public List<NovelChapter> listByVolume(Long novelId, Long volumeId) {
+        return this.list(new LambdaQueryWrapper<NovelChapter>()
+                .eq(NovelChapter::getNovelId, novelId)
+                .eq(volumeId != null, NovelChapter::getVolumeId, volumeId)
+                .orderByAsc(NovelChapter::getChapterIndex));
+    }
+
     @Override
     @Transactional
     public boolean reorderChapters(Long novelId, List<Long> orderedChapterIds) {
