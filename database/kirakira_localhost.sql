@@ -38,7 +38,9 @@ CREATE TABLE `album` (
   `create_time` datetime NOT NULL DEFAULT CURRENT_TIMESTAMP COMMENT '创建时间',
   `update_time` datetime NOT NULL DEFAULT CURRENT_TIMESTAMP ON UPDATE CURRENT_TIMESTAMP COMMENT '更新时间',
   `is_deleted` tinyint(1) NOT NULL DEFAULT '0' COMMENT '逻辑删除：0未删，1已删',
+  `content_id` bigint unsigned NOT NULL COMMENT '= content.id',
   PRIMARY KEY (`id`),
+  UNIQUE KEY `uk_album_content` (`content_id`),
   KEY `idx_album_artist` (`primary_artist_id`),
   KEY `idx_album_title` (`title`),
   KEY `idx_album_status_ctime` (`status`,`create_time`)
@@ -51,7 +53,7 @@ CREATE TABLE `album` (
 
 LOCK TABLES `album` WRITE;
 /*!40000 ALTER TABLE `album` DISABLE KEYS */;
-INSERT INTO `album` VALUES (3,'绝区零-pinKing(《绝区零》凯撒EP）','/media/cover/music/3_绝区零-pinKing(《绝区零》凯撒EP.jpg','《绝区零》凯撒EP《pinKing》正式上线。\n少女的抬眸扬起沙粒，粉红色的沉默扑通不停。',2020425162361782300,'HOYO-MiX',NULL,1,186,NULL,'',1,'2026-02-03 14:41:03','2026-02-03 14:41:03',0);
+INSERT INTO `album` VALUES (3,'绝区零-pinKing(《绝区零》凯撒EP）','/media/cover/music/3_绝区零-pinKing(《绝区零》凯撒EP.jpg','《绝区零》凯撒EP《pinKing》正式上线。\n少女的抬眸扬起沙粒，粉红色的沉默扑通不停。',2020425162361782300,'HOYO-MiX',NULL,1,186,NULL,'',1,'2026-02-03 14:41:03','2026-02-03 14:41:03',0,0);
 /*!40000 ALTER TABLE `album` ENABLE KEYS */;
 UNLOCK TABLES;
 
@@ -883,9 +885,11 @@ CREATE TABLE `music` (
   `upload_time` datetime NOT NULL DEFAULT CURRENT_TIMESTAMP,
   `update_time` datetime NOT NULL DEFAULT CURRENT_TIMESTAMP ON UPDATE CURRENT_TIMESTAMP,
   `is_deleted` tinyint(1) NOT NULL DEFAULT '0',
+  `album_id` bigint unsigned DEFAULT NULL COMMENT '关联 album.id',
   PRIMARY KEY (`id`),
   KEY `idx_music_status_time` (`status`,`upload_time`),
-  KEY `idx_music_primary_artist` (`primary_artist_id`)
+  KEY `idx_music_primary_artist` (`primary_artist_id`),
+  KEY `idx_music_album` (`album_id`)
 ) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_0900_ai_ci COMMENT='音乐主表';
 /*!40101 SET character_set_client = @saved_cs_client */;
 
@@ -895,7 +899,7 @@ CREATE TABLE `music` (
 
 LOCK TABLES `music` WRITE;
 /*!40000 ALTER TABLE `music` DISABLE KEYS */;
-INSERT INTO `music` VALUES (2018716752805122049,'ChiliChill乐团 / 三Z-STUDIO / HOYO-MiX',NULL,NULL,NULL,'绝区零-pinKing(《绝区零》凯撒EP）',186,NULL,1,'2026-02-04 00:02:34','2026-02-10 14:30:05',0);
+INSERT INTO `music` VALUES (2018716752805122049,'ChiliChill乐团 / 三Z-STUDIO / HOYO-MiX',NULL,NULL,NULL,'绝区零-pinKing(《绝区零》凯撒EP）',186,NULL,1,'2026-02-04 00:02:34','2026-02-10 14:30:05',0,NULL);
 /*!40000 ALTER TABLE `music` ENABLE KEYS */;
 UNLOCK TABLES;
 
@@ -1741,4 +1745,4 @@ UNLOCK TABLES;
 /*!40101 SET COLLATION_CONNECTION=@OLD_COLLATION_CONNECTION */;
 /*!40111 SET SQL_NOTES=@OLD_SQL_NOTES */;
 
--- Dump completed on 2026-02-11  1:28:53
+-- Dump completed on 2026-02-11  2:31:08
