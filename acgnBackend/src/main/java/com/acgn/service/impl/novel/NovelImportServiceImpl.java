@@ -435,7 +435,12 @@ public class NovelImportServiceImpl implements NovelImportService {
                 this.chapterService.removeByIds(oldIds);
             }
 
-            int index = 1;
+            int maxChapterIndex = chapterService.listByNovel(novelId).stream()
+                    .map(NovelChapter::getChapterIndex)
+                    .filter(Objects::nonNull)
+                    .max(Integer::compareTo)
+                    .orElse(0);
+            int index = maxChapterIndex + 1;
             LocalDateTime now = LocalDateTime.now();
             for (TocItem item : tocItems) {
                 NovelChapter chapter = new NovelChapter();

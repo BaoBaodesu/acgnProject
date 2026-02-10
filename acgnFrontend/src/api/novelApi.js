@@ -340,9 +340,14 @@ export async function importNovelChapters(novelId, payload = {}) {
     const formData = new FormData()
     if (file) formData.append("file", file)
     formData.append("options", new Blob([JSON.stringify(options)], { type: "application/json" }))
-    const volumeId = payload?.volumeId
-    const query = volumeId ? `?volumeId=${encodeURIComponent(String(volumeId))}` : ""
-    return adminRequest.post(`/novel/${novelId}/volumes/import${query}`, formData)
+    const fileName = (file?.name || "").toLowerCase()
+    const isEpub = fileName.endsWith(".epub")
+    if (isEpub) {
+        const volumeId = payload?.volumeId
+        const query = volumeId ? `?volumeId=${encodeURIComponent(String(volumeId))}` : ""
+        return adminRequest.post(`/novel/${novelId}/volumes/import${query}`, formData)
+    }
+    return adminRequest.post(`/novel/${novelId}/import`, formData)
 }
 
 export default {
