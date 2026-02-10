@@ -21,10 +21,16 @@ public class NovelChapter {
     @TableField("novel_id")
     private Long novelId;
 
+    @TableField("volume_id")
+    private Long volumeId;
+
     @TableField("chapter_index")
     private Integer chapterIndex;
 
     private String title;
+
+    @TableField("chapter_kind")
+    private String chapterKind;
 
     @TableField("is_vip")
     private Integer isVip;

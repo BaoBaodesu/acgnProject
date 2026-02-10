@@ -28,6 +28,8 @@
     }"
         :settings="settings"
         :show-ui="showUi"
+        :render-type="currentChapter.renderType"
+        :resource-url="currentChapter.resourceUrl"
         :has-next-chapter="currentIndex < chapters.length - 1"
         :has-prev-chapter="currentIndex > 0"
         @user-activity="handleUserActivity"
@@ -449,7 +451,9 @@ const loadChapters = async () => {
       wordCount: item.wordCount ?? 0,
       isVip: Boolean(item.isVip),
       favorited: Boolean(item.favorited),
-      content: []
+      content: [],
+      renderType: "TEXT",
+      resourceUrl: ""
     }))
     const targetId = route.query.chapterId ? toIdString(route.query.chapterId) : ''
     const initialIndex = targetId
@@ -473,7 +477,13 @@ const loadChapterContent = async (chapter) => {
   if (chapter.content && chapter.content.length) return
   try {
     const res = await getNovelChapterContent(chapter.id)
-    chapter.content = formatChapterContent(res?.contentText)
+    chapter.renderType = res?.renderType || "TEXT"
+    chapter.resourceUrl = res?.resourceUrl || ""
+    if (chapter.renderType === "EPUB_HTML") {
+      chapter.content = []
+    } else {
+      chapter.content = formatChapterContent(res?.contentText)
+    }
   } catch (err) {
     console.error('加载章节内容失败:', err)
   }

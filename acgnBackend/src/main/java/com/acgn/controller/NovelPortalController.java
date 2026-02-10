@@ -8,24 +8,38 @@ import com.acgn.entity.ContentStats;
 import com.acgn.entity.Novel;
 import com.acgn.entity.NovelChapter;
 import com.acgn.entity.NovelChapterContent;
+import com.acgn.entity.NovelVolume;
 import com.acgn.entity.Tag;
 import com.acgn.service.content.ContentService;
 import com.acgn.service.content.ContentStatsService;
 import com.acgn.service.novel.NovelChapterContentService;
 import com.acgn.service.novel.NovelChapterService;
 import com.acgn.service.novel.NovelService;
+import com.acgn.service.novel.NovelVolumeService;
 import com.acgn.service.tag.ContentTagService;
 import com.baomidou.mybatisplus.core.metadata.IPage;
 import com.baomidou.mybatisplus.extension.plugins.pagination.Page;
 import lombok.Data;
 import lombok.RequiredArgsConstructor;
+import org.springframework.core.io.FileSystemResource;
+import org.springframework.core.io.Resource;
+import org.springframework.http.CacheControl;
+import org.springframework.http.HttpHeaders;
+import org.springframework.http.MediaType;
+import org.springframework.http.ResponseEntity;
 import org.springframework.util.CollectionUtils;
 import org.springframework.web.bind.annotation.GetMapping;
 import org.springframework.web.bind.annotation.PathVariable;
 import org.springframework.web.bind.annotation.RequestMapping;
 import org.springframework.web.bind.annotation.RequestParam;
 import org.springframework.web.bind.annotation.RestController;
+import org.springframework.web.context.request.NativeWebRequest;
+import org.springframework.web.servlet.HandlerMapping;
 
+import javax.servlet.http.HttpServletRequest;
+import java.nio.file.Path;
+import java.nio.file.Paths;
+import java.time.Duration;
 import java.util.Collections;
 import java.util.List;
 import java.util.Optional;
@@ -42,6 +56,7 @@ public class NovelPortalController {
     private final ContentService contentService;
     private final ContentStatsService contentStatsService;
     private final ContentTagService contentTagService;
+    private final NovelVolumeService volumeService;
 
     @GetMapping("/page")
     public CustomResponse<IPage<NovelSummaryResponse>> page(@RequestParam(value = "page", required = false) Long page,
@@ -56,9 +71,7 @@ public class NovelPortalController {
         long pageIndex = resolvePage(page, pageNum);
         Page<Novel> pageResult = novelService.pageQueryVisible(new Page<>(pageIndex, pageSize),
                 keyword, title, author, category, status, sort);
-        List<Long> contentIds = pageResult.getRecords().stream()
-                .map(Novel::getId)
-                .collect(Collectors.toList());
+        List<Long> contentIds = pageResult.getRecords().stream().map(Novel::getId).collect(Collectors.toList());
         List<Content> contents = contentIds.isEmpty() ? Collections.emptyList() : contentService.listByIds(contentIds);
         List<ContentStats> statsList = contentIds.isEmpty() ? Collections.emptyList() : contentStatsService.listByIds(contentIds);
         IPage<NovelSummaryResponse> result = pageResult.convert(novel -> toSummary(novel, contents, statsList));
@@ -80,47 +93,99 @@ public class NovelPortalController {
 
     @GetMapping("/{id:\\d+}")
     public CustomResponse<NovelDetailResponse> detail(@PathVariable Long id) {
-        if (id == null) {
-            return CustomResponse.error("缺少小说ID");
-        }
+        if (id == null) return CustomResponse.error("缺少小说ID");
         Novel novel = novelService.getById(id);
-        if (novel == null) {
-            return CustomResponse.error("小说不存在");
-        }
-        if (isOffShelf(novel)) {
-            return CustomResponse.error("小说已下架");
-        }
+        if (novel == null) return CustomResponse.error("小说不存在");
+        if (isOffShelf(novel)) return CustomResponse.error("小说已下架");
         Content content = contentService.getById(id);
         ContentStats stats = contentStatsService.getById(id);
         List<Tag> tags = contentTagService.listTags(id, ContentType.NOVEL.getCode());
         return CustomResponse.success(toDetail(novel, content, stats, tags));
     }
 
+    @GetMapping("/{id:\\d+}/volumes")
+    public CustomResponse<List<NovelVolume>> volumes(@PathVariable Long id) {
+        return CustomResponse.success(volumeService.listByNovel(id));
+    }
+
     @GetMapping("/{id:\\d+}/chapters")
-    public CustomResponse<List<NovelChapter>> chapters(@PathVariable Long id) {
-        if (id == null) {
-            return CustomResponse.error("缺少小说ID");
-        }
+    public CustomResponse<List<NovelChapter>> chapters(@PathVariable Long id,
+                                                       @RequestParam(value = "volumeId", required = false) Long volumeId) {
+        if (id == null) return CustomResponse.error("缺少小说ID");
         Novel novel = novelService.getById(id);
-        if (novel == null) {
-            return CustomResponse.error("小说不存在");
-        }
-        if (isOffShelf(novel)) {
-            return CustomResponse.error("小说已下架");
+        if (novel == null) return CustomResponse.error("小说不存在");
+        if (isOffShelf(novel)) return CustomResponse.error("小说已下架");
+        if (volumeId != null) {
+            return CustomResponse.success(chapterService.listByVolume(id, volumeId));
         }
         return CustomResponse.success(chapterService.listByNovel(id));
     }
 
     @GetMapping("/chapters/{chapterId:\\d+}/content")
     public CustomResponse<NovelChapterContentResponse> chapterContent(@PathVariable Long chapterId) {
-        if (chapterId == null) {
-            return CustomResponse.error("缺少章节信息");
-        }
-        Optional<NovelChapterContent> content = chapterContentService.findByChapterId(chapterId);
+        if (chapterId == null) return CustomResponse.error("缺少章节信息");
+        NovelChapter chapter = chapterService.getById(chapterId);
+        Optional<NovelChapterContent> contentOpt = chapterContentService.findByChapterId(chapterId);
+        NovelChapterContent content = contentOpt.orElse(null);
+
         NovelChapterContentResponse response = new NovelChapterContentResponse();
         response.setChapterId(chapterId);
-        response.setContentText(content.map(NovelChapterContent::getContentText).orElse(""));
+        response.setContentText(content == null ? "" : content.getContentText());
+        response.setRenderType(content == null || content.getRenderType() == null ? "TEXT" : content.getRenderType());
+        response.setResourcePath(content == null ? "" : content.getResourcePath());
+
+        if (chapter != null && content != null && "EPUB_HTML".equalsIgnoreCase(content.getRenderType()) && chapter.getVolumeId() != null) {
+            NovelVolume volume = volumeService.getById(chapter.getVolumeId());
+            if (volume != null) {
+                String base = "/portal/novels/" + chapter.getNovelId() + "/volumes/" + chapter.getVolumeId() + "/res/";
+                response.setResourceUrl(base + content.getResourcePath());
+                response.setContentRootUrl(base + safe(volume.getContentRoot()));
+                response.setCoverUrl(base + safe(volume.getCoverRelPath()));
+            }
+        }
         return CustomResponse.success(response);
+    }
+
+    @GetMapping("/{novelId:\\d+}/volumes/{volumeId:\\d+}/res/**")
+    public ResponseEntity<Resource> volumeResource(NativeWebRequest webRequest,
+                                                   @PathVariable Long novelId,
+                                                   @PathVariable Long volumeId) {
+        NovelVolume volume = volumeService.getById(volumeId);
+        if (volume == null || !novelId.equals(volume.getNovelId())) {
+            return ResponseEntity.notFound().build();
+        }
+        HttpServletRequest request = webRequest.getNativeRequest(HttpServletRequest.class);
+        String path = (String) request.getAttribute(HandlerMapping.PATH_WITHIN_HANDLER_MAPPING_ATTRIBUTE);
+        String prefix = "/portal/novels/" + novelId + "/volumes/" + volumeId + "/res/";
+        String relPath = path.substring(path.indexOf(prefix) + prefix.length());
+
+        Path root = Paths.get(volume.getExtractRootPath()).toAbsolutePath().normalize();
+        Path target = root.resolve(relPath).normalize();
+        if (!target.startsWith(root) || !target.toFile().exists() || !target.toFile().isFile()) {
+            return ResponseEntity.notFound().build();
+        }
+        MediaType mediaType = resolveMediaType(target.getFileName().toString());
+        CacheControl cacheControl = mediaType.equals(MediaType.TEXT_HTML)
+                ? CacheControl.noCache()
+                : CacheControl.maxAge(Duration.ofDays(7));
+        return ResponseEntity.ok()
+                .header(HttpHeaders.CONTENT_TYPE, mediaType.toString())
+                .cacheControl(cacheControl)
+                .body(new FileSystemResource(target.toFile()));
+    }
+
+    private String safe(String text) {
+        return text == null ? "" : text;
+    }
+
+    private MediaType resolveMediaType(String fileName) {
+        String lower = fileName == null ? "" : fileName.toLowerCase();
+        if (lower.endsWith(".html") || lower.endsWith(".htm") || lower.endsWith(".xhtml")) return MediaType.TEXT_HTML;
+        if (lower.endsWith(".css")) return MediaType.valueOf("text/css");
+        if (lower.endsWith(".jpg") || lower.endsWith(".jpeg")) return MediaType.IMAGE_JPEG;
+        if (lower.endsWith(".png")) return MediaType.IMAGE_PNG;
+        if (lower.endsWith(".svg")) return MediaType.valueOf("image/svg+xml");
+        return MediaType.APPLICATION_OCTET_STREAM;
     }
 
     private NovelSummaryResponse toSummary(Novel novel, List<Content> contents, List<ContentStats> statsList) {
@@ -136,25 +201,17 @@ public class NovelPortalController {
         summary.setLatestUpdateTime(novel.getLatestUpdateTime());
         summary.setCategory(novel.getCategory());
         if (!CollectionUtils.isEmpty(contents)) {
-            contents.stream()
-                    .filter(content -> content.getId().equals(novel.getId()))
-                    .findFirst()
-                    .ifPresent(content -> {
-                        summary.setCoverUrl(content.getCoverUrl());
-                        if (summary.getTitle() == null) {
-                            summary.setTitle(content.getTitle());
-                        }
-                    });
+            contents.stream().filter(content -> content.getId().equals(novel.getId())).findFirst().ifPresent(content -> {
+                summary.setCoverUrl(content.getCoverUrl());
+                if (summary.getTitle() == null) summary.setTitle(content.getTitle());
+            });
         }
         if (!CollectionUtils.isEmpty(statsList)) {
-            statsList.stream()
-                    .filter(stats -> stats.getContentId().equals(novel.getId()))
-                    .findFirst()
-                    .ifPresent(stats -> {
-                        summary.setViewCount(stats.getViewCount());
-                        summary.setLikeCount(stats.getLikeCount());
-                        summary.setFavoriteCount(stats.getCollectCount());
-                    });
+            statsList.stream().filter(stats -> stats.getContentId().equals(novel.getId())).findFirst().ifPresent(stats -> {
+                summary.setViewCount(stats.getViewCount());
+                summary.setLikeCount(stats.getLikeCount());
+                summary.setFavoriteCount(stats.getCollectCount());
+            });
         }
         return summary;
     }
@@ -175,27 +232,19 @@ public class NovelPortalController {
         detail.setUpdateTime(novel.getUpdateTime());
         if (content != null) {
             detail.setCoverUrl(content.getCoverUrl());
-            if (detail.getTitle() == null) {
-                detail.setTitle(content.getTitle());
-            }
+            if (detail.getTitle() == null) detail.setTitle(content.getTitle());
         }
         if (stats != null) {
             detail.setViewCount(stats.getViewCount());
             detail.setLikeCount(stats.getLikeCount());
             detail.setFavoriteCount(stats.getCollectCount());
         }
-        if (tags == null) {
-            detail.setTags(Collections.emptyList());
-        } else {
-            detail.setTags(tags.stream().map(Tag::getName).collect(Collectors.toList()));
-        }
+        detail.setTags(tags == null ? Collections.emptyList() : tags.stream().map(Tag::getName).collect(Collectors.toList()));
         return detail;
     }
 
     private boolean isOffShelf(Novel novel) {
-        return novel != null
-                && novel.getStatus() != null
-                && novel.getStatus() == NovelStatusEnum.OFF_SHELF.getCode();
+        return novel != null && novel.getStatus() != null && novel.getStatus() == NovelStatusEnum.OFF_SHELF.getCode();
     }
 
     @Data
@@ -241,15 +290,16 @@ public class NovelPortalController {
     public static class NovelChapterContentResponse {
         private Long chapterId;
         private String contentText;
+        private String renderType;
+        private String resourcePath;
+        private String resourceUrl;
+        private String contentRootUrl;
+        private String coverUrl;
     }
 
     private long resolvePage(Long page, Long pageNum) {
-        if (page != null && page > 0) {
-            return page;
-        }
-        if (pageNum != null && pageNum > 0) {
-            return pageNum;
-        }
+        if (page != null && page > 0) return page;
+        if (pageNum != null && pageNum > 0) return pageNum;
         return 1L;
     }
 }

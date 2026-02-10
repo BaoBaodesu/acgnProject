@@ -7,11 +7,13 @@ import com.acgn.dto.schedule.WeeklyScheduleRequest;
 import com.acgn.entity.ContentWeeklySchedule;
 import com.acgn.entity.Novel;
 import com.acgn.entity.NovelChapter;
+import com.acgn.entity.NovelVolume;
 import com.acgn.entity.Tag;
 import com.acgn.service.content.ContentService;
 import com.acgn.service.novel.NovelChapterService;
 import com.acgn.service.novel.NovelImportService;
 import com.acgn.service.novel.NovelService;
+import com.acgn.service.novel.NovelVolumeService;
 import com.acgn.service.novel.dto.NovelImportOptions;
 import com.acgn.service.novel.dto.NovelImportResult;
 import com.acgn.service.schedule.ContentWeeklyScheduleService;
@@ -41,6 +43,7 @@ public class NovelController {
     private final NovelService novelService;
     private final NovelChapterService chapterService;
     private final NovelImportService importService;
+    private final NovelVolumeService volumeService;
     private final ContentWeeklyScheduleService scheduleService;
     private final ContentService contentService;
     private final TagService tagService;
@@ -118,6 +121,19 @@ public class NovelController {
         NovelImportOptions opts = resolveImportOptions(options);
         opts.setNovelId(id);
         NovelImportResult result = importService.importFromFile(file, opts);
+        return CustomResponse.success("导入完成", result);
+    }
+
+    @GetMapping("/{id:\\d+}/volumes")
+    public CustomResponse<List<NovelVolume>> volumes(@PathVariable Long id) {
+        return CustomResponse.success(volumeService.listByNovel(id));
+    }
+
+    @PostMapping("/{id:\\d+}/volumes/import")
+    public CustomResponse<NovelImportResult> importEpubVolume(@PathVariable Long id,
+                                                               @RequestParam(value = "volumeId", required = false) Long volumeId,
+                                                               @RequestPart("file") MultipartFile file) {
+        NovelImportResult result = importService.importEpubVolume(id, volumeId, file);
         return CustomResponse.success("导入完成", result);
     }
 

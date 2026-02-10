@@ -7,4 +7,6 @@ import org.springframework.web.multipart.MultipartFile;
 public interface NovelImportService {
 
     NovelImportResult importFromFile(MultipartFile file, NovelImportOptions options);
+
+    NovelImportResult importEpubVolume(Long novelId, Long volumeId, MultipartFile epubFile);
 }

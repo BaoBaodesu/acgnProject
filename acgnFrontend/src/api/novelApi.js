@@ -157,6 +157,23 @@ export async function getNovelDetail(id) {
     }
 }
 
+
+export async function getNovelVolumes(novelId) {
+    if (!novelId) throw new Error("缺少小说ID")
+    const res = await request.get(`/portal/novels/${novelId}/volumes`)
+    const body = unwrap(res)
+    const items = Array.isArray(body) ? body : []
+    return { items }
+}
+
+export async function getNovelVolumesAdmin(novelId) {
+    if (!novelId) throw new Error("缺少小说ID")
+    const res = await adminRequest.get(`/novel/${novelId}/volumes`)
+    const body = unwrap(res)
+    const items = Array.isArray(body) ? body : []
+    return { items }
+}
+
 export async function getNovelChapters(id) {
     if (!id) throw new Error("缺少小说ID")
     const res = await request.get(`/portal/novels/${id}/chapters`)
@@ -185,6 +202,11 @@ export async function getNovelChapterContent(chapterId) {
     return {
         chapterId: body?.chapterId ?? chapterId,
         contentText: body?.contentText ?? "",
+        renderType: body?.renderType ?? "TEXT",
+        resourcePath: body?.resourcePath ?? "",
+        resourceUrl: body?.resourceUrl ?? "",
+        contentRootUrl: body?.contentRootUrl ?? "",
+        coverUrl: body?.coverUrl ?? "",
         raw: body,
     }
 }
@@ -318,7 +340,9 @@ export async function importNovelChapters(novelId, payload = {}) {
     const formData = new FormData()
     if (file) formData.append("file", file)
     formData.append("options", new Blob([JSON.stringify(options)], { type: "application/json" }))
-    return adminRequest.post(`/novel/${novelId}/import`, formData)
+    const volumeId = payload?.volumeId
+    const query = volumeId ? `?volumeId=${encodeURIComponent(String(volumeId))}` : ""
+    return adminRequest.post(`/novel/${novelId}/volumes/import${query}`, formData)
 }
 
 export default {
@@ -327,6 +351,8 @@ export default {
     saveNovel,
     updateNovel,
     deleteNovel,
+    getNovelVolumes,
+    getNovelVolumesAdmin,
     getNovelChapters,
     getNovelChaptersAdmin,
     getNovelDetail,

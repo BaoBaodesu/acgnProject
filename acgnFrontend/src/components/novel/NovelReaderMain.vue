@@ -43,7 +43,7 @@
         </header>
 
         <!-- 正文段落（首行缩进） -->
-        <section class="novel-content space-y-6">
+        <section v-if="renderType !== 'EPUB_HTML'" class="novel-content space-y-6">
           <p
               v-for="(para, index) in paragraphs"
               :key="index"
@@ -69,6 +69,9 @@
           <div v-else-if="hasReachedEnd && !hasNextChapter" class="mt-16 mb-8 text-center text-sm text-gray-400">
             已经是最后一章了
           </div>
+        </section>
+        <section v-else class="h-[calc(100vh-220px)]">
+          <iframe :src="resourceUrl" class="w-full h-full bg-white rounded-lg" sandbox="allow-same-origin"></iframe>
         </section>
       </article>
     </div>
@@ -122,6 +125,14 @@ const props = defineProps({
   hasPrevChapter: {
     type: Boolean,
     default: false
+  },
+  renderType: {
+    type: String,
+    default: "TEXT"
+  },
+  resourceUrl: {
+    type: String,
+    default: ""
   }
 })
 
