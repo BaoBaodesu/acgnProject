@@ -855,13 +855,9 @@ async function saveNovelInfo() {
 async function handleDelete(row) {
   try {
     await ElMessageBox.confirm(`确定删除《${row.title}》吗？此操作会同步删除文件与记录。`, '提示', { type: 'warning' })
-    const res = await deleteNovel(row.id)
-    if (res?.code === 200) {
-      ElMessage.success('删除成功')
-      fetchNovelList()
-      return
-    }
-    throw new Error(res?.message || '删除失败')
+    await deleteNovel(row.id)
+    ElMessage.success('删除成功')
+    fetchNovelList()
   } catch (error) {
     if (error !== 'cancel') {
       ElMessage.error(error?.message || '删除失败')

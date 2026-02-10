@@ -163,7 +163,7 @@ public class NovelServiceImpl extends ServiceImpl<NovelMapper, Novel> implements
         String oldCover = content != null ? content.getCoverUrl() : null;
 
         List<Long> chapterIds = chapterService.listAllChapterIdsByNovel(id);
-        if (!chapterIds.isEmpty()) {
+        if (chapterIds != null && !chapterIds.isEmpty()) {
             contentServiceHelper.removeByChapterIdsForce(chapterIds);
         }
         chapterService.removeByNovelIdForce(id);
@@ -174,8 +174,8 @@ public class NovelServiceImpl extends ServiceImpl<NovelMapper, Novel> implements
                 .eq(ContentWeeklySchedule::getContentId, id));
         contentTagService.replaceTags(id, ContentType.NOVEL.getCode(), java.util.Collections.emptyList());
 
-        boolean removedNovel = baseMapper.deletePhysicalById(id) > 0;
-        if (!removedNovel) {
+        int removedNovelRows = baseMapper.deletePhysicalById(id);
+        if (removedNovelRows <= 0) {
             throw new RuntimeException("删除小说失败");
         }
 
