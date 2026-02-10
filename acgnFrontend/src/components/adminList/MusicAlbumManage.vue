@@ -465,8 +465,14 @@ async function saveAlbum() {
   if (albumForm.pendingCoverFile) {
     try {
       coverUrl = normalizeCoverUrl(await uploadMusicCover(albumForm.pendingCoverFile))
+      if (!coverUrl) {
+        return ElMessage.error('封面上传失败：未获取到封面地址')
+      }
       albumForm.pendingCoverFile = null
-    } catch (e) { return ElMessage.error('封面上传失败') }
+      albumForm.coverUrl = coverUrl
+    } catch (e) {
+      return ElMessage.error(e?.message || '封面上传失败')
+    }
   }
 
   const payload = {

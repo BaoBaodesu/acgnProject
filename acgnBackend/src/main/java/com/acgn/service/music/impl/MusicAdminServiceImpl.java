@@ -918,7 +918,7 @@ public class MusicAdminServiceImpl implements MusicAdminService {
         }
         String ext = StorageFileUtils.getExt(file.getOriginalFilename());
         if (!StringUtils.hasText(ext) || !ALLOWED_IMAGE_EXT.contains(ext)) {
-            ext = "jpg";
+            throw new IllegalArgumentException("仅支持 jpg/jpeg/png/webp 格式图片");
         }
         String fileName = UUID.randomUUID().toString().replace("-", "") + "." + ext;
         try {
@@ -940,7 +940,7 @@ public class MusicAdminServiceImpl implements MusicAdminService {
         }
         String ext = StorageFileUtils.getExt(file.getOriginalFilename());
         if (!StringUtils.hasText(ext) || !ALLOWED_IMAGE_EXT.contains(ext)) {
-            ext = "jpg";
+            throw new IllegalArgumentException("仅支持 jpg/jpeg/png/webp 格式图片");
         }
         String fileName = UUID.randomUUID().toString().replace("-", "") + "." + ext;
         try {
