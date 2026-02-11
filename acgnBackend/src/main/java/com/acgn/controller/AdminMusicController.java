@@ -175,14 +175,14 @@ public class AdminMusicController {
     }
 
     @PutMapping("/albums/{id:\\d+}")
-    public CustomResponse<Void> updateAlbum(@PathVariable Long id, @RequestBody @Validated AlbumAdminSaveRequest request) {
-        musicAdminService.updateAlbum(id, request);
+    public CustomResponse<Void> updateAlbum(@PathVariable Long contentId, @RequestBody @Validated AlbumAdminSaveRequest request) {
+        musicAdminService.updateAlbum(contentId, request);
         return CustomResponse.success();
     }
 
     @DeleteMapping("/albums/{id:\\d+}")
-    public CustomResponse<Void> deleteAlbum(@PathVariable Long id) {
-        boolean ok = musicAdminService.deleteAlbum(id);
+    public CustomResponse<Void> deleteAlbum(@PathVariable Long contentId) {
+        boolean ok = musicAdminService.deleteAlbum(contentId);
         if (!ok) {
             throw new IllegalArgumentException("删除失败：专辑不存在或已删除（可能是前端ID精度丢失）");
         }
@@ -200,26 +200,26 @@ public class AdminMusicController {
     }
 
     @GetMapping("/albums/{id:\\d+}/tracks")
-    public CustomResponse<List<TrackDto>> getAlbumTracks(@PathVariable Long id) {
-        return CustomResponse.success(musicAdminService.getAlbumTracks(id));
+    public CustomResponse<List<TrackDto>> getAlbumTracks(@PathVariable Long contentId) {
+        return CustomResponse.success(musicAdminService.getAlbumTracks(contentId));
     }
 
     @PutMapping("/albums/{id:\\d+}/tracks")
-    public CustomResponse<Void> updateAlbumTracks(@PathVariable Long id, @RequestBody IdListStringRequest req) {
+    public CustomResponse<Void> updateAlbumTracks(@PathVariable Long contentId, @RequestBody IdListStringRequest req) {
         List<Long> trackIds = IdParseUtils.toLongList(req.getIds());
-        musicAdminService.updateAlbumTracks(id, trackIds);
+        musicAdminService.updateAlbumTracks(contentId, trackIds);
         return CustomResponse.success();
     }
 
     @PutMapping("/albums/{id:\\d+}/tracks/order")
-    public CustomResponse<Void> updateAlbumTrackOrder(@PathVariable Long id, @RequestBody List<Long> trackIds) {
-        musicAdminService.updateAlbumTrackOrder(id, trackIds);
+    public CustomResponse<Void> updateAlbumTrackOrder(@PathVariable Long contentId, @RequestBody List<Long> trackIds) {
+        musicAdminService.updateAlbumTrackOrder(contentId, trackIds);
         return CustomResponse.success();
     }
 
     @DeleteMapping("/albums/{albumId:\\d+}/tracks/{trackId:\\d+}")
-    public CustomResponse<Void> removeAlbumTrack(@PathVariable Long albumId, @PathVariable Long trackId) {
-        musicAdminService.removeAlbumTrack(albumId, trackId);
+    public CustomResponse<Void> removeAlbumTrack(@PathVariable Long contentId, @PathVariable Long trackId) {
+        musicAdminService.removeAlbumTrack(contentId, trackId);
         return CustomResponse.success();
     }
 

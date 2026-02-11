@@ -22,6 +22,12 @@ public class Content {
 
     private Integer status;
 
+    @TableField("vip_only")
+    private Integer vipOnly;
+
+    @TableField("price_points")
+    private Integer pricePoints;
+
     @TableField(value = "create_time",
             insertStrategy = FieldStrategy.NEVER,
             updateStrategy = FieldStrategy.NEVER)
@@ -74,6 +80,22 @@ public class Content {
 
     public void setStatus(Integer status) {
         this.status = status;
+    }
+
+    public Integer getVipOnly() {
+        return vipOnly;
+    }
+
+    public void setVipOnly(Integer vipOnly) {
+        this.vipOnly = vipOnly;
+    }
+
+    public Integer getPricePoints() {
+        return pricePoints;
+    }
+
+    public void setPricePoints(Integer pricePoints) {
+        this.pricePoints = pricePoints;
     }
 
     public LocalDateTime getCreateTime() {

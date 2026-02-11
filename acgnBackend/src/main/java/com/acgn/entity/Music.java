@@ -28,6 +28,9 @@ public class Music {
 
     private String album;
 
+    @TableField("album_id")
+    private Long albumId;
+
     @TableField("duration_seconds")
     private Integer durationSeconds;
 
@@ -92,6 +95,14 @@ public class Music {
 
     public void setAlbum(String album) {
         this.album = album;
+    }
+
+    public Long getAlbumId() {
+        return albumId;
+    }
+
+    public void setAlbumId(Long albumId) {
+        this.albumId = albumId;
     }
 
     public Integer getDurationSeconds() {

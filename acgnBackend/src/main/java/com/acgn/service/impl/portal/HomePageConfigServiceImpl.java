@@ -1,5 +1,6 @@
 package com.acgn.service.impl.portal;
 
+import com.acgn.common.ContentType;
 import com.acgn.common.Result;
 import com.acgn.dto.HomeConfigDTO;
 import com.acgn.dto.HomePageContentSummary;
@@ -117,6 +118,7 @@ public class HomePageConfigServiceImpl implements HomePageConfigService {
             }
             config.setUpdatedAt(now);
             config.setRemark(dto.getRemark());
+            validateAlbumOnlyContent(dto.getPayload());
             config.setPayloadJson(resolvePayloadJson(dto.getPayload()));
             if (config.getId() == null) {
                 configMapper.insert(config);
@@ -145,6 +147,7 @@ public class HomePageConfigServiceImpl implements HomePageConfigService {
             config.setUpdatedAt(now);
             config.setPublishedAt(now);
             config.setRemark(dto.getRemark());
+            validateAlbumOnlyContent(dto.getPayload());
             config.setPayloadJson(resolvePayloadJson(dto.getPayload()));
             if (config.getId() == null) {
                 configMapper.insert(config);
@@ -172,7 +175,7 @@ public class HomePageConfigServiceImpl implements HomePageConfigService {
 
         Map<Long, Album> albumByContentId = loadAlbumByContentIds(
                 data.getRecords().stream()
-                        .filter(content -> Objects.equals(content.getContentType(), 6))
+                        .filter(content -> Objects.equals(content.getContentType(), ContentType.ALBUM.getCode()))
                         .map(Content::getId)
                         .collect(Collectors.toList())
         );
@@ -184,7 +187,7 @@ public class HomePageConfigServiceImpl implements HomePageConfigService {
             summary.setContentType(content.getContentType());
             summary.setTitle(content.getTitle());
             summary.setCoverUrl(content.getCoverUrl());
-            if (Objects.equals(content.getContentType(), 6)) {
+            if (Objects.equals(content.getContentType(), ContentType.ALBUM.getCode())) {
                 Album album = albumByContentId.get(content.getId());
                 summary.setAlbumId(album != null ? album.getId() : null);
             }
@@ -425,7 +428,7 @@ public class HomePageConfigServiceImpl implements HomePageConfigService {
                 .filter(Objects::nonNull)
                 .collect(Collectors.toMap(Content::getId, Function.identity(), (a, b) -> a));
         Map<Long, Album> albumByContentId = loadAlbumByContentIds(contentMap.values().stream()
-                .filter(content -> Objects.equals(content.getContentType(), 6))
+                .filter(content -> Objects.equals(content.getContentType(), ContentType.ALBUM.getCode()))
                 .map(Content::getId)
                 .collect(Collectors.toList()));
         Set<Long> albumIds = new HashSet<>();
@@ -492,7 +495,7 @@ public class HomePageConfigServiceImpl implements HomePageConfigService {
                     item.put("contentType", content.getContentType());
                 }
                 Integer contentType = content.getContentType();
-                if (Objects.equals(contentType, 6)) {
+                if (Objects.equals(contentType, ContentType.ALBUM.getCode())) {
                     Long albumId = parseContentId(item.get("albumId"));
                     if (albumId == null) {
                         albumId = parseContentId(item.get("album_id"));
@@ -536,30 +539,12 @@ public class HomePageConfigServiceImpl implements HomePageConfigService {
         if (CollectionUtils.isEmpty(contentIds)) {
             return new HashMap<>();
         }
-        List<Music> musics = musicMapper.selectBatchIds(contentIds);
-        Map<Long, String> albumTitleByContent = musics.stream()
-                .filter(Objects::nonNull)
-                .filter(music -> StringUtils.hasText(music.getAlbum()))
-                .collect(Collectors.toMap(Music::getId, Music::getAlbum, (a, b) -> a));
-        if (albumTitleByContent.isEmpty()) {
-            return new HashMap<>();
-        }
-        List<String> titles = albumTitleByContent.values().stream().distinct().collect(Collectors.toList());
-        Map<String, Album> albumByTitle = albumMapper.selectList(
-                        new QueryWrapper<Album>()
-                                .in("title", titles)
-                                .eq("is_deleted", 0))
+        return albumMapper.selectList(new QueryWrapper<Album>()
+                        .in("content_id", contentIds)
+                        .eq("is_deleted", 0))
                 .stream()
                 .filter(Objects::nonNull)
-                .collect(Collectors.toMap(Album::getTitle, Function.identity(), (a, b) -> a));
-        Map<Long, Album> albumMap = new HashMap<>();
-        for (Map.Entry<Long, String> entry : albumTitleByContent.entrySet()) {
-            Album album = albumByTitle.get(entry.getValue());
-            if (album != null) {
-                albumMap.put(entry.getKey(), album);
-            }
-        }
-        return albumMap;
+                .collect(Collectors.toMap(Album::getContentId, Function.identity(), (a, b) -> a));
     }
 
     private Long parseContentId(Object raw) {
@@ -613,6 +598,57 @@ public class HomePageConfigServiceImpl implements HomePageConfigService {
             return raw;
         }
         return writePayload(payload);
+    }
+
+
+    private void validateAlbumOnlyContent(Map<String, Object> payload) {
+        List<Long> contentIds = collectPayloadContentIds(payload);
+        if (CollectionUtils.isEmpty(contentIds)) {
+            return;
+        }
+        Map<Long, Content> contentMap = contentService.listByIds(contentIds).stream()
+                .filter(Objects::nonNull)
+                .collect(Collectors.toMap(Content::getId, Function.identity(), (a, b) -> a));
+        for (Long contentId : contentIds) {
+            Content content = contentMap.get(contentId);
+            if (content == null || !Objects.equals(content.getContentType(), ContentType.ALBUM.getCode())) {
+                throw new IllegalArgumentException("首页配置仅允许保存专辑内容");
+            }
+        }
+    }
+
+    private List<Long> collectPayloadContentIds(Map<String, Object> payload) {
+        List<Long> contentIds = new ArrayList<>();
+        if (payload == null) {
+            return contentIds;
+        }
+        Object sectionsObj = payload.get("sections");
+        if (!(sectionsObj instanceof Map)) {
+            return contentIds;
+        }
+        Map<String, Object> sections = (Map<String, Object>) sectionsObj;
+        for (Object sectionObj : sections.values()) {
+            if (!(sectionObj instanceof Map)) {
+                continue;
+            }
+            Object itemsObj = ((Map<?, ?>) sectionObj).get("items");
+            if (!(itemsObj instanceof List)) {
+                continue;
+            }
+            for (Object itemObj : (List<?>) itemsObj) {
+                if (!(itemObj instanceof Map)) {
+                    continue;
+                }
+                Long contentId = parseContentId(((Map<?, ?>) itemObj).get("contentId"));
+                if (contentId == null) {
+                    contentId = parseContentId(((Map<?, ?>) itemObj).get("id"));
+                }
+                if (contentId != null) {
+                    contentIds.add(contentId);
+                }
+            }
+        }
+        return contentIds.stream().filter(Objects::nonNull).distinct().collect(Collectors.toList());
     }
 
     private Map<String, Object> defaultPayload() {

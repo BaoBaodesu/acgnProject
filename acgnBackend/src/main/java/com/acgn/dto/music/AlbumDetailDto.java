@@ -5,6 +5,7 @@ import lombok.Builder;
 import lombok.Data;
 import lombok.NoArgsConstructor;
 
+import java.time.LocalDateTime;
 import java.util.List;
 
 @Data
@@ -13,11 +14,21 @@ import java.util.List;
 @Builder
 public class AlbumDetailDto {
 
-    private Long id;
+    private Long contentId;
+
+    private Long albumId;
 
     private String title;
 
     private String coverUrl;
+
+    private Integer status;
+
+    private Integer vipOnly;
+
+    private Integer pricePoints;
+
+    private LocalDateTime createTime;
 
     private String artistName;
 
@@ -30,6 +41,10 @@ public class AlbumDetailDto {
     private Integer trackCount;
 
     private Integer totalDurationSeconds;
+
+    private String region;
+
+    private String label;
 
     private List<TrackDto> tracks;
 }

@@ -7,6 +7,7 @@ import java.util.List;
 @Data
 public class AlbumAdminDto {
     private Long id;
+    private Long contentId;
     private String title;
     private String name;
     private String coverUrl;
@@ -18,4 +19,7 @@ public class AlbumAdminDto {
     private List<Long> trackIds;
     private List<String> tags;
     private Integer status;
+    private Integer vipOnly;
+    private Integer pricePoints;
+    private Boolean dataIncomplete;
 }

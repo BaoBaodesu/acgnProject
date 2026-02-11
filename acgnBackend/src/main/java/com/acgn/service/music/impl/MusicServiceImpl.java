@@ -467,27 +467,38 @@ public class MusicServiceImpl implements MusicService {
 
     @Override
     public AlbumDetailDto getAlbumDetail(Long albumId, Long currentUserId) {
-        Album album = albumMapper.selectById(albumId);
-        if (album == null || Objects.equals(album.getIsDeleted(), 1)) {
+        Content content = contentMapper.selectById(albumId);
+        if (content == null || Objects.equals(content.getIsDeleted(), 1) || !ContentType.isAnyOf(content.getContentType(), ContentType.ALBUM)) {
             throw new RuntimeException("Album not found");
         }
+        Album album = albumMapper.selectOne(new QueryWrapper<Album>().eq("content_id", albumId).eq("is_deleted", 0).last("LIMIT 1"));
+        if (album == null) {
+            throw new RuntimeException("Album data not complete");
+        }
         List<Music> albumTracks = musicMapper.selectList(new QueryWrapper<Music>()
-                .eq("album", album.getTitle())
+                .eq("album_id", album.getId())
                 .eq("is_deleted", 0));
         List<Long> ids = albumTracks.stream().map(Music::getId).collect(Collectors.toList());
         List<TrackDto> tracks = buildTracksByContentIds(ids);
         int totalDuration = tracks.stream().filter(t -> t.getDurationSeconds() != null)
                 .mapToInt(TrackDto::getDurationSeconds).sum();
         return AlbumDetailDto.builder()
-                .id(album.getId())
-                .title(album.getTitle())
-                .coverUrl(album.getCoverUrl())
+                .contentId(content.getId())
+                .albumId(album.getId())
+                .title(content.getTitle())
+                .coverUrl(content.getCoverUrl())
+                .status(content.getStatus())
+                .vipOnly(content.getVipOnly())
+                .pricePoints(content.getPricePoints())
+                .createTime(content.getCreateTime())
                 .artistName(album.getArtistName())
                 .primaryArtistId(album.getPrimaryArtistId())
                 .description(album.getDescription())
                 .releaseDate(album.getReleaseDate() == null ? null : album.getReleaseDate().toString())
                 .trackCount(tracks.size())
                 .totalDurationSeconds(totalDuration)
+                .region(album.getRegion())
+                .label(album.getLabel())
                 .tracks(defaultList(tracks))
                 .build();
     }
