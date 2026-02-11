@@ -8,20 +8,25 @@ import com.acgn.entity.notify.UserNotifyInbox;
 import com.acgn.mapper.notify.NotifyEventMapper;
 import com.acgn.mapper.notify.UserNotifyInboxMapper;
 import com.acgn.service.notify.NotificationService;
+import com.acgn.service.notify.NotifyRealtimeHub;
 import com.acgn.service.notify.dto.NotifyDTO;
 import com.fasterxml.jackson.core.JsonProcessingException;
+import com.fasterxml.jackson.core.type.TypeReference;
 import com.fasterxml.jackson.databind.ObjectMapper;
 import lombok.RequiredArgsConstructor;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
+import org.springframework.util.CollectionUtils;
 
 import java.util.ArrayList;
 import java.util.Collection;
 import java.util.Collections;
 import java.util.Date;
+import java.util.HashSet;
 import java.util.List;
 import java.util.Map;
 import java.util.Objects;
+import java.util.Set;
 import java.util.stream.Collectors;
 
 @Service
@@ -32,6 +37,7 @@ public class NotificationServiceImpl implements NotificationService {
 
     private final NotifyEventMapper notifyEventMapper;
     private final UserNotifyInboxMapper inboxMapper;
+    private final NotifyRealtimeHub notifyRealtimeHub;
 
     @Transactional
     @Override
@@ -60,10 +66,33 @@ public class NotificationServiceImpl implements NotificationService {
         event.setLevel(0);
         event.setCreateTime(new Date());
         event.setUpdateTime(new Date());
-        notifyEventMapper.insert(event);
+        return dispatchToUsers(event, new ArrayList<Long>(receiverUids), category);
+    }
 
-        List<UserNotifyInbox> list = new ArrayList<>();
-        for (Long uid : receiverUids) {
+    @Override
+    @Transactional
+    public Long dispatchToUsers(NotifyEvent event, List<Long> recipientUids, NotifyCategory category) {
+        if (event == null || category == null || CollectionUtils.isEmpty(recipientUids)) {
+            return null;
+        }
+        String dedupKey = parseDedupKey(event.getPayload());
+        if (dedupKey != null) {
+            NotifyEvent existing = notifyEventMapper.selectLatestByDedupKey(dedupKey);
+            if (existing != null && existing.getId() != null) {
+                return existing.getId();
+            }
+        }
+
+        notifyEventMapper.insert(event);
+        Set<Long> uniqueReceivers = recipientUids.stream()
+                .filter(Objects::nonNull)
+                .collect(Collectors.toCollection(HashSet::new));
+        if (uniqueReceivers.isEmpty()) {
+            return event.getId();
+        }
+
+        List<UserNotifyInbox> list = new ArrayList<UserNotifyInbox>();
+        for (Long uid : uniqueReceivers) {
             UserNotifyInbox inbox = new UserNotifyInbox();
             inbox.setNotifyId(event.getId());
             inbox.setUid(uid);
@@ -76,6 +105,9 @@ public class NotificationServiceImpl implements NotificationService {
             list.add(inbox);
         }
         inboxMapper.batchInsert(list);
+        for (Long uid : uniqueReceivers) {
+            notifyRealtimeHub.publish(uid, "NEW_NOTIFY", 1);
+        }
         return event.getId();
     }
 
@@ -139,11 +171,13 @@ public class NotificationServiceImpl implements NotificationService {
             return;
         }
         inboxMapper.markRead(uid, inboxIds);
+        notifyRealtimeHub.publish(uid, "UNREAD_REFRESH", 0);
     }
 
     @Override
     public void markAllRead(Long uid, Integer category) {
         inboxMapper.markAllRead(uid, category);
+        notifyRealtimeHub.publish(uid, "UNREAD_REFRESH", 0);
     }
 
     private String writePayload(Map<String, Object> payload) {
@@ -154,6 +188,19 @@ public class NotificationServiceImpl implements NotificationService {
             return OBJECT_MAPPER.writeValueAsString(payload);
         } catch (JsonProcessingException e) {
             throw new IllegalArgumentException("Invalid notification payload", e);
+        }
+    }
+
+    private String parseDedupKey(String payload) {
+        if (payload == null) {
+            return null;
+        }
+        try {
+            Map<String, Object> value = OBJECT_MAPPER.readValue(payload, new TypeReference<Map<String, Object>>() {});
+            Object dedupKey = value.get("dedupKey");
+            return dedupKey == null ? null : String.valueOf(dedupKey);
+        } catch (Exception ex) {
+            return null;
         }
     }
 }

@@ -12,6 +12,7 @@ import com.acgn.service.novel.NovelChapterContentService;
 import com.acgn.service.novel.NovelChapterService;
 import com.acgn.service.novel.NovelImportService;
 import com.acgn.service.novel.NovelService;
+import com.acgn.service.notify.ContentUpdateNotifyService;
 import com.acgn.service.novel.dto.ChapterChunk;
 import com.acgn.service.novel.dto.NovelImportOptions;
 import com.acgn.service.novel.dto.NovelImportResult;
@@ -64,6 +65,7 @@ public class NovelImportServiceImpl implements NovelImportService {
     private final ContentStatsService statsService;
     private final NovelChapterService chapterService;
     private final NovelChapterContentService chapterContentService;
+    private final ContentUpdateNotifyService contentUpdateNotifyService;
 
     @Override
     @Transactional(rollbackFor = Exception.class)
@@ -106,6 +108,8 @@ public class NovelImportServiceImpl implements NovelImportService {
 
         ImportStats stats = rewriteChapters(novel.getId(), chunks, RENDER_TYPE_TEXT, options);
         refreshNovelStats(novel.getId());
+        notifyLatestNovelChapter(novel.getId(), chunks);
+        notifyLatestNovelChapter(novel.getId(), chunks);
 
         NovelImportResult result = new NovelImportResult();
         result.setNovelId(novel.getId());
@@ -133,6 +137,7 @@ public class NovelImportServiceImpl implements NovelImportService {
 
         ImportStats stats = rewriteChapters(novel.getId(), chunks, RENDER_TYPE_TEXT, options);
         refreshNovelStats(novel.getId());
+        notifyLatestNovelChapter(novel.getId(), chunks);
 
         NovelImportResult result = new NovelImportResult();
         result.setNovelId(novel.getId());
@@ -254,6 +259,35 @@ public class NovelImportServiceImpl implements NovelImportService {
             inserted++;
         }
         return new ImportStats(inserted, 0, cleared);
+    }
+
+
+    private void notifyLatestNovelChapter(Long novelId, List<ChapterChunk> chunks) {
+        if (novelId == null || chunks == null || chunks.isEmpty()) {
+            return;
+        }
+        ChapterChunk last = chunks.get(chunks.size() - 1);
+        List<NovelChapter> chapters = chapterService.listByNovel(novelId);
+        if (chapters == null || chapters.isEmpty()) {
+            return;
+        }
+        NovelChapter latest = chapters.get(chapters.size() - 1);
+        if (latest.getId() == null || latest.getChapterIndex() == null) {
+            return;
+        }
+        Map<String, Object> extra = new HashMap<String, Object>();
+        extra.put("chapterIndex", latest.getChapterIndex());
+        extra.put("chapterTitle", latest.getTitle());
+        extra.put("importBatchCount", chunks.size());
+        contentUpdateNotifyService.notifyContentUpdated(
+                ContentType.NOVEL.getCode(),
+                novelId,
+                "CH_" + latest.getId(),
+                "第" + latest.getChapterIndex() + "章",
+                "/novel/" + novelId + "?chapterId=" + latest.getId(),
+                extra,
+                false
+        );
     }
 
     private String parseContainer(Path extractRoot) throws IOException {

@@ -15,6 +15,7 @@ import com.acgn.service.novel.NovelService;
 import com.acgn.service.novel.dto.NovelImportOptions;
 import com.acgn.service.novel.dto.NovelImportResult;
 import com.acgn.service.schedule.ContentWeeklyScheduleService;
+import com.acgn.service.notify.ContentUpdateNotifyService;
 import com.acgn.service.tag.ContentTagService;
 import com.acgn.service.tag.TagService;
 import com.baomidou.mybatisplus.extension.plugins.pagination.Page;
@@ -41,6 +42,7 @@ public class NovelController {
     private final NovelService novelService;
     private final NovelChapterService chapterService;
     private final NovelImportService importService;
+    private final ContentUpdateNotifyService contentUpdateNotifyService;
     private final ContentWeeklyScheduleService scheduleService;
     private final ContentService contentService;
     private final TagService tagService;
@@ -105,6 +107,23 @@ public class NovelController {
             return CustomResponse.error("章节ID不能为空");
         }
         boolean updated = chapterService.updateById(chapter);
+        if (updated) {
+            NovelChapter after = chapterService.getById(chapter.getId());
+            if (after != null && after.getNovelId() != null && after.getChapterIndex() != null) {
+                java.util.Map<String, Object> extra = new java.util.LinkedHashMap<String, Object>();
+                extra.put("chapterIndex", after.getChapterIndex());
+                extra.put("chapterTitle", after.getTitle());
+                contentUpdateNotifyService.notifyContentUpdated(
+                        ContentType.NOVEL.getCode(),
+                        after.getNovelId(),
+                        "CH_" + after.getId(),
+                        "第" + after.getChapterIndex() + "章",
+                        "/novel/" + after.getNovelId() + "?chapterId=" + after.getId(),
+                        extra,
+                        false
+                );
+            }
+        }
         return CustomResponse.success("更新成功", updated);
     }
 
