@@ -5,7 +5,7 @@
 
     <select id="selectNewAlbums" resultType="com.acgn.dto.music.AlbumCardDto">
         SELECT
-            a.id,
+            a.content_id AS id,
             a.title,
             a.cover_url              AS coverUrl,
             a.artist_name            AS artistName,
@@ -22,7 +22,7 @@
 
     <select id="selectAlbumsByArtist" resultType="com.acgn.dto.music.AlbumCardDto">
         SELECT
-            a.id,
+            a.content_id AS id,
             a.title,
             a.cover_url              AS coverUrl,
             a.artist_name            AS artistName,
@@ -41,7 +41,7 @@
 
     <select id="selectAlbumsByArtistName" resultType="com.acgn.dto.music.AlbumCardDto">
         SELECT
-            a.id,
+            a.content_id AS id,
             a.title,
             a.cover_url              AS coverUrl,
             a.artist_name            AS artistName,
@@ -60,7 +60,7 @@
 
     <select id="selectLibraryAlbums" resultType="com.acgn.dto.music.AlbumCardDto">
         SELECT
-            a.id,
+            a.content_id AS id,
             a.title,
             a.cover_url              AS coverUrl,
             a.artist_name            AS artistName,
@@ -76,7 +76,7 @@
 
     <select id="selectAlbumsByKeyword" resultType="com.acgn.dto.music.AlbumCardDto">
         SELECT
-            a.id,
+            a.content_id AS id,
             a.title,
             a.cover_url              AS coverUrl,
             a.artist_name            AS artistName,

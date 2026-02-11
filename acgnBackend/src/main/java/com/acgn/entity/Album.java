@@ -17,6 +17,9 @@ public class Album {
     @TableId(value = "id", type = IdType.AUTO)
     private Long id;
 
+    @TableField("content_id")
+    private Long contentId;
+
     private String title;
 
     @TableField("cover_url")

@@ -8,6 +8,7 @@
         c.title,
         m.artist AS primaryArtistName,
         m.primary_artist_id AS primaryArtistId,
+        m.album_id AS albumId,
         m.album AS albumTitle,
         c.cover_url AS coverUrl,
         m.duration_seconds AS durationSeconds,
@@ -127,7 +128,7 @@
         SELECT
         <include refid="trackDtoColumns"/>
         <include refid="trackJoins"/>
-        AND m.album = (SELECT title FROM album WHERE id = #{albumId})
+        AND m.album_id = #{albumId}
         ORDER BY c.create_time ASC
     </select>
 
