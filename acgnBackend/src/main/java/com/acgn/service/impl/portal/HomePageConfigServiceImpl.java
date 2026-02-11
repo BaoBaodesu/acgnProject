@@ -1,5 +1,6 @@
 package com.acgn.service.impl.portal;
 
+import com.acgn.common.ContentType;
 import com.acgn.common.Result;
 import com.acgn.dto.HomeConfigDTO;
 import com.acgn.dto.HomePageContentSummary;
@@ -25,6 +26,7 @@ import com.fasterxml.jackson.core.type.TypeReference;
 import com.fasterxml.jackson.databind.ObjectMapper;
 import java.time.LocalDateTime;
 import java.util.ArrayList;
+import java.util.Collections;
 import java.util.HashMap;
 import java.util.HashSet;
 import java.util.List;
@@ -117,7 +119,7 @@ public class HomePageConfigServiceImpl implements HomePageConfigService {
             }
             config.setUpdatedAt(now);
             config.setRemark(dto.getRemark());
-            config.setPayloadJson(resolvePayloadJson(dto.getPayload()));
+            config.setPayloadJson(resolvePayloadJson(dto.getPayload(), true));
             if (config.getId() == null) {
                 configMapper.insert(config);
             } else {
@@ -145,7 +147,7 @@ public class HomePageConfigServiceImpl implements HomePageConfigService {
             config.setUpdatedAt(now);
             config.setPublishedAt(now);
             config.setRemark(dto.getRemark());
-            config.setPayloadJson(resolvePayloadJson(dto.getPayload()));
+            config.setPayloadJson(resolvePayloadJson(dto.getPayload(), true));
             if (config.getId() == null) {
                 configMapper.insert(config);
             } else {
@@ -172,7 +174,7 @@ public class HomePageConfigServiceImpl implements HomePageConfigService {
 
         Map<Long, Album> albumByContentId = loadAlbumByContentIds(
                 data.getRecords().stream()
-                        .filter(content -> Objects.equals(content.getContentType(), 6))
+                        .filter(content -> Objects.equals(content.getContentType(), ContentType.ALBUM.getCode()))
                         .map(Content::getId)
                         .collect(Collectors.toList())
         );
@@ -184,7 +186,7 @@ public class HomePageConfigServiceImpl implements HomePageConfigService {
             summary.setContentType(content.getContentType());
             summary.setTitle(content.getTitle());
             summary.setCoverUrl(content.getCoverUrl());
-            if (Objects.equals(content.getContentType(), 6)) {
+            if (Objects.equals(content.getContentType(), ContentType.ALBUM.getCode())) {
                 Album album = albumByContentId.get(content.getId());
                 summary.setAlbumId(album != null ? album.getId() : null);
             }
@@ -425,7 +427,7 @@ public class HomePageConfigServiceImpl implements HomePageConfigService {
                 .filter(Objects::nonNull)
                 .collect(Collectors.toMap(Content::getId, Function.identity(), (a, b) -> a));
         Map<Long, Album> albumByContentId = loadAlbumByContentIds(contentMap.values().stream()
-                .filter(content -> Objects.equals(content.getContentType(), 6))
+                .filter(content -> Objects.equals(content.getContentType(), ContentType.ALBUM.getCode()))
                 .map(Content::getId)
                 .collect(Collectors.toList()));
         Set<Long> albumIds = new HashSet<>();
@@ -601,7 +603,7 @@ public class HomePageConfigServiceImpl implements HomePageConfigService {
         }
     }
 
-    private String resolvePayloadJson(Object payload) {
+    private String resolvePayloadJson(Object payload, boolean validateAlbumOnly) {
         if (payload == null) {
             return writePayload(defaultPayload());
         }
@@ -610,9 +612,67 @@ public class HomePageConfigServiceImpl implements HomePageConfigService {
             if (!StringUtils.hasText(raw)) {
                 return writePayload(defaultPayload());
             }
+            if (validateAlbumOnly) {
+                validateAlbumContentOnly(raw);
+            }
             return raw;
         }
-        return writePayload(payload);
+        String json = writePayload(payload);
+        if (validateAlbumOnly) {
+            validateAlbumContentOnly(json);
+        }
+        return json;
+    }
+
+
+    private void validateAlbumContentOnly(String payloadJson) {
+        if (!StringUtils.hasText(payloadJson)) {
+            return;
+        }
+        Map<String, Object> payload = readPayload(payloadJson, defaultPayload());
+        List<Long> contentIds = extractContentIds(payload);
+        if (CollectionUtils.isEmpty(contentIds)) {
+            return;
+        }
+        List<Content> contents = contentService.listByIds(contentIds);
+        Map<Long, Content> contentMap = contents.stream().filter(Objects::nonNull)
+                .collect(Collectors.toMap(Content::getId, Function.identity(), (a, b) -> a));
+        for (Long id : contentIds) {
+            Content content = contentMap.get(id);
+            if (content == null || !ContentType.isAnyOf(content.getContentType(), ContentType.ALBUM)) {
+                throw new IllegalArgumentException("首页配置仅允许保存专辑 contentId");
+            }
+        }
+    }
+
+    private List<Long> extractContentIds(Map<String, Object> payload) {
+        if (payload == null) {
+            return Collections.emptyList();
+        }
+        Object sectionsObj = payload.get("sections");
+        if (!(sectionsObj instanceof Map)) {
+            return Collections.emptyList();
+        }
+        Set<Long> ids = new HashSet<>();
+        for (Object section : ((Map<?, ?>) sectionsObj).values()) {
+            if (!(section instanceof Map)) {
+                continue;
+            }
+            Object itemsObj = ((Map<?, ?>) section).get("items");
+            if (!(itemsObj instanceof List)) {
+                continue;
+            }
+            for (Object item : (List<?>) itemsObj) {
+                if (!(item instanceof Map)) {
+                    continue;
+                }
+                Long id = parseContentId(((Map<?, ?>) item).get("contentId"));
+                if (id != null) {
+                    ids.add(id);
+                }
+            }
+        }
+        return new ArrayList<>(ids);
     }
 
     private Map<String, Object> defaultPayload() {

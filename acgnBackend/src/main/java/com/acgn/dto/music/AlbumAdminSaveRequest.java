@@ -9,6 +9,7 @@ import java.util.List;
 
 @Data
 public class AlbumAdminSaveRequest {
+    private Long contentId;
     @JsonAlias("name")
     private String title;
     @JsonDeserialize(using = StringOrObjectToStringDeserializer.class)
@@ -20,5 +21,7 @@ public class AlbumAdminSaveRequest {
     private String region;
     private String label;
     private Integer status;
+    private Integer vipOnly;
+    private Integer pricePoints;
     private List<Long> trackIds;
 }
