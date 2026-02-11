@@ -4,18 +4,22 @@ import com.acgn.common.Result;
 import com.acgn.dto.HomeConfigDTO;
 import com.acgn.service.portal.HomePageConfigService;
 import lombok.RequiredArgsConstructor;
+import org.springframework.validation.annotation.Validated;
 import org.springframework.web.bind.annotation.GetMapping;
+import javax.validation.Valid;
 import org.springframework.web.bind.annotation.PathVariable;
 import org.springframework.web.bind.annotation.PostMapping;
 import org.springframework.web.bind.annotation.PutMapping;
 import org.springframework.web.bind.annotation.RequestBody;
 import org.springframework.web.bind.annotation.RequestMapping;
 import org.springframework.web.bind.annotation.RequestParam;
+import org.springframework.validation.annotation.Validated;
 import org.springframework.web.bind.annotation.RestController;
 
 @RestController
 @RequestMapping("/admin/home")
 @RequiredArgsConstructor
+@Validated
 public class HomeAdminController {
 
     private final HomePageConfigService homePageConfigService;
@@ -31,12 +35,12 @@ public class HomeAdminController {
     }
 
     @PutMapping("/config")
-    public Result saveDraft(@RequestBody HomeConfigDTO dto) {
+    public Result saveDraft(@RequestBody @Valid HomeConfigDTO dto) {
         return Result.success(homePageConfigService.saveDraft(dto));
     }
 
     @PostMapping("/publish")
-    public Result publishConfig(@RequestBody HomeConfigDTO dto) {
+    public Result publishConfig(@RequestBody @Valid HomeConfigDTO dto) {
         return Result.success(homePageConfigService.publishConfig(dto));
     }
 

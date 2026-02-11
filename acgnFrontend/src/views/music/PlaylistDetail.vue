@@ -590,11 +590,11 @@ const handleStarPage = async () => {
     return;
   }
 
-  await resolveSuccess(await addTracksToLibrary(ids), '添加到资料库失败');
   await resolveSuccess(await favoriteTracks(ids), '加入喜爱歌曲失败');
 
   isStarred.value = true;
   ElMessage.success('已加入喜爱歌曲');
+  await loadData();
 };
 
 // 下载整张：弹出音质选择

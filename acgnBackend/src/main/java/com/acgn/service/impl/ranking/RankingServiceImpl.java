@@ -182,7 +182,7 @@ public class RankingServiceImpl implements RankingService {
         if (items.isEmpty()) return;
 
         String ids = items.stream().map(i -> String.valueOf(i.getContentId())).collect(Collectors.joining(","));
-        String sql = "SELECT id, content_type, title, cover_url FROM content WHERE id IN (" + ids + ")";
+        String sql = "SELECT id, content_type, title, cover_url FROM content WHERE id IN (" + ids + ") AND is_deleted = 0";
 
         List<Map<String, Object>> rows = jdbcTemplate.queryForList(sql);
         Map<Long, Map<String, Object>> contentMap = new HashMap<>();

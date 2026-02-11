@@ -9,9 +9,9 @@ public class HomePageConfigDTO {
 
     private Long id;
 
-    private Long version;
+    private Integer version;
 
-    private String status;
+    private Integer status;
 
     private Map<String, Object> payload;
 

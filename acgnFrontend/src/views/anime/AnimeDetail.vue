@@ -57,6 +57,10 @@
       <div class="module-box" v-if="Array.isArray(episodes) && episodes.length">
         <EpisodeList :episodes="episodes" :content-id="detail?.id" />
       </div>
+      <!-- 无媒资占位 -->
+      <div class="module-box" v-else>
+        <div class="coming-soon">敬请期待</div>
+      </div>
 
       <!-- 制作/主创 -->
       <div class="module-box" v-if="Array.isArray(detail?.staff) && detail.staff.length">
@@ -423,6 +427,14 @@ h1 {
 /* 标题、主创、相关 */
 .module-title { margin: 4px 0 12px; font-weight: 700; }
 .staff { color: #333; line-height: 1.8; padding-left: 18px; }
+
+/* 无媒资占位 */
+.coming-soon {
+  color: #999;
+  font-size: 16px;
+  text-align: center;
+  padding: 32px 0;
+}
 
 /* 相关作品栅格*/
 .grid {

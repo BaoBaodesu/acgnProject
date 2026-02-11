@@ -19,8 +19,7 @@
       <el-button type="primary" @click="handleSearch">搜索</el-button>
     </div>
 
-    <el-table :data="contentList" @row-click="handleRowClick">
-      <el-table-column type="selection" width="55" />
+    <el-table :data="contentList" @row-click="handleRowClick" highlight-current-row>
       <el-table-column label="封面" width="100">
         <template #default="{ row }">
           <img :src="resolveCoverUrl(row.coverUrl)" class="w-16 h-16 object-cover rounded" />

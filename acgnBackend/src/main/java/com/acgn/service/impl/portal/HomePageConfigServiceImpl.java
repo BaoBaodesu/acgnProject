@@ -383,7 +383,11 @@ public class HomePageConfigServiceImpl implements HomePageConfigService {
         try {
             Map<String, Object> parsed = objectMapper.readValue(json, new TypeReference<Map<String, Object>>() {});
             return CollectionUtils.isEmpty(parsed) ? fallbackPayload : parsed;
+        } catch (com.fasterxml.jackson.core.JsonProcessingException ex) {
+            log.warn("JSON解析失败，使用默认配置", ex);
+            return fallbackPayload;
         } catch (Exception ex) {
+            log.error("读取配置异常", ex);
             return fallbackPayload;
         }
     }
