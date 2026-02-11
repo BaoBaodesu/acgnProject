@@ -1,10 +1,15 @@
 import { defineStore } from 'pinia'
-import { fetchNotifyList, fetchUnreadCount } from '@/api/notify'
+import { fetchNotifyList, fetchUnreadCount, markAllNotifyRead, markNotifyRead } from '@/api/notify'
+
+let sseThrottleTimer = null
 
 export const useNotifyStore = defineStore('notify', {
   state: () => ({
     unreadCount: 0,
     inboxItems: [],
+    latestItems: [],
+    sseConnected: false,
+    eventSource: null,
   }),
   actions: {
     async fetchUnreadCount() {
@@ -12,11 +17,63 @@ export const useNotifyStore = defineStore('notify', {
       this.unreadCount = res?.data ?? 0
       return this.unreadCount
     },
-    async fetchInbox({ page = 1, size = 20, category } = {}) {
+    async fetchLatest() {
+      const res = await fetchNotifyList({ page: 1, size: 10 })
+      const items = res?.data?.items || res?.data || []
+      this.latestItems = items
+      return items
+    },
+    async fetchPage({ category, page = 1, size = 20 } = {}) {
       const res = await fetchNotifyList({ page, size, category })
       const items = res?.data?.items || res?.data || []
       this.inboxItems = items
       return items
+    },
+    async markRead(ids = []) {
+      if (!ids.length) return
+      await markNotifyRead(ids)
+      this.inboxItems = this.inboxItems.map((item) => (ids.includes(item.inboxId) ? { ...item, read: true } : item))
+      this.latestItems = this.latestItems.map((item) => (ids.includes(item.inboxId) ? { ...item, read: true } : item))
+      await this.fetchUnreadCount()
+    },
+    async markAllRead(category) {
+      await markAllNotifyRead(category)
+      if (typeof category === 'number') {
+        this.inboxItems = this.inboxItems.map((item) => (item.category === category ? { ...item, read: true } : item))
+      } else {
+        this.inboxItems = this.inboxItems.map((item) => ({ ...item, read: true }))
+        this.latestItems = this.latestItems.map((item) => ({ ...item, read: true }))
+      }
+      await this.fetchUnreadCount()
+    },
+    connectSSE() {
+      if (this.eventSource) {
+        return
+      }
+      const base = import.meta.env.VITE_API_BASE_URL || ''
+      this.eventSource = new EventSource(`${base}/notify/stream`, { withCredentials: true })
+      this.eventSource.onopen = () => {
+        this.sseConnected = true
+      }
+      this.eventSource.onmessage = () => {
+        if (sseThrottleTimer) return
+        sseThrottleTimer = window.setTimeout(async () => {
+          await this.fetchUnreadCount().catch(() => void 0)
+          await this.fetchLatest().catch(() => void 0)
+          window.clearTimeout(sseThrottleTimer)
+          sseThrottleTimer = null
+        }, 500)
+      }
+      this.eventSource.onerror = () => {
+        this.sseConnected = false
+      }
+    },
+    disconnectSSE() {
+      if (this.eventSource) {
+        this.eventSource.close()
+        this.eventSource = null
+      }
+      this.sseConnected = false
     },
   },
 })

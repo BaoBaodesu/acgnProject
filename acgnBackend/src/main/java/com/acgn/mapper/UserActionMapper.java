@@ -98,4 +98,8 @@ public interface UserActionMapper extends BaseMapper<UserAction> {
     int insertIgnoreOnce(UserAction ua);
 
     int upsertOnce(UserAction ua);
+
+    List<Long> selectSubscriberUids(@Param("contentType") Integer contentType,
+                                    @Param("contentId") Long contentId,
+                                    @Param("action") Integer action);
 }

@@ -33,6 +33,12 @@ import com.acgn.mapper.NovelMapper;
 import com.acgn.mapper.UserActionMapper;
 import com.acgn.mapper.UserMapper;
 import com.acgn.mapper.VideoEpisodeMapper;
+import com.acgn.common.enums.NotifyBizType;
+import com.acgn.common.enums.NotifyCategory;
+import com.acgn.common.enums.NotifyTargetType;
+import com.acgn.entity.notify.NotifyEvent;
+import com.acgn.service.notify.NotificationService;
+import com.acgn.mapper.notify.NotifyEventMapper;
 import com.acgn.service.comment.CommentService;
 import com.baomidou.mybatisplus.core.conditions.query.LambdaQueryWrapper;
 import com.baomidou.mybatisplus.core.conditions.update.UpdateWrapper;
@@ -78,6 +84,8 @@ public class CommentServiceImpl implements CommentService {
     private final VideoEpisodeMapper videoEpisodeMapper;
     private final ComicChapterMapper comicChapterMapper;
     private final NovelChapterMapper novelChapterMapper;
+    private final NotificationService notificationService;
+    private final NotifyEventMapper notifyEventMapper;
 
     @Override
     public CommentVO postComment(Long userId, CommentPostRequest req) {
@@ -102,6 +110,7 @@ public class CommentServiceImpl implements CommentService {
         comment.setStatus(0);
         comment.setIsDeleted(0);
         commentMapper.insert(comment);
+        triggerReplyNotification(comment, userId);
 
         incrementContentCommentCount(targetInfo, 1);
 
@@ -293,6 +302,110 @@ public class CommentServiceImpl implements CommentService {
         report.setStatus(0);
         report.setCreateTime(LocalDateTime.now());
         commentReportMapper.insert(report);
+    }
+
+    private void triggerReplyNotification(Comment comment, Long currentUserId) {
+        if (comment == null || comment.getParentId() == null || currentUserId == null) {
+            return;
+        }
+        Comment parent = commentMapper.selectById(comment.getParentId());
+        if (parent == null || parent.getUserId() == null || Objects.equals(parent.getUserId(), currentUserId)) {
+            return;
+        }
+
+        NotifyEvent recent = notifyEventMapper.selectRecentByBizActorTarget(
+                NotifyBizType.COMMENT_REPLY.name(),
+                currentUserId,
+                NotifyTargetType.COMMENT.getCode(),
+                parent.getId(),
+                60
+        );
+        if (recent != null) {
+            return;
+        }
+
+        User fromUser = fetchUser(currentUserId);
+        String fromNickname = fromUser != null ? fromUser.getNickname() : null;
+        String fromAvatar = fromUser != null ? fromUser.getAvatar() : null;
+
+        Map<String, Object> extra = new HashMap<String, Object>();
+        extra.put("replyCommentId", comment.getId());
+        extra.put("fromUid", currentUserId);
+        extra.put("fromNickname", fromNickname);
+        extra.put("fromAvatar", fromAvatar);
+
+        Map<String, Object> payload = new HashMap<String, Object>();
+        payload.put("route", buildContentRoute(parent.getTargetType(), parent.getTargetId()));
+        payload.put("contentType", mapTargetToContentType(parent.getTargetType()));
+        payload.put("contentId", parent.getTargetId());
+        payload.put("subType", "COMMENT");
+        payload.put("subId", parent.getId());
+        payload.put("extra", extra);
+
+        NotifyEvent event = new NotifyEvent();
+        event.setBizType(NotifyBizType.COMMENT_REPLY.name());
+        event.setActorUid(currentUserId);
+        event.setTargetType(NotifyTargetType.COMMENT.getCode());
+        event.setTargetId(parent.getId());
+        event.setTitle("有人回复了你的评论");
+        event.setContent(brief(comment.getContent(), 80));
+        try {
+            event.setPayload(new com.fasterxml.jackson.databind.ObjectMapper().writeValueAsString(payload));
+        } catch (Exception ex) {
+            event.setPayload(null);
+        }
+        event.setLevel(0);
+
+        notificationService.dispatchToUsers(event, Collections.singletonList(parent.getUserId()), NotifyCategory.INTERACTION);
+    }
+
+    private String brief(String content, int maxLen) {
+        if (!StringUtils.hasText(content)) {
+            return "";
+        }
+        String trim = content.trim();
+        if (trim.length() <= maxLen) {
+            return trim;
+        }
+        return trim.substring(0, maxLen) + "…";
+    }
+
+    private Integer mapTargetToContentType(Integer targetType) {
+        if (targetType == null) {
+            return null;
+        }
+        if (Objects.equals(targetType, CommentTargetType.ANIME.getCode()) || Objects.equals(targetType, CommentTargetType.EPISODE.getCode())) {
+            return ContentType.ANIME.getCode();
+        }
+        if (Objects.equals(targetType, CommentTargetType.COMIC.getCode()) || Objects.equals(targetType, CommentTargetType.COMIC_CHAPTER.getCode())) {
+            return ContentType.COMIC.getCode();
+        }
+        if (Objects.equals(targetType, CommentTargetType.NOVEL.getCode()) || Objects.equals(targetType, CommentTargetType.NOVEL_CHAPTER.getCode())) {
+            return ContentType.NOVEL.getCode();
+        }
+        if (Objects.equals(targetType, CommentTargetType.GAME.getCode())) {
+            return ContentType.GAME.getCode();
+        }
+        return null;
+    }
+
+    private String buildContentRoute(Integer targetType, Long targetId) {
+        if (targetId == null) {
+            return "/";
+        }
+        if (Objects.equals(targetType, CommentTargetType.ANIME.getCode()) || Objects.equals(targetType, CommentTargetType.EPISODE.getCode())) {
+            return "/anime/" + targetId;
+        }
+        if (Objects.equals(targetType, CommentTargetType.COMIC.getCode()) || Objects.equals(targetType, CommentTargetType.COMIC_CHAPTER.getCode())) {
+            return "/comic/" + targetId;
+        }
+        if (Objects.equals(targetType, CommentTargetType.NOVEL.getCode()) || Objects.equals(targetType, CommentTargetType.NOVEL_CHAPTER.getCode())) {
+            return "/novel/" + targetId;
+        }
+        if (Objects.equals(targetType, CommentTargetType.GAME.getCode())) {
+            return "/game/" + targetId;
+        }
+        return "/";
     }
 
     private Comment requireActiveComment(Long commentId) {

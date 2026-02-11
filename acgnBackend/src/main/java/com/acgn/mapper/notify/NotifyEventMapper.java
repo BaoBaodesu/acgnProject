@@ -13,4 +13,12 @@ public interface NotifyEventMapper {
     NotifyEvent selectById(@Param("id") Long id);
 
     List<NotifyEvent> selectByIds(@Param("ids") List<Long> ids);
+
+    NotifyEvent selectLatestByDedupKey(@Param("dedupKey") String dedupKey);
+
+    NotifyEvent selectRecentByBizActorTarget(@Param("bizType") String bizType,
+                                             @Param("actorUid") Long actorUid,
+                                             @Param("targetType") Integer targetType,
+                                             @Param("targetId") Long targetId,
+                                             @Param("seconds") int seconds);
 }

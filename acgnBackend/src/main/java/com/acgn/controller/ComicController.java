@@ -11,6 +11,7 @@ import com.acgn.entity.ContentWeeklySchedule;
 import com.acgn.entity.Tag;
 import com.acgn.service.comic.ComicChapterService;
 import com.acgn.service.comic.ComicPageService;
+import com.acgn.service.notify.ContentUpdateNotifyService;
 import com.acgn.service.comic.ComicService;
 import com.acgn.service.content.ContentService;
 import com.acgn.service.schedule.ContentWeeklyScheduleService;
@@ -82,6 +83,7 @@ public class ComicController {
     private final ComicPageService pageService;
     private final ContentService contentService;
     private final StorageService storageService;
+    private final ContentUpdateNotifyService contentUpdateNotifyService;
     private final ContentTagService contentTagService;
     private final ContentWeeklyScheduleService scheduleService;
 
@@ -217,6 +219,20 @@ public class ComicController {
         chapter.setPublishTime(request.getPublishTime());
         chapter.setPageCount(request.getPageCount());
         ComicChapter created = chapterService.createChapter(chapter);
+        if (created.getStatus() != null && created.getStatus() == 1) {
+            java.util.Map<String, Object> extra = new java.util.LinkedHashMap<String, Object>();
+            extra.put("chapterNo", created.getChapterNo());
+            extra.put("chapterTitle", created.getTitle());
+            contentUpdateNotifyService.notifyContentUpdated(
+                    ContentType.COMIC.getCode(),
+                    comicId,
+                    "CH_" + created.getId(),
+                    "第" + created.getChapterNo() + "话",
+                    "/comic/" + comicId + "?chapterId=" + created.getId(),
+                    extra,
+                    false
+            );
+        }
         return CustomResponse.success(toChapterResponse(created));
     }
 
@@ -244,7 +260,22 @@ public class ComicController {
             update.setPageCount(request.getPageCount());
         }
         chapterService.updateChapter(update);
-        return CustomResponse.success(toChapterResponse(requireChapter(comicId, chapterId)));
+        ComicChapter after = requireChapter(comicId, chapterId);
+        if (after.getStatus() != null && after.getStatus() == 1) {
+            java.util.Map<String, Object> extra = new java.util.LinkedHashMap<String, Object>();
+            extra.put("chapterNo", after.getChapterNo());
+            extra.put("chapterTitle", after.getTitle());
+            contentUpdateNotifyService.notifyContentUpdated(
+                    ContentType.COMIC.getCode(),
+                    comicId,
+                    "CH_" + after.getId(),
+                    "第" + after.getChapterNo() + "话",
+                    "/comic/" + comicId + "?chapterId=" + after.getId(),
+                    extra,
+                    false
+            );
+        }
+        return CustomResponse.success(toChapterResponse(after));
     }
 
     @Operation(summary = "删除章节")

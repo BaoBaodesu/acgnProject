@@ -3,6 +3,7 @@ package com.acgn.service.notify;
 import com.acgn.common.enums.NotifyBizType;
 import com.acgn.common.enums.NotifyCategory;
 import com.acgn.common.enums.NotifyTargetType;
+import com.acgn.entity.notify.NotifyEvent;
 import com.acgn.service.notify.dto.NotifyDTO;
 
 import java.util.Collection;
@@ -20,6 +21,8 @@ public interface NotificationService {
                            String content,
                            Map<String, Object> payload,
                            Collection<Long> receiverUids);
+
+    Long dispatchToUsers(NotifyEvent event, List<Long> recipientUids, NotifyCategory category);
 
     List<NotifyDTO> queryUserNotifications(Long uid, Integer category, int page, int size);
 
