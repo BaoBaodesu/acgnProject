@@ -139,7 +139,7 @@ public class AdminMusicController {
         return CustomResponse.success();
     }
 
-    @GetMapping("/albums")
+    @GetMapping({"/albums", "/albums/page"})
     public CustomResponse<Page<AlbumAdminDto>> pageAlbums(AlbumAdminQuery query) {
         return CustomResponse.success(musicAdminService.pageAlbums(query));
     }
@@ -218,8 +218,8 @@ public class AdminMusicController {
     }
 
     @DeleteMapping("/albums/{albumId:\\d+}/tracks/{trackId:\\d+}")
-    public CustomResponse<Void> removeAlbumTrack(@PathVariable Long albumId, @PathVariable Long trackId) {
-        musicAdminService.removeAlbumTrack(albumId, trackId);
+    public CustomResponse<Void> removeAlbumTrack(@PathVariable Long contentId, @PathVariable Long trackId) {
+        musicAdminService.removeAlbumTrack(contentId, trackId);
         return CustomResponse.success();
     }
 

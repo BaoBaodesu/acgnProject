@@ -25,7 +25,7 @@ public interface MusicService {
 
     TrackDetailDto getTrackDetail(Long contentId, Long currentUserId);
 
-    AlbumDetailDto getAlbumDetail(Long albumId, Long currentUserId);
+    AlbumDetailDto getAlbumDetail(Long contentId, Long currentUserId);
 
     ArtistDetailDto getArtistDetail(Long artistId, Long currentUserId);
 

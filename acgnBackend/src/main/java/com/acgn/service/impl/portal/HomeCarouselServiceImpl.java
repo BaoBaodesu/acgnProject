@@ -1,5 +1,6 @@
 package com.acgn.service.impl.portal;
 
+import com.acgn.common.ContentType;
 import com.acgn.common.Result;
 import com.acgn.dto.CarouselItemDTO;
 import com.acgn.dto.PageResult;
@@ -240,12 +241,12 @@ public class HomeCarouselServiceImpl implements HomeCarouselService {
         }
         Map<Long, Content> contentMap = loadContentMap(items);
         Map<Long, Long> albumIdMap = loadAlbumIdMapByContentIds(contentMap.values().stream()
-                .filter(content -> Objects.equals(content.getContentType(), 6))
+                .filter(content -> Objects.equals(content.getContentType(), ContentType.ALBUM.getCode()))
                 .map(Content::getId)
                 .collect(Collectors.toList()));
         for (HomeCarouselItem item : items) {
             CarouselItemVO vo = toVo(item, contentMap.get(item.getContentId()));
-            if (vo.getAlbumId() == null && Objects.equals(vo.getContentType(), 6)) {
+            if (vo.getAlbumId() == null && Objects.equals(vo.getContentType(), ContentType.ALBUM.getCode())) {
                 vo.setAlbumId(albumIdMap.get(item.getContentId()));
             }
             results.add(vo);

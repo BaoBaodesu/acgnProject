@@ -13,7 +13,8 @@ public enum ContentType {
     COMIC(3),
     NOVEL(4),
     GAME(5),
-    MUSIC(6);
+    MUSIC(6),
+    ALBUM(7);
 
     private final int code;
 

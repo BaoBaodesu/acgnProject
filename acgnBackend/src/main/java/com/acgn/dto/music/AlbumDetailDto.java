@@ -15,9 +15,15 @@ public class AlbumDetailDto {
 
     private Long id;
 
+    private Long contentId;
+
+    private Long albumId;
+
     private String title;
 
     private String coverUrl;
+
+    private Integer status;
 
     private String artistName;
 

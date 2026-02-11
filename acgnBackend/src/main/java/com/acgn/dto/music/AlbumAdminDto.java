@@ -7,6 +7,8 @@ import java.util.List;
 @Data
 public class AlbumAdminDto {
     private Long id;
+    private Long contentId;
+    private Long albumId;
     private String title;
     private String name;
     private String coverUrl;

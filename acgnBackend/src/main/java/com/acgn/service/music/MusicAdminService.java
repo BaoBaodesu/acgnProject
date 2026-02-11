@@ -51,23 +51,23 @@ public interface MusicAdminService {
 
     Long createAlbum(AlbumAdminSaveRequest request);
 
-    void updateAlbum(Long id, AlbumAdminSaveRequest request);
+    void updateAlbum(Long contentId, AlbumAdminSaveRequest request);
 
-    boolean deleteAlbum(Long id);
+    boolean deleteAlbum(Long contentId);
 
-    boolean deleteAlbumsBatch(List<Long> ids);
+    boolean deleteAlbumsBatch(List<Long> contentIds);
 
     String uploadCover(MultipartFile file);
 
     String uploadArtistAvatar(MultipartFile file);
 
-    List<TrackDto> getAlbumTracks(Long albumId);
+    List<TrackDto> getAlbumTracks(Long contentId);
 
-    void updateAlbumTrackOrder(Long albumId, List<Long> trackIds);
+    void updateAlbumTrackOrder(Long contentId, List<Long> trackIds);
 
-    void removeAlbumTrack(Long albumId, Long trackId);
+    void removeAlbumTrack(Long contentId, Long trackId);
 
-    void updateAlbumTracks(Long albumId, List<Long> trackIds);
+    void updateAlbumTracks(Long contentId, List<Long> trackIds);
 
     List<MusicSourceDto> getTrackSources(Long trackId);
 

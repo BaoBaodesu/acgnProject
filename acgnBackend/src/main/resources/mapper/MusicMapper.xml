@@ -127,7 +127,7 @@
         SELECT
         <include refid="trackDtoColumns"/>
         <include refid="trackJoins"/>
-        AND m.album = (SELECT title FROM album WHERE id = #{albumId})
+        AND m.album_id = #{albumId}
         ORDER BY c.create_time ASC
     </select>
 
