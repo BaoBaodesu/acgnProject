@@ -6,6 +6,8 @@ import com.acgn.entity.ContentStats;
 import com.acgn.entity.Novel;
 import com.acgn.entity.NovelChapter;
 import com.acgn.entity.NovelChapterContent;
+import com.acgn.entity.NovelVolume;
+import com.acgn.mapper.NovelVolumeMapper;
 import com.acgn.service.content.ContentService;
 import com.acgn.service.content.ContentStatsService;
 import com.acgn.service.novel.NovelChapterContentService;
@@ -55,7 +57,6 @@ import java.util.zip.ZipInputStream;
 @RequiredArgsConstructor
 public class NovelImportServiceImpl implements NovelImportService {
 
-    private static final Long DEFAULT_VOLUME_ID = 1L;
     private static final String EPUB_META_PREFIX = "renderType=EPUB_HTML\n";
     private static final String RENDER_TYPE_TEXT = "TEXT";
 
@@ -66,6 +67,7 @@ public class NovelImportServiceImpl implements NovelImportService {
     private final NovelChapterService chapterService;
     private final NovelChapterContentService chapterContentService;
     private final ContentUpdateNotifyService contentUpdateNotifyService;
+    private final NovelVolumeMapper novelVolumeMapper;
 
     @Override
     @Transactional(rollbackFor = Exception.class)
@@ -151,7 +153,15 @@ public class NovelImportServiceImpl implements NovelImportService {
 
     private NovelImportResult importEpub(MultipartFile file, Novel novel, NovelImportOptions options) {
         Long novelId = novel.getId();
-        Long volumeId = options != null && options.getVolumeId() != null ? options.getVolumeId() : DEFAULT_VOLUME_ID;
+        Long requestedVolumeId = normalizeVolumeId(options == null ? null : options.getVolumeId());
+        NovelVolume volume = ensureVolume(
+                novelId,
+                requestedVolumeId,
+                file == null ? null : file.getOriginalFilename(),
+                "",
+                ""
+        );
+        Long volumeId = volume.getId();
         try {
             Path epubPath = storageService.saveNovelVolumeRawEpub(file, novelId, volumeId);
             Path extractRoot = storageService.extractNovelEpub(novelId, volumeId, epubPath);
@@ -163,6 +173,8 @@ public class NovelImportServiceImpl implements NovelImportService {
                 throw new IllegalArgumentException("未解析到NCX目录");
             }
 
+            volume = ensureVolume(novelId, volumeId, file == null ? null : file.getOriginalFilename(), opf.contentRoot, opf.coverRelPath);
+            volumeId = volume.getId();
             ImportStats stats = rewriteEpubVolume(novelId, volumeId, opf, toc, options);
             refreshNovelStats(novelId);
 
@@ -187,7 +199,9 @@ public class NovelImportServiceImpl implements NovelImportService {
                                           OpfData opf,
                                           List<TocItem> toc,
                                           NovelImportOptions options) {
-        List<NovelChapter> existing = chapterService.listByVolume(novelId, volumeId);
+        NovelVolume volume = ensureVolume(novelId, volumeId, null, opf.contentRoot, opf.coverRelPath);
+        Long vid = volume.getId();
+        List<NovelChapter> existing = chapterService.listByVolume(novelId, vid);
         List<Long> chapterIds = existing.stream().map(NovelChapter::getId).collect(Collectors.toList());
         int cleared = 0;
         if (!chapterIds.isEmpty()) {
@@ -212,7 +226,8 @@ public class NovelImportServiceImpl implements NovelImportService {
             TocItem item = toc.get(i);
             NovelChapter chapter = new NovelChapter();
             chapter.setNovelId(novelId);
-            // chapter.setVolumeId(volumeId);  // 注释掉，否则外键约束失败
+            chapter.setVolumeId(vid);
+            Objects.requireNonNull(chapter.getVolumeId(), "EPUB导入场景下volumeId不能为空");
             chapter.setChapterInVolume(i + 1);
             chapter.setChapterIndex(chapterIndexSeed.incrementAndGet());
             chapter.setTitle(item.title);
@@ -228,6 +243,68 @@ public class NovelImportServiceImpl implements NovelImportService {
             inserted++;
         }
         return new ImportStats(inserted, 0, cleared);
+    }
+
+    private NovelVolume ensureVolume(Long novelId,
+                                     Long volumeId,
+                                     String volumeTitle,
+                                     String contentRoot,
+                                     String coverRelPath) {
+        if (novelId == null) {
+            throw new IllegalArgumentException("缺少小说ID");
+        }
+        Long normalizedVolumeId = normalizeVolumeId(volumeId);
+        if (normalizedVolumeId != null) {
+            NovelVolume existed = novelVolumeMapper.selectById(normalizedVolumeId);
+            if (existed == null || !Objects.equals(existed.getNovelId(), novelId)) {
+                throw new IllegalStateException("卷不存在/已被删除，请刷新后重试");
+            }
+            if (StringUtils.hasText(contentRoot) || StringUtils.hasText(coverRelPath) || StringUtils.hasText(volumeTitle)) {
+                NovelVolume update = new NovelVolume();
+                update.setId(existed.getId());
+                if (StringUtils.hasText(volumeTitle)) {
+                    update.setTitle(resolveVolumeTitle(volumeTitle));
+                }
+                if (StringUtils.hasText(contentRoot)) {
+                    update.setContentRoot(contentRoot);
+                }
+                if (StringUtils.hasText(coverRelPath)) {
+                    update.setCoverRelPath(coverRelPath);
+                }
+                novelVolumeMapper.updateById(update);
+                return novelVolumeMapper.selectById(existed.getId());
+            }
+            return existed;
+        }
+
+        int maxVolumeIndex = novelVolumeMapper.selectMaxVolumeIndexByNovelId(novelId);
+        NovelVolume created = new NovelVolume();
+        created.setNovelId(novelId);
+        created.setTitle(resolveVolumeTitle(volumeTitle));
+        created.setContentRoot(contentRoot);
+        created.setCoverRelPath(coverRelPath);
+        created.setVolumeIndex(maxVolumeIndex + 1);
+        novelVolumeMapper.insert(created);
+        return created;
+    }
+
+    private Long normalizeVolumeId(Long volumeId) {
+        if (volumeId == null || volumeId <= 0) {
+            return null;
+        }
+        return volumeId;
+    }
+
+    private String resolveVolumeTitle(String volumeTitle) {
+        if (!StringUtils.hasText(volumeTitle)) {
+            return "新卷";
+        }
+        String normalized = volumeTitle.trim();
+        int idx = normalized.lastIndexOf('.');
+        if (idx > 0) {
+            return normalized.substring(0, idx);
+        }
+        return normalized;
     }
 
     private ImportStats rewriteChapters(Long novelId, List<ChapterChunk> chunks, String renderType, NovelImportOptions options) {

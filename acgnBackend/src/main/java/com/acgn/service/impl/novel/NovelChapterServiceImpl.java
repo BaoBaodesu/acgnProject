@@ -32,11 +32,12 @@ public class NovelChapterServiceImpl extends ServiceImpl<NovelChapterMapper, Nov
 
     @Override
     public List<NovelChapter> listByVolume(Long novelId, Long volumeId) {
+        Long normalizedVolumeId = normalizeVolumeId(volumeId);
         LambdaQueryWrapper<NovelChapter> qw = new LambdaQueryWrapper<>();
         qw.eq(novelId != null, NovelChapter::getNovelId, novelId)
-                .eq(volumeId != null, NovelChapter::getVolumeId, volumeId);
+                .eq(normalizedVolumeId != null, NovelChapter::getVolumeId, normalizedVolumeId);
 
-        if (volumeId != null) {
+        if (normalizedVolumeId != null) {
             qw.orderByAsc(NovelChapter::getChapterInVolume);
         } else {
             qw.orderByAsc(NovelChapter::getChapterIndex);
@@ -158,5 +159,12 @@ public class NovelChapterServiceImpl extends ServiceImpl<NovelChapterMapper, Nov
         }
         chapter.setPublishTime(null);
         return this.updateById(chapter);
+    }
+
+    private Long normalizeVolumeId(Long volumeId) {
+        if (volumeId == null || volumeId <= 0) {
+            return null;
+        }
+        return volumeId;
     }
 }
