@@ -49,7 +49,7 @@
                     @click="handleAddPage"
                     class="ml-2 px-4 py-2 rounded-full bg-white border border-gray-200 text-gray-900 text-sm font-semibold hover:bg-gray-50"
                 >
-                  + 添加
+                  {{ addButtonText }}
                 </button>
 
                 <button
@@ -221,7 +221,7 @@
                   @click="handleAddPage"
                   class="flex items-center px-6 py-3 bg-white/80 hover:bg-white backdrop-blur-md border border-gray-200 text-gray-900 rounded-full font-bold shadow-sm hover:shadow-md transition-all active:scale-95"
               >
-                + 添加
+                {{ addButtonText }}
               </button>
 
               <button
@@ -412,6 +412,7 @@ const playerStore = useMusicPlayerStore();
 const loading = ref(true);
 const playlistData = ref(null); // { playlist, tracks }
 const isFavorite = ref(false);
+const isAddedToLibrary = ref(false);
 const errorMessage = ref('');
 const isStarred = ref(false); // 专辑/歌单的“星标喜爱”状态（前端即时反馈）
 
@@ -470,6 +471,12 @@ const emptyStateLabel = computed(() => (isAlbumPage.value ? '暂无专辑内容'
 const isLikedSongsPlaylist = computed(
   () => !isAlbumPage.value && playlistData.value?.playlist?.title === '喜爱歌曲'
 );
+const addButtonText = computed(() => {
+  if (isAlbumPage.value) {
+    return isAddedToLibrary.value ? '已添加' : '+ 添加';
+  }
+  return isFavorite.value ? '已添加' : '+ 添加';
+});
 
 const resolvePayload = (response) => response?.data?.data ?? response?.data ?? response;
 const resolveSuccess = (response, fallbackMessage) => {
@@ -525,6 +532,7 @@ const getPlaylistDetail = async (id) => {
       tracks: (data?.tracks || []).map(mapTrack)
     };
     isFavorite.value = Boolean(data?.favorite ?? data?.favorited ?? data?.isFavorite);
+    isAddedToLibrary.value = false;
     if (!playlistData.value?.playlist?.id) {
       playlistData.value = null;
       errorMessage.value = emptyLabel;
@@ -563,6 +571,7 @@ const handleAddPage = async () => {
       return;
     }
     await resolveSuccess(await addTracksToLibrary(ids), '添加到资料库失败');
+    isAddedToLibrary.value = true;
     ElMessage.success('已加入资料库');
     await openPlaylistPicker(ids);
   } else {
@@ -570,6 +579,7 @@ const handleAddPage = async () => {
     const res = await togglePlaylistFavorite(playlistData.value.playlist.id, true);
     const nextValue = resolveSuccess(res, '收藏歌单失败');
     isFavorite.value = Boolean(nextValue ?? true);
+    isAddedToLibrary.value = true;
     ElMessage.success('已加入资料库');
   }
 };
@@ -663,15 +673,23 @@ const onMenuAddToPlaylist = async () => {
 
 const handleCreatePlaylist = async () => {
   const title = (newPlaylistTitle.value || '').trim();
-  if (!title) return;
-  const res = await createMyPlaylist({ title });
-  const playlistId = resolveSuccess(res, '创建歌单失败');
-  if (!playlistId) {
-    throw new Error('创建歌单失败');
+  if (!title) {
+    ElMessage.warning('歌单名称不能为空');
+    return;
   }
-  newPlaylistTitle.value = '';
-  await ensureMyPlaylistsLoaded();
-  await playerStore.loadPlaylists();
+  try {
+    const res = await createMyPlaylist({ title });
+    const playlistId = resolveSuccess(res, '创建歌单失败');
+    if (!playlistId) {
+      throw new Error('创建歌单失败，请先登录后再试');
+    }
+    newPlaylistTitle.value = '';
+    await ensureMyPlaylistsLoaded();
+    await playerStore.loadPlaylists();
+    ElMessage.success('歌单创建成功');
+  } catch (error) {
+    ElMessage.error(error?.message || '创建歌单失败');
+  }
 };
 
 const handlePickPlaylist = async (playlistId) => {
