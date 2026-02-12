@@ -3,6 +3,7 @@
       class="group flex items-center py-2 px-4 rounded-md select-none transition-colors duration-200 hover:bg-gray-100/60 cursor-default"
       :class="{ 'bg-gray-100/80': active }"
       @dblclick="handleDblClick"
+      @contextmenu.prevent="handleContextMenu"
   >
 
     <div class="w-10 flex-none flex items-center justify-center mr-2 text-sm text-gray-400 font-medium">
@@ -48,7 +49,7 @@
     <div class="w-1/4 hidden md:block pr-4 text-sm truncate">
       <button
           v-if="track.primaryArtistId || track.artistId"
-          class="text-gray-500 hover:text-red-600 hover:underline transition-colors text-left truncate w-full"
+          class="text-gray-500 hover:text-red-600 hover:underline transition-colors text-left truncate w-full cursor-pointer"
           :title="track.artistName"
           @click.stop="handleArtistClick"
       >
@@ -59,8 +60,16 @@
       </span>
     </div>
 
-    <div class="w-1/4 hidden lg:block pr-4 text-sm text-gray-500 truncate hover:text-gray-800 transition-colors cursor-pointer">
-      {{ track.albumName }}
+    <div class="w-1/4 hidden lg:block pr-4 text-sm truncate">
+      <button
+          v-if="track.albumId"
+          class="text-gray-500 hover:text-gray-800 hover:underline transition-colors text-left truncate w-full cursor-pointer"
+          :title="track.albumName"
+          @click.stop="handleAlbumClick"
+      >
+        {{ track.albumName }}
+      </button>
+      <span v-else class="text-gray-500" :title="track.albumName">{{ track.albumName || '-' }}</span>
     </div>
 
     <div class="w-16 flex-none flex items-center justify-end text-sm text-gray-400 font-mono">
@@ -139,10 +148,23 @@ const handleMore = (e) => {
   emit('more-click', { track: props.track, event: e });
 };
 
+const handleContextMenu = (e) => {
+  emit('more-click', { track: props.track, event: e });
+};
+
 const handleArtistClick = () => {
-  const artistId = props.track.primaryArtistId ?? props.track.artistId;
+  const artistId = props.track.primaryArtistId
+    ?? props.track.artistId
+    ?? (Array.isArray(props.track.artistIds) ? props.track.artistIds[0] : null);
   if (artistId) {
     router.push({ name: 'artist-detail', params: { id: String(artistId) } });
+  }
+};
+
+const handleAlbumClick = () => {
+  const albumId = props.track.albumId;
+  if (albumId) {
+    router.push({ name: 'musicAlbumDetail', params: { id: String(albumId) } });
   }
 };
 

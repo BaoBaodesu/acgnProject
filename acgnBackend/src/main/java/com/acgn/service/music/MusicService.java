@@ -46,6 +46,7 @@ public interface MusicService {
     List<PlaylistCardDto> listMyPlaylists(Long currentUserId);
     Long createMyPlaylist(Long currentUserId, String title, String coverUrl, String description, Boolean isPublic);
     int addTracksToPlaylist(Long currentUserId, Long playlistId, List<Long> contentIds);
+    int removeTracksFromPlaylist(Long currentUserId, Long playlistId, List<Long> contentIds);
 
     boolean addTracksToLibrary(Long currentUserId, List<Long> contentIds);
     boolean favoriteTracks(Long currentUserId, List<Long> contentIds);

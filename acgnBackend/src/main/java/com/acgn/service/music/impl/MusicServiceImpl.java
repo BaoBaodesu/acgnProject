@@ -237,6 +237,29 @@ public class MusicServiceImpl implements MusicService {
     }
 
     @Override
+    public int removeTracksFromPlaylist(Long currentUserId, Long playlistId, List<Long> contentIds) {
+        if (currentUserId == null || playlistId == null || CollectionUtils.isEmpty(contentIds)) return 0;
+
+        Playlist playlist = playlistMapper.selectById(playlistId);
+        if (playlist == null || !Objects.equals(playlist.getOwnerId(), currentUserId)) {
+            throw new RuntimeException("playlist not found");
+        }
+
+        List<Long> normalizedIds = contentIds.stream()
+                .filter(Objects::nonNull)
+                .distinct()
+                .collect(Collectors.toList());
+        if (CollectionUtils.isEmpty(normalizedIds)) {
+            return 0;
+        }
+
+        QueryWrapper<PlaylistTrack> wrapper = new QueryWrapper<PlaylistTrack>()
+                .eq("playlist_id", playlistId)
+                .in("content_id", normalizedIds);
+        return playlistTrackMapper.delete(wrapper);
+    }
+
+    @Override
     public boolean addTracksToLibrary(Long currentUserId, List<Long> contentIds) {
         if (currentUserId == null || CollectionUtils.isEmpty(contentIds)) return false;
         boolean any = false;

@@ -22,16 +22,21 @@ import com.acgn.service.comic.ComicChapterService;
 import com.acgn.service.comic.ComicPageService;
 import com.acgn.service.comic.ComicService;
 import com.acgn.service.content.ContentService;
+import com.acgn.service.notify.ContentUpdateNotifyService;
+import com.acgn.service.schedule.ContentWeeklyScheduleService;
 import com.acgn.service.storage.StorageService;
 import com.acgn.service.storage.dto.ComicArchiveResult;
 import com.acgn.service.storage.dto.ComicPageInfo;
 import com.acgn.service.storage.dto.UploadStatus;
+import com.acgn.service.tag.ContentTagService;
 
+import com.baomidou.mybatisplus.extension.conditions.query.LambdaQueryChainWrapper;
 import com.baomidou.mybatisplus.extension.plugins.pagination.Page;
 
 import com.fasterxml.jackson.databind.JsonNode;
 import com.fasterxml.jackson.databind.ObjectMapper;
 
+import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.Test;
 
 import org.mockito.ArgumentMatchers;
@@ -81,6 +86,14 @@ class ComicControllerTest {
     @MockBean private ComicPageService pageService;
     @MockBean private ContentService contentService;
     @MockBean private StorageService storageService;
+    @MockBean private ContentUpdateNotifyService contentUpdateNotifyService;
+    @MockBean private ContentTagService contentTagService;
+    @MockBean private ContentWeeklyScheduleService scheduleService;
+
+    @BeforeEach
+    void setup() {
+        when(contentTagService.listTags(anyLong(), anyInt())).thenReturn(Collections.emptyList());
+    }
 
     private void print(String title, MvcResult result) throws Exception {
         System.out.println("\n========== " + title + " ==========");
@@ -96,11 +109,11 @@ class ComicControllerTest {
 
         when(comicService.createWithContent(
                 any(Comic.class),
-                anyLong(),
+                nullable(Long.class),
                 anyString(),
                 anyString(),
-                anyInt(),
-                ArgumentMatchers.<Tag>anyList()
+                nullable(Integer.class),
+                ArgumentMatchers.<List<Tag>>any()
         ))
                 .thenReturn(comicId);
 
@@ -112,6 +125,7 @@ class ComicControllerTest {
         req.setCoverUrl("/cover/sample.jpg");
         req.setReadingMode(ReadingMode.HORIZONTAL_FLIP);
         req.setPageTurnDirection(PageTurnDirection.NORMAL);
+        mockComicDetail(comicId, Collections.emptyList());
 
         MvcResult res = mockMvc.perform(post("/comics")
                         .contentType(MediaType.APPLICATION_JSON)
@@ -128,11 +142,11 @@ class ComicControllerTest {
 
         when(comicService.updateWithContent(
                 any(Comic.class),
-                anyLong(),
+                nullable(Long.class),
                 anyString(),
                 anyString(),
-                anyInt(),
-                ArgumentMatchers.<Tag>anyList()
+                nullable(Integer.class),
+                ArgumentMatchers.<List<Tag>>any()
         ))
                 .thenReturn(true);
 
@@ -372,7 +386,7 @@ class ComicControllerTest {
         long cid = 14L, chapterId = 141L, pid = 1401L;
 
         when(chapterService.getById(chapterId)).thenReturn(sampleChapter(chapterId, cid, 1));
-        when(pageService.removePage(pid)).thenReturn(true);
+        when(storageService.deleteComicPage(pid)).thenReturn(true);
 
         MvcResult res = mockMvc.perform(delete("/comics/{cid}/chapters/{id}/pages/{pid}", cid, chapterId, pid))
                 .andExpect(status().isOk())
@@ -509,11 +523,23 @@ class ComicControllerTest {
     }
 
     private void mockChapterQuery(List<ComicChapter> chapters) {
-        when(chapterService.list(any())).thenReturn(chapters);
+        @SuppressWarnings("unchecked")
+        LambdaQueryChainWrapper<ComicChapter> query = org.mockito.Mockito.mock(
+                LambdaQueryChainWrapper.class,
+                org.mockito.Answers.RETURNS_SELF
+        );
+        when(chapterService.lambdaQuery()).thenReturn(query);
+        when(query.list()).thenReturn(chapters);
     }
 
     private void mockPageQuery(List<ComicPage> pages) {
-        when(pageService.list(any())).thenReturn(pages);
+        @SuppressWarnings("unchecked")
+        LambdaQueryChainWrapper<ComicPage> query = org.mockito.Mockito.mock(
+                LambdaQueryChainWrapper.class,
+                org.mockito.Answers.RETURNS_SELF
+        );
+        when(pageService.lambdaQuery()).thenReturn(query);
+        when(query.list()).thenReturn(pages);
     }
 
     private Comic sampleComic(Long id) {

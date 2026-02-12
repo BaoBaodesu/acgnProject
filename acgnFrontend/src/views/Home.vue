@@ -607,6 +607,9 @@ const formatContentType = (item) => {
     return rawType
   }
   const contentType = Number(rawType)
+  if (contentType === 7) {
+    return '音乐专辑'
+  }
   const typeMap = {
     1: '番剧',
     2: '视频',
@@ -639,7 +642,8 @@ const goToContent = (item) => {
     case 5:
       router.push(`/game/${contentId}`)
       break
-    case 6: {
+    case 6:
+    case 7: {
       const albumId = item?.albumId ?? item?.album_id ?? contentId
       if (albumId) {
         router.push({ name: 'musicAlbumDetail', params: { id: String(albumId) } })

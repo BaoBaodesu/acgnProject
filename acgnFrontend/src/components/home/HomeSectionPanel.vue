@@ -131,6 +131,7 @@ const searchResults = ref([])
 const searchTotal = ref(0)
 
 const allTypeOptions = [
+  { label: '音乐专辑', value: 7 },
   { label: '番剧', value: 1 },
   { label: '视频', value: 2 },
   { label: '漫画', value: 3 },
@@ -140,7 +141,7 @@ const allTypeOptions = [
 ]
 
 const sectionTypeMap = {
-  'today-album': [6],
+  'today-album': [7],
   'hot-anime': [1],
   'hot-comic': [3],
   'hot-novel': [4],

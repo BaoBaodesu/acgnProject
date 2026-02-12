@@ -38,6 +38,7 @@ class NovelAdminAuthTest {
         User admin = new User();
         admin.setUid(1);
         admin.setUsername("admin");
+        admin.setPassword("pwd");
         admin.setRole(1);
         when(userService.getById(1)).thenReturn(admin);
 
@@ -55,6 +56,7 @@ class NovelAdminAuthTest {
         User user = new User();
         user.setUid(2);
         user.setUsername("user");
+        user.setPassword("pwd");
         user.setRole(0);
         when(userService.getById(2)).thenReturn(user);
 

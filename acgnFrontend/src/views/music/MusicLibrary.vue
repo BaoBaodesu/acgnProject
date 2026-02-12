@@ -205,7 +205,7 @@ const getLibraryData = async () => {
         id: artist.id,
         name: artist.name,
         description: artist.description,
-        avatarUrl: artist.avatarUrl,
+        avatarUrl: toAbsoluteUrl(artist.avatarUrl),
       })),
       albums: (data?.albums || []).map(mapAlbumCard),
     };

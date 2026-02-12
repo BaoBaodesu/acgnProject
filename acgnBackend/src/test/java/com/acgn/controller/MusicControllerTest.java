@@ -302,7 +302,7 @@ class MusicControllerTest {
     @Test
     @DisplayName("删除歌曲（后台）")
     void shouldDeleteTrack() throws Exception {
-        doNothing().when(musicAdminService).deleteTrack(120L);
+        when(musicAdminService.deleteTrack(120L)).thenReturn(true);
 
         MvcResult res = mockMvc.perform(delete("/admin/music/tracks/{id}", 120L))
                 .andExpect(status().isOk())
@@ -317,7 +317,7 @@ class MusicControllerTest {
         IdListRequest body = new IdListRequest();
         body.setIds(Arrays.asList(1L, 2L, 3L));
 
-        doNothing().when(musicAdminService).deleteTracksBatch(body.getIds());
+        when(musicAdminService.deleteTracksBatch(body.getIds())).thenReturn(true);
 
         MvcResult res = mockMvc.perform(delete("/admin/music/tracks")
                         .contentType(MediaType.APPLICATION_JSON)
@@ -407,7 +407,7 @@ class MusicControllerTest {
     @Test
     @DisplayName("删除歌单（后台）")
     void shouldDeletePlaylist() throws Exception {
-        doNothing().when(musicAdminService).deletePlaylist(240L);
+        when(musicAdminService.deletePlaylist(240L)).thenReturn(true);
 
         MvcResult res = mockMvc.perform(delete("/admin/music/playlists/{id}", 240L))
                 .andExpect(status().isOk())
@@ -494,7 +494,7 @@ class MusicControllerTest {
     @Test
     @DisplayName("删除专辑（后台）")
     void shouldDeleteAlbum() throws Exception {
-        doNothing().when(musicAdminService).deleteAlbum(340L);
+        when(musicAdminService.deleteAlbum(340L)).thenReturn(true);
 
         MvcResult res = mockMvc.perform(delete("/admin/music/albums/{id}", 340L))
                 .andExpect(status().isOk())

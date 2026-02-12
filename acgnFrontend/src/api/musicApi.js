@@ -70,6 +70,8 @@ export const fetchMyPlaylists = () => request.get('/music/playlists/my')
 export const createMyPlaylist = (data) => request.post('/music/playlists/my', data)
 export const addTracksToPlaylist = (playlistId, ids) =>
     request.post(`/music/playlists/${playlistId}/tracks`, { ids })
+export const removeTracksFromPlaylist = (playlistId, ids) =>
+  request.delete(`/music/playlists/${playlistId}/tracks`, { data: { ids } })
 
 // 新增：资料库/喜爱
 export const addTracksToLibrary = (ids) => request.post('/music/library/tracks', { ids })

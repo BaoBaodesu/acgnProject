@@ -246,6 +246,7 @@ import {
   Image
 } from 'lucide-vue-next';
 import { computed, onBeforeUnmount, onMounted, ref, watch } from 'vue';
+import { useMusicPlayerStore } from '@/stores/useMusicPlayerStore';
 import { createMyPlaylist, fetchMyPlaylists, uploadPlaylistCover } from '@/api/musicApi';
 import { isTokenValid } from '@/js/auth';
 
@@ -267,6 +268,7 @@ const props = defineProps({
 
 // 定义 Emits
 const emit = defineEmits(['navigate', 'select-playlist']);
+const playerStore = useMusicPlayerStore();
 
 const isPlaylistExpanded = ref(true);
 const isCreateDialogOpen = ref(false);
@@ -300,8 +302,14 @@ const normalizePlaylists = (lists) => (Array.isArray(lists) ? lists : []).map((i
 }));
 
 const resolvedPlaylists = computed(() => {
-  const source = props.playlists?.length ? props.playlists : localPlaylists.value;
-  return normalizePlaylists(source);
+  const merged = [...normalizePlaylists(props.playlists), ...normalizePlaylists(localPlaylists.value)];
+  const byId = new Map();
+  merged.forEach((item) => {
+    if (item?.id != null) {
+      byId.set(String(item.id), item);
+    }
+  });
+  return Array.from(byId.values());
 });
 
 const favoritePlaylist = computed(() =>
@@ -493,6 +501,7 @@ const handleCreatePlaylist = async () => {
       throw new Error('创建失败');
     }
     await fetchPlaylists();
+    await playerStore.loadPlaylists();
     closeCreateDialog();
   } catch (error) {
     createError.value = '创建失败，请稍后再试';
