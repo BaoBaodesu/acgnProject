@@ -707,9 +707,14 @@ public class MusicServiceImpl implements MusicService {
         List<UserAction> actions = userActionMapper.selectList(new QueryWrapper<UserAction>()
                 .eq("uid", userId)
                 .eq("content_type", 6)
+                .eq("action", 1)
                 .orderByDesc("created_at")
                 .last("limit 5"));
-        List<Long> ids = actions.stream().map(UserAction::getContentId).collect(Collectors.toList());
+        List<Long> ids = actions.stream()
+                .map(UserAction::getContentId)
+                .filter(Objects::nonNull)
+                .distinct()
+                .collect(Collectors.toList());
         return buildTracksByContentIds(ids);
     }
 

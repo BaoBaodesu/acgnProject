@@ -18,6 +18,7 @@ import com.acgn.mapper.UserActionMapper;
 import com.acgn.service.novel.NovelInteractionService;
 import com.acgn.service.history.HistoryService;
 import com.baomidou.mybatisplus.core.conditions.query.LambdaQueryWrapper;
+import com.baomidou.mybatisplus.core.conditions.query.QueryWrapper;
 import com.baomidou.mybatisplus.extension.plugins.pagination.Page;
 import com.fasterxml.jackson.core.JsonProcessingException;
 import com.fasterxml.jackson.databind.JsonNode;
@@ -225,11 +226,12 @@ public class NovelInteractionServiceImpl implements NovelInteractionService {
     public PageResult<MyFollowNovelDTO> pageMyFollowNovel(long uid, int pageNo, int pageSize) {
         Page<UserAction> page = userActionMapper.selectPage(
                 new Page<>(pageNo, pageSize),
-                new LambdaQueryWrapper<UserAction>()
-                        .eq(UserAction::getUid, uid)
-                        .eq(UserAction::getContentType, NOVEL_TYPE)
-                        .eq(UserAction::getAction, UserActionType.SUBSCRIBE.getCode())
-                        .orderByDesc(UserAction::getId)
+                new QueryWrapper<UserAction>()
+                        .eq("uid", uid)
+                        .eq("content_type", NOVEL_TYPE)
+                        .eq("action", UserActionType.SUBSCRIBE.getCode())
+                        .apply("EXISTS (SELECT 1 FROM content c WHERE c.id = content_id AND c.content_type = {0} AND c.is_deleted = 0)", NOVEL_TYPE)
+                        .orderByDesc("id")
         );
 
         if (CollectionUtils.isEmpty(page.getRecords())) {
@@ -252,11 +254,12 @@ public class NovelInteractionServiceImpl implements NovelInteractionService {
     public PageResult<MyFavoriteNovelDTO> pageMyFavoriteNovel(long uid, int pageNo, int pageSize) {
         Page<UserAction> page = userActionMapper.selectPage(
                 new Page<>(pageNo, pageSize),
-                new LambdaQueryWrapper<UserAction>()
-                        .eq(UserAction::getUid, uid)
-                        .eq(UserAction::getContentType, NOVEL_TYPE)
-                        .eq(UserAction::getAction, UserActionType.FAVORITE.getCode())
-                        .orderByDesc(UserAction::getId)
+                new QueryWrapper<UserAction>()
+                        .eq("uid", uid)
+                        .eq("content_type", NOVEL_TYPE)
+                        .eq("action", UserActionType.FAVORITE.getCode())
+                        .apply("EXISTS (SELECT 1 FROM content c WHERE c.id = content_id AND c.content_type = {0} AND c.is_deleted = 0)", NOVEL_TYPE)
+                        .orderByDesc("id")
         );
 
         if (CollectionUtils.isEmpty(page.getRecords())) {
@@ -379,6 +382,9 @@ public class NovelInteractionServiceImpl implements NovelInteractionService {
         }
 
         Content content = contentMap.get(record.getContentId());
+        if (content == null) {
+            return null;
+        }
         NovelChapter chapter = chapterMap.get(chapterId);
 
         MyFavoriteNovelDTO dto = new MyFavoriteNovelDTO();

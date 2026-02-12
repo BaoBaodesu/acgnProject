@@ -3,7 +3,8 @@ import { ref, computed } from 'vue'
 import { fetchRankings } from '@/api/rankingApi'
 
 export const useRankingStore = defineStore('ranking', () => {
-    const cache = ref({}) // key: type|period|metric|limit
+    const CACHE_TTL_MS = 60 * 1000
+    const cache = ref({}) // key: type|period|metric|limit -> { data, ts }
     const loading = ref(false)
     const error = ref(null)
 
@@ -14,15 +15,19 @@ export const useRankingStore = defineStore('ranking', () => {
 
     const currentData = computed(() => {
         const key = `${currentType.value}|${currentPeriod.value}|${currentMetric.value}|${currentLimit.value}`
-        return cache.value[key] || null
+        const entry = cache.value[key]
+        if (!entry) return null
+        if (Date.now() - entry.ts > CACHE_TTL_MS) return null
+        return entry.data
     })
 
     const fetchData = async (params) => {
         const { type, period, metric, limit } = params
         const key = `${type}|${period}|${metric}|${limit}`
 
-        if (cache.value[key]) {
-            return cache.value[key]
+        const entry = cache.value[key]
+        if (entry && (Date.now() - entry.ts <= CACHE_TTL_MS)) {
+            return entry.data
         }
 
         loading.value = true
@@ -30,7 +35,7 @@ export const useRankingStore = defineStore('ranking', () => {
 
         try {
             const data = await fetchRankings({ type, period, metric, limit })
-            cache.value[key] = data
+            cache.value[key] = { data, ts: Date.now() }
             return data
         } catch (err) {
             error.value = err.message || '加载失败'
