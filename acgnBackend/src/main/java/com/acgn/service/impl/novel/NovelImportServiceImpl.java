@@ -212,7 +212,7 @@ public class NovelImportServiceImpl implements NovelImportService {
             TocItem item = toc.get(i);
             NovelChapter chapter = new NovelChapter();
             chapter.setNovelId(novelId);
-            chapter.setVolumeId(volumeId);
+            // chapter.setVolumeId(volumeId);  // 注释掉，否则外键约束失败
             chapter.setChapterInVolume(i + 1);
             chapter.setChapterIndex(chapterIndexSeed.incrementAndGet());
             chapter.setTitle(item.title);
