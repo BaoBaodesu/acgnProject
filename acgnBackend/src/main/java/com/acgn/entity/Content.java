@@ -6,7 +6,7 @@ import lombok.Data;
 import java.time.LocalDateTime;
 
 @Data
-@TableName("content")
+@TableName("`content`")
 public class Content {
 
     @TableId(value = "id", type = IdType.ASSIGN_ID)

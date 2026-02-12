@@ -918,15 +918,16 @@ public class MusicAdminServiceImpl implements MusicAdminService {
         if (contentId == null) {
             return false;
         }
-        Album album = albumMapper.selectOne(new QueryWrapper<Album>().eq("content_id", contentId).eq("is_deleted",0));
+        Album album = albumMapper.selectOne(new QueryWrapper<Album>().eq("content_id", contentId).eq("is_deleted", 0));
         if (album == null) {
             return false;
         }
-        int affected = albumMapper.logicDeleteAlbum(album.getId());
-        Content content = new Content();
-        content.setId(contentId);
-        content.setIsDeleted(1);
-        contentMapper.updateById(content);
+        // 物理删除专辑
+        int affected = albumMapper.deleteById(album.getId());
+        // 物理删除关联的曲目
+        musicMapper.delete(new QueryWrapper<Music>().eq("album_id", album.getId()));
+        // 物理删除 content
+        contentMapper.deletePhysicalById(contentId);
         return affected > 0;
     }
 
@@ -944,10 +945,13 @@ public class MusicAdminServiceImpl implements MusicAdminService {
         if (CollectionUtils.isEmpty(albums)) {
             return false;
         }
-        albumMapper.logicDeleteAlbumsBatch(albums.stream().map(Album::getId).collect(Collectors.toList()));
-        Content content = new Content();
-        content.setIsDeleted(1);
-        contentMapper.update(content, new QueryWrapper<Content>().in("id", ids).eq("content_type", ContentType.ALBUM.getCode()));
+        List<Long> albumIds = albums.stream().map(Album::getId).collect(Collectors.toList());
+        // 物理删除关联的曲目
+        musicMapper.delete(new QueryWrapper<Music>().in("album_id", albumIds));
+        // 物理删除专辑
+        albumMapper.deleteBatchIds(albumIds);
+        // 物理删除 content
+        contentMapper.deleteBatchIds(ids);
         return true;
     }
 

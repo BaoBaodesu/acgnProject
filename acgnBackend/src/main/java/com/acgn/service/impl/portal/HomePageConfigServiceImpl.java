@@ -542,30 +542,14 @@ public class HomePageConfigServiceImpl implements HomePageConfigService {
         if (CollectionUtils.isEmpty(contentIds)) {
             return new HashMap<>();
         }
-        List<Music> musics = musicMapper.selectBatchIds(contentIds);
-        Map<Long, String> albumTitleByContent = musics.stream()
+        // 通过 Album.contentId = Content.id 查询专辑
+        List<Album> albums = albumMapper.selectList(
+                new QueryWrapper<Album>()
+                        .in("content_id", contentIds)
+                        .eq("is_deleted", 0));
+        return albums.stream()
                 .filter(Objects::nonNull)
-                .filter(music -> StringUtils.hasText(music.getAlbum()))
-                .collect(Collectors.toMap(Music::getId, Music::getAlbum, (a, b) -> a));
-        if (albumTitleByContent.isEmpty()) {
-            return new HashMap<>();
-        }
-        List<String> titles = albumTitleByContent.values().stream().distinct().collect(Collectors.toList());
-        Map<String, Album> albumByTitle = albumMapper.selectList(
-                        new QueryWrapper<Album>()
-                                .in("title", titles)
-                                .eq("is_deleted", 0))
-                .stream()
-                .filter(Objects::nonNull)
-                .collect(Collectors.toMap(Album::getTitle, Function.identity(), (a, b) -> a));
-        Map<Long, Album> albumMap = new HashMap<>();
-        for (Map.Entry<Long, String> entry : albumTitleByContent.entrySet()) {
-            Album album = albumByTitle.get(entry.getValue());
-            if (album != null) {
-                albumMap.put(entry.getKey(), album);
-            }
-        }
-        return albumMap;
+                .collect(Collectors.toMap(Album::getContentId, Function.identity(), (a, b) -> a));
     }
 
     private Long parseContentId(Object raw) {
