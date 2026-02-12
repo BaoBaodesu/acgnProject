@@ -164,10 +164,14 @@ public class NovelController {
     public CustomResponse<NovelImportResult> importNovel(@PathVariable Long id,
                                                          @RequestPart("file") MultipartFile file,
                                                          @RequestPart(value = "options", required = false) String options) {
-        NovelImportOptions opts = resolveImportOptions(options);
-        opts.setNovelId(id);
-        NovelImportResult result = importService.importFromFile(file, opts);
-        return CustomResponse.success("导入完成", result);
+        try {
+            NovelImportOptions opts = resolveImportOptions(options);
+            opts.setNovelId(id);
+            NovelImportResult result = importService.importFromFile(file, opts);
+            return CustomResponse.success("导入完成", result);
+        } catch (Exception ex) {
+            return CustomResponse.error("导入失败: " + ex.getMessage());
+        }
     }
 
     @PostMapping("/{id:\\d+}/cover")
