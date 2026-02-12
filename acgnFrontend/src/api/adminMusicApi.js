@@ -27,6 +27,14 @@ const normalizeList = (res) => {
   }
 }
 
+const normalizePageParams = (params = {}) => {
+  const pageNo = params.pageNo ?? params.page ?? params.pageNum
+  return {
+    ...params,
+    pageNo,
+  }
+}
+
 export const normalizeCoverUrl = (value) => {
   if (!value) {
     return ''
@@ -58,7 +66,7 @@ export const normalizeCoverUrl = (value) => {
 }
 
 export const fetchAdminTracks = (params = {}) =>
-  adminRequest.get('/music/tracks', { params }).then(normalizeList)
+  adminRequest.get('/music/tracks', { params: normalizePageParams(params) }).then(normalizeList)
 
 export const createAdminTrack = (payload) =>
   adminRequest.post('/music/tracks', {
@@ -115,7 +123,7 @@ export function setAdminTrackPrimarySource(trackId, sourceId) {
 }
 
 export const fetchAdminPlaylists = (params = {}) =>
-  adminRequest.get('/music/playlists', { params }).then(normalizeList)
+  adminRequest.get('/music/playlists', { params: normalizePageParams(params) }).then(normalizeList)
 
 export const createAdminPlaylist = (payload) =>
   adminRequest.post('/music/playlists', {
@@ -130,16 +138,19 @@ export const createAdminPlaylist = (payload) =>
   }).then(unwrap)
 
 export const updateAdminPlaylist = (id, payload) =>
-  adminRequest.put(`/music/playlists/${encodeURIComponent(String(id))}`, {
-    title: payload?.title ?? payload?.name ?? '',
-    coverUrl: payload?.coverUrl,
-    description: payload?.description,
-    tags: payload?.tags,
-    status: payload?.status,
-    type: payload?.type,
-    isPublic: payload?.isPublic,
-    trackIds: Array.isArray(payload?.trackIds) ? payload.trackIds.map(value => String(value)) : undefined,
-  }).then(unwrap)
+  adminRequest.put(
+    `/music/playlists/${encodeURIComponent(String(id))}`,
+    Object.fromEntries(Object.entries({
+      title: payload?.title ?? payload?.name,
+      coverUrl: payload?.coverUrl,
+      description: payload?.description,
+      tags: payload?.tags,
+      status: payload?.status,
+      type: payload?.type,
+      isPublic: payload?.isPublic,
+      trackIds: Array.isArray(payload?.trackIds) ? payload.trackIds.map(value => String(value)) : undefined,
+    }).filter(([, value]) => value !== undefined))
+  ).then(unwrap)
 
 export const deleteAdminPlaylist = async (id) => {
   const res = await adminRequest.delete(`/music/playlists/${encodeURIComponent(String(id))}`)
@@ -156,7 +167,7 @@ export const saveAdminPlaylistTracks = (id, items) =>
   }))).then(unwrap)
 
 export const fetchAdminAlbums = (params = {}) =>
-  adminRequest.get('/music/albums', { params }).then(normalizeList)
+  adminRequest.get('/music/albums', { params: normalizePageParams(params) }).then(normalizeList)
 
 export const fetchAdminArtists = (params = {}) => {
   const pageNo = params.pageNo ?? params.page ?? params.pageNum

@@ -173,11 +173,12 @@ async function fetchAlbumList() {
       keyword: keyword.value || undefined,
     })
     albumList.value = (items || []).map(a => ({
-      id: a.id,
+      id: a.albumId != null ? String(a.albumId) : (a.id != null ? String(a.id) : ''),
       title: a.title || a.name || '',
       coverUrl: a.coverUrl || a.cover || '',
       artistName: a.artistName || a.artist || '',
-    })).filter(a => a.title)
+      tags: Array.isArray(a.tags) ? a.tags : [],
+    })).filter(a => a.id && a.title)
     total.value = totalCount || albumList.value.length
   } catch (err) {
     console.error('加载专辑列表失败', err)
