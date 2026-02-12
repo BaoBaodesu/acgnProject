@@ -7,7 +7,7 @@ import com.baomidou.mybatisplus.core.conditions.query.LambdaQueryWrapper;
 import com.baomidou.mybatisplus.extension.service.impl.ServiceImpl;
 import org.springframework.stereotype.Service;
 
-import java.util.Collection;
+import java.util.List;
 import java.util.Optional;
 
 @Service
@@ -21,7 +21,7 @@ public class NovelChapterContentServiceImpl extends ServiceImpl<NovelChapterCont
     }
 
     @Override
-    public boolean removeByChapterIds(Collection<Long> chapterIds) {
+    public boolean removeByChapterIds(List<Long> chapterIds) {
         if (chapterIds == null || chapterIds.isEmpty()) {
             return false;
         }
@@ -30,10 +30,10 @@ public class NovelChapterContentServiceImpl extends ServiceImpl<NovelChapterCont
     }
 
     @Override
-    public boolean removeByChapterIdsForce(Collection<Long> chapterIds) {
+    public boolean removeByChapterIdsForce(List<Long> chapterIds) {
         if (chapterIds == null || chapterIds.isEmpty()) {
             return false;
         }
-        return this.getBaseMapper().deletePhysicalByChapterIds(new java.util.ArrayList<>(chapterIds)) >= 0;
+        return this.getBaseMapper().deletePhysicalByChapterIds(chapterIds) >= 0;
     }
 }

@@ -127,7 +127,7 @@
         SELECT
         <include refid="trackDtoColumns"/>
         <include refid="trackJoins"/>
-        AND m.album = (SELECT title FROM album WHERE id = #{albumId})
+        AND m.album_id = #{albumId}
         ORDER BY c.create_time ASC
     </select>
 
@@ -137,6 +137,19 @@
         <include refid="trackJoins"/>
         <if test="artistId != null">
             AND m.primary_artist_id = #{artistId}
+        </if>
+        ORDER BY s.view_count DESC, s.like_count DESC, c.create_time DESC
+        <if test="limit != null">
+            LIMIT #{limit}
+        </if>
+    </select>
+
+    <select id="selectTracksByArtistName" resultType="com.acgn.dto.music.TrackDto">
+        SELECT
+        <include refid="trackDtoColumns"/>
+        <include refid="trackJoins"/>
+        <if test="artistName != null and artistName != ''">
+            AND m.artist LIKE CONCAT('%', #{artistName}, '%')
         </if>
         ORDER BY s.view_count DESC, s.like_count DESC, c.create_time DESC
         <if test="limit != null">

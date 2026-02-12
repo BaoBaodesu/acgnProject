@@ -5,7 +5,7 @@
 
     <select id="selectNewAlbums" resultType="com.acgn.dto.music.AlbumCardDto">
         SELECT
-            a.id,
+            a.content_id AS id,
             a.title,
             a.cover_url              AS coverUrl,
             a.artist_name            AS artistName,
@@ -22,7 +22,7 @@
 
     <select id="selectAlbumsByArtist" resultType="com.acgn.dto.music.AlbumCardDto">
         SELECT
-            a.id,
+            a.content_id AS id,
             a.title,
             a.cover_url              AS coverUrl,
             a.artist_name            AS artistName,
@@ -39,9 +39,28 @@
         ORDER BY a.release_date DESC, a.create_time DESC
     </select>
 
+    <select id="selectAlbumsByArtistName" resultType="com.acgn.dto.music.AlbumCardDto">
+        SELECT
+            a.content_id AS id,
+            a.title,
+            a.cover_url              AS coverUrl,
+            a.artist_name            AS artistName,
+            a.total_tracks           AS trackCount,
+            a.total_duration         AS totalDurationSeconds,
+            a.region,
+            DATE_FORMAT(a.release_date, '%Y-%m-%d') AS releaseDate
+        FROM album a
+        WHERE a.is_deleted = 0
+          AND a.status = 1
+          <if test="artistName != null and artistName != ''">
+              AND a.artist_name LIKE CONCAT('%', #{artistName}, '%')
+          </if>
+        ORDER BY a.release_date DESC, a.create_time DESC
+    </select>
+
     <select id="selectLibraryAlbums" resultType="com.acgn.dto.music.AlbumCardDto">
         SELECT
-            a.id,
+            a.content_id AS id,
             a.title,
             a.cover_url              AS coverUrl,
             a.artist_name            AS artistName,
@@ -57,7 +76,7 @@
 
     <select id="selectAlbumsByKeyword" resultType="com.acgn.dto.music.AlbumCardDto">
         SELECT
-            a.id,
+            a.content_id AS id,
             a.title,
             a.cover_url              AS coverUrl,
             a.artist_name            AS artistName,

@@ -207,4 +207,13 @@
             extra = VALUES(extra),
             created_at = VALUES(created_at)
     </insert>
+
+    <select id="selectSubscriberUids" resultType="long">
+        SELECT DISTINCT uid
+        FROM user_action
+        WHERE content_type = #{contentType}
+          AND content_id = #{contentId}
+          AND action = #{action}
+    </select>
+
 </mapper>

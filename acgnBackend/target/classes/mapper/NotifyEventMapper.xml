@@ -39,4 +39,25 @@
             #{id}
         </foreach>
     </select>
+
+    <select id="selectLatestByDedupKey" resultMap="NotifyEventResult">
+        SELECT *
+        FROM notify_event
+        WHERE payload LIKE CONCAT('%"dedupKey":"', #{dedupKey}, '"%')
+        ORDER BY id DESC
+        LIMIT 1
+    </select>
+
+    <select id="selectRecentByBizActorTarget" resultMap="NotifyEventResult">
+        SELECT *
+        FROM notify_event
+        WHERE biz_type = #{bizType}
+          AND actor_uid = #{actorUid}
+          AND target_type = #{targetType}
+          AND target_id = #{targetId}
+          AND create_time &gt;= DATE_SUB(NOW(), INTERVAL #{seconds} SECOND)
+        ORDER BY id DESC
+        LIMIT 1
+    </select>
+
 </mapper>

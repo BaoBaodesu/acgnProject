@@ -38,7 +38,7 @@
             e.extra AS extra
         FROM user_watch_state s
                  LEFT JOIN content c
-                           ON c.id = s.content_id AND c.content_type = s.content_type
+                           ON c.id = s.content_id AND c.content_type = s.content_type AND c.is_deleted = 0
                  LEFT JOIN (
             SELECT
                 uw1.uid,
@@ -86,7 +86,7 @@
         SELECT COUNT(1)
         FROM user_watch_state s
                  LEFT JOIN content c
-                           ON c.id = s.content_id AND c.content_type = s.content_type
+                           ON c.id = s.content_id AND c.content_type = s.content_type AND c.is_deleted = 0
         WHERE s.uid = #{uid}
           <if test="contentType != null">
             AND s.content_type = #{contentType}

@@ -38,6 +38,7 @@
             v-for="album in albumList"
             :key="album.id"
             class="album-card"
+            :class="{ selected: tempSelected?.id === album.id }"
             @click="selectAlbum(album)"
         >
           <div class="cover-wrap">
@@ -73,6 +74,12 @@
             @current-change="handlePageChange"
         />
       </div>
+
+      <!-- 底部按钮 -->
+      <template #footer>
+        <el-button @click="cancelSelect">取消</el-button>
+        <el-button type="primary" @click="confirmSelect">保存</el-button>
+      </template>
     </el-dialog>
   </div>
 </template>
@@ -83,6 +90,9 @@ import { ElMessage } from 'element-plus'
 import { Search } from '@element-plus/icons-vue'
 import { toAbsoluteUrl } from '@/api/animeApi.js'
 import { fetchAdminAlbums } from '@/api/adminMusicApi'
+
+// 添加组件名声明，解决 MusicTrackManage.vue 中使用 <AlbumSelectDialog> 时组件未注册的问题
+defineOptions({ name: 'AlbumSelectDialog' })
 
 const props = defineProps({
   modelValue: { type: [Number, String, null], default: null }, // v-model = albumId
@@ -99,6 +109,7 @@ const albumList = ref([])
 const loading = ref(false)
 
 const selectedAlbum = ref(null)
+const tempSelected = ref(null) // 临时选中，用于确认
 
 // 分页
 const currentPage = ref(1)
@@ -176,12 +187,30 @@ async function fetchAlbumList() {
   }
 }
 
-// 选择专辑
+// 选择专辑（仅暂存，不关闭弹窗）
 function selectAlbum(album) {
-  selectedAlbum.value = album
-  emit('update:modelValue', album.id)
-  emit('selected', album)
+  tempSelected.value = album
+}
+
+// 确认选择
+function confirmSelect() {
+  if (!tempSelected.value) return ElMessage.warning('请先选择一个专辑')
+  selectedAlbum.value = tempSelected.value
+  emit('update:modelValue', tempSelected.value.id)
+  emit('selected', tempSelected.value)
   visible.value = false
+  resetState()
+}
+
+// 取消选择
+function cancelSelect() {
+  visible.value = false
+  resetState()
+}
+
+// 重置状态
+function resetState() {
+  tempSelected.value = null
 }
 </script>
 
@@ -211,6 +240,7 @@ function selectAlbum(album) {
 
 .album-card { cursor: pointer; border-radius: 10px; overflow: hidden; border: 1px solid #ebeef5; }
 .album-card:hover { transform: translateY(-2px); transition: 0.2s; }
+.album-card.selected { border-color: #409eff; box-shadow: 0 0 0 2px rgba(64, 158, 255, 0.3); }
 
 .cover-wrap {
   width: 100%;
