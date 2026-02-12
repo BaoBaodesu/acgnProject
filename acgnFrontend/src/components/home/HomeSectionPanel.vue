@@ -140,7 +140,7 @@ const allTypeOptions = [
 ]
 
 const sectionTypeMap = {
-  'today-album': [6],
+  'today-album': [7],
   'hot-anime': [1],
   'hot-comic': [3],
   'hot-novel': [4],
