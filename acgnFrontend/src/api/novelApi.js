@@ -280,6 +280,21 @@ export function updateChapter(novelId, chapterId, payload) {
     throw new Error("后端暂不支持新增章节接口")
 }
 
+export function deleteChapter(chapterId) {
+    if (!chapterId) throw new Error("缺少章节ID")
+    return adminRequest.delete(`/novel/chapter/${chapterId}`)
+}
+
+export function publishChapter(chapterId) {
+    if (!chapterId) throw new Error("缺少章节ID")
+    return adminRequest.post(`/novel/chapter/${chapterId}/publish`)
+}
+
+export function unpublishChapter(chapterId) {
+    if (!chapterId) throw new Error("缺少章节ID")
+    return adminRequest.post(`/novel/chapter/${chapterId}/unpublish`)
+}
+
 export function reorderChapters(novelId, orderedChapterIds = []) {
     if (!novelId) throw new Error("缺少小说ID")
     return adminRequest.post(`/novel/${novelId}/chapters/reorder`, {
@@ -337,6 +352,9 @@ export default {
     getNovelChapterContent,
     resolveCoverUrl,
     updateChapter,
+    deleteChapter,
+    publishChapter,
+    unpublishChapter,
     reorderChapters,
     importNovelChapters,
 }

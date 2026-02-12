@@ -20,4 +20,7 @@ public interface NovelChapterContentMapper extends BaseMapper<NovelChapterConten
             "</script>"
     })
     int deletePhysicalByChapterIds(@Param("chapterIds") List<Long> chapterIds);
+
+    @Delete("DELETE FROM novel_chapter_content WHERE chapter_id = #{chapterId}")
+    int deletePhysicalByChapterId(@Param("chapterId") Long chapterId);
 }

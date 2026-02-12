@@ -127,6 +127,33 @@ public class NovelController {
         return CustomResponse.success("更新成功", updated);
     }
 
+    @DeleteMapping("/chapter/{chapterId:\\d+}")
+    public CustomResponse<Boolean> deleteChapter(@PathVariable Long chapterId) {
+        boolean removed = chapterService.deleteChapter(chapterId);
+        if (!removed) {
+            return CustomResponse.error("删除失败：章节不存在");
+        }
+        return CustomResponse.success("删除成功", removed);
+    }
+
+    @PostMapping("/chapter/{chapterId:\\d+}/publish")
+    public CustomResponse<Boolean> publishChapter(@PathVariable Long chapterId) {
+        boolean updated = chapterService.publishChapter(chapterId);
+        if (!updated) {
+            return CustomResponse.error("上架失败：章节不存在");
+        }
+        return CustomResponse.success("上架成功", updated);
+    }
+
+    @PostMapping("/chapter/{chapterId:\\d+}/unpublish")
+    public CustomResponse<Boolean> unpublishChapter(@PathVariable Long chapterId) {
+        boolean updated = chapterService.unpublishChapter(chapterId);
+        if (!updated) {
+            return CustomResponse.error("下架失败：章节不存在");
+        }
+        return CustomResponse.success("下架成功", updated);
+    }
+
     @PostMapping("/{id:\\d+}/chapters/reorder")
     public CustomResponse<Boolean> reorder(@PathVariable Long id, @RequestBody List<Long> chapterIds) {
         boolean result = chapterService.reorderChapters(id, chapterIds);

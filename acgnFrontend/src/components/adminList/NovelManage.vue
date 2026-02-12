@@ -302,13 +302,28 @@
           </template>
         </el-table-column>
         <el-table-column prop="wordCount" label="字数" width="100" />
+        <el-table-column label="状态" width="80">
+          <template #default="{ row }">
+            <el-tag :type="row.publishTime ? 'success' : 'info'" size="small">
+              {{ row.publishTime ? '已上架' : '草稿' }}
+            </el-tag>
+          </template>
+        </el-table-column>
         <el-table-column label="发布时间" width="150">
           <template #default="{ row }">{{ formatDate(row.publishTime) }}</template>
         </el-table-column>
-        <el-table-column label="操作" width="200">
+        <el-table-column label="操作" width="280">
           <template #default="{ row }">
-            <el-button size="small" @click="openChapterDialog(row)">编辑元数据</el-button>
-            <el-button size="small" type="primary" text @click="openContentEditor(row)">内容编辑</el-button>
+            <el-button size="small" @click="openChapterDialog(row)">编辑</el-button>
+            <el-button size="small" type="primary" text @click="openContentEditor(row)">内容</el-button>
+            <el-button
+                size="small"
+                :type="row.publishTime ? 'warning' : 'success'"
+                @click="toggleChapterPublish(row)"
+            >
+              {{ row.publishTime ? '下架' : '上架' }}
+            </el-button>
+            <el-button size="small" type="danger" @click="handleDeleteChapter(row)">删除</el-button>
           </template>
         </el-table-column>
       </el-table>
@@ -409,6 +424,9 @@ import Sortable from 'sortablejs'
 import { useAvatarCropper } from '@/js/useAvatarCropper.js'
 import {
   deleteNovel,
+  deleteChapter,
+  publishChapter,
+  unpublishChapter,
   getNovelChaptersAdmin,
   getNovelPageAdmin,
   importNovelChapters,
@@ -990,6 +1008,38 @@ async function saveChapter() {
   } catch (error) {
     console.error('保存章节失败', error)
     ElMessage.error(error?.message || '保存章节失败')
+  }
+}
+
+async function handleDeleteChapter(row) {
+  try {
+    await ElMessageBox.confirm(`确定删除章节「${row.title}」吗？此操作不可恢复。`, '提示', { type: 'warning' })
+    await deleteChapter(row.id)
+    ElMessage.success('删除成功')
+    fetchChapters()
+  } catch (error) {
+    if (error !== 'cancel') {
+      ElMessage.error(error?.message || '删除失败')
+    }
+  }
+}
+
+async function toggleChapterPublish(row) {
+  try {
+    const action = row.publishTime ? '下架' : '上架'
+    await ElMessageBox.confirm(`确定${action}章节「${row.title}」吗？`, '提示', { type: 'warning' })
+    if (row.publishTime) {
+      await unpublishChapter(row.id)
+      row.publishTime = null
+    } else {
+      await publishChapter(row.id)
+      row.publishTime = new Date().toISOString()
+    }
+    ElMessage.success(`${action}成功`)
+  } catch (error) {
+    if (error !== 'cancel') {
+      ElMessage.error(error?.message || `${action}失败`)
+    }
   }
 }
 

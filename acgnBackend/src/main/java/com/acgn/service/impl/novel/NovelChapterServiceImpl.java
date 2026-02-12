@@ -2,6 +2,7 @@ package com.acgn.service.impl.novel;
 
 import com.acgn.entity.NovelChapter;
 import com.acgn.mapper.NovelChapterMapper;
+import com.acgn.service.novel.NovelChapterContentService;
 import com.acgn.service.novel.NovelChapterService;
 import com.baomidou.mybatisplus.core.conditions.query.LambdaQueryWrapper;
 import com.baomidou.mybatisplus.extension.service.impl.ServiceImpl;
@@ -10,6 +11,7 @@ import lombok.RequiredArgsConstructor;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
 
+import java.time.LocalDateTime;
 import java.util.ArrayList;
 import java.util.Collections;
 import java.util.List;
@@ -18,6 +20,8 @@ import java.util.Objects;
 @Service
 @RequiredArgsConstructor
 public class NovelChapterServiceImpl extends ServiceImpl<NovelChapterMapper, NovelChapter> implements NovelChapterService {
+
+    private final NovelChapterContentService chapterContentService;
 
     @Override
     public List<NovelChapter> listByNovel(Long novelId) {
@@ -102,5 +106,57 @@ public class NovelChapterServiceImpl extends ServiceImpl<NovelChapterMapper, Nov
             return false;
         }
         return SqlHelper.retBool(this.getBaseMapper().deletePhysicalByIds(chapterIds));
+    }
+
+    @Override
+    @Transactional
+    public boolean deleteChapter(Long chapterId) {
+        if (chapterId == null) {
+            return false;
+        }
+        // 删除章节内容
+        chapterContentService.removeByChapterIdForce(chapterId);
+        // 删除章节
+        return SqlHelper.retBool(this.getBaseMapper().deletePhysicalByIds(Collections.singletonList(chapterId)));
+    }
+
+    @Override
+    @Transactional
+    public boolean deleteChapters(List<Long> chapterIds) {
+        if (chapterIds == null || chapterIds.isEmpty()) {
+            return false;
+        }
+        // 删除章节内容
+        chapterContentService.removeByChapterIdsForce(chapterIds);
+        // 删除章节
+        return SqlHelper.retBool(this.getBaseMapper().deletePhysicalByIds(chapterIds));
+    }
+
+    @Override
+    @Transactional
+    public boolean publishChapter(Long chapterId) {
+        if (chapterId == null) {
+            return false;
+        }
+        NovelChapter chapter = this.getById(chapterId);
+        if (chapter == null) {
+            return false;
+        }
+        chapter.setPublishTime(LocalDateTime.now());
+        return this.updateById(chapter);
+    }
+
+    @Override
+    @Transactional
+    public boolean unpublishChapter(Long chapterId) {
+        if (chapterId == null) {
+            return false;
+        }
+        NovelChapter chapter = this.getById(chapterId);
+        if (chapter == null) {
+            return false;
+        }
+        chapter.setPublishTime(null);
+        return this.updateById(chapter);
     }
 }

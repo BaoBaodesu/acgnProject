@@ -36,4 +36,12 @@ public class NovelChapterContentServiceImpl extends ServiceImpl<NovelChapterCont
         }
         return this.getBaseMapper().deletePhysicalByChapterIds(chapterIds) >= 0;
     }
+
+    @Override
+    public boolean removeByChapterIdForce(Long chapterId) {
+        if (chapterId == null) {
+            return false;
+        }
+        return this.getBaseMapper().deletePhysicalByChapterId(chapterId) >= 0;
+    }
 }

@@ -13,4 +13,9 @@ public interface NovelChapterContentService extends IService<NovelChapterContent
     boolean removeByChapterIds(List<Long> chapterIds);
 
     boolean removeByChapterIdsForce(List<Long> chapterIds);
+
+    /**
+     * 物理删除单章内容
+     */
+    boolean removeByChapterIdForce(Long chapterId);
 }
