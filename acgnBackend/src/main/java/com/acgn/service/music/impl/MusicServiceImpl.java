@@ -183,8 +183,16 @@ public class MusicServiceImpl implements MusicService {
         p.setType(PLAYLIST_TYPE_MY);
         p.setIsPublic(Boolean.TRUE.equals(isPublic) ? 1 : 0);
         p.setStatus(0);
-        playlistMapper.insert(p);
-        return p.getId();
+        p.setShortName(null);
+        try {
+            playlistMapper.insert(p);
+            return p.getId();
+        } catch (org.springframework.dao.DuplicateKeyException ex) {
+            // 对 owner_id + short_name 唯一约束做兼容，避免 short_name=null 写入导致无法创建用户歌单
+            p.setShortName("");
+            playlistMapper.insert(p);
+            return p.getId();
+        }
     }
 
     @Override
@@ -263,11 +271,19 @@ public class MusicServiceImpl implements MusicService {
     public boolean favoriteTracks(Long currentUserId, List<Long> contentIds) {
         if (currentUserId == null || CollectionUtils.isEmpty(contentIds)) return false;
 
-        // Apple Music 逻辑：喜爱 = 加入喜爱歌曲播放列表 + 自动加入资料库:contentReference[oaicite:1]{index=1}
-        addTracksToLibrary(currentUserId, contentIds);
+        List<Long> normalizedIds = contentIds.stream()
+                .filter(Objects::nonNull)
+                .distinct()
+                .collect(Collectors.toList());
+        if (CollectionUtils.isEmpty(normalizedIds)) {
+            return false;
+        }
+
+        // Apple Music 逻辑：喜爱 = 加入喜爱歌曲播放列表 + 自动加入资料库
+        addTracksToLibrary(currentUserId, normalizedIds);
 
         Long favPlaylistId = ensureFavoriteSongsPlaylist(currentUserId);
-        addTracksToPlaylist(currentUserId, favPlaylistId, contentIds);
+        addTracksToPlaylist(currentUserId, favPlaylistId, normalizedIds);
         return true;
     }
 
