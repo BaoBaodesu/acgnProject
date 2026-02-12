@@ -839,6 +839,17 @@ public class MusicAdminServiceImpl implements MusicAdminService {
         album.setLabel(request.getLabel());
         album.setStatus(content.getStatus());
         albumMapper.insert(album);
+
+        if (StringUtils.hasText(album.getCoverUrl())) {
+            String renamedCover = renameAlbumCoverIfNeeded(album.getId(), album.getTitle(), album.getCoverUrl());
+            if (!Objects.equals(renamedCover, album.getCoverUrl())) {
+                album.setCoverUrl(renamedCover);
+                albumMapper.updateById(album);
+                content.setCoverUrl(renamedCover);
+                contentMapper.updateById(content);
+            }
+        }
+
         bindAlbumTracks(album, null, request.getTrackIds());
         return content.getId();
     }

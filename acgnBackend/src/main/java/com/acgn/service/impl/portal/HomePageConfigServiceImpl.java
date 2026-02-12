@@ -618,7 +618,7 @@ public class HomePageConfigServiceImpl implements HomePageConfigService {
             return;
         }
         Map<String, Object> payload = readPayload(payloadJson, defaultPayload());
-        List<Long> contentIds = extractContentIds(payload);
+        List<Long> contentIds = extractSectionContentIds(payload, "today-album");
         if (CollectionUtils.isEmpty(contentIds)) {
             return;
         }
@@ -633,7 +633,7 @@ public class HomePageConfigServiceImpl implements HomePageConfigService {
         }
     }
 
-    private List<Long> extractContentIds(Map<String, Object> payload) {
+    private List<Long> extractSectionContentIds(Map<String, Object> payload, String sectionKey) {
         if (payload == null) {
             return Collections.emptyList();
         }
@@ -641,23 +641,22 @@ public class HomePageConfigServiceImpl implements HomePageConfigService {
         if (!(sectionsObj instanceof Map)) {
             return Collections.emptyList();
         }
+        Object targetSection = ((Map<?, ?>) sectionsObj).get(sectionKey);
+        if (!(targetSection instanceof Map)) {
+            return Collections.emptyList();
+        }
         Set<Long> ids = new HashSet<>();
-        for (Object section : ((Map<?, ?>) sectionsObj).values()) {
-            if (!(section instanceof Map)) {
+        Object itemsObj = ((Map<?, ?>) targetSection).get("items");
+        if (!(itemsObj instanceof List)) {
+            return Collections.emptyList();
+        }
+        for (Object item : (List<?>) itemsObj) {
+            if (!(item instanceof Map)) {
                 continue;
             }
-            Object itemsObj = ((Map<?, ?>) section).get("items");
-            if (!(itemsObj instanceof List)) {
-                continue;
-            }
-            for (Object item : (List<?>) itemsObj) {
-                if (!(item instanceof Map)) {
-                    continue;
-                }
-                Long id = parseContentId(((Map<?, ?>) item).get("contentId"));
-                if (id != null) {
-                    ids.add(id);
-                }
+            Long id = parseContentId(((Map<?, ?>) item).get("contentId"));
+            if (id != null) {
+                ids.add(id);
             }
         }
         return new ArrayList<>(ids);

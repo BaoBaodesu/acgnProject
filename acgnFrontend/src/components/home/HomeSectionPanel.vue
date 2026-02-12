@@ -6,13 +6,13 @@
         <p class="panel-subtitle">仅管理首页展示位配置，内容均来自已有资源。</p>
       </div>
       <div class="panel-actions">
-        <el-button @click="handleSaveDraft">保存草稿</el-button>
+        <el-button @click="handleSaveDraft">保存</el-button>
         <el-button type="primary" @click="handlePublish">发布</el-button>
         <el-button type="info" @click="handleRefresh">刷新预览</el-button>
       </div>
     </div>
 
-    <el-table :data="items" style="width: 100%">
+    <el-table :data="items" style="width: 100%" empty-text="暂无内容">
       <el-table-column prop="contentId" label="ID" width="120" />
       <el-table-column prop="title" label="标题" min-width="220" />
       <el-table-column label="类型" width="120">
@@ -60,7 +60,7 @@
         </el-select>
         <el-button type="primary" @click="fetchSearch">搜索</el-button>
       </div>
-      <el-table :data="searchResults" style="width: 100%">
+      <el-table :data="searchResults" style="width: 100%" empty-text="暂无内容">
         <el-table-column prop="id" label="ID" width="120" />
         <el-table-column prop="title" label="标题" min-width="240" />
         <el-table-column label="类型" width="120">
@@ -140,7 +140,7 @@ const allTypeOptions = [
 ]
 
 const sectionTypeMap = {
-  'today-album': [7],
+  'today-album': [6],
   'hot-anime': [1],
   'hot-comic': [3],
   'hot-novel': [4],
