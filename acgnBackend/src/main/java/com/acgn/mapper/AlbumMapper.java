@@ -21,6 +21,10 @@ public interface AlbumMapper extends BaseMapper<Album> {
 
     List<AlbumCardDto> selectAlbumsByKeyword(@Param("keyword") String keyword);
 
+    List<AlbumCardDto> selectAllPublishedAlbums(@Param("offset") int offset, @Param("limit") int limit);
+
+    long countAllPublishedAlbums();
+
     int logicDeleteAlbum(@Param("id") Long id);
 
     int logicDeleteAlbumsBatch(@Param("ids") List<Long> ids);

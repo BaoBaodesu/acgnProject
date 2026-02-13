@@ -205,6 +205,16 @@ public class MusicController {
         }
     }
 
+    /**
+     * 全部专辑列表（系统级，分页，供“全部专辑”页面使用）
+     */
+    @GetMapping("/albums/all")
+    public CustomResponse<PageResult<AlbumCardDto>> allAlbums(
+            @RequestParam(value = "pageNo", defaultValue = "1") int pageNo,
+            @RequestParam(value = "pageSize", defaultValue = "24") int pageSize) {
+        return CustomResponse.success(musicService.pageAllAlbums(pageNo, pageSize));
+    }
+
     private static class CreatePlaylistRequest {
         private String title;
         private String coverUrl;
