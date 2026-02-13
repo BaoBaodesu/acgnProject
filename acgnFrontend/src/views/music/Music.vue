@@ -30,6 +30,7 @@
           :items="hotAlbums"
           @card-click="handleCardClick"
           @play-item="handlePlayItem"
+          @view-all="goAllAlbums"
       />
 
       <MusicSectionRow
@@ -38,6 +39,7 @@
           :items="hotPlaylists"
           @card-click="handleCardClick"
           @play-item="handlePlayItem"
+          @view-all="goAllAlbums"
       />
 
     </div>
@@ -49,7 +51,7 @@ import { computed, onBeforeUnmount, onMounted, ref } from 'vue';
 import { useRouter } from 'vue-router';
 import MusicSectionRow from '@/components/music/MusicSectionRow.vue';
 import { useMusicPlayerStore } from '@/stores/useMusicPlayerStore';
-import { fetchAlbumDetail, fetchMusicHome, fetchMusicLibrary, fetchPlaylistDetail } from '@/api/musicApi';
+import { fetchAlbumDetail, fetchMusicHome, fetchPlaylistDetail, getAllAlbumsPage } from '@/api/musicApi';
 import { toAbsoluteUrl } from '@/api/animeApi.js';
 import { isTokenValid } from '@/js/auth';
 
@@ -122,27 +124,22 @@ const recentPlayedItems = computed(() => {
 
 const loadHome = async () => {
   try {
-    // 同时拉首页推荐 + 资料库（获取专辑列表）
-    const [homeRes, libRes] = await Promise.all([
+    const [homeRes, albumsRes] = await Promise.all([
       fetchMusicHome().catch(() => ({})),
-      fetchMusicLibrary().catch(() => ({})),
+      getAllAlbumsPage({ page: 1, size: 12 }).catch(() => ({})),
     ]);
 
     const homeData = homeRes?.data ?? homeRes ?? {};
-    const libData = libRes?.data ?? libRes ?? {};
+    const albumsData = albumsRes?.data?.data ?? albumsRes?.data ?? albumsRes ?? {};
 
-    // 推荐歌单
     recommendedPlaylists.value = (homeData.recommendPlaylists || []).map(mapPlaylistCard);
 
-    // 热门专辑（优先从 library 拿 albums，兜底取 recentAlbums）
-    const albums = libData.albums || libData.recentAlbums || [];
+    const albums = albumsData.records || [];
     hotAlbums.value = albums.map(mapAlbumCard);
 
-    // 推荐歌单（第二行，可以和首页推荐去重或用不同源）
-    const playlists = libData.recentPlaylists || homeData.recommendPlaylists || [];
+    const playlists = homeData.recommendPlaylists || [];
     hotPlaylists.value = playlists.map(mapPlaylistCard);
 
-    // 兜底最近播放
     recentPlayedFallback.value = albums.slice(0, 6).map(mapAlbumCard);
   } catch (error) {
     recommendedPlaylists.value = [];
@@ -198,5 +195,10 @@ const handlePlayItem = async (item) => {
   } catch (error) {
     // ignore
   }
+};
+
+
+const goAllAlbums = () => {
+  router.push('/music/albums');
 };
 </script>

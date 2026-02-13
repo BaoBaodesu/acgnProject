@@ -12,6 +12,7 @@
 
       <button
           class="group flex items-center text-sm font-medium text-red-500 hover:text-red-600 transition-colors focus:outline-none"
+          @click="emit('view-all')"
       >
         查看全部
         <ChevronRight
@@ -83,7 +84,7 @@ const props = defineProps({
   }
 });
 
-const emit = defineEmits(['card-click', 'play-item']);
+const emit = defineEmits(['card-click', 'play-item', 'view-all']);
 
 const scrollContainer = ref(null);
 const listWrapper = ref(null);

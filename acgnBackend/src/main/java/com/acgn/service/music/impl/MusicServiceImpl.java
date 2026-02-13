@@ -7,6 +7,9 @@ import com.acgn.dto.music.AlbumCardDto;
 import com.acgn.dto.music.ArtistDetailDto;
 import com.acgn.dto.music.MusicHomeDto;
 import com.acgn.dto.music.MusicLibraryDto;
+import com.acgn.dto.music.MusicLibrarySummaryDto;
+import com.acgn.dto.music.LibraryCollectRequestDto;
+import com.acgn.dto.music.SimplePageDto;
 import com.acgn.dto.music.MusicSearchQuery;
 import com.acgn.dto.music.MusicSearchResultDto;
 import com.acgn.dto.music.MusicSourceDto;
@@ -128,6 +131,100 @@ public class MusicServiceImpl implements MusicService {
                 .albums(albums)
                 .tracks(tracks)
                 .build();
+    }
+
+
+    @Override
+    public SimplePageDto<AlbumCardDto> getAllAlbumsPage(int page, int size, String keyword) {
+        int safePage = Math.max(page, 1);
+        int safeSize = Math.max(size, 1);
+        int offset = (safePage - 1) * safeSize;
+        List<AlbumCardDto> records = defaultList(albumMapper.selectAlbumsPage(keyword, offset, safeSize));
+        long total = albumMapper.countAlbums(keyword);
+        return SimplePageDto.<AlbumCardDto>builder()
+                .page(safePage)
+                .size(safeSize)
+                .total(total)
+                .records(records)
+                .build();
+    }
+
+    @Override
+    public MusicLibrarySummaryDto getLibrarySummary(Long currentUserId) {
+        if (currentUserId == null) {
+            return MusicLibrarySummaryDto.builder().build();
+        }
+        long albumCount = albumMapper.countLibraryAlbumsByUid(currentUserId);
+        long trackCount = musicMapper.countLibraryTracksByUid(currentUserId);
+        long artistCount = personMapper.countLibraryArtists(currentUserId);
+        return MusicLibrarySummaryDto.builder()
+                .albumCount(albumCount)
+                .trackCount(trackCount)
+                .artistCount(artistCount)
+                .recentCount(albumCount + trackCount)
+                .build();
+    }
+
+    @Override
+    public SimplePageDto<?> getMyLibrary(Long currentUserId, String tab, int page, int size) {
+        if (currentUserId == null) {
+            return SimplePageDto.builder().page(page).size(size).total(0).records(Collections.emptyList()).build();
+        }
+        int safePage = Math.max(page, 1);
+        int safeSize = Math.max(size, 1);
+        int offset = (safePage - 1) * safeSize;
+        String section = tab == null ? "recent" : tab;
+
+        if ("artists".equals(section)) {
+            List<ArtistDto> records = defaultList(personMapper.selectLibraryArtistsPage(currentUserId, offset, safeSize));
+            long total = personMapper.countLibraryArtists(currentUserId);
+            return SimplePageDto.builder().page(safePage).size(safeSize).total(total).records(records).build();
+        }
+        if ("albums".equals(section)) {
+            List<AlbumCardDto> records = defaultList(albumMapper.selectLibraryAlbumsByUid(currentUserId, offset, safeSize));
+            long total = albumMapper.countLibraryAlbumsByUid(currentUserId);
+            return SimplePageDto.builder().page(safePage).size(safeSize).total(total).records(records).build();
+        }
+        if ("tracks".equals(section)) {
+            List<TrackDto> records = defaultList(musicMapper.selectLibraryTracksByUid(currentUserId, offset, safeSize));
+            long total = musicMapper.countLibraryTracksByUid(currentUserId);
+            return SimplePageDto.builder().page(safePage).size(safeSize).total(total).records(records).build();
+        }
+
+        List<AlbumCardDto> albums = defaultList(albumMapper.selectLibraryAlbumsByUid(currentUserId, offset, safeSize));
+        long total = albumMapper.countLibraryAlbumsByUid(currentUserId);
+        return SimplePageDto.builder().page(safePage).size(safeSize).total(total).records(albums).build();
+    }
+
+    @Override
+    public boolean toggleLibraryCollect(Long currentUserId, LibraryCollectRequestDto request) {
+        if (currentUserId == null || request == null || request.getTargetId() == null || request.getTargetType() == null) {
+            return false;
+        }
+        Long targetId = request.getTargetId();
+        Integer targetType = request.getTargetType();
+        boolean collect = Boolean.TRUE.equals(request.getCollect());
+
+        if (collect) {
+            UserAction action = new UserAction();
+            action.setId(com.acgn.utils.SnowflakeIdUtil.nextId());
+            action.setUid(currentUserId);
+            action.setContentId(targetId);
+            action.setContentType(targetType);
+            action.setAction(3);
+            action.setCreatedAt(LocalDateTime.now());
+            userActionMapper.insertIgnoreOnce(action);
+            incrementCollect(targetId);
+            if (Objects.equals(targetType, ContentType.ALBUM.getCode())) {
+                List<TrackDto> tracks = defaultList(musicMapper.selectTracksByAlbumId(targetId));
+                List<Long> trackIds = tracks.stream().map(TrackDto::getContentId).filter(Objects::nonNull).collect(Collectors.toList());
+                addTracksToLibrary(currentUserId, trackIds);
+            }
+            return true;
+        }
+
+        userActionMapper.deleteOnce(currentUserId, targetId, targetType, 3);
+        return true;
     }
 
     private List<PlaylistCardDto> fetchRecentFavoritePlaylists(Long uid, int limit) {

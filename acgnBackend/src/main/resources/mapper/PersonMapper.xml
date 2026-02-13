@@ -78,4 +78,39 @@
         </foreach>
         AND p.is_deleted = 0
     </select>
+
+    <select id="selectLibraryArtistsPage" resultType="com.acgn.dto.music.ArtistDto">
+        SELECT p.id, p.name, p.avatar AS avatarUrl, p.description
+        FROM person p
+        WHERE p.id IN (
+            SELECT DISTINCT a.primary_artist_id
+            FROM user_action ua
+            JOIN album a ON a.content_id = ua.content_id
+            WHERE ua.uid = #{uid} AND ua.action = 3 AND ua.content_type = 7 AND a.primary_artist_id IS NOT NULL
+            UNION
+            SELECT DISTINCT m.primary_artist_id
+            FROM user_action ua
+            JOIN music m ON m.id = ua.content_id
+            WHERE ua.uid = #{uid} AND ua.action = 3 AND ua.content_type = 6 AND m.primary_artist_id IS NOT NULL
+        )
+        AND p.is_deleted = 0
+        ORDER BY p.id DESC
+        LIMIT #{offset}, #{size}
+    </select>
+
+    <select id="countLibraryArtists" resultType="long">
+        SELECT COUNT(1)
+        FROM (
+            SELECT DISTINCT a.primary_artist_id AS artist_id
+            FROM user_action ua
+            JOIN album a ON a.content_id = ua.content_id
+            WHERE ua.uid = #{uid} AND ua.action = 3 AND ua.content_type = 7 AND a.primary_artist_id IS NOT NULL
+            UNION
+            SELECT DISTINCT m.primary_artist_id AS artist_id
+            FROM user_action ua
+            JOIN music m ON m.id = ua.content_id
+            WHERE ua.uid = #{uid} AND ua.action = 3 AND ua.content_type = 6 AND m.primary_artist_id IS NOT NULL
+        ) t
+    </select>
+
 </mapper>

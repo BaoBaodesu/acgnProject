@@ -112,4 +112,58 @@
         </foreach>
           AND is_deleted = 0
     </update>
+
+    <select id="selectLibraryAlbumsByUid" resultType="com.acgn.dto.music.AlbumCardDto">
+        SELECT
+            a.content_id AS id,
+            a.title,
+            a.cover_url AS coverUrl,
+            a.artist_name AS artistName,
+            a.total_tracks AS trackCount,
+            a.total_duration AS totalDurationSeconds,
+            a.region,
+            DATE_FORMAT(a.release_date, '%Y-%m-%d') AS releaseDate
+        FROM user_action ua
+        JOIN album a ON a.content_id = ua.content_id
+        WHERE ua.uid = #{uid}
+          AND ua.action = 3
+          AND ua.content_type = 7
+          AND a.is_deleted = 0
+          AND a.status = 1
+        ORDER BY ua.created_at DESC
+        LIMIT #{offset}, #{size}
+    </select>
+
+    <select id="countLibraryAlbumsByUid" resultType="long">
+        SELECT COUNT(1)
+        FROM user_action ua
+        JOIN album a ON a.content_id = ua.content_id
+        WHERE ua.uid = #{uid}
+          AND ua.action = 3
+          AND ua.content_type = 7
+          AND a.is_deleted = 0
+          AND a.status = 1
+    </select>
+
+    <select id="selectAlbumsPage" resultType="com.acgn.dto.music.AlbumCardDto">
+        SELECT a.content_id AS id, a.title, a.cover_url AS coverUrl, a.artist_name AS artistName,
+               a.total_tracks AS trackCount, a.total_duration AS totalDurationSeconds, a.region,
+               DATE_FORMAT(a.release_date, '%Y-%m-%d') AS releaseDate
+        FROM album a
+        WHERE a.is_deleted = 0 AND a.status = 1
+          <if test="keyword != null and keyword != ''">
+              AND (a.title LIKE CONCAT('%', #{keyword}, '%') OR a.artist_name LIKE CONCAT('%', #{keyword}, '%'))
+          </if>
+        ORDER BY a.release_date DESC, a.create_time DESC
+        LIMIT #{offset}, #{size}
+    </select>
+
+    <select id="countAlbums" resultType="long">
+        SELECT COUNT(1) FROM album a
+        WHERE a.is_deleted = 0 AND a.status = 1
+        <if test="keyword != null and keyword != ''">
+            AND (a.title LIKE CONCAT('%', #{keyword}, '%') OR a.artist_name LIKE CONCAT('%', #{keyword}, '%'))
+        </if>
+    </select>
+
 </mapper>

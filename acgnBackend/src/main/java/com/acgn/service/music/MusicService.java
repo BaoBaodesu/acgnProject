@@ -5,6 +5,9 @@ import com.acgn.dto.music.AlbumDetailDto;
 import com.acgn.dto.music.ArtistDetailDto;
 import com.acgn.dto.music.MusicHomeDto;
 import com.acgn.dto.music.MusicLibraryDto;
+import com.acgn.dto.music.MusicLibrarySummaryDto;
+import com.acgn.dto.music.LibraryCollectRequestDto;
+import com.acgn.dto.music.SimplePageDto;
 import com.acgn.dto.music.MusicSearchQuery;
 import com.acgn.dto.music.MusicSearchResultDto;
 import com.acgn.dto.PageResult;
@@ -20,6 +23,14 @@ public interface MusicService {
     MusicHomeDto getHome(Long currentUserId);
 
     MusicLibraryDto getLibrary(Long currentUserId);
+
+    SimplePageDto<AlbumCardDto> getAllAlbumsPage(int page, int size, String keyword);
+
+    MusicLibrarySummaryDto getLibrarySummary(Long currentUserId);
+
+    SimplePageDto<?> getMyLibrary(Long currentUserId, String tab, int page, int size);
+
+    boolean toggleLibraryCollect(Long currentUserId, LibraryCollectRequestDto request);
 
     PlaylistDetailDto getPlaylistDetail(Long playlistId, Long currentUserId);
 
