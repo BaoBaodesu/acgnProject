@@ -16,4 +16,8 @@ public interface PersonMapper extends BaseMapper<Person> {
     List<ArtistDto> search(@Param("keyword") String keyword, @Param("limit") Integer limit);
 
     List<ArtistDto> getByIds(@Param("list") List<Long> ids);
+
+    List<ArtistDto> selectLibraryArtistsPage(@Param("uid") Long uid, @Param("offset") int offset, @Param("size") int size);
+
+    long countLibraryArtists(@Param("uid") Long uid);
 }

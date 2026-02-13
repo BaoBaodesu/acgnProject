@@ -193,4 +193,33 @@
             #{id}
         </foreach>
     </delete>
+
+    <select id="selectLibraryTracksByUid" resultType="com.acgn.dto.music.TrackDto">
+        SELECT
+        <include refid="trackDtoColumns"/>
+        FROM user_action ua
+        JOIN content c ON c.id = ua.content_id
+        JOIN music m ON m.id = c.id
+        LEFT JOIN content_stats s ON s.content_id = c.id AND s.content_type = 6
+        WHERE ua.uid = #{uid}
+          AND ua.action = 3
+          AND ua.content_type = 6
+          AND c.is_deleted = 0
+          AND m.is_deleted = 0
+        ORDER BY ua.created_at DESC
+        LIMIT #{offset}, #{size}
+    </select>
+
+    <select id="countLibraryTracksByUid" resultType="long">
+        SELECT COUNT(1)
+        FROM user_action ua
+        JOIN content c ON c.id = ua.content_id
+        JOIN music m ON m.id = c.id
+        WHERE ua.uid = #{uid}
+          AND ua.action = 3
+          AND ua.content_type = 6
+          AND c.is_deleted = 0
+          AND m.is_deleted = 0
+    </select>
+
 </mapper>

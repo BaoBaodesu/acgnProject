@@ -1,14 +1,17 @@
 <template>
   <aside class="flex flex-col w-64 h-full bg-zinc-50/95 border-r border-gray-200/80 text-gray-700 select-none backdrop-blur-xl">
 
-    <div class="flex items-center h-14 px-5 mt-2 mb-2">
-      <div class="w-8 h-8 bg-gradient-to-br from-red-500 to-pink-600 rounded-lg flex items-center justify-center shadow-sm mr-3 text-white">
-        <Music class="w-5 h-5" />
+    <div class="px-4 pt-4 pb-3 border-b border-gray-200/70 space-y-3">
+      <div class="flex items-center">
+        <div class="w-8 h-8 bg-gradient-to-br from-red-500 to-pink-600 rounded-lg flex items-center justify-center shadow-sm mr-3 text-white">
+          <Music class="w-5 h-5" />
+        </div>
+        <h1 class="text-lg font-semibold tracking-tight text-gray-900">ACGN Music</h1>
       </div>
-      <h1 class="text-lg font-semibold tracking-tight text-gray-900">ACGN Music</h1>
+      <MusicSearchBar />
     </div>
 
-    <div class="flex-1 overflow-y-auto px-3 custom-scrollbar space-y-6">
+    <div class="flex-1 overflow-y-auto px-3 py-4 custom-scrollbar space-y-6">
 
       <nav>
         <ul class="space-y-0.5">
@@ -30,13 +33,21 @@
       </nav>
 
       <nav>
-        <h3 class="px-3 mb-2 text-xs font-semibold text-gray-400 uppercase tracking-wider">
-          资料库
-        </h3>
-        <ul class="space-y-0.5">
+        <div class="px-3 mb-2 flex items-center justify-between">
+          <h3 class="text-xs font-semibold text-gray-400 uppercase tracking-wider">资料库</h3>
+          <button
+              class="p-1 rounded-md text-gray-400 hover:text-gray-600 hover:bg-gray-200/60 transition"
+              :title="isLibraryExpanded ? '折叠' : '展开'"
+              @click.stop="isLibraryExpanded = !isLibraryExpanded"
+          >
+            <ChevronDown v-if="isLibraryExpanded" class="w-4 h-4" />
+            <ChevronRight v-else class="w-4 h-4" />
+          </button>
+        </div>
+        <ul v-if="isLibraryExpanded" class="space-y-0.5">
           <li
               v-for="item in libraryNavItems"
-              :key="item.route"
+              :key="item.route + '-' + (item.section || '')"
               @click="handleNavigate(item)"
               :class="[
               'flex items-center px-3 py-2 rounded-md cursor-pointer transition-colors duration-200 text-[0.95rem]',
@@ -46,7 +57,8 @@
             ]"
           >
             <component :is="item.icon" class="w-5 h-5 mr-3 stroke-[2]" />
-            {{ item.name }}
+            <span class="flex-1">{{ item.name }}</span>
+            <span v-if="item.count != null" class="text-xs text-gray-400">{{ item.count }}</span>
           </li>
         </ul>
       </nav>
@@ -236,6 +248,7 @@ import {
   Clock,
   User,
   Music,
+  LayoutGrid,
   ListMusic,
   Disc,
   Plus,
@@ -247,8 +260,9 @@ import {
 } from 'lucide-vue-next';
 import { computed, onBeforeUnmount, onMounted, ref, watch } from 'vue';
 import { useMusicPlayerStore } from '@/stores/useMusicPlayerStore';
-import { createMyPlaylist, fetchMyPlaylists, uploadPlaylistCover } from '@/api/musicApi';
+import { createMyPlaylist, fetchMyPlaylists, getMyLibrarySummary, uploadPlaylistCover } from '@/api/musicApi';
 import { isTokenValid } from '@/js/auth';
+import MusicSearchBar from '@/components/music/MusicSearchBar.vue';
 
 // 定义 Props
 const props = defineProps({
@@ -271,6 +285,7 @@ const emit = defineEmits(['navigate', 'select-playlist']);
 const playerStore = useMusicPlayerStore();
 
 const isPlaylistExpanded = ref(true);
+const isLibraryExpanded = ref(true);
 const isCreateDialogOpen = ref(false);
 const isSubmitting = ref(false);
 const coverUploading = ref(false);
@@ -278,6 +293,7 @@ const dragActive = ref(false);
 const createError = ref('');
 const localPlaylists = ref([]);
 const isLoggedIn = ref(isTokenValid());
+const librarySummary = ref({ recentCount: 0, artistCount: 0, albumCount: 0, trackCount: 0 });
 const createForm = ref({
   title: '',
   coverFile: null,
@@ -335,17 +351,23 @@ const mainNavItems = [
   { name: '主页', route: 'music-home', icon: Home },
   { name: '新发现', route: 'music-discover', icon: Compass },
   { name: '搜索', route: 'music-search', icon: Search },
+  { name: '所有专辑', route: 'MusicAllAlbums', icon: LayoutGrid },
 ];
 
 const baseLibraryNavItems = [
-  { name: '最近添加', route: 'music-library', section: 'recent', icon: Clock },
-  { name: '艺人', route: 'music-library', section: 'artists', icon: User },
-  { name: '专辑', route: 'music-library', section: 'albums', icon: Disc },
-  { name: '歌曲', route: 'music-library', section: 'tracks', icon: Music },
+  { name: '最近添加', route: 'music-library', section: 'recent', icon: Clock, countKey: 'recentCount' },
+  { name: '艺人', route: 'music-library', section: 'artists', icon: User, countKey: 'artistCount' },
+  { name: '专辑', route: 'music-library', section: 'albums', icon: Disc, countKey: 'albumCount' },
+  { name: '歌曲', route: 'music-library', section: 'tracks', icon: Music, countKey: 'trackCount' },
 ];
-const libraryNavItems = computed(() => (
-    isLoggedIn.value ? baseLibraryNavItems : baseLibraryNavItems.filter((item) => item.section !== 'recent')
-));
+const libraryNavItems = computed(() => {
+  if (!isLoggedIn.value) {
+    return [];
+  }
+  return baseLibraryNavItems
+      .filter((item) => (librarySummary.value[item.countKey] || 0) > 0)
+      .map((item) => ({ ...item, count: librarySummary.value[item.countKey] || 0 }));
+});
 
 // 处理导航点击
 const handleNavigate = (item) => {
@@ -376,6 +398,26 @@ const handleFavoritePlaylist = async () => {
 // 处理播放列表点击
 const handlePlaylistClick = (playlist) => {
   emit('select-playlist', playlist);
+};
+
+
+const fetchLibrarySummary = async () => {
+  if (!isLoggedIn.value) {
+    librarySummary.value = { recentCount: 0, artistCount: 0, albumCount: 0, trackCount: 0 };
+    return;
+  }
+  try {
+    const response = await getMyLibrarySummary();
+    const data = resolvePayload(response) || {};
+    librarySummary.value = {
+      recentCount: Number(data.recentCount || 0),
+      artistCount: Number(data.artistCount || 0),
+      albumCount: Number(data.albumCount || 0),
+      trackCount: Number(data.trackCount || 0),
+    };
+  } catch (error) {
+    librarySummary.value = { recentCount: 0, artistCount: 0, albumCount: 0, trackCount: 0 };
+  }
 };
 
 const fetchPlaylists = async () => {
@@ -516,11 +558,19 @@ onMounted(async () => {
   if (isLoggedIn.value && (!props.playlists || props.playlists.length === 0)) {
     await fetchPlaylists();
   }
+  await fetchLibrarySummary();
 });
 
 onBeforeUnmount(() => {
   window.removeEventListener('storage', syncLoginState);
 });
+
+watch(
+    () => isLoggedIn.value,
+    () => {
+      fetchLibrarySummary();
+    }
+);
 
 watch(
     () => props.playlists,

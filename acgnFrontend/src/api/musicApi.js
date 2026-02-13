@@ -16,8 +16,26 @@ export function fetchMusicHome() {
   return request.get('/music');
 }
 
+// 系统全量专辑分页
+export function getAllAlbumsPage(params) {
+  return request.get('/music/albums', { params });
+}
+
+// 用户资料库
+export function getMyLibrarySummary() {
+  return request.get('/music/library/summary');
+}
+
+export function getMyLibrary(params) {
+  return request.get('/music/library', { params });
+}
+
+export function toggleLibraryCollect(data) {
+  return request.post('/music/library/collect', data);
+}
+
 export function fetchMusicLibrary() {
-  return request.get('/music/library');
+  return getMyLibrary({ tab: 'recent', page: 1, size: 12 });
 }
 
 export function fetchPlaylistDetail(id) {

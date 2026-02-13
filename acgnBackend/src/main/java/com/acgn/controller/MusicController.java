@@ -8,6 +8,9 @@ import com.acgn.dto.music.AlbumDetailDto;
 import com.acgn.dto.music.ArtistDetailDto;
 import com.acgn.dto.music.MusicHomeDto;
 import com.acgn.dto.music.MusicLibraryDto;
+import com.acgn.dto.music.MusicLibrarySummaryDto;
+import com.acgn.dto.music.LibraryCollectRequestDto;
+import com.acgn.dto.music.SimplePageDto;
 import com.acgn.dto.music.MusicSearchQuery;
 import com.acgn.dto.music.MusicSearchResultDto;
 import com.acgn.dto.music.PlaylistCardDto;
@@ -48,9 +51,30 @@ public class MusicController {
     }
 
     @GetMapping("/library")
-    public CustomResponse<MusicLibraryDto> library() {
+    public CustomResponse<SimplePageDto<?>> library(@RequestParam(value = "tab", defaultValue = "recent") String tab,
+                                                     @RequestParam(value = "page", defaultValue = "1") int page,
+                                                     @RequestParam(value = "size", defaultValue = "24") int size) {
         Long userId = getCurrentUserIdOrNull();
-        return CustomResponse.success(musicService.getLibrary(userId));
+        return CustomResponse.success(musicService.getMyLibrary(userId, tab, page, size));
+    }
+
+    @GetMapping("/library/summary")
+    public CustomResponse<MusicLibrarySummaryDto> librarySummary() {
+        Long userId = getCurrentUserIdOrNull();
+        return CustomResponse.success(musicService.getLibrarySummary(userId));
+    }
+
+    @PostMapping("/library/collect")
+    public CustomResponse<Boolean> toggleLibraryCollect(@RequestBody LibraryCollectRequestDto request) {
+        Long userId = getCurrentUserIdOrNull();
+        return CustomResponse.success(musicService.toggleLibraryCollect(userId, request));
+    }
+
+    @GetMapping("/albums")
+    public CustomResponse<SimplePageDto<AlbumCardDto>> allAlbums(@RequestParam(value = "page", defaultValue = "1") int page,
+                                                                  @RequestParam(value = "size", defaultValue = "24") int size,
+                                                                  @RequestParam(value = "keyword", required = false) String keyword) {
+        return CustomResponse.success(musicService.getAllAlbumsPage(page, size, keyword));
     }
 
     @GetMapping("/playlists/{id:\\d+}")

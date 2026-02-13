@@ -42,4 +42,8 @@ public interface MusicMapper extends BaseMapper<Music> {
     int deleteSourcesByContentId(@Param("id") Long id);
 
     int deleteSourcesByContentIds(@Param("ids") List<Long> ids);
+
+    List<TrackDto> selectLibraryTracksByUid(@Param("uid") Long uid, @Param("offset") int offset, @Param("size") int size);
+
+    long countLibraryTracksByUid(@Param("uid") Long uid);
 }
