@@ -561,6 +561,42 @@ LOCK TABLES `game` WRITE;
 UNLOCK TABLES;
 
 --
+-- Table structure for table `game_news`
+--
+
+DROP TABLE IF EXISTS `game_news`;
+/*!40101 SET @saved_cs_client     = @@character_set_client */;
+/*!50503 SET character_set_client = utf8mb4 */;
+CREATE TABLE `game_news` (
+  `id` bigint unsigned NOT NULL COMMENT '= content.id',
+  `game_id` bigint unsigned DEFAULT NULL COMMENT '关联游戏，可为空（行业新闻）',
+  `summary` varchar(512) DEFAULT NULL COMMENT '摘要（列表展示）',
+  `content_text` longtext NOT NULL COMMENT '正文（Markdown/纯文本）',
+  `source_name` varchar(128) DEFAULT NULL COMMENT '来源站点',
+  `source_url` varchar(512) DEFAULT NULL COMMENT '原文链接',
+  `author` varchar(64) DEFAULT NULL COMMENT '作者/投稿人',
+  `publish_time` datetime DEFAULT NULL COMMENT '发布时间（发布时写入）',
+  `create_time` datetime NOT NULL DEFAULT CURRENT_TIMESTAMP COMMENT '创建时间',
+  `update_time` datetime NOT NULL DEFAULT CURRENT_TIMESTAMP ON UPDATE CURRENT_TIMESTAMP COMMENT '更新时间',
+  `is_deleted` tinyint(1) NOT NULL DEFAULT '0' COMMENT '逻辑删除',
+  PRIMARY KEY (`id`),
+  KEY `idx_game_news_game_time` (`game_id`,`publish_time`),
+  KEY `idx_game_news_deleted` (`is_deleted`),
+  FULLTEXT KEY `ft_game_news_text` (`summary`,`content_text`),
+  CONSTRAINT `fk_game_news_content` FOREIGN KEY (`id`) REFERENCES `content` (`id`) ON DELETE CASCADE ON UPDATE CASCADE
+) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_0900_ai_ci COMMENT='游戏新闻（=content）';
+/*!40101 SET character_set_client = @saved_cs_client */;
+
+--
+-- Dumping data for table `game_news`
+--
+
+LOCK TABLES `game_news` WRITE;
+/*!40000 ALTER TABLE `game_news` DISABLE KEYS */;
+/*!40000 ALTER TABLE `game_news` ENABLE KEYS */;
+UNLOCK TABLES;
+
+--
 -- Table structure for table `game_platform`
 --
 
@@ -1298,7 +1334,7 @@ CREATE TABLE `playlist` (
   KEY `idx_playlist_owner` (`owner_id`),
   KEY `idx_playlist_type_public` (`type`,`is_public`),
   KEY `idx_playlist_status` (`status`)
-) ENGINE=InnoDB AUTO_INCREMENT=5 DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_0900_ai_ci COMMENT='音乐歌单表';
+) ENGINE=InnoDB AUTO_INCREMENT=6 DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_0900_ai_ci COMMENT='音乐歌单表';
 /*!40101 SET character_set_client = @saved_cs_client */;
 
 --
@@ -1307,7 +1343,7 @@ CREATE TABLE `playlist` (
 
 LOCK TABLES `playlist` WRITE;
 /*!40000 ALTER TABLE `playlist` DISABLE KEYS */;
-INSERT INTO `playlist` VALUES (2,'喜爱歌曲',NULL,'系统自动创建',2,2,0,NULL,0,0,0,'2026-02-07 16:16:55','2026-02-07 16:16:55',0,'favorite'),(3,'',NULL,'系统自动创建',1,2,0,NULL,0,0,0,'2026-02-07 16:55:04','2026-02-07 16:55:04',0,NULL),(4,'test1','/media/cover/music-playlist/0/20260213004859_cover.png',NULL,2,1,0,NULL,0,0,0,'2026-02-13 00:48:59','2026-02-13 00:48:59',0,NULL);
+INSERT INTO `playlist` VALUES (2,'喜爱歌曲',NULL,'系统自动创建',2,2,0,NULL,0,0,0,'2026-02-07 16:16:55','2026-02-07 16:16:55',0,'favorite'),(3,'',NULL,'系统自动创建',1,2,0,NULL,0,0,0,'2026-02-07 16:55:04','2026-02-07 16:55:04',0,NULL),(4,'test1','/media/cover/music-playlist/0/20260213004859_cover.png',NULL,2,1,0,NULL,0,0,0,'2026-02-13 00:48:59','2026-02-13 00:48:59',0,NULL),(5,'喜爱歌曲',NULL,'系统自动创建',1,2,0,NULL,0,0,0,'2026-02-13 09:12:49','2026-02-13 09:12:49',0,'favorite');
 /*!40000 ALTER TABLE `playlist` ENABLE KEYS */;
 UNLOCK TABLES;
 
@@ -1463,7 +1499,7 @@ CREATE TABLE `user` (
 
 LOCK TABLES `user` WRITE;
 /*!40000 ALTER TABLE `user` DISABLE KEYS */;
-INSERT INTO `user` VALUES (1,NULL,'baobao','$2a$10$NmRjCF8EeDpq3ooFMmn9qeBhKqQgZeUOl3l3YwdvNKxmF2yvqSCSu','bao','123321','1034452732@qq.com',2,'/avatars/0ade8d51-734a-46d5-85bc-cbd707baed54.png',NULL,1,NULL,0,1,0,NULL,'2025-09-25 00:03:22','2025-09-25 00:31:26',NULL,'2026-02-07 16:55:04'),(2,1,'root','$2a$10$KU/FD.E0KQLERGLIObHAqeWyBKQG5VpMVqtsJ58NWvPTr87dU0QCm','超级管理员',NULL,'1034452732@qq.com',2,'/avatars/6b8988ef-93cc-4b9a-9f03-a95b9f100a20.png',NULL,1,NULL,0,1,2,NULL,'2025-09-25 00:05:41','2025-09-25 00:08:43',NULL,'2026-02-05 22:11:50'),(3,NULL,'kirakira','$2a$10$vcTcUA3TVsq8em/KKHrUIeq5/mrUMsOOfurT62Anedp9P0MyYNaJG','kira','123123123','123@qq.com',1,'/avatars/c19245a2-5d25-4a9c-bb3d-16a7ddc4fa54.png',NULL,1,NULL,0,1,0,NULL,'2025-09-25 00:13:38','2025-09-25 00:24:40',NULL,'2025-10-23 23:41:14'),(27,NULL,'test_user2','$2a$10$BrbF7v2nbAL/BTV21bo6yePmOHxeAUxk3QhuCK/p4RmxocFhiTz9S','test_user12',NULL,'test_user@example.com',2,'/avatars/dca9bd96-2cf7-401e-8cd8-62c73fb0e845.png',NULL,0,NULL,0,1,0,NULL,'2025-09-28 10:25:46','2025-09-28 10:25:46',NULL,'2025-10-10 15:21:43');
+INSERT INTO `user` VALUES (1,NULL,'baobao','$2a$10$NmRjCF8EeDpq3ooFMmn9qeBhKqQgZeUOl3l3YwdvNKxmF2yvqSCSu','bao','123321','1034452732@qq.com',2,'/avatars/0ade8d51-734a-46d5-85bc-cbd707baed54.png',NULL,1,NULL,0,1,0,NULL,'2025-09-25 00:03:22','2025-09-25 00:31:26',NULL,'2026-02-13 09:12:49'),(2,1,'root','$2a$10$KU/FD.E0KQLERGLIObHAqeWyBKQG5VpMVqtsJ58NWvPTr87dU0QCm','超级管理员',NULL,'1034452732@qq.com',2,'/avatars/6b8988ef-93cc-4b9a-9f03-a95b9f100a20.png',NULL,1,NULL,0,1,2,NULL,'2025-09-25 00:05:41','2025-09-25 00:08:43',NULL,'2026-02-05 22:11:50'),(3,NULL,'kirakira','$2a$10$vcTcUA3TVsq8em/KKHrUIeq5/mrUMsOOfurT62Anedp9P0MyYNaJG','kira','123123123','123@qq.com',1,'/avatars/c19245a2-5d25-4a9c-bb3d-16a7ddc4fa54.png',NULL,1,NULL,0,1,0,NULL,'2025-09-25 00:13:38','2025-09-25 00:24:40',NULL,'2025-10-23 23:41:14'),(27,NULL,'test_user2','$2a$10$BrbF7v2nbAL/BTV21bo6yePmOHxeAUxk3QhuCK/p4RmxocFhiTz9S','test_user12',NULL,'test_user@example.com',2,'/avatars/dca9bd96-2cf7-401e-8cd8-62c73fb0e845.png',NULL,0,NULL,0,1,0,NULL,'2025-09-28 10:25:46','2025-09-28 10:25:46',NULL,'2025-10-10 15:21:43');
 /*!40000 ALTER TABLE `user` ENABLE KEYS */;
 UNLOCK TABLES;
 
@@ -1747,4 +1783,4 @@ UNLOCK TABLES;
 /*!40101 SET COLLATION_CONNECTION=@OLD_COLLATION_CONNECTION */;
 /*!40111 SET SQL_NOTES=@OLD_SQL_NOTES */;
 
--- Dump completed on 2026-02-13  1:42:11
+-- Dump completed on 2026-02-13 22:56:35
