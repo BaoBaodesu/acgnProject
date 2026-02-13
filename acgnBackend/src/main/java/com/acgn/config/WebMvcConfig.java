@@ -60,7 +60,7 @@ public class WebMvcConfig implements WebMvcConfigurer {
     @PostConstruct
     public void setUp() {
         objectMapper.registerModule(new JavaTimeModule());
-        // ESCAPE_NON_ASCII=false 让中文直接输出，不进行 Unicode 转义
+        // ESCAPE_NON_ASCII=false: output CJK chars directly, no unicode escaping
         objectMapper.configure(JsonGenerator.Feature.ESCAPE_NON_ASCII, false);
         System.out.println("JavaTimeModule 已注册，可解析 LocalDate / LocalDateTime");
         System.out.println("Jackson UTF-8 编码配置已启用");
@@ -109,7 +109,6 @@ public class WebMvcConfig implements WebMvcConfigurer {
      * 将形如 "/video/**" 的访问模式映射到本地目录（相对/绝对都可）
      * @param registry      Spring MVC 资源注册器
      * @param accessPattern 访问模式（支持以 /** 结尾）
-     * @param basePath      本地基础目录（相对或绝对路径均可）
      */
     private void registerStaticResource(ResourceHandlerRegistry registry,
                                         String accessPattern,

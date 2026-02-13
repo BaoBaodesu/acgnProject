@@ -2,13 +2,7 @@
   <div class="flex h-screen w-full bg-gradient-to-br from-slate-50 via-white to-slate-100 overflow-hidden text-slate-900 font-sans">
 
     <div class="flex-shrink-0 h-full z-20">
-      <MusicSidebar
-          :active-route-name="activeRouteName"
-          :active-library-section="activeLibrarySection"
-          :playlists="playlists"
-          @navigate="handleNavigate"
-          @select-playlist="handleSelectPlaylist"
-      />
+      <MusicSidebar />
     </div>
 
     <div class="flex flex-col flex-1 min-w-0 bg-white/50 backdrop-blur">
@@ -85,8 +79,8 @@
 </template>
 
 <script setup>
-import { computed, onMounted } from 'vue';
-import { useRoute, useRouter } from 'vue-router';
+import { onMounted } from 'vue';
+
 import { useMusicPlayerStore } from '@/stores/useMusicPlayerStore';
 
 import MusicSidebar from './MusicSidebar.vue';
@@ -94,27 +88,11 @@ import MusicPlayerBar from './MusicPlayerBar.vue';
 import MusicQueuePanel from './MusicQueuePanel.vue';
 import FullscreenPlayer from './FullscreenPlayer.vue';
 
-const route = useRoute();
-const router = useRouter();
 const playerStore = useMusicPlayerStore();
-
-const activeRouteName = computed(() => route.name);
-const activeLibrarySection = computed(() => route.query.section || 'recent');
-const playlists = computed(() => playerStore.playlists);
 
 onMounted(() => {
   playerStore.loadPlaylists();
 });
-
-const handleNavigate = (target) => {
-  if (target?.name) router.push(target);
-};
-
-const handleSelectPlaylist = (playlist) => {
-  if (playlist?.id != null) {
-    router.push({ name: 'playlist-detail', params: { id: playlist.id } });
-  }
-};
 
 const handleTogglePlay = () => playerStore.togglePlay();
 const handleNext = () => playerStore.playNext();

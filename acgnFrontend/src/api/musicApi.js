@@ -84,3 +84,9 @@ export const uploadPlaylistCover = (file) => {
     headers: { 'Content-Type': 'multipart/form-data' }
   });
 };
+
+
+/** 全部专辑（系统级分页） */
+export function fetchAllAlbums(pageNo = 1, pageSize = 24) {
+  return request.get('/music/albums/all', { params: { pageNo, pageSize } });
+}

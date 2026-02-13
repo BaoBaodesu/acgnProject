@@ -453,6 +453,12 @@ const routes = [
                 meta: { breadcrumb: "音乐资料库", breadcrumbParent: "music-home", breadcrumbLevel: 2 },
             },
             {
+                path: "albums",
+                name: "music-albums",
+                component: () => import("@/views/music/MusicAlbums.vue"),
+                meta: { breadcrumb: "全部专辑", breadcrumbParent: "music-home", breadcrumbLevel: 2 },
+            },
+            {
                 path: "search",
                 name: "music-search",
                 component: () => import("@/views/music/MusicSearchResult.vue"),

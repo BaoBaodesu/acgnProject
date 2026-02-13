@@ -1,5 +1,5 @@
 import { defineStore } from 'pinia';
-import { fetchMyPlaylists, fetchTrackDetail } from '@/api/musicApi';
+import { fetchMyPlaylists, fetchTrackDetail, fetchMusicLibrary } from '@/api/musicApi';
 
 const resolveAudioUrl = (url) => {
     if (!url) return '';
@@ -100,7 +100,14 @@ export const useMusicPlayerStore = defineStore('musicPlayer', {
 
         playlists: [],
 
-        playContext: null
+        playContext: null,
+
+        userLibrary: {
+            albumCount: 0,
+            songCount: 0,
+            artistCount: 0,
+            loaded: false
+        }
     }),
 
     actions: {
@@ -122,6 +129,20 @@ export const useMusicPlayerStore = defineStore('musicPlayer', {
                     : [];
             } catch (error) {
                 this.playlists = [];
+            }
+        },
+        async loadUserLibrarySummary() {
+            try {
+                const response = await fetchMusicLibrary();
+                const data = response?.data?.data ?? response?.data ?? response;
+                this.userLibrary = {
+                    albumCount: (data?.albums || []).length,
+                    songCount: (data?.tracks || data?.recentTracks || []).length,
+                    artistCount: (data?.artists || []).length,
+                    loaded: true
+                };
+            } catch (error) {
+                this.userLibrary = { albumCount: 0, songCount: 0, artistCount: 0, loaded: true };
             }
         },
         /**

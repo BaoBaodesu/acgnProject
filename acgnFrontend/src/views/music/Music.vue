@@ -28,6 +28,7 @@
           title="热门专辑"
           subtitle="大家都在听的专辑"
           :items="hotAlbums"
+          :more-to="{ name: 'music-albums' }"
           @card-click="handleCardClick"
           @play-item="handlePlayItem"
       />
