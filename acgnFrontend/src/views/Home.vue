@@ -597,7 +597,30 @@ const goToLink = (link) => {
   router.push(link)
 }
 const resolveContentId = (item) => item?.contentId ?? item?.id ?? item?.content_id
+const resolveAlbumId = (item) => item?.albumId ?? item?.album_id
 const resolveContentType = (item) => item?.contentType ?? item?.content_type ?? item?.type
+const normalizeContentType = (rawType) => {
+  if (rawType == null || rawType === '') return null
+  const numericType = Number(rawType)
+  if (!Number.isNaN(numericType)) return numericType
+  if (typeof rawType !== 'string') return null
+  const textType = rawType.trim().toLowerCase()
+  const typeAliasMap = {
+    anime: 1,
+    video: 2,
+    comic: 3,
+    novel: 4,
+    game: 5,
+    music: 6,
+    album: 7,
+    'music-album': 7,
+    musicalbum: 7,
+    '音乐': 6,
+    '专辑': 7,
+    '音乐专辑': 7,
+  }
+  return typeAliasMap[textType] ?? null
+}
 const formatContentType = (item) => {
   const rawType = resolveContentType(item)
   if (rawType == null || rawType === '') {
@@ -623,28 +646,31 @@ const formatContentType = (item) => {
 const goToContent = (item) => {
   if (!item) return
   const contentId = resolveContentId(item)
-  const rawType = resolveContentType(item)
-  const contentType = rawType != null ? Number(rawType) : null
-  if (!contentId) return
+  const contentType = normalizeContentType(resolveContentType(item))
+  const albumId = resolveAlbumId(item) ?? contentId
   switch (contentType) {
     case 1:
+      if (!contentId) return
       router.push(`/anime/${contentId}`)
       break
     case 2:
+      if (!contentId) return
       router.push(`/player/${contentId}`)
       break
     case 3:
+      if (!contentId) return
       router.push(`/comic/${contentId}`)
       break
     case 4:
+      if (!contentId) return
       router.push(`/novel/${contentId}`)
       break
     case 5:
+      if (!contentId) return
       router.push(`/game/${contentId}`)
       break
     case 6:
     case 7: {
-      const albumId = item?.albumId ?? item?.album_id ?? contentId
       if (albumId) {
         router.push({ name: 'musicAlbumDetail', params: { id: String(albumId) } })
       } else {
@@ -653,7 +679,9 @@ const goToContent = (item) => {
       break
     }
     default:
-      break
+      if (albumId) {
+        router.push({ name: 'musicAlbumDetail', params: { id: String(albumId) } })
+      }
   }
 }
 const handleCarouselClick = (item) => {
