@@ -60,7 +60,7 @@ public class WebMvcConfig implements WebMvcConfigurer {
     @PostConstruct
     public void setUp() {
         objectMapper.registerModule(new JavaTimeModule());
-        // ESCAPE_NON_ASCII=false 让中文直接输出，不转义为 \uXXXX 形式
+        // ESCAPE_NON_ASCII=false: output CJK chars directly, no unicode escaping
         objectMapper.configure(JsonGenerator.Feature.ESCAPE_NON_ASCII, false);
         System.out.println("JavaTimeModule 已注册，可解析 LocalDate / LocalDateTime");
         System.out.println("Jackson UTF-8 编码配置已启用");

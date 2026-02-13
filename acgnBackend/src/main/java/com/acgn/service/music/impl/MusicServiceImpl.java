@@ -669,6 +669,20 @@ public class MusicServiceImpl implements MusicService {
     }
 
     @Override
+    public PageResult<AlbumCardDto> pageAllAlbums(int pageNo, int pageSize) {
+        int safePageNo = pageNo <= 0 ? 1 : pageNo;
+        int safePageSize = pageSize <= 0 ? 24 : pageSize;
+        int offset = (safePageNo - 1) * safePageSize;
+        List<AlbumCardDto> albums = defaultList(albumMapper.selectAllPublishedAlbums(offset, safePageSize));
+        long total = albumMapper.countAllPublishedAlbums();
+        return new PageResult<AlbumCardDto>()
+                .setPage(safePageNo)
+                .setPageSize(safePageSize)
+                .setTotal(total)
+                .setItems(albums);
+    }
+
+    @Override
     public PageResult<PlaylistCardDto> pageMyFavoritePlaylists(Long currentUserId, int pageNo, int pageSize) {
         if (currentUserId == null) {
             return PageResult.empty(pageNo, pageSize);

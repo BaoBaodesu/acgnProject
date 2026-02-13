@@ -85,6 +85,31 @@
           </div>
         </div>
 
+        <!-- Section: 歌曲 -->
+        <div v-else-if="activeSection === 'songs'" class="animate-fade-in">
+          <div v-if="libraryData.tracks && libraryData.tracks.length" class="space-y-1">
+            <div
+                v-for="track in libraryData.tracks"
+                :key="track.contentId || track.id"
+                class="flex items-center gap-3 p-2 rounded-lg hover:bg-gray-50 cursor-pointer"
+                @click="handlePlayTrack(track)"
+            >
+              <img v-if="track.coverUrl" :src="toAbsoluteUrl(track.coverUrl)" class="w-10 h-10 rounded object-cover" />
+              <div v-else class="w-10 h-10 rounded bg-gray-100 flex items-center justify-center">
+                <Music class="w-5 h-5 text-gray-300" />
+              </div>
+              <div class="flex-1 min-w-0">
+                <p class="text-sm font-medium text-gray-900 truncate">{{ track.title }}</p>
+                <p class="text-xs text-gray-500 truncate">{{ track.primaryArtistName || track.artistName }}</p>
+              </div>
+              <span class="text-xs text-gray-400">{{ formatDuration(track.durationSeconds || track.duration) }}</span>
+            </div>
+          </div>
+          <div v-else class="text-gray-400 py-10 text-center">
+            内容为空
+          </div>
+        </div>
+
         <!-- Section: 播放列表 -->
         <div v-else-if="activeSection === 'playlists' && isLoggedIn" class="animate-fade-in">
           <div
@@ -114,7 +139,7 @@
 import { computed, onBeforeUnmount, onMounted, ref, watch } from 'vue';
 import { useRouter, useRoute } from 'vue-router';
 import { useMusicPlayerStore } from '@/stores/useMusicPlayerStore';
-import { Plus } from 'lucide-vue-next';
+import { Music, Plus } from 'lucide-vue-next';
 import { fetchAlbumDetail, fetchMusicLibrary, fetchMyPlaylists, fetchPlaylistDetail } from '@/api/musicApi';
 import { isTokenValid } from '@/js/auth';
 
@@ -130,13 +155,14 @@ const playerStore = useMusicPlayerStore();
 const isLoggedIn = ref(isTokenValid());
 
 // 状态管理
-const baseSections = ['recent', 'artists', 'albums', 'playlists'];
+const baseSections = ['recent', 'artists', 'albums', 'songs', 'playlists'];
 const activeSection = ref(isLoggedIn.value ? 'recent' : 'artists'); // 'recent' | 'artists' | 'albums' | 'tracks'
 const loading = ref(true);
 const libraryData = ref({
   recent: [],
   artists: [],
   albums: [],
+  tracks: []
 });
 const myPlaylists = ref([]);
 const displayTabs = computed(() => (
@@ -145,6 +171,7 @@ const displayTabs = computed(() => (
         { key: 'recent', label: '最近添加' },
         { key: 'artists', label: '艺人' },
         { key: 'albums', label: '专辑' },
+        { key: 'songs', label: '歌曲' },
         { key: 'playlists', label: '播放列表' },
       ]
       : [
@@ -208,6 +235,7 @@ const getLibraryData = async () => {
         avatarUrl: toAbsoluteUrl(artist.avatarUrl),
       })),
       albums: (data?.albums || []).map(mapAlbumCard),
+      tracks: data?.tracks || data?.recentTracks || []
     };
   } catch (error) {
     libraryData.value = {
@@ -304,6 +332,17 @@ watch(
 // 2. 跳转艺人详情
 const handleArtistClick = (artist) => {
   router.push({ name: 'artist-detail', params: { id: artist.id } });
+};
+
+const handlePlayTrack = (track) => {
+  playerStore.play(mapTrack(track));
+};
+
+const formatDuration = (seconds) => {
+  if (!seconds) return '--:--';
+  const m = Math.floor(seconds / 60);
+  const s = seconds % 60;
+  return `${m}:${String(s).padStart(2, '0')}`;
 };
 
 // 3. 跳转/播放专辑 (来自 MusicCard)

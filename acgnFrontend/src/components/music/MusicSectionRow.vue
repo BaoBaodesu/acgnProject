@@ -10,7 +10,18 @@
         </p>
       </div>
 
+      <router-link
+          v-if="moreTo"
+          :to="moreTo"
+          class="group flex items-center text-sm font-medium text-red-500 hover:text-red-600 transition-colors focus:outline-none"
+      >
+        查看全部
+        <ChevronRight
+            class="w-4 h-4 ml-0.5 transition-transform group-hover:translate-x-0.5"
+        />
+      </router-link>
       <button
+          v-else
           class="group flex items-center text-sm font-medium text-red-500 hover:text-red-600 transition-colors focus:outline-none"
       >
         查看全部
@@ -80,6 +91,10 @@ const props = defineProps({
   items: {
     type: Array,
     default: () => []
+  },
+  moreTo: {
+    type: [Object, String],
+    default: null
   }
 });
 

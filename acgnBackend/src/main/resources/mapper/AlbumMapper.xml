@@ -71,6 +71,15 @@
         FROM album a
         WHERE a.is_deleted = 0
           AND a.status = 1
+          <if test="userId != null">
+              AND a.content_id IN (
+                  SELECT DISTINCT ua.content_id
+                  FROM user_action ua
+                  WHERE ua.uid = #{userId}
+                    AND ua.content_type = 6
+                    AND ua.action = 3
+              )
+          </if>
         ORDER BY a.release_date DESC, a.create_time DESC
     </select>
 
@@ -92,6 +101,30 @@
               OR a.artist_name LIKE CONCAT('%', #{keyword}, '%'))
           </if>
         ORDER BY a.release_date DESC, a.create_time DESC
+    </select>
+
+    <select id="selectAllPublishedAlbums" resultType="com.acgn.dto.music.AlbumCardDto">
+        SELECT
+            a.content_id AS id,
+            a.title,
+            a.cover_url              AS coverUrl,
+            a.artist_name            AS artistName,
+            a.total_tracks           AS trackCount,
+            a.total_duration         AS totalDurationSeconds,
+            a.region,
+            DATE_FORMAT(a.release_date, '%Y-%m-%d') AS releaseDate
+        FROM album a
+        WHERE a.status = 1
+          AND a.is_deleted = 0
+        ORDER BY a.release_date DESC, a.id DESC
+        LIMIT #{offset}, #{limit}
+    </select>
+
+    <select id="countAllPublishedAlbums" resultType="long">
+        SELECT COUNT(1)
+        FROM album a
+        WHERE a.status = 1
+          AND a.is_deleted = 0
     </select>
 
     <update id="logicDeleteAlbum">

@@ -50,4 +50,6 @@ public interface MusicService {
 
     boolean addTracksToLibrary(Long currentUserId, List<Long> contentIds);
     boolean favoriteTracks(Long currentUserId, List<Long> contentIds);
+
+    PageResult<AlbumCardDto> pageAllAlbums(int pageNo, int pageSize);
 }
