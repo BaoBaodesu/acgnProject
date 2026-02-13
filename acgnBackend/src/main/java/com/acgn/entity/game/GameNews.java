@@ -1,11 +1,11 @@
-package com.acgn.entity;
+package com.acgn.entity.game;
 
 import com.baomidou.mybatisplus.annotation.FieldFill;
 import com.baomidou.mybatisplus.annotation.IdType;
 import com.baomidou.mybatisplus.annotation.TableField;
 import com.baomidou.mybatisplus.annotation.TableId;
+import com.baomidou.mybatisplus.annotation.TableLogic;
 import com.baomidou.mybatisplus.annotation.TableName;
-import java.time.LocalDate;
 import java.time.LocalDateTime;
 import lombok.Data;
 import lombok.experimental.Accessors;
@@ -15,32 +15,35 @@ import lombok.experimental.Accessors;
 @TableName("game_news")
 public class GameNews {
 
-    @TableId(type = IdType.AUTO)
+    @TableId(type = IdType.INPUT)
     private Long id;
 
-    private String title;
+    @TableField("game_id")
+    private Long gameId;
 
     private String summary;
 
-    private String coverUrl;
+    @TableField("content_text")
+    private String contentText;
 
-    private String category;
+    @TableField("source_name")
+    private String sourceName;
 
-    private String source;
-
+    @TableField("source_url")
     private String sourceUrl;
 
-    private LocalDate publishDate;
+    private String author;
 
-    private Long viewCount;
-
-    private Long hotScore;
-
-    private Boolean topFlag;
+    @TableField("publish_time")
+    private LocalDateTime publishTime;
 
     @TableField(value = "create_time", fill = FieldFill.INSERT)
     private LocalDateTime createTime;
 
     @TableField(value = "update_time", fill = FieldFill.INSERT_UPDATE)
     private LocalDateTime updateTime;
+
+    @TableLogic(value = "0", delval = "1")
+    @TableField("is_deleted")
+    private Integer isDeleted;
 }
