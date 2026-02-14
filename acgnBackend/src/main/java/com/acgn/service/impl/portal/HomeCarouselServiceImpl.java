@@ -5,16 +5,23 @@ import com.acgn.common.Result;
 import com.acgn.dto.CarouselItemDTO;
 import com.acgn.dto.PageResult;
 import com.acgn.entity.Album;
+import com.acgn.entity.ComicChapter;
 import com.acgn.entity.Content;
 import com.acgn.entity.HomeCarouselItem;
 import com.acgn.entity.Music;
+import com.acgn.entity.NovelChapter;
+import com.acgn.entity.VideoEpisode;
 import com.acgn.mapper.AlbumMapper;
+import com.acgn.mapper.ComicChapterMapper;
 import com.acgn.mapper.HomeCarouselItemMapper;
 import com.acgn.mapper.MusicMapper;
+import com.acgn.mapper.NovelChapterMapper;
+import com.acgn.mapper.VideoEpisodeMapper;
 import com.acgn.service.content.ContentService;
 import com.acgn.service.portal.HomeCarouselService;
 import com.acgn.util.FileUploadUtil;
 import com.acgn.vo.CarouselItemVO;
+import com.baomidou.mybatisplus.core.conditions.query.LambdaQueryWrapper;
 import com.baomidou.mybatisplus.core.toolkit.Wrappers;
 import java.time.LocalDateTime;
 import java.util.ArrayList;
@@ -39,6 +46,9 @@ public class HomeCarouselServiceImpl implements HomeCarouselService {
     private final ContentService contentService;
     private final MusicMapper musicMapper;
     private final AlbumMapper albumMapper;
+    private final VideoEpisodeMapper videoEpisodeMapper;
+    private final ComicChapterMapper comicChapterMapper;
+    private final NovelChapterMapper novelChapterMapper;
     private static final int IMAGE_TYPE_CONTENT = 1;
     private static final int IMAGE_TYPE_UPLOAD = 2;
 
@@ -56,6 +66,7 @@ public class HomeCarouselServiceImpl implements HomeCarouselService {
     public CarouselItemVO addCarouselItem(CarouselItemDTO dto) {
         HomeCarouselItem item = new HomeCarouselItem();
         applyDto(item, dto);
+        validateSelectionUnique(item, null);
         Integer maxSort = carouselItemMapper.selectMaxSortOrder(dto.getConfigId());
         item.setSortOrder(maxSort == null ? 1 : maxSort + 1);
         if (item.getEnabled() == null) {
@@ -76,6 +87,7 @@ public class HomeCarouselServiceImpl implements HomeCarouselService {
         String oldCustomImageUrl = item.getCustomImageUrl();
         Integer oldImageType = item.getImageType();
         applyDto(item, dto);
+        validateSelectionUnique(item, item.getId());
         carouselItemMapper.updateById(item);
         cleanupCustomImage(oldCustomImageUrl, item.getCustomImageUrl(), oldImageType, item.getImageType());
         return toVo(item, findContent(item.getContentId()));
@@ -136,6 +148,8 @@ public class HomeCarouselServiceImpl implements HomeCarouselService {
         copy.setCustomImageUrl(item.getCustomImageUrl());
         copy.setContentId(item.getContentId());
         copy.setContentType(item.getContentType());
+        copy.setEpisodeId(item.getEpisodeId());
+        copy.setChapterId(item.getChapterId());
         copy.setTitle(item.getTitle());
         copy.setSubtitle(item.getSubtitle());
         copy.setBadgeText(item.getBadgeText());
@@ -149,6 +163,7 @@ public class HomeCarouselServiceImpl implements HomeCarouselService {
         copy.setExposureCount(0);
         Integer maxSort = carouselItemMapper.selectMaxSortOrder(item.getConfigId());
         copy.setSortOrder(maxSort == null ? 1 : maxSort + 1);
+        validateSelectionUnique(copy, null);
         carouselItemMapper.insert(copy);
         return toVo(copy, findContent(copy.getContentId()));
     }
@@ -222,6 +237,8 @@ public class HomeCarouselServiceImpl implements HomeCarouselService {
         item.setCustomImageUrl(dto.getCustomImageUrl());
         item.setContentId(dto.getContentId());
         item.setContentType(dto.getContentType());
+        item.setEpisodeId(dto.getEpisodeId());
+        item.setChapterId(dto.getChapterId());
         item.setTitle(dto.getTitle());
         item.setSubtitle(dto.getSubtitle());
         item.setBadgeText(dto.getBadgeText());
@@ -240,12 +257,21 @@ public class HomeCarouselServiceImpl implements HomeCarouselService {
             return results;
         }
         Map<Long, Content> contentMap = loadContentMap(items);
+        Map<Long, VideoEpisode> episodeMap = loadEpisodeMap(items);
+        Map<Long, ComicChapter> comicChapterMap = loadComicChapterMap(items);
+        Map<Long, NovelChapter> novelChapterMap = loadNovelChapterMap(items);
         Map<Long, Long> albumIdMap = loadAlbumIdMapByContentIds(contentMap.values().stream()
                 .filter(content -> Objects.equals(content.getContentType(), ContentType.ALBUM.getCode()))
                 .map(Content::getId)
                 .collect(Collectors.toList()));
         for (HomeCarouselItem item : items) {
-            CarouselItemVO vo = toVo(item, contentMap.get(item.getContentId()));
+            CarouselItemVO vo = toVo(
+                    item,
+                    contentMap.get(item.getContentId()),
+                    episodeMap.get(item.getEpisodeId()),
+                    comicChapterMap.get(item.getChapterId()),
+                    novelChapterMap.get(item.getChapterId())
+            );
             if (vo.getAlbumId() == null && Objects.equals(vo.getContentType(), ContentType.ALBUM.getCode())) {
                 vo.setAlbumId(albumIdMap.get(item.getContentId()));
             }
@@ -275,7 +301,88 @@ public class HomeCarouselServiceImpl implements HomeCarouselService {
         return contentService.getById(contentId);
     }
 
+    private VideoEpisode findEpisode(Long episodeId) {
+        if (episodeId == null) {
+            return null;
+        }
+        return videoEpisodeMapper.selectById(episodeId);
+    }
+
+    private ComicChapter findComicChapter(Long chapterId) {
+        if (chapterId == null) {
+            return null;
+        }
+        return comicChapterMapper.selectById(chapterId);
+    }
+
+    private NovelChapter findNovelChapter(Long chapterId) {
+        if (chapterId == null) {
+            return null;
+        }
+        return novelChapterMapper.selectById(chapterId);
+    }
+
+    private Map<Long, VideoEpisode> loadEpisodeMap(List<HomeCarouselItem> items) {
+        List<Long> ids = items.stream()
+                .map(HomeCarouselItem::getEpisodeId)
+                .filter(Objects::nonNull)
+                .distinct()
+                .collect(Collectors.toList());
+        if (ids.isEmpty()) {
+            return new HashMap<>();
+        }
+        return videoEpisodeMapper.selectBatchIds(ids).stream()
+                .filter(Objects::nonNull)
+                .collect(Collectors.toMap(VideoEpisode::getId, Function.identity(), (a, b) -> a));
+    }
+
+    private Map<Long, ComicChapter> loadComicChapterMap(List<HomeCarouselItem> items) {
+        List<Long> ids = items.stream()
+                .filter(item -> ContentType.isAnyOf(item.getContentType(), ContentType.COMIC))
+                .map(HomeCarouselItem::getChapterId)
+                .filter(Objects::nonNull)
+                .distinct()
+                .collect(Collectors.toList());
+        if (ids.isEmpty()) {
+            return new HashMap<>();
+        }
+        return comicChapterMapper.selectBatchIds(ids).stream()
+                .filter(Objects::nonNull)
+                .collect(Collectors.toMap(ComicChapter::getId, Function.identity(), (a, b) -> a));
+    }
+
+    private Map<Long, NovelChapter> loadNovelChapterMap(List<HomeCarouselItem> items) {
+        List<Long> ids = items.stream()
+                .filter(item -> ContentType.isAnyOf(item.getContentType(), ContentType.NOVEL))
+                .map(HomeCarouselItem::getChapterId)
+                .filter(Objects::nonNull)
+                .distinct()
+                .collect(Collectors.toList());
+        if (ids.isEmpty()) {
+            return new HashMap<>();
+        }
+        return novelChapterMapper.selectBatchIds(ids).stream()
+                .filter(Objects::nonNull)
+                .collect(Collectors.toMap(NovelChapter::getId, Function.identity(), (a, b) -> a));
+    }
+
     private CarouselItemVO toVo(HomeCarouselItem item, Content content) {
+        return toVo(
+                item,
+                content,
+                findEpisode(item.getEpisodeId()),
+                findComicChapter(item.getChapterId()),
+                findNovelChapter(item.getChapterId())
+        );
+    }
+
+    private CarouselItemVO toVo(
+            HomeCarouselItem item,
+            Content content,
+            VideoEpisode episode,
+            ComicChapter comicChapter,
+            NovelChapter novelChapter
+    ) {
         CarouselItemVO vo = new CarouselItemVO();
         vo.setId(item.getId());
         vo.setConfigId(item.getConfigId());
@@ -283,6 +390,8 @@ public class HomeCarouselServiceImpl implements HomeCarouselService {
         vo.setCustomImageUrl(item.getCustomImageUrl());
         vo.setContentId(item.getContentId());
         vo.setContentType(item.getContentType());
+        vo.setEpisodeId(item.getEpisodeId());
+        vo.setChapterId(item.getChapterId());
         vo.setTitle(item.getTitle());
         vo.setSubtitle(item.getSubtitle());
         vo.setBadgeText(item.getBadgeText());
@@ -304,6 +413,14 @@ public class HomeCarouselServiceImpl implements HomeCarouselService {
                 vo.setContentType(content.getContentType());
             }
         }
+        if (episode != null) {
+            vo.setEpisodeTitle(buildEpisodeTitle(episode));
+        }
+        if (comicChapter != null) {
+            vo.setChapterTitle(buildComicChapterTitle(comicChapter));
+        } else if (novelChapter != null) {
+            vo.setChapterTitle(buildNovelChapterTitle(novelChapter));
+        }
         String displayImageUrl = item.getCustomImageUrl();
         if (!StringUtils.hasText(displayImageUrl) && content != null) {
             displayImageUrl = content.getCoverUrl();
@@ -316,6 +433,39 @@ public class HomeCarouselServiceImpl implements HomeCarouselService {
         int clickCount = item.getClickCount() == null ? 0 : item.getClickCount();
         vo.setCtr(exposureCount == 0 ? "0" : String.format("%.2f%%", (clickCount * 100.0) / exposureCount));
         return vo;
+    }
+
+    private String buildEpisodeTitle(VideoEpisode episode) {
+        if (episode == null) {
+            return null;
+        }
+        String title = StringUtils.hasText(episode.getTitle()) ? episode.getTitle() : "";
+        if (episode.getEpNo() != null) {
+            return "第" + episode.getEpNo() + "集" + (StringUtils.hasText(title) ? (" · " + title) : "");
+        }
+        return title;
+    }
+
+    private String buildComicChapterTitle(ComicChapter chapter) {
+        if (chapter == null) {
+            return null;
+        }
+        String title = StringUtils.hasText(chapter.getTitle()) ? chapter.getTitle() : "";
+        if (chapter.getChapterNo() != null) {
+            return "第" + chapter.getChapterNo() + "话" + (StringUtils.hasText(title) ? (" · " + title) : "");
+        }
+        return title;
+    }
+
+    private String buildNovelChapterTitle(NovelChapter chapter) {
+        if (chapter == null) {
+            return null;
+        }
+        String title = StringUtils.hasText(chapter.getTitle()) ? chapter.getTitle() : "";
+        if (chapter.getChapterIndex() != null) {
+            return "第" + chapter.getChapterIndex() + "章" + (StringUtils.hasText(title) ? (" · " + title) : "");
+        }
+        return title;
     }
 
     private Map<Long, Long> loadAlbumIdMapByContentIds(List<Long> contentIds) {
@@ -346,6 +496,47 @@ public class HomeCarouselServiceImpl implements HomeCarouselService {
             }
         }
         return albumIdMap;
+    }
+
+    private void validateSelectionUnique(HomeCarouselItem item, Long excludeId) {
+        if (item == null || item.getConfigId() == null || item.getContentId() == null) {
+            return;
+        }
+        boolean isEpisodeType = ContentType.isAnyOf(item.getContentType(), ContentType.ANIME, ContentType.VIDEO);
+        boolean isChapterType = ContentType.isAnyOf(item.getContentType(), ContentType.COMIC, ContentType.NOVEL);
+
+        LambdaQueryWrapper<HomeCarouselItem> query = Wrappers.<HomeCarouselItem>lambdaQuery()
+                .eq(HomeCarouselItem::getConfigId, item.getConfigId())
+                .eq(HomeCarouselItem::getContentId, item.getContentId())
+                .eq(item.getContentType() != null, HomeCarouselItem::getContentType, item.getContentType())
+                .ne(excludeId != null, HomeCarouselItem::getId, excludeId);
+
+        if (isEpisodeType) {
+            if (item.getEpisodeId() == null) {
+                query.isNull(HomeCarouselItem::getEpisodeId);
+            } else {
+                query.eq(HomeCarouselItem::getEpisodeId, item.getEpisodeId());
+            }
+        } else if (isChapterType) {
+            if (item.getChapterId() == null) {
+                query.isNull(HomeCarouselItem::getChapterId);
+            } else {
+                query.eq(HomeCarouselItem::getChapterId, item.getChapterId());
+            }
+        } else {
+            query.isNull(HomeCarouselItem::getEpisodeId).isNull(HomeCarouselItem::getChapterId);
+        }
+
+        Integer exists = carouselItemMapper.selectCount(query);
+        if (exists != null && exists > 0) {
+            if (isEpisodeType) {
+                throw new RuntimeException("同一内容的同一分集已存在，不能重复添加");
+            }
+            if (isChapterType) {
+                throw new RuntimeException("同一内容的同一章节已存在，不能重复添加");
+            }
+            throw new RuntimeException("该内容已存在，不能重复添加");
+        }
     }
 
     private void cleanupCustomImage(String oldUrl, String newUrl, Integer oldType, Integer newType) {

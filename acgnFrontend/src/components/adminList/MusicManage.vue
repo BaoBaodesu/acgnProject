@@ -336,6 +336,7 @@
             :http-request="performUploadRequest"
             :on-change="handleUploadChange"
             :on-remove="handleUploadRemove"
+            :disabled="uploadLoading"
             accept="audio/*"
           >
             <el-icon><UploadFilled /></el-icon>

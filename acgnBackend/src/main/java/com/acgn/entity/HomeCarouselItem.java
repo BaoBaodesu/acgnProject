@@ -24,6 +24,10 @@ public class HomeCarouselItem {
 
     private Integer contentType;
 
+    private Long episodeId;
+
+    private Long chapterId;
+
     private String title;
 
     private String subtitle;

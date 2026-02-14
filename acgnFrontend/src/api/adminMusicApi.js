@@ -110,6 +110,24 @@ export const uploadTrackSource = (id, file, masterLevel) => {
   return adminRequest.post(`/music/tracks/${encodeURIComponent(String(id))}/sources`, formData).then(unwrap)
 }
 
+export const startTrackSourceUploadTask = (id, file, masterLevel, onProgress) => {
+  const formData = new FormData()
+  formData.append('file', file)
+  if (masterLevel !== undefined && masterLevel !== null && masterLevel !== '') {
+    formData.append('masterLevel', masterLevel)
+  }
+  return adminRequest.post(`/music/tracks/${encodeURIComponent(String(id))}/sources`, formData, {
+    onUploadProgress: (event) => {
+      if (onProgress && event?.total) {
+        onProgress(Math.round((event.loaded / event.total) * 100))
+      }
+    },
+  }).then(unwrap)
+}
+
+export const getTrackSourceUploadTaskStatus = (taskId) =>
+  adminRequest.get(`/music/uploads/${encodeURIComponent(String(taskId))}`).then(unwrap)
+
 export function fetchAdminTrackSources(trackId) {
   return adminRequest.get(`/music/tracks/${encodeURIComponent(String(trackId))}/sources`).then(normalizeList)
 }

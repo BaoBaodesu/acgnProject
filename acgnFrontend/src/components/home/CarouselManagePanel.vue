@@ -18,6 +18,14 @@
         </template>
       </el-table-column>
       <el-table-column prop="sortOrder" label="排序" width="80" />
+      <el-table-column label="关联内容" min-width="260">
+        <template #default="{ row }">
+          <div class="text-sm">{{ row.contentTitle || '-' }}</div>
+          <div class="text-xs text-gray-500">{{ formatContentType(row.contentType) }}</div>
+          <div class="text-xs text-gray-400" v-if="row.episodeTitle">{{ row.episodeTitle }}</div>
+          <div class="text-xs text-gray-400" v-if="row.chapterTitle">{{ row.chapterTitle }}</div>
+        </template>
+      </el-table-column>
       <el-table-column prop="enabled" label="状态" width="100">
         <template #default="{ row }">
           <el-tag :type="row.enabled === 1 ? 'success' : 'info'">
@@ -36,11 +44,12 @@
       </el-table-column>
     </el-table>
 
-    <el-dialog v-model="dialogVisible" :title="dialogTitle" width="560px">
-      <el-form :model="form" label-width="90px">
+    <el-dialog v-model="dialogVisible" :title="dialogTitle" width="620px">
+      <el-form :model="form" label-width="95px">
         <el-form-item label="标题">
           <el-input v-model="form.title" placeholder="请输入标题" />
         </el-form-item>
+
         <el-form-item label="关联内容">
           <div class="flex flex-col gap-3 w-full">
             <el-button type="primary" plain @click="openContentSelect">选择内容</el-button>
@@ -52,20 +61,42 @@
               <div class="flex-1">
                 <div class="font-medium text-gray-900">{{ selectedContent.title }}</div>
                 <div class="text-xs text-gray-500">类型：{{ formatContentType(selectedContent.contentType) }}</div>
+                <div class="text-xs text-gray-400" v-if="selectedSubContent">{{ selectedSubContent.label }}</div>
               </div>
               <el-button text type="danger" @click="clearSelectedContent">清除</el-button>
             </div>
           </div>
         </el-form-item>
+
+        <el-form-item label="分集/章节" v-if="needSubContentSelect">
+          <el-select
+            :model-value="subContentModelValue"
+            @change="handleSubContentChange"
+            placeholder="请选择分集/章节"
+            clearable
+            filterable
+            class="w-full"
+            :loading="subContentLoading"
+          >
+            <el-option
+              v-for="item in subContentOptions"
+              :key="String(item.value)"
+              :label="item.label"
+              :value="item.value"
+            />
+          </el-select>
+        </el-form-item>
+
         <el-form-item label="跳转方式">
           <el-radio-group v-model="form.linkType">
             <el-radio :label="LINK_INTERNAL">站内内容</el-radio>
-            <el-radio :label="LINK_EXTERNAL">站外链接</el-radio>
+            <el-radio :label="LINK_EXTERNAL">外部链接</el-radio>
           </el-radio-group>
         </el-form-item>
+
         <el-form-item label="跳转链接">
           <div v-if="form.linkType === LINK_INTERNAL" class="text-sm text-gray-600">
-            {{ form.linkTarget || '请选择站内内容后自动生成链接' }}
+            {{ form.linkTarget || '选择站内内容后自动生成链接' }}
           </div>
           <el-input
             v-else
@@ -73,12 +104,14 @@
             placeholder="请输入站外链接，如 https://"
           />
         </el-form-item>
+
         <el-form-item label="图片来源">
           <el-radio-group v-model="imageSource">
             <el-radio label="content">使用内容封面</el-radio>
             <el-radio label="upload">上传图片</el-radio>
           </el-radio-group>
         </el-form-item>
+
         <el-form-item label="图片管理">
           <div class="flex flex-col gap-3 w-full">
             <div v-if="imageSource === 'content'" class="text-sm text-gray-600">
@@ -94,7 +127,7 @@
                 accept="image/*"
               >
                 <el-icon class="el-icon--upload"><UploadFilled /></el-icon>
-                <div class="el-upload__text">拖拽图片到此处，或 <em>点击上传</em></div>
+                <div class="el-upload__text">拖拽图片到此处，或<em>点击上传</em></div>
                 <template #tip>
                   <div class="el-upload__tip">裁剪比例固定为 16:9</div>
                 </template>
@@ -106,6 +139,7 @@
             </div>
           </div>
         </el-form-item>
+
         <el-form-item label="启用">
           <el-switch v-model="form.enabled" :active-value="1" :inactive-value="0" />
         </el-form-item>
@@ -123,7 +157,7 @@
           <el-date-picker
             v-model="form.endTime"
             type="datetime"
-            placeholder="不填则永久有效"
+            placeholder="不填则长期有效"
             format="yyyy-MM-dd HH:mm"
             value-format="yyyy-MM-dd HH:mm:ss"
             style="width: 100%"
@@ -136,7 +170,11 @@
       </template>
     </el-dialog>
 
-    <content-selector-dialog v-model="contentSelectVisible" @confirm="handleContentConfirm" />
+    <content-selector-dialog
+      v-model="contentSelectVisible"
+      :selected-id="form.contentId"
+      @confirm="handleContentConfirm"
+    />
 
     <el-dialog v-model="cropperVisible" title="裁剪轮播图图片（16:9）" width="760px" destroy-on-close>
       <div v-if="cropperPreviewUrl" class="cropper-wrap">
@@ -151,7 +189,7 @@
 </template>
 
 <script setup>
-import { nextTick, onMounted, ref, watch } from 'vue'
+import { computed, nextTick, onMounted, ref, watch } from 'vue'
 import Cropper from 'cropperjs'
 import { ElMessage, ElMessageBox } from 'element-plus'
 import { UploadFilled } from '@element-plus/icons-vue'
@@ -163,7 +201,9 @@ import {
   toggleCarouselItem,
   uploadCarouselImage
 } from '@/api/homeCarouselApi'
-import { toAbsoluteUrl } from '@/api/animeApi'
+import { toAbsoluteUrl, getAnimeEpisodes } from '@/api/animeApi'
+import { getComicChapters } from '@/api/comicApi'
+import { getNovelChapters } from '@/api/novelApi'
 import ContentSelectorDialog from '@/components/home/ContentSelectorDialog.vue'
 
 const LINK_INTERNAL = 1
@@ -178,6 +218,9 @@ const dialogVisible = ref(false)
 const dialogTitle = ref('新增轮播图')
 const contentSelectVisible = ref(false)
 const selectedContent = ref(null)
+const selectedSubContent = ref(null)
+const subContentOptions = ref([])
+const subContentLoading = ref(false)
 const imageSource = ref('content')
 const cropperVisible = ref(false)
 const cropperImgRef = ref(null)
@@ -185,6 +228,7 @@ const cropperPreviewUrl = ref('')
 const uploading = ref(false)
 let cropperInstance = null
 let cropperObjectUrl = ''
+
 const form = ref({
   id: null,
   title: '',
@@ -193,15 +237,65 @@ const form = ref({
   enabled: 1,
   contentId: null,
   contentType: null,
+  episodeId: null,
+  chapterId: null,
   linkType: LINK_INTERNAL,
   startTime: null,
   endTime: null
 })
 
+const needSubContentSelect = computed(() => [1, 2, 3, 4].includes(Number(form.value.contentType)) && !!form.value.contentId)
+const subContentModelValue = computed(() => (isEpisodeType(form.value.contentType) ? form.value.episodeId : form.value.chapterId))
+
 const resolveImageUrl = (url) => {
   if (!url) return ''
   if (url.startsWith('blob:') || url.startsWith('data:')) return url
   return toAbsoluteUrl(url)
+}
+
+const isEpisodeType = (contentType) => [1, 2].includes(Number(contentType))
+const isChapterType = (contentType) => [3, 4].includes(Number(contentType))
+
+const formatContentType = (type) => {
+  const map = { 1: '番剧', 2: '视频', 3: '漫画', 4: '轻小说', 5: '游戏', 6: '音乐' }
+  return map[type] || '未知'
+}
+
+const buildQuery = (params = {}) => {
+  const query = new URLSearchParams()
+  Object.entries(params).forEach(([key, value]) => {
+    if (value !== null && value !== undefined && value !== '') {
+      query.append(key, String(value))
+    }
+  })
+  const queryString = query.toString()
+  return queryString ? `?${queryString}` : ''
+}
+
+const buildInternalLink = (content) => {
+  const baseMap = {
+    1: '/player',
+    2: '/player',
+    3: '/comic',
+    4: '/novel',
+    5: '/game',
+    6: '/music'
+  }
+  const base = baseMap[content.contentType] || '/player'
+  if (content.contentType === 6) {
+    const albumId = content.albumId || content.album_id
+    return albumId ? `${base}/album/${albumId}` : base
+  }
+  if (isEpisodeType(content.contentType)) {
+    return `${base}/${content.id}${buildQuery({ episodeId: form.value.episodeId })}`
+  }
+  if (Number(content.contentType) === 3) {
+    return `${base}/${content.id}/read${buildQuery({ chapterId: form.value.chapterId })}`
+  }
+  if (Number(content.contentType) === 4) {
+    return `${base}/${content.id}/read${buildQuery({ chapterId: form.value.chapterId })}`
+  }
+  return `${base}/${content.id}`
 }
 
 const fetchList = async () => {
@@ -218,8 +312,7 @@ const fetchList = async () => {
   }
 }
 
-const openCreate = () => {
-  dialogTitle.value = '新增轮播图'
+const resetForm = () => {
   form.value = {
     id: null,
     title: '',
@@ -228,16 +321,25 @@ const openCreate = () => {
     enabled: 1,
     contentId: null,
     contentType: null,
+    episodeId: null,
+    chapterId: null,
     linkType: LINK_INTERNAL,
     startTime: null,
     endTime: null
   }
   selectedContent.value = null
+  selectedSubContent.value = null
+  subContentOptions.value = []
   imageSource.value = 'content'
+}
+
+const openCreate = () => {
+  dialogTitle.value = '新增轮播图'
+  resetForm()
   dialogVisible.value = true
 }
 
-const openEdit = (row) => {
+const openEdit = async (row) => {
   dialogTitle.value = '编辑轮播图'
   const isUploadImage = row.imageType === IMAGE_TYPE_UPLOAD
   const previewImage = isUploadImage ? row.customImageUrl || '' : row.contentCoverUrl || row.displayImageUrl || ''
@@ -249,6 +351,8 @@ const openEdit = (row) => {
     enabled: row.enabled,
     contentId: row.contentId,
     contentType: row.contentType,
+    episodeId: row.episodeId || null,
+    chapterId: row.chapterId || null,
     linkType: row.linkType || (row.linkTarget?.startsWith('http') ? LINK_EXTERNAL : LINK_INTERNAL),
     startTime: row.startTime || null,
     endTime: row.endTime || null
@@ -256,19 +360,60 @@ const openEdit = (row) => {
   if (row.contentId) {
     selectedContent.value = {
       id: row.contentId,
-      title: row.title,
+      title: row.contentTitle || row.title,
       contentType: row.contentType,
       coverUrl: row.contentCoverUrl || row.displayImageUrl || row.customImageUrl
     }
+    await loadSubContentOptions(selectedContent.value)
+    const subId = row.episodeId || row.chapterId
+    if (subId) {
+      const matched = subContentOptions.value.find((item) => String(item.value) === String(subId))
+      selectedSubContent.value = matched || {
+        value: subId,
+        label: row.episodeTitle || row.chapterTitle || `ID ${subId}`
+      }
+    } else {
+      selectedSubContent.value = null
+    }
   } else {
     selectedContent.value = null
+    selectedSubContent.value = null
+    subContentOptions.value = []
   }
   const isContentCover = row.contentId && (!row.customImageUrl || row.customImageUrl === row.contentCoverUrl)
   imageSource.value = isContentCover ? 'content' : 'upload'
   dialogVisible.value = true
 }
 
+const findDuplicateSelection = () => {
+  if (!form.value.contentId) return null
+  const currentId = form.value.id ? String(form.value.id) : null
+  const targetContentId = String(form.value.contentId)
+  const type = Number(form.value.contentType)
+  const targetEpisodeId = form.value.episodeId ? String(form.value.episodeId) : ''
+  const targetChapterId = form.value.chapterId ? String(form.value.chapterId) : ''
+
+  const duplicate = (items.value || []).find((item) => {
+    if (currentId && String(item.id) === currentId) return false
+    if (String(item.contentId || '') !== targetContentId) return false
+    if (Number(item.contentType) !== type) return false
+    if (isEpisodeType(type)) return String(item.episodeId || '') === targetEpisodeId
+    if (isChapterType(type)) return String(item.chapterId || '') === targetChapterId
+    return String(item.episodeId || '') === '' && String(item.chapterId || '') === ''
+  })
+
+  if (!duplicate) return null
+  if (isEpisodeType(type)) return '同一内容的同一分集不能重复选择'
+  if (isChapterType(type)) return '同一内容的同一章节不能重复选择'
+  return '该内容已存在，不能重复选择'
+}
+
 const submit = async () => {
+  const conflict = findDuplicateSelection()
+  if (conflict) {
+    ElMessage.error(conflict)
+    return
+  }
   const resolvedCustomImageUrl = imageSource.value === 'upload' ? form.value.customImageUrl : ''
   const payload = {
     id: form.value.id,
@@ -281,6 +426,8 @@ const submit = async () => {
     linkType: form.value.linkType,
     contentId: form.value.contentId,
     contentType: form.value.contentType,
+    episodeId: form.value.episodeId || null,
+    chapterId: form.value.chapterId || null,
     startTime: form.value.startTime || null,
     endTime: form.value.endTime || null
   }
@@ -327,8 +474,12 @@ const openContentSelect = () => {
 
 const clearSelectedContent = () => {
   selectedContent.value = null
+  selectedSubContent.value = null
+  subContentOptions.value = []
   form.value.contentId = null
   form.value.contentType = null
+  form.value.episodeId = null
+  form.value.chapterId = null
   if (imageSource.value === 'content') {
     form.value.customImageUrl = ''
   }
@@ -337,42 +488,74 @@ const clearSelectedContent = () => {
   }
 }
 
-const formatContentType = (type) => {
-  const map = { 1: '番剧', 2: '视频', 3: '漫画', 4: '轻小说', 5: '游戏', 6: '音乐' }
-  return map[type] || '未知'
-}
-
-const buildInternalLink = (content) => {
-  const baseMap = {
-    1: '/player',
-    2: '/player',
-    3: '/comic',
-    4: '/novel',
-    5: '/game',
-    6: '/music'
-  }
-  const base = baseMap[content.contentType] || '/player'
-  if (content.contentType === 6) {
-    const albumId = content.albumId || content.album_id
-    return albumId ? `${base}/album/${albumId}` : base
-  }
-  return `${base}/${content.id}`
-}
-
-const handleContentConfirm = (content) => {
+const handleContentConfirm = async (content) => {
   selectedContent.value = content
+  selectedSubContent.value = null
   form.value.contentId = content.id
   form.value.contentType = content.contentType
+  form.value.episodeId = null
+  form.value.chapterId = null
+  await loadSubContentOptions(content)
   if (!form.value.title) {
     form.value.title = content.title
   }
   if (form.value.linkType === LINK_INTERNAL) {
     form.value.linkTarget = buildInternalLink(content)
   }
-  if (imageSource.value === 'content') {
-    if (!content.coverUrl) {
-      ElMessage.warning('该内容暂无封面，请上传自定义图片')
+  if (imageSource.value === 'content' && !content.coverUrl) {
+    ElMessage.warning('该内容暂无封面，请上传自定义图片')
+  }
+}
+
+const loadSubContentOptions = async (content) => {
+  subContentOptions.value = []
+  if (!content || !content.id) return
+  const type = Number(content.contentType)
+  if (!isEpisodeType(type) && !isChapterType(type)) return
+  try {
+    subContentLoading.value = true
+    if (isEpisodeType(type)) {
+      const list = await getAnimeEpisodes(content.id)
+      subContentOptions.value = (Array.isArray(list) ? list : []).map((item, index) => ({
+        value: item.id,
+        label: `第${item.epNo ?? index + 1}集${item.title ? ` · ${item.title}` : ''}`
+      }))
+      return
     }
+    if (type === 3) {
+      const chapterRes = await getComicChapters(content.id, { page: 1, pageSize: 300 })
+      const data = Array.isArray(chapterRes?.items) ? chapterRes.items : []
+      subContentOptions.value = data.map((item, index) => ({
+        value: item.chapterId ?? item.id,
+        label: `第${item.chapterNo ?? index + 1}话${item.title ? ` · ${item.title}` : ''}`
+      }))
+      return
+    }
+    const chapterRes = await getNovelChapters(content.id)
+    const data = Array.isArray(chapterRes?.items) ? chapterRes.items : []
+    subContentOptions.value = data.map((item, index) => ({
+      value: item.chapterId ?? item.id,
+      label: `第${item.chapterIndex ?? index + 1}章${item.title ? ` · ${item.title}` : ''}`
+    }))
+  } catch (error) {
+    ElMessage.error('加载分集/章节失败')
+  } finally {
+    subContentLoading.value = false
+  }
+}
+
+const handleSubContentChange = (value) => {
+  const selected = subContentOptions.value.find((item) => String(item.value) === String(value))
+  selectedSubContent.value = selected || null
+  if (isEpisodeType(form.value.contentType)) {
+    form.value.episodeId = value || null
+    form.value.chapterId = null
+  } else if (isChapterType(form.value.contentType)) {
+    form.value.chapterId = value || null
+    form.value.episodeId = null
+  }
+  if (form.value.linkType === LINK_INTERNAL && selectedContent.value) {
+    form.value.linkTarget = buildInternalLink(selectedContent.value)
   }
 }
 

@@ -13,6 +13,8 @@ public class CarouselItemVO {
     private String customImageUrl;
     private Long contentId;
     private Integer contentType;
+    private Long episodeId;
+    private Long chapterId;
 
     private String title;
     private String subtitle;
@@ -45,6 +47,8 @@ public class CarouselItemVO {
     private String resolvedLink;
     private String contentTitle;
     private String contentCoverUrl;
+    private String episodeTitle;
+    private String chapterTitle;
     private Long albumId;
     private String statusText;
     private Boolean isActive;

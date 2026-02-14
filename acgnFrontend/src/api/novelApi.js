@@ -340,6 +340,57 @@ export async function importNovelChapters(novelId, payload = {}) {
     return adminRequest.post(`/novel/${novelId}/import`, formData)
 }
 
+export async function startNovelImportTask(novelId, payload = {}) {
+    if (!novelId) throw new Error("缺少小说ID")
+    const {
+        file,
+        encoding,
+        isVip,
+        strategy,
+        regex,
+        mode,
+        startIndex,
+        continueIndex,
+        onProgress,
+    } = payload
+    const importModeMap = {
+        append: "APPEND",
+        overwrite: "REPLACE_SAME_INDEX",
+        reset: "CLEAR_AND_IMPORT",
+    }
+    const splitStrategy = strategy === "regex" ? "REGEX" : "AUTO"
+    const resolvedContinueIndex = typeof continueIndex === "boolean"
+        ? continueIndex
+        : startIndex == null
+            ? true
+            : Number(startIndex) > 1
+    const options = {
+        importMode: importModeMap[mode] || "APPEND",
+        splitStrategy,
+        chapterPattern: regex || "",
+        continueIndex: resolvedContinueIndex,
+        encoding: encoding || "UTF-8",
+        startIndex: startIndex ?? 1,
+        isVip: typeof isVip === "boolean" ? isVip : undefined,
+    }
+    const formData = new FormData()
+    if (file) formData.append("file", file)
+    formData.append("options", new Blob([JSON.stringify(options)], { type: "application/json" }))
+    return adminRequest.post(`/novel/${novelId}/import`, formData, {
+        onUploadProgress: (event) => {
+            if (onProgress && event?.total) {
+                onProgress(Math.round((event.loaded / event.total) * 100))
+            }
+        },
+    })
+}
+
+export async function getNovelImportTaskStatus(taskId) {
+    if (!taskId) throw new Error("缺少任务ID")
+    const res = await adminRequest.get(`/novel/imports/${taskId}`)
+    return unwrap(res)
+}
+
 export default {
     getNovelPage,
     getNovelPageAdmin,
@@ -357,4 +408,6 @@ export default {
     unpublishChapter,
     reorderChapters,
     importNovelChapters,
+    startNovelImportTask,
+    getNovelImportTaskStatus,
 }

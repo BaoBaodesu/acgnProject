@@ -599,6 +599,8 @@ const goToLink = (link) => {
 const resolveContentId = (item) => item?.contentId ?? item?.id ?? item?.content_id
 const resolveAlbumId = (item) => item?.albumId ?? item?.album_id
 const resolveContentType = (item) => item?.contentType ?? item?.content_type ?? item?.type
+const resolveEpisodeId = (item) => item?.episodeId ?? item?.episode_id
+const resolveChapterId = (item) => item?.chapterId ?? item?.chapter_id
 const normalizeContentType = (rawType) => {
   if (rawType == null || rawType === '') return null
   const numericType = Number(rawType)
@@ -648,22 +650,40 @@ const goToContent = (item) => {
   const contentId = resolveContentId(item)
   const contentType = normalizeContentType(resolveContentType(item))
   const albumId = resolveAlbumId(item) ?? contentId
+  const episodeId = resolveEpisodeId(item)
+  const chapterId = resolveChapterId(item)
   switch (contentType) {
     case 1:
       if (!contentId) return
-      router.push(`/anime/${contentId}`)
+      if (episodeId) {
+        router.push({ name: 'Player', params: { id: String(contentId) }, query: { episodeId: String(episodeId) } })
+      } else {
+        router.push(`/anime/${contentId}`)
+      }
       break
     case 2:
       if (!contentId) return
-      router.push(`/player/${contentId}`)
+      if (episodeId) {
+        router.push({ name: 'Player', params: { id: String(contentId) }, query: { episodeId: String(episodeId) } })
+      } else {
+        router.push(`/player/${contentId}`)
+      }
       break
     case 3:
       if (!contentId) return
-      router.push(`/comic/${contentId}`)
+      if (chapterId) {
+        router.push({ name: 'ReaderModule', params: { id: String(contentId) }, query: { chapterId: String(chapterId) } })
+      } else {
+        router.push(`/comic/${contentId}`)
+      }
       break
     case 4:
       if (!contentId) return
-      router.push(`/novel/${contentId}`)
+      if (chapterId) {
+        router.push({ name: 'NovelReader', params: { id: String(contentId) }, query: { chapterId: String(chapterId) } })
+      } else {
+        router.push(`/novel/${contentId}`)
+      }
       break
     case 5:
       if (!contentId) return

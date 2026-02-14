@@ -1,4 +1,4 @@
-<template>
+﻿<template>
   <div class="music-manage">
     <h3 class="music-title">歌曲管理</h3>
 
@@ -164,16 +164,26 @@
               :http-request="performUploadRequest"
               :on-change="handleUploadChange"
               :on-remove="handleUploadRemove"
+              :disabled="uploadLoading"
               accept="audio/*"
           >
             <el-icon><UploadFilled /></el-icon>
             <div class="el-upload__text">拖拽或点击上传音源</div>
           </el-upload>
         </el-form-item>
+        <el-form-item label="Progress" v-if="uploadProgress > 0 || uploadPolling">
+          <el-progress
+              :percentage="uploadProgress"
+              :status="uploadProgressStatusType"
+              :stroke-width="14"
+              class="pg"
+          />
+          <div class="upload-status-text">{{ uploadStatusText || 'Uploading...' }}</div>
+        </el-form-item>
       </el-form>
       <template #footer>
-        <el-button @click="uploadDialogVisible = false">取消</el-button>
-        <el-button type="primary" :loading="uploadLoading" @click="submitUpload">开始上传</el-button>
+        <el-button @click="uploadDialogVisible = false" :disabled="uploadLoading">Cancel</el-button>
+        <el-button type="primary" :loading="uploadLoading" :disabled="uploadLoading" @click="submitUpload">{{ uploadPolling ? 'Processing' : 'Start Upload' }}</el-button>
       </template>
     </el-dialog>
 
@@ -198,6 +208,8 @@ import {
   fetchAdminAlbums,
   fetchAdminTracks,
   fetchTrackArtists,
+  getTrackSourceUploadTaskStatus,
+  startTrackSourceUploadTask,
   updateAdminTrack,
   uploadTrackSource,
 } from '@/api/adminMusicApi'
@@ -249,13 +261,23 @@ const uploadTarget = ref(null)
 const uploadQualityLabel = ref('自动识别')
 const qualityLabelMap = {
   1: '标准 (128k AAC)',
-  2: '高品质 (256k AAC)',
+  2: '高品质(256k AAC)',
   3: '无损 (FLAC)',
   4: 'Hi-Res',
 }
 const uploadLoading = ref(false)
 const uploadFileList = ref([])
 const uploadRef = ref(null)
+const uploadProgress = ref(0)
+const uploadStatusText = ref('')
+const uploadPolling = ref(false)
+let uploadCancelled = false
+
+const uploadProgressStatusType = computed(() => {
+  if (uploadStatusText.value && /failed|error|失败|错误/i.test(uploadStatusText.value)) return 'exception'
+  if (uploadProgress.value >= 100 && !uploadPolling.value) return 'success'
+  return undefined
+})
 
 const trackStatusOptions = [
   { label: '草稿', value: 0 },
@@ -270,7 +292,7 @@ function trackStatusTagType(status) {
   return 'info'
 }
 
-// 初始化
+// 初始加载
 onMounted(() => {
   fetchTracks()
   refreshAlbumOptions() // 预加载专辑用于下拉选择
@@ -280,12 +302,12 @@ onMounted(() => {
 const normalizeArtistList = (input) => {
   if (Array.isArray(input)) return input.map(item => String(item).trim()).filter(Boolean)
   if (typeof input !== 'string') return []
-  return input.split(/[\\/|,，;；、]/).map(item => item.trim()).filter(Boolean)
+  return input.split(/[\\/|,，；、]/).map(item => item.trim()).filter(Boolean)
 }
 const normalizeTagList = (input) => {
   if (Array.isArray(input)) return input.map(item => String(item).trim()).filter(Boolean)
   if (typeof input !== 'string') return []
-  return input.split(/[\\/|,，;；、]/).map(item => item.trim()).filter(Boolean)
+  return input.split(/[\\/|,，；、]/).map(item => item.trim()).filter(Boolean)
 }
 const formatArtistNames = (input) => {
   const list = normalizeArtistList(input)
@@ -320,7 +342,7 @@ function onArtistsChange(artists) {
 function onAlbumSelected(album) {
   if (!album?.id) return
 
-  // 1) 缓存到 albumOptions，保证 selectedAlbum/albumTagNames/saveTrack 继续可用
+  // 1) 缓存 albumOptions，保持 selectedAlbum/albumTagNames/saveTrack 继续可用
   const albumId = String(album.id)
   const exists = albumOptions.value.some(a => a.id === albumId)
   if (!exists) {
@@ -361,7 +383,7 @@ watch(
   },
 )
 
-// API 调用
+// API 璋冪敤
 async function fetchTracks() {
   trackLoading.value = true
   try {
@@ -495,7 +517,7 @@ async function saveTrack() {
   }
 }
 
-// 删除/状态/上传
+// 删除/状态上传
 async function handleTrackDelete(row) {
   try {
     await ElMessageBox.confirm(`确认删除歌曲「${row.title}」吗？`, '提示', { type: 'warning' })
@@ -511,9 +533,13 @@ async function toggleTrackStatus(row) {
   fetchTracks()
 }
 function openUploadDialog(row) {
+  uploadCancelled = false
   uploadTarget.value = row
   uploadQualityLabel.value = '自动识别'
   uploadFileList.value = []
+  uploadProgress.value = 0
+  uploadStatusText.value = ''
+  uploadPolling.value = false
   uploadDialogVisible.value = true
 }
 function handleUploadChange(file, fileList) {
@@ -525,8 +551,45 @@ function handleUploadRemove() {
 async function performUploadRequest(options) {
   if (!uploadTarget.value?.id) return
   uploadLoading.value = true
+  uploadProgress.value = 0
+  uploadStatusText.value = ''
+  uploadPolling.value = false
+  uploadCancelled = false
   try {
-    const sources = await uploadTrackSource(uploadTarget.value.id, options.file)
+    const taskResp = await startTrackSourceUploadTask(uploadTarget.value.id, options.file, undefined, (progress) => {
+      uploadProgress.value = progress
+    })
+    let sources = Array.isArray(taskResp) ? taskResp : []
+    const taskId = taskResp?.taskId || taskResp?.id
+    uploadStatusText.value = 'Upload completed. Backend processing...'
+    if (taskId) {
+      uploadPolling.value = true
+      for (let i = 0; i < 120; i += 1) {
+        if (uploadCancelled) return
+        const status = await getTrackSourceUploadTaskStatus(taskId)
+        if (status?.progress != null) {
+          uploadProgress.value = Math.max(uploadProgress.value, status.progress)
+        }
+        if (status?.status === 'COMPLETED') {
+          sources = Array.isArray(status?.sources) ? status.sources : []
+          uploadProgress.value = 100
+          uploadStatusText.value = 'Processing completed'
+          break
+        }
+        if (status?.status === 'FAILED') {
+          throw new Error(status?.error || 'Audio upload failed')
+        }
+        uploadStatusText.value = 'Backend processing...'
+        await new Promise(resolve => setTimeout(resolve, 1200))
+      }
+      uploadPolling.value = false
+    } else {
+      if (!sources.length) {
+        sources = await uploadTrackSource(uploadTarget.value.id, options.file)
+      }
+      uploadProgress.value = 100
+      uploadStatusText.value = 'Processing completed'
+    }
     const masterLevelCode = Array.isArray(sources) && sources.length
       ? sources[0]?.qualityLevel
       : null
@@ -535,15 +598,25 @@ async function performUploadRequest(options) {
     ElMessage.success(`音源上传成功${levelLabel ? `（${levelLabel}）` : ''}`)
     uploadDialogVisible.value = false
   } catch (error) {
+    uploadStatusText.value = error?.message || 'Upload failed'
     ElMessage.error(error?.message || '音源上传失败')
   } finally {
     uploadLoading.value = false
+    uploadPolling.value = false
   }
 }
 function submitUpload() {
   if (!uploadFileList.value.length) return ElMessage.warning('请先选择文件')
   uploadRef.value?.submit()
 }
+
+watch(() => uploadDialogVisible.value, (visible) => {
+  if (!visible) {
+    uploadCancelled = true
+    uploadPolling.value = false
+    uploadLoading.value = false
+  }
+})
 </script>
 
 <style scoped>
@@ -564,4 +637,7 @@ function submitUpload() {
 
 .upload-hint { margin-bottom: 12px; color: #606266; font-size: 14px; }
 .upload-hint-text { margin-top: 4px; color: #909399; font-size: 12px; }
+.pg { margin-top: 8px; }
+.upload-status-text { margin-top: 6px; font-size: 12px; color: #909399; }
 </style>
+<!-- END_MARK -->

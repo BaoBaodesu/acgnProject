@@ -24,6 +24,7 @@ E:\springBootProject\acgnProject\acgnBackend\src\main\java\com\acgn\entity\Novel
 E:\springBootProject\acgnProject\acgnBackend\src\main\java\com\acgn\config\FileUploadProperties.java
 E:\springBootProject\acgnProject\acgnBackend\src\main\java\com\acgn\dto\game\GameDetailVO.java
 E:\springBootProject\acgnProject\acgnBackend\src\main\java\com\acgn\mapper\ContentMapper.java
+E:\springBootProject\acgnProject\acgnBackend\src\main\java\com\acgn\service\game\GameNewsAdminService.java
 E:\springBootProject\acgnProject\acgnBackend\src\main\java\com\acgn\controller\PortalNewAnimeController.java
 E:\springBootProject\acgnProject\acgnBackend\src\main\java\com\acgn\service\novel\NovelInteractionService.java
 E:\springBootProject\acgnProject\acgnBackend\src\main\java\com\acgn\controller\HistoryController.java
@@ -40,6 +41,7 @@ E:\springBootProject\acgnProject\acgnBackend\src\main\java\com\acgn\dto\search\C
 E:\springBootProject\acgnProject\acgnBackend\src\main\java\com\acgn\service\novel\dto\NovelImportOptions.java
 E:\springBootProject\acgnProject\acgnBackend\src\main\java\com\acgn\controller\admin\GameAdminController.java
 E:\springBootProject\acgnProject\acgnBackend\src\main\java\com\acgn\dto\music\PlaylistTrackSaveItem.java
+E:\springBootProject\acgnProject\acgnBackend\src\main\java\com\acgn\controller\admin\GameNewsAdminController.java
 E:\springBootProject\acgnProject\acgnBackend\src\main\java\com\acgn\mapper\AnimeMapper.java
 E:\springBootProject\acgnProject\acgnBackend\src\main\java\com\acgn\service\comic\ComicPageService.java
 E:\springBootProject\acgnProject\acgnBackend\src\main\java\com\acgn\dto\PlatformDetailVO.java
@@ -90,8 +92,11 @@ E:\springBootProject\acgnProject\acgnBackend\src\main\java\com\acgn\dto\music\Mu
 E:\springBootProject\acgnProject\acgnBackend\src\main\java\com\acgn\entity\UserWatchEvent.java
 E:\springBootProject\acgnProject\acgnBackend\src\main\java\com\acgn\dto\ranking\RankingResponseDTO.java
 E:\springBootProject\acgnProject\acgnBackend\src\main\java\com\acgn\controller\admin\UserAdminController.java
+E:\springBootProject\acgnProject\acgnBackend\src\main\java\com\acgn\service\impl\game\GameNewsAdminServiceImpl.java
 E:\springBootProject\acgnProject\acgnBackend\src\main\java\com\acgn\mapper\UserAccountMapper.java
 E:\springBootProject\acgnProject\acgnBackend\src\main\java\com\acgn\service\impl\schedule\ContentWeeklyScheduleServiceImpl.java
+E:\springBootProject\acgnProject\acgnBackend\src\main\java\com\acgn\entity\NovelVolume.java
+E:\springBootProject\acgnProject\acgnBackend\src\main\java\com\acgn\vo\game\news\GameNewsAdminListItemVO.java
 E:\springBootProject\acgnProject\acgnBackend\src\main\java\com\acgn\entity\GamePlatformMap.java
 E:\springBootProject\acgnProject\acgnBackend\src\main\java\com\acgn\mapper\HomeRecommendationItemMapper.java
 E:\springBootProject\acgnProject\acgnBackend\src\main\java\com\acgn\dto\game\GameAdminVO.java
@@ -162,6 +167,7 @@ E:\springBootProject\acgnProject\acgnBackend\src\main\java\com\acgn\controller\V
 E:\springBootProject\acgnProject\acgnBackend\src\main\java\com\acgn\mapper\PersonMapper.java
 E:\springBootProject\acgnProject\acgnBackend\src\main\java\com\acgn\dto\MonthlyHighlightVO.java
 E:\springBootProject\acgnProject\acgnBackend\src\main\java\com\acgn\mapper\ContentStatsMapper.java
+E:\springBootProject\acgnProject\acgnBackend\src\main\java\com\acgn\vo\game\news\GameNewsAdminDetailVO.java
 E:\springBootProject\acgnProject\acgnBackend\src\main\java\com\acgn\controller\MediaDownloadController.java
 E:\springBootProject\acgnProject\acgnBackend\src\main\java\com\acgn\dto\game\GameStatsVO.java
 E:\springBootProject\acgnProject\acgnBackend\src\main\java\com\acgn\service\impl\comic\ComicServiceImpl.java
@@ -198,6 +204,7 @@ E:\springBootProject\acgnProject\acgnBackend\src\main\java\com\acgn\entity\Game.
 E:\springBootProject\acgnProject\acgnBackend\src\main\java\com\acgn\service\impl\email\SendEmailServiceImpl.java
 E:\springBootProject\acgnProject\acgnBackend\src\main\java\com\acgn\dto\search\UserCardVO.java
 E:\springBootProject\acgnProject\acgnBackend\src\main\java\com\acgn\service\music\MusicService.java
+E:\springBootProject\acgnProject\acgnBackend\src\main\java\com\acgn\vo\common\PageResponse.java
 E:\springBootProject\acgnProject\acgnBackend\src\main\java\com\acgn\entity\GamePlatformRel.java
 E:\springBootProject\acgnProject\acgnBackend\src\main\java\com\acgn\config\MyMetaObjectHandler.java
 E:\springBootProject\acgnProject\acgnBackend\src\main\java\com\acgn\dto\novel\NovelInteractionStateDTO.java
@@ -252,7 +259,6 @@ E:\springBootProject\acgnProject\acgnBackend\src\main\java\com\acgn\controller\P
 E:\springBootProject\acgnProject\acgnBackend\src\main\java\com\acgn\dto\comment\CommentPageVO.java
 E:\springBootProject\acgnProject\acgnBackend\src\main\java\com\acgn\dto\novel\MyFollowNovelDTO.java
 E:\springBootProject\acgnProject\acgnBackend\src\main\java\com\acgn\service\portal\PortalNewAnimeService.java
-E:\springBootProject\acgnProject\acgnBackend\src\main\java\com\acgn\entity\GameNews.java
 E:\springBootProject\acgnProject\acgnBackend\src\main\java\com\acgn\service\notify\AnimeUpdateNotifyService.java
 E:\springBootProject\acgnProject\acgnBackend\src\main\java\com\acgn\service\storage\novel\impl\NovelStorageServiceImpl.java
 E:\springBootProject\acgnProject\acgnBackend\src\main\java\com\acgn\config\security\AdminAuthenticationFilter.java
@@ -298,6 +304,7 @@ E:\springBootProject\acgnProject\acgnBackend\src\main\java\com\acgn\controller\S
 E:\springBootProject\acgnProject\acgnBackend\src\main\java\com\acgn\dto\music\MusicSearchQuery.java
 E:\springBootProject\acgnProject\acgnBackend\src\main\java\com\acgn\entity\HomeDisplayItem.java
 E:\springBootProject\acgnProject\acgnBackend\src\main\java\com\acgn\service\security\AdminUserDetailsService.java
+E:\springBootProject\acgnProject\acgnBackend\src\main\java\com\acgn\entity\game\GameNews.java
 E:\springBootProject\acgnProject\acgnBackend\src\main\java\com\acgn\mapper\MusicArtistMapper.java
 E:\springBootProject\acgnProject\acgnBackend\src\main\java\com\acgn\service\portal\HomePageConfigService.java
 E:\springBootProject\acgnProject\acgnBackend\src\main\java\com\acgn\config\CorsConfig.java
@@ -321,12 +328,14 @@ E:\springBootProject\acgnProject\acgnBackend\src\main\java\com\acgn\service\toke
 E:\springBootProject\acgnProject\acgnBackend\src\main\java\com\acgn\dto\HomePageConfigDTO.java
 E:\springBootProject\acgnProject\acgnBackend\src\main\java\com\acgn\mapper\MusicMapper.java
 E:\springBootProject\acgnProject\acgnBackend\src\main\java\com\acgn\entity\Content.java
+E:\springBootProject\acgnProject\acgnBackend\src\main\java\com\acgn\dto\game\news\GameNewsAdminQueryRequest.java
 E:\springBootProject\acgnProject\acgnBackend\src\main\java\com\acgn\mapper\ComicMapper.java
 E:\springBootProject\acgnProject\acgnBackend\src\main\java\com\acgn\entity\NovelChapter.java
 E:\springBootProject\acgnProject\acgnBackend\src\main\java\com\acgn\entity\HomeBlacklist.java
 E:\springBootProject\acgnProject\acgnBackend\src\main\java\com\acgn\mapper\HomeSpecialZoneMapper.java
 E:\springBootProject\acgnProject\acgnBackend\src\main\java\com\acgn\entity\AnimeDetail.java
 E:\springBootProject\acgnProject\acgnBackend\src\main\java\com\acgn\dto\history\HistoryPageDTO.java
+E:\springBootProject\acgnProject\acgnBackend\src\main\java\com\acgn\dto\game\news\GameNewsAdminSaveRequest.java
 E:\springBootProject\acgnProject\acgnBackend\src\main\java\com\acgn\service\impl\novel\NovelInteractionServiceImpl.java
 E:\springBootProject\acgnProject\acgnBackend\src\main\java\com\acgn\dto\game\GameSearchQuery.java
 E:\springBootProject\acgnProject\acgnBackend\src\main\java\com\acgn\service\notify\ContentUpdateNotifyService.java
@@ -346,6 +355,7 @@ E:\springBootProject\acgnProject\acgnBackend\src\main\java\com\acgn\mapper\Novel
 E:\springBootProject\acgnProject\acgnBackend\src\main\java\com\acgn\dto\music\TrackAdminQuery.java
 E:\springBootProject\acgnProject\acgnBackend\src\main\java\com\acgn\service\novel\dto\ChapterChunk.java
 E:\springBootProject\acgnProject\acgnBackend\src\main\java\com\acgn\config\CorsFilter.java
+E:\springBootProject\acgnProject\acgnBackend\src\main\java\com\acgn\mapper\NovelVolumeMapper.java
 E:\springBootProject\acgnProject\acgnBackend\src\main\java\com\acgn\mapper\MusicSourceMapper.java
 E:\springBootProject\acgnProject\acgnBackend\src\main\java\com\acgn\service\storage\comic\ComicArchiveExtractor.java
 E:\springBootProject\acgnProject\acgnBackend\src\main\java\com\acgn\service\impl\comic\ComicPageServiceImpl.java

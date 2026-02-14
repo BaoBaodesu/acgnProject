@@ -1,4 +1,4 @@
-<template>
+﻿<template>
   <div class="novel-manage">
     <div class="novel-container">
       <h3 class="novel-title">轻小说管理</h3>
@@ -34,7 +34,7 @@
           <el-button type="success" @click="openEditDialog()">添加小说</el-button>
         </div>
 
-        <!-- 信息区：与漫画管理一致的“信息卡片列表” -->
+        <!-- 信息区：与漫画管理一致的信息卡片列表 -->
         <div class="novel-info-panel" v-loading="isLoading">
           <div class="novel-info-header">小说信息</div>
 
@@ -58,21 +58,21 @@
 
                 <div class="novel-item-meta">
                   <span>小说 ID：{{ row.id ?? '-' }}</span>
-                  <span class="dot">·</span>
+                  <span class="dot">路</span>
                   <span>作者：{{ row.author || '-' }}</span>
                 </div>
 
                 <div class="novel-item-meta">
                   <span>状态：{{ resolveStatusLabel(row.status) }}</span>
-                  <span class="dot">·</span>
+                  <span class="dot">路</span>
                   <span>总章节：{{ row.totalChapters ?? 0 }}</span>
-                  <span class="dot">·</span>
+                  <span class="dot">路</span>
                   <span>总字数：{{ row.totalWords ?? 0 }}</span>
                 </div>
 
                 <div class="novel-item-meta">
                   <span>最近更新：{{ row.latestChapter || '-' }}</span>
-                  <span class="dot">·</span>
+                  <span class="dot">路</span>
                   <span>更新时间：{{ formatDate(row.latestUpdateTime) }}</span>
                 </div>
 
@@ -355,7 +355,7 @@
       </el-form>
       <template #footer>
         <el-button @click="chapterDialogVisible = false">取消</el-button>
-        <el-button type="primary" @click="saveChapter">保存</el-button>
+        <el-button type="primary" @click="saveChapter">淇濆瓨</el-button>
       </template>
     </el-dialog>
 
@@ -374,51 +374,63 @@
               :file-list="importFileList"
               :on-change="handleImportFileChange"
               :on-remove="handleImportFileRemove"
+              :disabled="importSubmitting"
           >
             <el-icon class="upload-icon"><UploadFilled /></el-icon>
-            <div class="el-upload__text">将文件拖到此处，或 <em>点击上传</em></div>
+            <div class="el-upload__text">将文件拖到此处，或<em>点击上传</em></div>
             <div class="el-upload__tip">支持 .txt / .epub / .zip</div>
           </el-upload>
         </el-form-item>
         <el-form-item label="文件编码">
-          <el-select v-model="importForm.encoding" placeholder="UTF-8">
+          <el-select v-model="importForm.encoding" placeholder="UTF-8" :disabled="importSubmitting">
             <el-option label="UTF-8" value="UTF-8" />
             <el-option label="GBK" value="GBK" />
           </el-select>
         </el-form-item>
         <el-form-item label="分章策略">
-          <el-select v-model="importForm.strategy">
+          <el-select v-model="importForm.strategy" :disabled="importSubmitting">
             <el-option label="自动识别" value="auto" />
             <el-option label="正则分章" value="regex" />
           </el-select>
         </el-form-item>
         <el-form-item label="分章正则" v-if="importForm.strategy === 'regex'">
-          <el-input v-model="importForm.regex" placeholder="例如：第(\\d+)章" />
+          <el-input v-model="importForm.regex" placeholder="例如：第(\\d+)章" :disabled="importSubmitting" />
         </el-form-item>
         <el-form-item label="导入模式">
-          <el-select v-model="importForm.mode">
+          <el-select v-model="importForm.mode" :disabled="importSubmitting">
             <el-option label="仅追加" value="append" />
             <el-option label="覆盖同编号" value="overwrite" />
             <el-option label="清空后导入" value="reset" />
           </el-select>
         </el-form-item>
         <el-form-item label="起始章节序号">
-          <el-input-number v-model="importForm.startIndex" :min="1" />
+          <el-input-number v-model="importForm.startIndex" :min="1" :disabled="importSubmitting" />
         </el-form-item>
         <el-form-item label="是否 VIP">
-          <el-switch v-model="importForm.isVip" />
+          <el-switch v-model="importForm.isVip" :disabled="importSubmitting" />
+        </el-form-item>
+        <el-form-item label="上传进度" v-if="importUploadProgress > 0 || importPolling">
+          <el-progress
+              :percentage="importUploadProgress"
+              :status="importProgressStatusType"
+              :stroke-width="14"
+              class="pg"
+          />
+          <div class="upload-status-text">{{ importStatusText || '正在上传' }}</div>
         </el-form-item>
       </el-form>
       <template #footer>
-        <el-button @click="importDialogVisible = false">取消</el-button>
-        <el-button type="primary" @click="submitImport">开始导入</el-button>
+        <el-button @click="importDialogVisible = false" :disabled="importSubmitting">取消</el-button>
+        <el-button type="primary" :loading="importSubmitting" :disabled="importSubmitting" @click="submitImport">
+          {{ importPolling ? '后台处理中' : '开始导入' }}
+        </el-button>
       </template>
     </el-dialog>
   </div>
 </template>
 
 <script setup>
-import { nextTick, onBeforeUnmount, onMounted, reactive, ref, watch } from 'vue'
+import { computed, nextTick, onBeforeUnmount, onMounted, reactive, ref, watch } from 'vue'
 import { ElMessage, ElMessageBox } from 'element-plus'
 import Sortable from 'sortablejs'
 import { useAvatarCropper } from '@/js/useAvatarCropper.js'
@@ -429,9 +441,10 @@ import {
   unpublishChapter,
   getNovelChaptersAdmin,
   getNovelPageAdmin,
-  importNovelChapters,
+  getNovelImportTaskStatus,
   reorderChapters,
   saveNovel,
+  startNovelImportTask,
   toAbsoluteUrl,
   updateChapter,
   updateNovel,
@@ -455,12 +468,12 @@ const statusUpdatingId = ref(null)
 
 const statusOptions = [
   { label: '连载', value: 0 },
-  { label: '完结', value: 1 },
+  { label: '瀹岀粨', value: 1 },
   { label: '下架', value: 2 },
 ]
 const statusMap = {
   0: '连载',
-  1: '完结',
+  1: '瀹岀粨',
   2: '下架',
 }
 const statusAliasMap = {
@@ -471,11 +484,11 @@ const statusAliasMap = {
   OFF_SHELF: 2,
 }
 const categoryOptions = [
-  { label: '奇幻', value: '奇幻' },
+  { label: '濂囧够', value: '濂囧够' },
   { label: '校园', value: '校园' },
-  { label: '恋爱', value: '恋爱' },
-  { label: '悬疑', value: '悬疑' },
-  { label: '其他', value: '其他' },
+  { label: '鎭嬬埍', value: '鎭嬬埍' },
+  { label: '鎮枒', value: '鎮枒' },
+  { label: '鍏朵粬', value: '鍏朵粬' },
 ]
 const weekdayOptions = [
   { label: '周一', value: 0 },
@@ -856,7 +869,7 @@ async function saveNovelInfo() {
       ElMessage.success('更新成功')
     }
     if (!targetId) {
-      throw new Error('保存小说成功但未返回 id，无法保存周表')
+      throw new Error('保存小说成功但未返回 id，无法保存周计划')
     }
     await saveNovelWeeklySchedule(targetId, {
       items: Array.isArray(novelForm.weeklySchedules) ? novelForm.weeklySchedules : [],
@@ -1120,8 +1133,24 @@ const importForm = reactive({
 })
 const importFileList = ref([])
 const importFile = ref(null)
+const importSubmitting = ref(false)
+const importPolling = ref(false)
+const importUploadProgress = ref(0)
+const importStatusText = ref('')
+let importCancelled = false
+
+const importProgressStatusType = computed(() => {
+  if (importStatusText.value && /失败|错误/i.test(importStatusText.value)) return 'exception'
+  if (importUploadProgress.value >= 100 && !importPolling.value) return 'success'
+  return undefined
+})
 
 function openImportDialog() {
+  importCancelled = false
+  importSubmitting.value = false
+  importPolling.value = false
+  importUploadProgress.value = 0
+  importStatusText.value = ''
   importDialogVisible.value = true
 }
 
@@ -1135,14 +1164,45 @@ function handleImportFileRemove() {
   importFileList.value = []
 }
 
+async function pollNovelImportTask(taskId) {
+  if (!taskId) return
+  importPolling.value = true
+  try {
+    for (let i = 0; i < 80; i += 1) {
+      if (importCancelled) return
+      const status = await getNovelImportTaskStatus(taskId)
+      if (status?.progress != null) {
+        importUploadProgress.value = Math.max(importUploadProgress.value, status.progress)
+      }
+      if (status?.status === 'COMPLETED') {
+        importUploadProgress.value = 100
+        importStatusText.value = '处理完成'
+        return
+      }
+      if (status?.status === 'FAILED') {
+        throw new Error(status?.error || '导入失败')
+      }
+      importStatusText.value = '后台处理中，请稍候...'
+      await new Promise(resolve => setTimeout(resolve, 1200))
+    }
+    importStatusText.value = '后台处理中，请稍后刷新查看结果'
+  } finally {
+    importPolling.value = false
+  }
+}
+
 async function submitImport() {
   if (!currentNovel.value?.id) return
   if (!importFile.value) {
     ElMessage.warning('请上传文件')
     return
   }
+  importSubmitting.value = true
+  importUploadProgress.value = 0
+  importStatusText.value = ''
+  importCancelled = false
   try {
-    await importNovelChapters(currentNovel.value.id, {
+    const resp = await startNovelImportTask(currentNovel.value.id, {
       file: importFile.value,
       encoding: importForm.encoding,
       strategy: importForm.strategy,
@@ -1150,14 +1210,29 @@ async function submitImport() {
       mode: importForm.mode,
       startIndex: importForm.startIndex,
       isVip: importForm.isVip,
+      onProgress: (progress) => {
+        importUploadProgress.value = progress
+      },
     })
-    ElMessage.success('导入任务已提交')
+    importStatusText.value = '上传完成，后台处理中...'
+    const taskId = resp?.data?.taskId
+    if (taskId) {
+      await pollNovelImportTask(taskId)
+    } else {
+      importUploadProgress.value = 100
+      importStatusText.value = '处理完成'
+    }
+    ElMessage.success('导入任务完成')
     importDialogVisible.value = false
     handleImportFileRemove()
     fetchChapters()
   } catch (error) {
     console.error('导入章节失败', error)
+    importStatusText.value = error?.message || '导入失败'
     ElMessage.error(error?.message || '导入失败')
+  } finally {
+    importSubmitting.value = false
+    importPolling.value = false
   }
 }
 
@@ -1173,6 +1248,7 @@ watch(() => dialogVisible.value, (visible) => {
 })
 
 onBeforeUnmount(() => {
+  importCancelled = true
   destroyChapterSortable()
   destroyCoverCropper()
   if (coverObjectUrl) {
@@ -1221,7 +1297,7 @@ onBeforeUnmount(() => {
   width: 220px;
 }
 
-/* 信息区：与漫画管理一致的“信息面板 + 卡片项” */
+/* 信息区：与漫画管理一致的信息面板 + 卡片项 */
 .novel-info-panel {
   background: #fff;
   border: 1px solid #ebeef5;
@@ -1338,7 +1414,7 @@ onBeforeUnmount(() => {
   justify-content: flex-end;
 }
 
-/* 下面这些保持你原来的（弹窗表单/封面裁剪/抽屉等） */
+/* 下面这些保持你原来的（弹窗表单、封面裁剪/抽屉等） */
 .novel-form {
   display: grid;
   grid-template-columns: repeat(2, 1fr);
@@ -1460,4 +1536,15 @@ onBeforeUnmount(() => {
   font-size: 12px;
   color: #909399;
 }
+
+.pg {
+  margin-top: 8px;
+}
+
+.upload-status-text {
+  margin-top: 6px;
+  font-size: 12px;
+  color: #909399;
+}
 </style>
+

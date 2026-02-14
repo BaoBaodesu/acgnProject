@@ -20,6 +20,17 @@
     </div>
 
     <el-table :data="contentList" @row-click="handleRowClick" highlight-current-row>
+      <el-table-column label="选择" width="80">
+        <template #default="{ row }">
+          <el-radio
+            :label="toRadioValue(row.id)"
+            v-model="selectedRadioId"
+            @change="handleSelect(row)"
+          >
+            &nbsp;
+          </el-radio>
+        </template>
+      </el-table-column>
       <el-table-column label="封面" width="100">
         <template #default="{ row }">
           <img :src="resolveCoverUrl(row.coverUrl)" class="w-16 h-16 object-cover rounded" />
@@ -56,10 +67,11 @@
 import { ref, watch } from 'vue'
 import { searchHomeContent } from '@/api/homeAdminApi'
 import { toAbsoluteUrl } from '@/api/animeApi'
+import { ElMessage } from 'element-plus'
 
 const props = defineProps({
   modelValue: Boolean,
-  selectedId: Number
+  selectedId: [Number, String]
 })
 
 const emit = defineEmits(['update:modelValue', 'confirm'])
@@ -72,6 +84,9 @@ const pageSize = ref(10)
 const total = ref(0)
 const contentList = ref([])
 const selectedContent = ref(null)
+const selectedRadioId = ref('')
+
+const toRadioValue = (id) => (id == null ? '' : String(id))
 
 const resolveCoverUrl = (url) => {
   if (!url) return ''
@@ -79,11 +94,23 @@ const resolveCoverUrl = (url) => {
   return toAbsoluteUrl(url)
 }
 
+const syncSelectionById = (id) => {
+  const radioId = toRadioValue(id)
+  selectedRadioId.value = radioId
+  selectedContent.value = contentList.value.find((item) => toRadioValue(item?.id) === radioId) || null
+}
+
 watch(() => props.modelValue, (val) => {
   visible.value = val
   if (val) {
+    page.value = 1
+    syncSelectionById(props.selectedId)
     handleSearch()
   }
+})
+
+watch(() => props.selectedId, (id) => {
+  syncSelectionById(id)
 })
 
 watch(visible, (val) => {
@@ -100,6 +127,7 @@ const handleSearch = async () => {
   if (res.code === 200) {
     contentList.value = res.data?.items || []
     total.value = res.data?.total || 0
+    syncSelectionById(selectedContent.value?.id ?? props.selectedId)
   }
 }
 
@@ -108,15 +136,22 @@ const handlePageChange = (newPage) => {
   handleSearch()
 }
 
-const handleRowClick = (row) => {
+const handleSelect = (row) => {
   selectedContent.value = row
+  selectedRadioId.value = toRadioValue(row?.id)
+}
+
+const handleRowClick = (row) => {
+  handleSelect(row)
 }
 
 const handleConfirm = () => {
-  if (selectedContent.value) {
-    emit('confirm', selectedContent.value)
-    visible.value = false
+  if (!selectedContent.value) {
+    ElMessage.warning('请选择一个内容')
+    return
   }
+  emit('confirm', selectedContent.value)
+  visible.value = false
 }
 
 const getTypeText = (type) => {

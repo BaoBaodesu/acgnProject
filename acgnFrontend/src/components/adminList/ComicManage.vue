@@ -448,7 +448,12 @@
           <el-switch v-model="chapterUploadForm.overwrite" :disabled="chapterUploadLoading" />
         </el-form-item>
         <el-form-item label="上传进度" v-if="chapterUploadProgress > 0 || chapterUploadPolling">
-          <el-progress :percentage="chapterUploadProgress" :status="chapterUploadStatusType" />
+          <el-progress
+              :percentage="chapterUploadProgress"
+              :status="chapterUploadStatusType"
+              :stroke-width="14"
+              class="pg"
+          />
           <div class="upload-status-text">{{ chapterUploadStatus || '正在上传' }}</div>
         </el-form-item>
       </el-form>
@@ -1890,6 +1895,10 @@ onBeforeUnmount(() => {
 .tag-dialog-footer .actions {
   display: flex;
   gap: 8px;
+}
+
+.pg {
+  margin-top: 8px;
 }
 
 .upload-status-text {

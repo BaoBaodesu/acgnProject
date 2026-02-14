@@ -13,6 +13,8 @@ public class CarouselItemDTO {
     private String customImageUrl;
     private Long contentId;
     private Integer contentType;
+    private Long episodeId;
+    private Long chapterId;
 
     private String title;
     private String subtitle;

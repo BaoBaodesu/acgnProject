@@ -13,6 +13,7 @@ com\acgn\service\portal\PortalNewAnimeService$AdminNewAnimeResponse.class
 com\acgn\dto\schedule\WeeklyScheduleItemRequest.class
 com\acgn\service\impl\novel\NovelImportServiceImpl$TocItem.class
 com\acgn\entity\NovelChapter.class
+com\acgn\service\impl\game\GameNewsAdminServiceImpl.class
 com\acgn\entity\ComicChapter.class
 com\acgn\mapper\CommentStatsMapper.class
 com\acgn\controller\VideoController$EpisodeOrderItem.class
@@ -46,6 +47,7 @@ com\acgn\mapper\NovelMapper.class
 com\acgn\service\portal\PortalNewAnimeService$StoredSeasonItem.class
 com\acgn\config\MybatisPlusConfig.class
 com\acgn\mapper\GameMapper.class
+com\acgn\vo\common\PageResponse.class
 com\acgn\controller\ComicController$TagPayload.class
 com\acgn\dto\game\GameInteractionStateDTO.class
 com\acgn\mapper\MusicArtistMapper.class
@@ -60,6 +62,7 @@ com\acgn\service\music\impl\MusicAdminServiceImpl.class
 com\acgn\service\impl\comment\CommentServiceImpl$TargetInfo.class
 com\acgn\mapper\GameTagMapper.class
 com\acgn\service\impl\user\UserServiceImpl.class
+com\acgn\dto\game\news\GameNewsAdminQueryRequest.class
 com\acgn\dto\comic\ComicInteractionStateDTO.class
 com\acgn\service\impl\comic\ComicPageServiceImpl.class
 com\acgn\entity\ComicPage.class
@@ -92,11 +95,13 @@ com\acgn\config\StorageProperties.class
 com\acgn\entity\CommentReport.class
 com\acgn\controller\AnimeController$UpdateAnimeReq.class
 com\acgn\mapper\ArtistMapper.class
+com\acgn\controller\NovelController$NovelImportTask.class
 com\acgn\mapper\HomeConfigHistoryMapper.class
 com\acgn\service\content\ContentStatsService.class
 com\acgn\service\storage\comic\ArchiveExtractionResult.class
 com\acgn\service\impl\content\ContentStatsServiceImpl.class
 com\acgn\entity\MusicSource.class
+com\acgn\controller\admin\GameNewsAdminController.class
 com\acgn\controller\AdminAnimeEpisodeNotifyController.class
 com\acgn\mapper\GamePlatformRelMapper.class
 com\acgn\util\FileUploadUtil.class
@@ -115,6 +120,7 @@ com\acgn\mapper\ComicMapper.class
 com\acgn\service\portal\HomeCarouselService.class
 com\acgn\service\impl\anime\AnimeInteractionServiceImpl.class
 com\acgn\dto\music\PlaylistTrackSaveItem.class
+com\acgn\vo\game\news\GameNewsAdminListItemVO.class
 com\acgn\service\storage\video\impl\VideoTranscodeServiceImpl.class
 com\acgn\controller\ComicController$UploadPageFile.class
 com\acgn\mapper\UserMapper.class
@@ -145,6 +151,7 @@ com\acgn\service\game\GameNewsService.class
 com\acgn\service\impl\comic\ComicInteractionServiceImpl.class
 com\acgn\service\novel\dto\ChapterChunk.class
 com\acgn\mapper\HomeSpecialZoneMapper.class
+com\acgn\controller\NovelController$NovelImportTaskResponse.class
 com\acgn\service\portal\PortalNewAnimeService$TagInfo.class
 com\acgn\dto\anime\AnimeInteractionStateDTO.class
 com\acgn\entity\HomeCarouselItem.class
@@ -155,7 +162,6 @@ com\acgn\dto\music\PlaylistAdminSaveRequest.class
 com\acgn\entity\GamePlatform.class
 com\acgn\service\security\AdminUserDetailsService.class
 com\acgn\entity\ContentWeeklySchedule.class
-com\acgn\entity\GameNews.class
 com\acgn\service\portal\PortalNewAnimeService$SeasonItemView.class
 com\acgn\mapper\AnimeDetailMapper.class
 com\acgn\service\portal\PortalNewAnimeService$StoredConfig.class
@@ -280,6 +286,7 @@ com\acgn\mapper\ContentTagMapper.class
 com\acgn\entity\notify\NotifyEvent.class
 com\acgn\service\storage\video\VideoStorageService.class
 com\acgn\controller\NovelPortalController$NovelSummaryResponse.class
+com\acgn\service\game\GameNewsAdminService.class
 com\acgn\service\impl\anime\TxCallbacks$1.class
 com\acgn\common\LoginUserProvider.class
 com\acgn\config\SecurityConfig.class
@@ -361,6 +368,7 @@ com\acgn\dto\game\GameStatsVO.class
 com\acgn\entity\ContentTag.class
 com\acgn\dto\history\HistoryRecordDTO.class
 com\acgn\controller\GameInteractionController.class
+com\acgn\controller\NovelController$ByteArrayMultipartFile.class
 com\acgn\service\portal\PortalNewAnimeService$SeasonPreset.class
 com\acgn\dto\game\GamePlatformGameQuery.class
 com\acgn\service\game\GameInteractionService.class
@@ -372,6 +380,7 @@ com\acgn\controller\GlobalExceptionHandler.class
 com\acgn\entity\UserWatchEvent.class
 com\acgn\dto\ranking\RankingQuery.class
 com\acgn\service\game\GameMetaService.class
+com\acgn\vo\game\news\GameNewsAdminDetailVO.class
 com\acgn\common\CustomResponse.class
 com\acgn\entity\enums\UserActionType.class
 com\acgn\service\impl\anime\TxCallbacks.class
@@ -413,6 +422,7 @@ com\acgn\controller\ComicController$ChapterDetailResponse.class
 com\acgn\controller\ComicController$ChapterResponse.class
 com\acgn\dto\comment\CommentPageVO.class
 com\acgn\service\impl\portal\HomePageConfigServiceImpl.class
+com\acgn\entity\game\GameNews.class
 com\acgn\service\notify\impl\NotificationServiceImpl.class
 com\acgn\service\user\UserService.class
 com\acgn\service\impl\novel\NovelChapterServiceImpl.class
@@ -453,6 +463,7 @@ com\acgn\dto\SimplePlatformVO.class
 com\acgn\service\impl\anime\AnimeServiceImpl$2.class
 com\acgn\service\novel\dto\NovelImportResult.class
 com\acgn\service\impl\tag\ContentTagServiceImpl.class
+com\acgn\dto\game\news\GameNewsAdminSaveRequest.class
 com\acgn\controller\MusicController$IdsRequest.class
 com\acgn\entity\Album.class
 com\acgn\mapper\NovelChapterContentMapper.class
@@ -482,6 +493,7 @@ com\acgn\service\notify\impl\AnimeUpdateNotifyServiceImpl.class
 com\acgn\service\impl\novel\NovelImportServiceImpl.class
 com\acgn\service\music\impl\MusicServiceImpl.class
 com\acgn\controller\ComicController$UploadTaskResponse.class
+com\acgn\controller\NovelController$NovelImportTaskStatusResponse.class
 com\acgn\mapper\VideoEpisodeMapper.class
 com\acgn\dto\music\MusicDiscoverDto.class
 com\acgn\controller\admin\UserAdminController.class
