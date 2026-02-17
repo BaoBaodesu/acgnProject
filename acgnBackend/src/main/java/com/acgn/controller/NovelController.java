@@ -7,9 +7,12 @@ import com.acgn.dto.schedule.WeeklyScheduleRequest;
 import com.acgn.entity.ContentWeeklySchedule;
 import com.acgn.entity.Novel;
 import com.acgn.entity.NovelChapter;
+import com.acgn.entity.NovelImportTaskRecord;
 import com.acgn.entity.Tag;
+import com.acgn.mapper.NovelImportTaskMapper;
 import com.acgn.service.content.ContentService;
 import com.acgn.service.novel.NovelChapterService;
+import com.acgn.service.novel.NovelChapterContentService;
 import com.acgn.service.novel.NovelImportService;
 import com.acgn.service.novel.NovelService;
 import com.acgn.service.novel.dto.NovelImportOptions;
@@ -19,43 +22,73 @@ import com.acgn.service.storage.dto.UploadStatus;
 import com.acgn.service.notify.ContentUpdateNotifyService;
 import com.acgn.service.tag.ContentTagService;
 import com.acgn.service.tag.TagService;
+import com.baomidou.mybatisplus.core.conditions.query.LambdaQueryWrapper;
 import com.baomidou.mybatisplus.extension.plugins.pagination.Page;
 import com.fasterxml.jackson.databind.ObjectMapper;
 import lombok.Data;
 import lombok.RequiredArgsConstructor;
+import lombok.extern.slf4j.Slf4j;
 import org.springframework.security.access.prepost.PreAuthorize;
 import org.springframework.util.StringUtils;
 import org.springframework.web.bind.annotation.*;
 import org.springframework.web.multipart.MultipartFile;
 
+import javax.annotation.PreDestroy;
 import java.io.IOException;
 import java.io.InputStream;
+import java.nio.file.Files;
+import java.nio.file.Path;
+import java.nio.file.StandardCopyOption;
+import java.time.Duration;
 import java.time.Instant;
+import java.time.LocalDateTime;
 import java.util.Collections;
 import java.util.List;
 import java.util.Objects;
 import java.util.UUID;
-import java.util.concurrent.CompletableFuture;
-import java.util.concurrent.ConcurrentHashMap;
-import java.util.concurrent.ConcurrentMap;
+import java.util.concurrent.ExecutorService;
+import java.util.concurrent.LinkedBlockingQueue;
+import java.util.concurrent.RejectedExecutionException;
+import java.util.concurrent.ThreadPoolExecutor;
+import java.util.concurrent.TimeUnit;
 import java.util.stream.Collectors;
 
 @RestController
 @RequestMapping("/admin/novel")
 @RequiredArgsConstructor
 @PreAuthorize("hasRole('ADMIN')")
+@Slf4j
 public class NovelController {
+    private static final int IMPORT_TASK_THREADS = 2;
+    private static final int IMPORT_TASK_QUEUE_CAPACITY = 24;
+    private static final int IMPORT_TASK_MAX_HISTORY = 200;
+    private static final Duration IMPORT_TASK_TTL = Duration.ofHours(6);
 
     private final NovelService novelService;
     private final NovelChapterService chapterService;
+    private final NovelChapterContentService chapterContentService;
     private final NovelImportService importService;
     private final ContentUpdateNotifyService contentUpdateNotifyService;
     private final ContentWeeklyScheduleService scheduleService;
     private final ContentService contentService;
     private final TagService tagService;
     private final ContentTagService contentTagService;
+    private final NovelImportTaskMapper novelImportTaskMapper;
     private final ObjectMapper objectMapper;
-    private final ConcurrentMap<String, NovelImportTask> importTasks = new ConcurrentHashMap<>();
+    private final ExecutorService importTaskExecutor = new ThreadPoolExecutor(
+            IMPORT_TASK_THREADS,
+            IMPORT_TASK_THREADS,
+            60L,
+            TimeUnit.SECONDS,
+            new LinkedBlockingQueue<Runnable>(IMPORT_TASK_QUEUE_CAPACITY),
+            runnable -> {
+                Thread thread = new Thread(runnable);
+                thread.setName("novel-import-" + UUID.randomUUID());
+                thread.setDaemon(true);
+                return thread;
+            },
+            new ThreadPoolExecutor.AbortPolicy()
+    );
 
     @GetMapping("/page")
     public CustomResponse<Page<Novel>> page(@RequestParam(value = "page", required = false) Long page,
@@ -135,6 +168,69 @@ public class NovelController {
         return CustomResponse.success("更新成功", updated);
     }
 
+    @PostMapping("/chapter/create")
+    public CustomResponse<Long> createChapter(@RequestBody NovelChapter chapter) {
+        if (chapter == null || chapter.getNovelId() == null) {
+            return CustomResponse.error("缺少小说ID");
+        }
+        if (!StringUtils.hasText(chapter.getTitle())) {
+            return CustomResponse.error("章节标题不能为空");
+        }
+        List<NovelChapter> exists = chapterService.listByNovel(chapter.getNovelId());
+        int nextIndex = exists.stream()
+                .map(NovelChapter::getChapterIndex)
+                .filter(Objects::nonNull)
+                .max(Integer::compareTo)
+                .orElse(0) + 1;
+        if (chapter.getChapterIndex() == null || chapter.getChapterIndex() <= 0) {
+            chapter.setChapterIndex(nextIndex);
+        }
+        if (chapter.getIsVip() == null) {
+            chapter.setIsVip(0);
+        }
+        if (chapter.getWordCount() == null) {
+            chapter.setWordCount(0L);
+        }
+        boolean saved = chapterService.save(chapter);
+        if (!saved || chapter.getId() == null) {
+            return CustomResponse.error("创建章节失败");
+        }
+        return CustomResponse.success("创建成功", chapter.getId());
+    }
+
+    @GetMapping("/chapter/{chapterId:\\d+}/content")
+    public CustomResponse<String> chapterContent(@PathVariable Long chapterId) {
+        String content = chapterContentService.findByChapterId(chapterId)
+                .map(c -> c.getContentText() == null ? "" : c.getContentText())
+                .orElse("");
+        return CustomResponse.success(content);
+    }
+
+    @PostMapping("/chapter/{chapterId:\\d+}/content")
+    public CustomResponse<Boolean> saveChapterContent(@PathVariable Long chapterId,
+                                                      @RequestBody ChapterContentPayload payload) {
+        if (chapterId == null) {
+            return CustomResponse.error("章节ID不能为空");
+        }
+        NovelChapter chapter = chapterService.getById(chapterId);
+        if (chapter == null) {
+            return CustomResponse.error("章节不存在");
+        }
+        String contentText = payload == null || payload.getContentText() == null ? "" : payload.getContentText();
+        com.acgn.entity.NovelChapterContent content = chapterContentService.findByChapterId(chapterId).orElse(null);
+        boolean ok;
+        if (content == null) {
+            content = new com.acgn.entity.NovelChapterContent();
+            content.setChapterId(chapterId);
+            content.setContentText(contentText);
+            ok = chapterContentService.save(content);
+        } else {
+            content.setContentText(contentText);
+            ok = chapterContentService.updateById(content);
+        }
+        return CustomResponse.success("保存成功", ok);
+    }
+
     @DeleteMapping("/chapter/{chapterId:\\d+}")
     public CustomResponse<Boolean> deleteChapter(@PathVariable Long chapterId) {
         boolean removed = chapterService.deleteChapter(chapterId);
@@ -168,18 +264,12 @@ public class NovelController {
         return CustomResponse.success(result);
     }
 
+    @Deprecated
     @PostMapping("/{id:\\d+}/import")
-    public CustomResponse<NovelImportResult> importNovel(@PathVariable Long id,
-                                                         @RequestPart("file") MultipartFile file,
-                                                         @RequestPart(value = "options", required = false) String options) {
-        try {
-            NovelImportOptions opts = resolveImportOptions(options);
-            opts.setNovelId(id);
-            NovelImportResult result = importService.importFromFile(file, opts);
-            return CustomResponse.success("导入完成", result);
-        } catch (Exception ex) {
-            return CustomResponse.error("导入失败: " + ex.getMessage());
-        }
+    public CustomResponse<NovelImportTaskResponse> importNovel(@PathVariable Long id,
+                                                               @RequestPart("file") MultipartFile file,
+                                                               @RequestPart(value = "options", required = false) String options) {
+        return enqueueImportTask(id, file, options);
     }
 
     @PostMapping("/{id:\\d+}/cover")
@@ -204,6 +294,11 @@ public class NovelController {
         }
         boolean result = scheduleService.replaceSchedules(id, request == null ? null : request.getItems());
         return CustomResponse.success(result);
+    }
+
+    @PreDestroy
+    public void shutdownImportExecutor() {
+        importTaskExecutor.shutdown();
     }
 
     private NovelImportOptions resolveImportOptions(String options) {
@@ -295,6 +390,213 @@ public class NovelController {
         return tagService.ensureTags(candidates);
     }
 
+    private CustomResponse<NovelImportTaskResponse> enqueueImportTask(Long novelId,
+                                                                      MultipartFile file,
+                                                                      String options) {
+        if (file == null || file.isEmpty()) {
+            return CustomResponse.error("上传文件为空");
+        }
+        try {
+            cleanupImportTasks();
+            if (processingTaskCount() >= IMPORT_TASK_THREADS + IMPORT_TASK_QUEUE_CAPACITY) {
+                return CustomResponse.error("导入任务过多，请稍后重试");
+            }
+            NovelImportOptions opts = resolveImportOptions(options);
+            opts.setNovelId(novelId);
+            Path tempFile = Files.createTempFile("novel-import-", ".upload");
+            file.transferTo(tempFile.toFile());
+            String originalFilename = file.getOriginalFilename();
+            String contentType = file.getContentType();
+            String taskId = UUID.randomUUID().toString();
+            NovelImportTaskRecord task = createTaskRecord(taskId, novelId);
+            try {
+                importTaskExecutor.execute(() -> runImportTask(taskId, originalFilename, contentType, tempFile, opts));
+            } catch (RejectedExecutionException ex) {
+                novelImportTaskMapper.deleteById(task.getId());
+                deleteQuietly(tempFile);
+                return CustomResponse.error("导入任务过多，请稍后重试");
+            }
+            return CustomResponse.success(new NovelImportTaskResponse(taskId, UploadStatus.PROCESSING, null));
+        } catch (Exception ex) {
+            return CustomResponse.error("启动导入任务失败: " + ex.getMessage());
+        }
+    }
+
+    private void runImportTask(String taskId,
+                               String originalFilename,
+                               String contentType,
+                               Path tempFile,
+                               NovelImportOptions options) {
+        NovelImportTaskRecord task = getTaskByTaskId(taskId);
+        if (task == null) {
+            deleteQuietly(tempFile);
+            return;
+        }
+        updateTaskProgress(task, 15);
+        try {
+            MultipartFile safeFile = new PathMultipartFile(originalFilename, contentType, tempFile);
+            updateTaskProgress(task, 45);
+            NovelImportResult result = importService.importFromFile(safeFile, options);
+            updateTaskProgress(task, 95);
+            completeTask(task, result);
+        } catch (Exception ex) {
+            String error = ex.getMessage();
+            if (!StringUtils.hasText(error)) {
+                error = "导入失败";
+            }
+            log.error("轻小说导入任务失败: taskId={}, novelId={}", taskId, task.getNovelId(), ex);
+            failTask(task, error);
+        } finally {
+            deleteQuietly(tempFile);
+            cleanupImportTasks();
+        }
+    }
+
+    private NovelImportTaskStatusResponse toTaskStatus(NovelImportTaskRecord task) {
+        NovelImportTaskStatusResponse response = new NovelImportTaskStatusResponse();
+        response.setTaskId(task.getTaskId());
+        response.setNovelId(task.getNovelId());
+        response.setStatus(parseUploadStatus(task.getStatus()));
+        response.setProgress(task.getProgress());
+        response.setError(task.getError());
+        response.setCreatedAt(toInstant(task.getCreatedAt()));
+        response.setUpdatedAt(toInstant(task.getUpdatedAt()));
+        response.setResult(parseTaskResult(task.getResultJson()));
+        return response;
+    }
+
+    private NovelImportTaskRecord createTaskRecord(String taskId, Long novelId) {
+        NovelImportTaskRecord task = new NovelImportTaskRecord();
+        task.setTaskId(taskId);
+        task.setNovelId(novelId);
+        task.setStatus(UploadStatus.PROCESSING.name());
+        task.setProgress(5);
+        novelImportTaskMapper.insert(task);
+        return task;
+    }
+
+    private NovelImportTaskRecord getTaskByTaskId(String taskId) {
+        return novelImportTaskMapper.selectOne(
+                new LambdaQueryWrapper<NovelImportTaskRecord>()
+                        .eq(NovelImportTaskRecord::getTaskId, taskId)
+                        .last("LIMIT 1")
+        );
+    }
+
+    private void updateTaskProgress(NovelImportTaskRecord task, int progress) {
+        if (task == null || task.getId() == null) {
+            return;
+        }
+        NovelImportTaskRecord update = new NovelImportTaskRecord();
+        update.setId(task.getId());
+        update.setProgress(Math.max(0, Math.min(99, progress)));
+        update.setStatus(UploadStatus.PROCESSING.name());
+        novelImportTaskMapper.updateById(update);
+    }
+
+    private void completeTask(NovelImportTaskRecord task, NovelImportResult result) {
+        if (task == null || task.getId() == null) {
+            return;
+        }
+        NovelImportTaskRecord update = new NovelImportTaskRecord();
+        update.setId(task.getId());
+        update.setStatus(UploadStatus.COMPLETED.name());
+        update.setProgress(100);
+        try {
+            update.setResultJson(objectMapper.writeValueAsString(result));
+        } catch (Exception e) {
+            update.setResultJson(null);
+        }
+        novelImportTaskMapper.updateById(update);
+    }
+
+    private void failTask(NovelImportTaskRecord task, String error) {
+        if (task == null || task.getId() == null) {
+            return;
+        }
+        NovelImportTaskRecord update = new NovelImportTaskRecord();
+        update.setId(task.getId());
+        update.setStatus(UploadStatus.FAILED.name());
+        update.setError(error);
+        novelImportTaskMapper.updateById(update);
+    }
+
+    private void cleanupImportTasks() {
+        LocalDateTime expireAt = LocalDateTime.now().minus(IMPORT_TASK_TTL);
+        novelImportTaskMapper.delete(new LambdaQueryWrapper<NovelImportTaskRecord>()
+                .ne(NovelImportTaskRecord::getStatus, UploadStatus.PROCESSING.name())
+                .lt(NovelImportTaskRecord::getUpdatedAt, expireAt));
+
+        Integer total = novelImportTaskMapper.selectCount(null);
+        int overflow = total == null ? 0 : total - IMPORT_TASK_MAX_HISTORY;
+        if (overflow <= 0) {
+            return;
+        }
+        List<NovelImportTaskRecord> oldestCompleted = novelImportTaskMapper.selectList(
+                new LambdaQueryWrapper<NovelImportTaskRecord>()
+                        .ne(NovelImportTaskRecord::getStatus, UploadStatus.PROCESSING.name())
+                        .orderByAsc(NovelImportTaskRecord::getUpdatedAt)
+                        .last("LIMIT " + overflow)
+        );
+        if (oldestCompleted == null || oldestCompleted.isEmpty()) {
+            return;
+        }
+        List<Long> ids = oldestCompleted.stream()
+                .map(NovelImportTaskRecord::getId)
+                .filter(Objects::nonNull)
+                .collect(Collectors.toList());
+        if (!ids.isEmpty()) {
+            novelImportTaskMapper.deleteBatchIds(ids);
+        }
+    }
+
+    private long processingTaskCount() {
+        Integer count = novelImportTaskMapper.selectCount(
+                new LambdaQueryWrapper<NovelImportTaskRecord>()
+                        .eq(NovelImportTaskRecord::getStatus, UploadStatus.PROCESSING.name())
+        );
+        return count == null ? 0L : count.longValue();
+    }
+
+    private UploadStatus parseUploadStatus(String value) {
+        if (!StringUtils.hasText(value)) {
+            return UploadStatus.PROCESSING;
+        }
+        try {
+            return UploadStatus.valueOf(value);
+        } catch (Exception ex) {
+            return UploadStatus.PROCESSING;
+        }
+    }
+
+    private NovelImportResult parseTaskResult(String json) {
+        if (!StringUtils.hasText(json)) {
+            return null;
+        }
+        try {
+            return objectMapper.readValue(json, NovelImportResult.class);
+        } catch (Exception ex) {
+            return null;
+        }
+    }
+
+    private Instant toInstant(LocalDateTime time) {
+        if (time == null) {
+            return null;
+        }
+        return time.atZone(java.time.ZoneId.systemDefault()).toInstant();
+    }
+
+    private void deleteQuietly(Path path) {
+        if (path == null) {
+            return;
+        }
+        try {
+            Files.deleteIfExists(path);
+        } catch (IOException ignore) {
+        }
+    }
+
     @Data
     public static class NovelImportTaskResponse {
         private final String taskId;
@@ -314,90 +616,32 @@ public class NovelController {
         private NovelImportResult result;
     }
 
-    private static class NovelImportTask {
-        private final String taskId;
-        private final Long novelId;
-        private volatile UploadStatus status;
-        private volatile Integer progress;
-        private volatile String error;
-        private volatile Instant createdAt;
-        private volatile Instant updatedAt;
-        private volatile NovelImportResult result;
-
-        private NovelImportTask(String taskId, Long novelId) {
-            this.taskId = taskId;
-            this.novelId = novelId;
-            this.status = UploadStatus.PROCESSING;
-            this.progress = 5;
-            Instant now = Instant.now();
-            this.createdAt = now;
-            this.updatedAt = now;
-        }
-
-        static NovelImportTask processing(String taskId, Long novelId) {
-            return new NovelImportTask(taskId, novelId);
-        }
-
-        void updateProgress(int value) {
-            this.progress = Math.max(0, Math.min(99, value));
-            this.updatedAt = Instant.now();
-        }
-
-        void complete(NovelImportResult result) {
-            this.status = UploadStatus.COMPLETED;
-            this.progress = 100;
-            this.result = result;
-            this.updatedAt = Instant.now();
-        }
-
-        void fail(String error) {
-            this.status = UploadStatus.FAILED;
-            this.error = error;
-            this.updatedAt = Instant.now();
-        }
-
-        String getTaskId() {
-            return taskId;
-        }
-
-        Long getNovelId() {
-            return novelId;
-        }
-
-        UploadStatus getStatus() {
-            return status;
-        }
-
-        Integer getProgress() {
-            return progress;
-        }
-
-        String getError() {
-            return error;
-        }
-
-        Instant getCreatedAt() {
-            return createdAt;
-        }
-
-        Instant getUpdatedAt() {
-            return updatedAt;
-        }
-
-        NovelImportResult getResult() {
-            return result;
-        }
+    @PostMapping("/{id:\\d+}/imports")
+    public CustomResponse<NovelImportTaskResponse> startImportTask(@PathVariable Long id,
+                                                                   @RequestPart("file") MultipartFile file,
+                                                                   @RequestPart(value = "options", required = false) String options) {
+        return enqueueImportTask(id, file, options);
     }
 
-    private static class ByteArrayMultipartFile implements MultipartFile {
+    @GetMapping("/imports/{taskId}")
+    public CustomResponse<NovelImportTaskStatusResponse> getImportTaskStatus(@PathVariable String taskId) {
+        cleanupImportTasks();
+        NovelImportTaskRecord task = getTaskByTaskId(taskId);
+        if (task == null) {
+            return CustomResponse.error("任务不存在");
+        }
+        return CustomResponse.success(toTaskStatus(task));
+    }
+
+    private static class PathMultipartFile implements MultipartFile {
         private final String originalFilename;
         private final String contentType;
-        private final byte[] bytes;
+        private final Path path;
 
-        private ByteArrayMultipartFile(String originalFilename, String contentType, byte[] bytes) {
+        private PathMultipartFile(String originalFilename, String contentType, Path path) {
             this.originalFilename = originalFilename;
             this.contentType = contentType;
-            this.bytes = bytes == null ? new byte[0] : bytes;
+            this.path = path;
         }
 
         @Override
@@ -417,27 +661,31 @@ public class NovelController {
 
         @Override
         public boolean isEmpty() {
-            return bytes.length == 0;
+            return getSize() <= 0;
         }
 
         @Override
         public long getSize() {
-            return bytes.length;
+            try {
+                return Files.size(path);
+            } catch (IOException e) {
+                return 0L;
+            }
         }
 
         @Override
-        public byte[] getBytes() {
-            return bytes;
+        public byte[] getBytes() throws IOException {
+            return Files.readAllBytes(path);
         }
 
         @Override
-        public InputStream getInputStream() {
-            return new java.io.ByteArrayInputStream(bytes);
+        public InputStream getInputStream() throws IOException {
+            return Files.newInputStream(path);
         }
 
         @Override
         public void transferTo(java.io.File dest) throws IOException, IllegalStateException {
-            java.nio.file.Files.write(dest.toPath(), bytes);
+            Files.copy(path, dest.toPath(), StandardCopyOption.REPLACE_EXISTING);
         }
     }
 
@@ -452,5 +700,10 @@ public class NovelController {
         private String description;
         private String coverUrl;
         private NovelStatusEnum status;
+    }
+
+    @Data
+    public static class ChapterContentPayload {
+        private String contentText;
     }
 }

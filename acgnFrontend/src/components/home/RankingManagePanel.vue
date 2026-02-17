@@ -1,4 +1,4 @@
-<template>
+﻿<template>
   <HomeSectionPanel title="热门排行" section-key="ranking" />
 </template>
 

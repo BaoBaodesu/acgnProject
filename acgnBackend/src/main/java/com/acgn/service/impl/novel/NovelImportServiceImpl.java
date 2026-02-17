@@ -19,6 +19,7 @@ import com.acgn.service.novel.dto.ChapterChunk;
 import com.acgn.service.novel.dto.NovelImportOptions;
 import com.acgn.service.novel.dto.NovelImportResult;
 import com.acgn.service.storage.StorageService;
+import com.acgn.util.EpubSanitizer;
 import lombok.RequiredArgsConstructor;
 import lombok.extern.slf4j.Slf4j;
 import org.springframework.stereotype.Service;
@@ -50,6 +51,7 @@ import java.util.regex.Matcher;
 import java.util.regex.Pattern;
 import java.util.stream.Collectors;
 import java.util.zip.ZipEntry;
+import java.util.zip.ZipFile;
 import java.util.zip.ZipInputStream;
 
 @Slf4j
@@ -111,7 +113,6 @@ public class NovelImportServiceImpl implements NovelImportService {
         ImportStats stats = rewriteChapters(novel.getId(), chunks, RENDER_TYPE_TEXT, options);
         refreshNovelStats(novel.getId());
         notifyLatestNovelChapter(novel.getId(), chunks);
-        notifyLatestNovelChapter(novel.getId(), chunks);
 
         NovelImportResult result = new NovelImportResult();
         result.setNovelId(novel.getId());
@@ -167,8 +168,8 @@ public class NovelImportServiceImpl implements NovelImportService {
             Path extractRoot = storageService.extractNovelEpub(novelId, volumeId, epubPath);
 
             String opfPath = parseContainer(extractRoot);
-            OpfData opf = parseOpf(extractRoot, opfPath);
-            List<TocItem> toc = parseNcx(extractRoot.resolve(opf.ncxPath), opf.contentRoot);
+            OpfData opf = parseOpf(extractRoot, epubPath, opfPath);
+            List<TocItem> toc = parseNcx(extractRoot, opf.ncxPath);
             if (toc.isEmpty()) {
                 throw new IllegalArgumentException("未解析到NCX目录");
             }
@@ -343,7 +344,6 @@ public class NovelImportServiceImpl implements NovelImportService {
         if (novelId == null || chunks == null || chunks.isEmpty()) {
             return;
         }
-        ChapterChunk last = chunks.get(chunks.size() - 1);
         List<NovelChapter> chapters = chapterService.listByNovel(novelId);
         if (chapters == null || chapters.isEmpty()) {
             return;
@@ -369,7 +369,7 @@ public class NovelImportServiceImpl implements NovelImportService {
 
     private String parseContainer(Path extractRoot) throws IOException {
         Document doc = parseXml(Files.readAllBytes(extractRoot.resolve("META-INF/container.xml")));
-        NodeList roots = doc.getElementsByTagName("rootfile");
+        NodeList roots = elementsByLocalName(doc, "rootfile");
         if (roots.getLength() == 0) {
             throw new IllegalArgumentException("container.xml缺少rootfile");
         }
@@ -377,11 +377,10 @@ public class NovelImportServiceImpl implements NovelImportService {
         return normalizeRel(root.getAttribute("full-path"));
     }
 
-    private OpfData parseOpf(Path extractRoot, String opfPath) throws IOException {
-        Path opfFile = extractRoot.resolve(opfPath).normalize();
-        String xml = new String(Files.readAllBytes(opfFile), StandardCharsets.UTF_8);
-        xml = stripBom(xml).replace(" mlns=\"http://www.idpf.org/2007/opf\"", " xmlns=\"http://www.idpf.org/2007/opf\"");
-        Document doc = parseXml(xml.getBytes(StandardCharsets.UTF_8));
+    private OpfData parseOpf(Path extractRoot, Path epubPath, String opfPath) throws IOException {
+        resolveInside(extractRoot, opfPath, "OPF");
+        String fixedOpf = readAndFixOpfFromEpub(epubPath, opfPath);
+        Document doc = parseXml(fixedOpf.getBytes(StandardCharsets.UTF_8));
 
         String contentRoot = "";
         int idx = opfPath.lastIndexOf('/');
@@ -389,7 +388,7 @@ public class NovelImportServiceImpl implements NovelImportService {
             contentRoot = normalizeRel(opfPath.substring(0, idx));
         }
 
-        NodeList manifests = doc.getElementsByTagName("item");
+        NodeList manifests = elementsByLocalName(doc, "item");
         Map<String, String> idToHref = new HashMap<>();
         String ncxHref = null;
         for (int i = 0; i < manifests.getLength(); i++) {
@@ -401,9 +400,21 @@ public class NovelImportServiceImpl implements NovelImportService {
                 ncxHref = href;
             }
         }
+        if (!StringUtils.hasText(ncxHref)) {
+            NodeList spines = elementsByLocalName(doc, "spine");
+            if (spines.getLength() > 0) {
+                String tocId = ((Element) spines.item(0)).getAttribute("toc");
+                if (StringUtils.hasText(tocId)) {
+                    ncxHref = idToHref.get(tocId);
+                }
+            }
+        }
+        if (!StringUtils.hasText(ncxHref)) {
+            throw new IllegalArgumentException("OPF缺少NCX目录文件");
+        }
 
         String coverId = null;
-        NodeList metas = doc.getElementsByTagName("meta");
+        NodeList metas = elementsByLocalName(doc, "meta");
         for (int i = 0; i < metas.getLength(); i++) {
             Element meta = (Element) metas.item(i);
             if ("cover".equals(meta.getAttribute("name"))) {
@@ -415,19 +426,40 @@ public class NovelImportServiceImpl implements NovelImportService {
         OpfData data = new OpfData();
         data.contentRoot = contentRoot;
         data.ncxPath = joinRel(contentRoot, ncxHref);
+        resolveInside(extractRoot, data.ncxPath, "NCX");
         String coverHref = idToHref.get(coverId);
         data.coverRelPath = StringUtils.hasText(coverHref) ? joinRel(contentRoot, coverHref) : "";
         return data;
     }
 
-    private List<TocItem> parseNcx(Path ncxPath, String contentRoot) throws IOException {
+    private String readAndFixOpfFromEpub(Path epubPath, String opfPath) throws IOException {
+        try (ZipFile utf8Zip = new ZipFile(epubPath.toFile(), StandardCharsets.UTF_8)) {
+            return EpubSanitizer.readAndFixOpf(utf8Zip, opfPath);
+        } catch (IOException firstEx) {
+            Charset gbk = Charset.forName("GBK");
+            try (ZipFile gbkZip = new ZipFile(epubPath.toFile(), gbk)) {
+                return EpubSanitizer.readAndFixOpf(gbkZip, opfPath);
+            } catch (IOException secondEx) {
+                secondEx.addSuppressed(firstEx);
+                throw secondEx;
+            }
+        }
+    }
+
+    private List<TocItem> parseNcx(Path extractRoot, String ncxRelPath) throws IOException {
+        Path ncxPath = resolveInside(extractRoot, ncxRelPath, "NCX");
+        String ncxRoot = "";
+        Path parent = ncxPath.getParent();
+        if (parent != null && !parent.equals(extractRoot)) {
+            ncxRoot = normalizeRel(extractRoot.relativize(parent).toString());
+        }
         Document doc = parseXml(Files.readAllBytes(ncxPath));
-        NodeList navPoints = doc.getElementsByTagName("navPoint");
+        NodeList navPoints = elementsByLocalName(doc, "navPoint");
         List<TocItem> list = new ArrayList<>();
         for (int i = 0; i < navPoints.getLength(); i++) {
             Element point = (Element) navPoints.item(i);
-            NodeList labels = point.getElementsByTagName("text");
-            NodeList contents = point.getElementsByTagName("content");
+            NodeList labels = elementsByLocalName(point, "text");
+            NodeList contents = elementsByLocalName(point, "content");
             if (labels.getLength() == 0 || contents.getLength() == 0) {
                 continue;
             }
@@ -435,22 +467,66 @@ public class NovelImportServiceImpl implements NovelImportService {
             Element content = (Element) contents.item(0);
             String src = content.getAttribute("src");
             String cleanSrc = src.contains("#") ? src.substring(0, src.indexOf('#')) : src;
+            if (!StringUtils.hasText(cleanSrc)) {
+                continue;
+            }
             TocItem item = new TocItem();
             item.title = StringUtils.hasText(title) ? title.trim() : "未命名章节";
-            item.resourcePath = joinRel(contentRoot, cleanSrc);
+            String resourcePath = joinRel(ncxRoot, cleanSrc);
+            resolveInside(extractRoot, resourcePath, "NCX章节资源");
+            item.resourcePath = resourcePath;
             list.add(item);
         }
         return list;
     }
 
     private Document parseXml(byte[] xmlBytes) {
+        Exception firstError = null;
         try {
-            DocumentBuilderFactory factory = DocumentBuilderFactory.newInstance();
-            factory.setNamespaceAware(false);
-            return factory.newDocumentBuilder().parse(new ByteArrayInputStream(xmlBytes));
-        } catch (Exception e) {
-            throw new IllegalArgumentException("XML解析失败", e);
+            return parseXmlStrict(xmlBytes);
+        } catch (Exception ex) {
+            firstError = ex;
         }
+        byte[] fixed = tryFixMalformedNamespace(xmlBytes);
+        if (fixed != null) {
+            try {
+                return parseXmlStrict(fixed);
+            } catch (Exception ex) {
+                throw new IllegalArgumentException("XML解析失败", ex);
+            }
+        }
+        throw new IllegalArgumentException("XML解析失败", firstError);
+    }
+
+    private Document parseXmlStrict(byte[] xmlBytes) throws Exception {
+        DocumentBuilderFactory factory = DocumentBuilderFactory.newInstance();
+        factory.setNamespaceAware(true);
+        return factory.newDocumentBuilder().parse(new ByteArrayInputStream(xmlBytes));
+    }
+
+    private byte[] tryFixMalformedNamespace(byte[] xmlBytes) {
+        String raw = new String(xmlBytes, StandardCharsets.ISO_8859_1);
+        if (!raw.contains(" mlns=\"http://www.idpf.org/2007/opf\"")) {
+            return null;
+        }
+        String fixed = raw.replace(" mlns=\"http://www.idpf.org/2007/opf\"", " xmlns=\"http://www.idpf.org/2007/opf\"");
+        return fixed.getBytes(StandardCharsets.ISO_8859_1);
+    }
+
+    private NodeList elementsByLocalName(Document document, String localName) {
+        NodeList nodes = document.getElementsByTagNameNS("*", localName);
+        if (nodes.getLength() > 0) {
+            return nodes;
+        }
+        return document.getElementsByTagName(localName);
+    }
+
+    private NodeList elementsByLocalName(Element element, String localName) {
+        NodeList nodes = element.getElementsByTagNameNS("*", localName);
+        if (nodes.getLength() > 0) {
+            return nodes;
+        }
+        return element.getElementsByTagName(localName);
     }
 
     private String toEpubMetaContent(String coverRelPath, String contentRoot, String resourcePath) {
@@ -625,13 +701,6 @@ public class NovelImportServiceImpl implements NovelImportService {
         return fileName.substring(fileName.lastIndexOf('.') + 1).toLowerCase(Locale.ROOT);
     }
 
-    private String stripBom(String text) {
-        if (text != null && text.startsWith("\uFEFF")) {
-            return text.substring(1);
-        }
-        return text;
-    }
-
     private String joinRel(String base, String rel) {
         String left = normalizeRel(base);
         String right = normalizeRel(rel);
@@ -649,6 +718,22 @@ public class NovelImportServiceImpl implements NovelImportService {
             return "";
         }
         return value.replace('\\', '/').replaceAll("^/+", "").replaceAll("/+$", "");
+    }
+
+    private Path resolveInside(Path root, String relPath, String label) {
+        String normalized = normalizeRel(relPath);
+        if (!StringUtils.hasText(normalized)) {
+            throw new IllegalArgumentException(label + "路径为空");
+        }
+        Path base = root.toAbsolutePath().normalize();
+        Path resolved = base.resolve(normalized).normalize();
+        if (!resolved.startsWith(base)) {
+            throw new IllegalArgumentException(label + "路径越界: " + relPath);
+        }
+        if (!Files.exists(resolved) || Files.isDirectory(resolved)) {
+            throw new IllegalArgumentException(label + "文件不存在: " + relPath);
+        }
+        return resolved;
     }
 
     private static class TocItem {

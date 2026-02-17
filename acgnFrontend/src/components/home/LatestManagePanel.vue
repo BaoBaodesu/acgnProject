@@ -1,4 +1,4 @@
-<template>
+﻿<template>
   <HomeSectionPanel title="最新更新" section-key="latest" />
 </template>
 

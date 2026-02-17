@@ -1,4 +1,4 @@
-<template>
+﻿<template>
   <div class="p-6">
     <div class="flex items-center justify-between mb-4">
       <div class="flex items-center gap-3">
@@ -29,7 +29,7 @@
       <el-table-column prop="enabled" label="状态" width="100">
         <template #default="{ row }">
           <el-tag :type="row.enabled === 1 ? 'success' : 'info'">
-            {{ row.enabled === 1 ? '启用' : '停用' }}
+            {{ row.enabled === 1 ? '上架' : '下架' }}
           </el-tag>
         </template>
       </el-table-column>
@@ -37,7 +37,7 @@
         <template #default="{ row }">
           <el-button size="small" @click="openEdit(row)">编辑</el-button>
           <el-button size="small" type="warning" @click="toggle(row)">
-            {{ row.enabled === 1 ? '停用' : '启用' }}
+            {{ row.enabled === 1 ? '设为下架' : '设为上架' }}
           </el-button>
           <el-button size="small" type="danger" @click="remove(row)">删除</el-button>
         </template>
@@ -408,7 +408,30 @@ const findDuplicateSelection = () => {
   return '该内容已存在，不能重复选择'
 }
 
+const pickLatestSubContentOption = () => {
+  if (!subContentOptions.value.length) return null
+  return [...subContentOptions.value].sort((a, b) => {
+    const orderA = Number(a.order ?? 0)
+    const orderB = Number(b.order ?? 0)
+    if (orderA !== orderB) return orderB - orderA
+    return Number(b.value) - Number(a.value)
+  })[0] || null
+}
+
+const ensureLatestSubContentSelected = async () => {
+  if (!needSubContentSelect.value || !selectedContent.value) return
+  if (isEpisodeType(form.value.contentType) && form.value.episodeId) return
+  if (isChapterType(form.value.contentType) && form.value.chapterId) return
+  if (!subContentOptions.value.length) {
+    await loadSubContentOptions(selectedContent.value)
+  }
+  const latest = pickLatestSubContentOption()
+  if (!latest) return
+  handleSubContentChange(latest.value)
+}
+
 const submit = async () => {
+  await ensureLatestSubContentSelected()
   const conflict = findDuplicateSelection()
   if (conflict) {
     ElMessage.error(conflict)
@@ -496,6 +519,7 @@ const handleContentConfirm = async (content) => {
   form.value.episodeId = null
   form.value.chapterId = null
   await loadSubContentOptions(content)
+  await ensureLatestSubContentSelected()
   if (!form.value.title) {
     form.value.title = content.title
   }
@@ -518,7 +542,8 @@ const loadSubContentOptions = async (content) => {
       const list = await getAnimeEpisodes(content.id)
       subContentOptions.value = (Array.isArray(list) ? list : []).map((item, index) => ({
         value: item.id,
-        label: `第${item.epNo ?? index + 1}集${item.title ? ` · ${item.title}` : ''}`
+        label: `第${item.epNo ?? index + 1}集${item.title ? ` · ${item.title}` : ''}`,
+        order: item.epNo ?? index + 1
       }))
       return
     }
@@ -527,7 +552,8 @@ const loadSubContentOptions = async (content) => {
       const data = Array.isArray(chapterRes?.items) ? chapterRes.items : []
       subContentOptions.value = data.map((item, index) => ({
         value: item.chapterId ?? item.id,
-        label: `第${item.chapterNo ?? index + 1}话${item.title ? ` · ${item.title}` : ''}`
+        label: `第${item.chapterNo ?? index + 1}话${item.title ? ` · ${item.title}` : ''}`,
+        order: item.chapterNo ?? index + 1
       }))
       return
     }
@@ -535,7 +561,8 @@ const loadSubContentOptions = async (content) => {
     const data = Array.isArray(chapterRes?.items) ? chapterRes.items : []
     subContentOptions.value = data.map((item, index) => ({
       value: item.chapterId ?? item.id,
-      label: `第${item.chapterIndex ?? index + 1}章${item.title ? ` · ${item.title}` : ''}`
+      label: `第${item.chapterIndex ?? index + 1}章${item.title ? ` · ${item.title}` : ''}`,
+      order: item.chapterIndex ?? index + 1
     }))
   } catch (error) {
     ElMessage.error('加载分集/章节失败')
@@ -680,3 +707,4 @@ onMounted(fetchList)
   max-width: 100%;
 }
 </style>
+

@@ -53,6 +53,9 @@
               {{ chapter.title }}
             </p>
             <p class="mt-0.5 text-[11px] text-gray-500">
+              <span v-if="chapter.volumeTitle || chapter.volumeId">
+                {{ chapter.volumeTitle || `第${chapter.volumeId}卷` }} ·
+              </span>
               <span>
                 {{ chapter.publishTime || chapter.publishAtDisplay || '更新时间未知' }}
               </span>

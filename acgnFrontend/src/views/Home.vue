@@ -1,4 +1,4 @@
-<template>
+﻿<template>
   <div class="min-h-screen bg-gray-50 font-sans text-gray-800">
     <div
       v-if="loading && !loaded"
@@ -774,3 +774,4 @@ const scrollToTop = () => {
   font-size: 14px;
 }
 </style>
+

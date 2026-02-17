@@ -1,13 +1,13 @@
-import { defineStore } from 'pinia'
+﻿import { defineStore } from 'pinia'
 import { getHomeData } from '@/api/homeAdminApi'
 import { toAbsoluteUrl } from '@/api/animeApi'
 
 const fortunePool = [
-  '大吉:今日欧气爆棚!',
-  '中吉:有小惊喜',
-  '小吉:一切平顺',
-  '凶:小心网购剁手',
-  '大凶:宜宅家补番'
+  '大吉：今日欧气爆棚！',
+  '中吉：会有小惊喜',
+  '小吉：一切平顺',
+  '凶：下单前多看一眼',
+  '大凶：宜宅家补番'
 ]
 
 export const useHomeStore = defineStore('home', {

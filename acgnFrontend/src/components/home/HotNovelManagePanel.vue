@@ -1,4 +1,4 @@
-<template>
+﻿<template>
   <HomeSectionPanel title="热门小说" section-key="hot-novel" />
 </template>
 

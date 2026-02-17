@@ -1,4 +1,5 @@
 import { adminRequest } from '@/api/adminRequest.js'
+import request from '@/api/request.js'
 
 export function getCarouselList(configId) {
   return adminRequest({

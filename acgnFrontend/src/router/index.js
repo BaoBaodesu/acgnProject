@@ -59,8 +59,13 @@ const routes = [
         name: "Admin",
         component: () => import("@/views/Admin.vue"),
         meta: { hideNavbar: true, hideFooter: true, requiresAuth: true, breadcrumb: false, hideBreadcrumb: true },
-        redirect: "/admin/users",
+        redirect: "/admin/dashboard",
         children: [
+            {
+                path: "dashboard",
+                component: () => import("@/views/AdminDashboard.vue"),
+                meta: { title: "仪表盘", hideNavbar: true, hideFooter: true, requiresAuth: true, breadcrumb: false, hideBreadcrumb: true },
+            },
             {
                 path: "home",
                 redirect: "/admin/home/carousel",

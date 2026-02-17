@@ -1,4 +1,4 @@
-<template>
+﻿<template>
   <div class="news-manage admin-card-page">
     <el-card class="admin-card-panel" shadow="hover">
       <div class="card-header">
@@ -270,7 +270,7 @@ const deleteRow = async (row) => {
     ElMessage.success('删除成功')
     fetchList()
   } catch (error) {
-    if (error !== 'cancel') {
+    if (error !== 'cancel' && error !== 'close') {
       ElMessage.error(error?.message || '删除失败')
     }
   }

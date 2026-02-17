@@ -183,6 +183,9 @@
                     {{ chapter.title }}
                   </p>
                   <p class="mt-0.5 text-[11px] text-gray-500">
+                    <span v-if="chapter.volumeTitle || chapter.volumeId">
+                      {{ chapter.volumeTitle || `第${chapter.volumeId}卷` }} ·
+                    </span>
                     {{ chapter.publishTime }} · {{ chapter.wordCountDisplay }}
                   </p>
                 </div>
@@ -432,6 +435,9 @@ const normalizeChapter = (chapter, idx = 0) => {
   return {
     id: chapter.id ?? chapter.chapterId,
     index: chapter.chapterIndex ?? chapter.orderNo ?? idx + 1,
+    volumeId: chapter.volumeId ?? null,
+    chapterInVolume: chapter.chapterInVolume ?? null,
+    volumeTitle: chapter.volumeTitle ?? '',
     title: chapter.title ?? '',
     publishTime: formatDate(chapter.publishTime),
     wordCount,

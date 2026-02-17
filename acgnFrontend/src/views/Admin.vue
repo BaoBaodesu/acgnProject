@@ -32,6 +32,11 @@
           :router="true"
           unique-opened
       >
+        <el-menu-item index="/admin/dashboard">
+          <i class="el-icon-data-analysis"></i>
+          <span>仪表盘</span>
+        </el-menu-item>
+
         <el-sub-menu index="home">
           <template #title>
             <i class="el-icon-s-home"></i>

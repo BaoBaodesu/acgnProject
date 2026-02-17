@@ -31,6 +31,9 @@ import org.springframework.util.StringUtils;
 public class GameNewsAdminServiceImpl implements GameNewsAdminService {
 
     private static final int CONTENT_TYPE_GAME_NEWS = ContentType.GAME_NEWS.getCode();
+    private static final int STATUS_DRAFT = 0;
+    private static final int STATUS_PUBLISHED = 1;
+    private static final int STATUS_OFFLINE = 2;
 
     private final ContentMapper contentMapper;
     private final GameNewsMapper gameNewsMapper;
@@ -67,10 +70,14 @@ public class GameNewsAdminServiceImpl implements GameNewsAdminService {
                     .or(!CollectionUtils.isEmpty(matchedNewsIds), ow -> ow.in(Content::getId, matchedNewsIds)));
         }
 
-        boolean byCreateTime = "create_time".equalsIgnoreCase(query.getOrderBy());
+        String orderBy = query.getOrderBy() == null ? "update_time" : query.getOrderBy().toLowerCase();
         boolean asc = "asc".equalsIgnoreCase(query.getOrderDir());
-        if (byCreateTime) {
+        String dir = asc ? "ASC" : "DESC";
+        if ("create_time".equals(orderBy)) {
             contentWrapper.orderBy(true, asc, Content::getCreateTime);
+        } else if ("publish_time".equals(orderBy)) {
+            contentWrapper.last("ORDER BY (SELECT gn.publish_time FROM game_news gn WHERE gn.id = id) "
+                    + dir + ", update_time " + dir);
         } else {
             contentWrapper.orderBy(true, asc, Content::getUpdateTime);
         }
@@ -155,7 +162,7 @@ public class GameNewsAdminServiceImpl implements GameNewsAdminService {
         news.setSourceName(req.getSourceName());
         news.setSourceUrl(req.getSourceUrl());
         news.setAuthor(req.getAuthor());
-        if (Integer.valueOf(1).equals(req.getStatus())) {
+        if (Integer.valueOf(STATUS_PUBLISHED).equals(req.getStatus())) {
             news.setPublishTime(LocalDateTime.now());
         }
         gameNewsMapper.insert(news);
@@ -187,8 +194,8 @@ public class GameNewsAdminServiceImpl implements GameNewsAdminService {
         news.setSourceName(req.getSourceName());
         news.setSourceUrl(req.getSourceUrl());
         news.setAuthor(req.getAuthor());
-        if (!Integer.valueOf(1).equals(oldContent.getStatus())
-                && Integer.valueOf(1).equals(req.getStatus())
+        if (!Integer.valueOf(STATUS_PUBLISHED).equals(oldContent.getStatus())
+                && Integer.valueOf(STATUS_PUBLISHED).equals(req.getStatus())
                 && oldNews.getPublishTime() == null) {
             news.setPublishTime(LocalDateTime.now());
         }
@@ -199,12 +206,13 @@ public class GameNewsAdminServiceImpl implements GameNewsAdminService {
     @Transactional(rollbackFor = Exception.class)
     public void updateStatus(Long id, Integer status) {
         fetchGameNewsContent(id);
+        validateStatus(status);
         Content content = new Content();
         content.setId(id);
         content.setStatus(status);
         contentMapper.updateById(content);
 
-        if (Integer.valueOf(1).equals(status)) {
+        if (Integer.valueOf(STATUS_PUBLISHED).equals(status)) {
             GameNews news = gameNewsMapper.selectById(id);
             if (news != null && news.getPublishTime() == null) {
                 GameNews update = new GameNews();
@@ -257,7 +265,17 @@ public class GameNewsAdminServiceImpl implements GameNewsAdminService {
             throw new IllegalArgumentException("正文不能为空");
         }
         if (req.getStatus() == null) {
-            req.setStatus(0);
+            req.setStatus(STATUS_DRAFT);
+        }
+        validateStatus(req.getStatus());
+    }
+
+    private void validateStatus(Integer status) {
+        if (status == null) {
+            throw new IllegalArgumentException("鐘舵€佷笉鑳戒负绌?");
+        }
+        if (status != STATUS_DRAFT && status != STATUS_PUBLISHED && status != STATUS_OFFLINE) {
+            throw new IllegalArgumentException("鐘舵€佸€间笉鍚堟硶锛屽彧鑳芥槸 0/1/2");
         }
     }
 }

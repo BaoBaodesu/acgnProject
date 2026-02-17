@@ -200,6 +200,7 @@ E:\springBootProject\acgnProject\acgnBackend\src\main\java\com\acgn\service\impl
 E:\springBootProject\acgnProject\acgnBackend\src\main\java\com\acgn\dto\music\TrackDetailDto.java
 E:\springBootProject\acgnProject\acgnBackend\src\main\java\com\acgn\service\music\impl\MusicAdminServiceImpl.java
 E:\springBootProject\acgnProject\acgnBackend\src\main\java\com\acgn\dto\ExternalLinkVO.java
+E:\springBootProject\acgnProject\acgnBackend\src\main\java\com\acgn\mapper\NovelImportTaskMapper.java
 E:\springBootProject\acgnProject\acgnBackend\src\main\java\com\acgn\entity\Game.java
 E:\springBootProject\acgnProject\acgnBackend\src\main\java\com\acgn\service\impl\email\SendEmailServiceImpl.java
 E:\springBootProject\acgnProject\acgnBackend\src\main\java\com\acgn\dto\search\UserCardVO.java
@@ -270,11 +271,13 @@ E:\springBootProject\acgnProject\acgnBackend\src\main\java\com\acgn\common\Conte
 E:\springBootProject\acgnProject\acgnBackend\src\main\java\com\acgn\vo\CarouselItemVO.java
 E:\springBootProject\acgnProject\acgnBackend\src\main\java\com\acgn\controller\HelloController.java
 E:\springBootProject\acgnProject\acgnBackend\src\main\java\com\acgn\dto\music\ArtistDto.java
+E:\springBootProject\acgnProject\acgnBackend\src\main\java\com\acgn\entity\NovelImportTaskRecord.java
 E:\springBootProject\acgnProject\acgnBackend\src\main\java\com\acgn\mapper\HomeBlacklistMapper.java
 E:\springBootProject\acgnProject\acgnBackend\src\main\java\com\acgn\mapper\ArtistMapper.java
 E:\springBootProject\acgnProject\acgnBackend\src\main\java\com\acgn\service\storage\video\VideoStorageService.java
 E:\springBootProject\acgnProject\acgnBackend\src\main\java\com\acgn\dto\CarouselItemDTO.java
 E:\springBootProject\acgnProject\acgnBackend\src\main\java\com\acgn\dto\schedule\WeeklyScheduleItemRequest.java
+E:\springBootProject\acgnProject\acgnBackend\src\main\java\com\acgn\util\EpubSanitizer.java
 E:\springBootProject\acgnProject\acgnBackend\src\main\java\com\acgn\service\storage\video\VideoTranscodeService.java
 E:\springBootProject\acgnProject\acgnBackend\src\main\java\com\acgn\service\impl\game\GameLibraryServiceImpl.java
 E:\springBootProject\acgnProject\acgnBackend\src\main\java\com\acgn\service\portal\PortalConfigService.java

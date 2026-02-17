@@ -66,6 +66,7 @@ public class HomeCarouselServiceImpl implements HomeCarouselService {
     public CarouselItemVO addCarouselItem(CarouselItemDTO dto) {
         HomeCarouselItem item = new HomeCarouselItem();
         applyDto(item, dto);
+        normalizeSubContentSelection(item);
         validateSelectionUnique(item, null);
         Integer maxSort = carouselItemMapper.selectMaxSortOrder(dto.getConfigId());
         item.setSortOrder(maxSort == null ? 1 : maxSort + 1);
@@ -87,6 +88,7 @@ public class HomeCarouselServiceImpl implements HomeCarouselService {
         String oldCustomImageUrl = item.getCustomImageUrl();
         Integer oldImageType = item.getImageType();
         applyDto(item, dto);
+        normalizeSubContentSelection(item);
         validateSelectionUnique(item, item.getId());
         carouselItemMapper.updateById(item);
         cleanupCustomImage(oldCustomImageUrl, item.getCustomImageUrl(), oldImageType, item.getImageType());
@@ -163,6 +165,7 @@ public class HomeCarouselServiceImpl implements HomeCarouselService {
         copy.setExposureCount(0);
         Integer maxSort = carouselItemMapper.selectMaxSortOrder(item.getConfigId());
         copy.setSortOrder(maxSort == null ? 1 : maxSort + 1);
+        normalizeSubContentSelection(copy);
         validateSelectionUnique(copy, null);
         carouselItemMapper.insert(copy);
         return toVo(copy, findContent(copy.getContentId()));
@@ -265,12 +268,28 @@ public class HomeCarouselServiceImpl implements HomeCarouselService {
                 .map(Content::getId)
                 .collect(Collectors.toList()));
         for (HomeCarouselItem item : items) {
+            Long resolvedEpisodeId = resolveEpisodeId(item);
+            Long resolvedChapterId = resolveChapterId(item);
+            VideoEpisode episode = resolvedEpisodeId == null ? null : episodeMap.get(resolvedEpisodeId);
+            ComicChapter comicChapter = resolvedChapterId == null ? null : comicChapterMap.get(resolvedChapterId);
+            NovelChapter novelChapter = resolvedChapterId == null ? null : novelChapterMap.get(resolvedChapterId);
+            if (episode == null && resolvedEpisodeId != null) {
+                episode = findEpisode(resolvedEpisodeId);
+            }
+            if (comicChapter == null && resolvedChapterId != null && ContentType.isAnyOf(item.getContentType(), ContentType.COMIC)) {
+                comicChapter = findComicChapter(resolvedChapterId);
+            }
+            if (novelChapter == null && resolvedChapterId != null && ContentType.isAnyOf(item.getContentType(), ContentType.NOVEL)) {
+                novelChapter = findNovelChapter(resolvedChapterId);
+            }
             CarouselItemVO vo = toVo(
                     item,
                     contentMap.get(item.getContentId()),
-                    episodeMap.get(item.getEpisodeId()),
-                    comicChapterMap.get(item.getChapterId()),
-                    novelChapterMap.get(item.getChapterId())
+                    resolvedEpisodeId,
+                    resolvedChapterId,
+                    episode,
+                    comicChapter,
+                    novelChapter
             );
             if (vo.getAlbumId() == null && Objects.equals(vo.getContentType(), ContentType.ALBUM.getCode())) {
                 vo.setAlbumId(albumIdMap.get(item.getContentId()));
@@ -367,18 +386,24 @@ public class HomeCarouselServiceImpl implements HomeCarouselService {
     }
 
     private CarouselItemVO toVo(HomeCarouselItem item, Content content) {
+        Long resolvedEpisodeId = resolveEpisodeId(item);
+        Long resolvedChapterId = resolveChapterId(item);
         return toVo(
                 item,
                 content,
-                findEpisode(item.getEpisodeId()),
-                findComicChapter(item.getChapterId()),
-                findNovelChapter(item.getChapterId())
+                resolvedEpisodeId,
+                resolvedChapterId,
+                findEpisode(resolvedEpisodeId),
+                findComicChapter(resolvedChapterId),
+                findNovelChapter(resolvedChapterId)
         );
     }
 
     private CarouselItemVO toVo(
             HomeCarouselItem item,
             Content content,
+            Long resolvedEpisodeId,
+            Long resolvedChapterId,
             VideoEpisode episode,
             ComicChapter comicChapter,
             NovelChapter novelChapter
@@ -390,8 +415,8 @@ public class HomeCarouselServiceImpl implements HomeCarouselService {
         vo.setCustomImageUrl(item.getCustomImageUrl());
         vo.setContentId(item.getContentId());
         vo.setContentType(item.getContentType());
-        vo.setEpisodeId(item.getEpisodeId());
-        vo.setChapterId(item.getChapterId());
+        vo.setEpisodeId(resolvedEpisodeId);
+        vo.setChapterId(resolvedChapterId);
         vo.setTitle(item.getTitle());
         vo.setSubtitle(item.getSubtitle());
         vo.setBadgeText(item.getBadgeText());
@@ -496,6 +521,100 @@ public class HomeCarouselServiceImpl implements HomeCarouselService {
             }
         }
         return albumIdMap;
+    }
+
+    private void normalizeSubContentSelection(HomeCarouselItem item) {
+        if (item == null) {
+            return;
+        }
+        boolean isEpisodeType = ContentType.isAnyOf(item.getContentType(), ContentType.ANIME, ContentType.VIDEO);
+        boolean isChapterType = ContentType.isAnyOf(item.getContentType(), ContentType.COMIC, ContentType.NOVEL);
+        if (isEpisodeType) {
+            item.setChapterId(null);
+            if (item.getEpisodeId() == null) {
+                item.setEpisodeId(findLatestEpisodeId(item.getContentId()));
+            }
+            return;
+        }
+        if (isChapterType) {
+            item.setEpisodeId(null);
+            if (item.getChapterId() == null) {
+                item.setChapterId(findLatestChapterId(item.getContentType(), item.getContentId()));
+            }
+            return;
+        }
+        item.setEpisodeId(null);
+        item.setChapterId(null);
+    }
+
+    private Long resolveEpisodeId(HomeCarouselItem item) {
+        if (item == null) {
+            return null;
+        }
+        if (!ContentType.isAnyOf(item.getContentType(), ContentType.ANIME, ContentType.VIDEO)) {
+            return null;
+        }
+        if (item.getEpisodeId() != null) {
+            return item.getEpisodeId();
+        }
+        return findLatestEpisodeId(item.getContentId());
+    }
+
+    private Long resolveChapterId(HomeCarouselItem item) {
+        if (item == null) {
+            return null;
+        }
+        if (!ContentType.isAnyOf(item.getContentType(), ContentType.COMIC, ContentType.NOVEL)) {
+            return null;
+        }
+        if (item.getChapterId() != null) {
+            return item.getChapterId();
+        }
+        return findLatestChapterId(item.getContentType(), item.getContentId());
+    }
+
+    private Long findLatestEpisodeId(Long contentId) {
+        if (contentId == null) {
+            return null;
+        }
+        VideoEpisode latest = videoEpisodeMapper.selectOne(
+                Wrappers.<VideoEpisode>lambdaQuery()
+                        .eq(VideoEpisode::getContentId, contentId)
+                        .orderByDesc(VideoEpisode::getEpNo)
+                        .orderByDesc(VideoEpisode::getPublishTime)
+                        .orderByDesc(VideoEpisode::getId)
+                        .last("LIMIT 1")
+        );
+        return latest == null ? null : latest.getId();
+    }
+
+    private Long findLatestChapterId(Integer contentType, Long contentId) {
+        if (contentId == null) {
+            return null;
+        }
+        if (ContentType.isAnyOf(contentType, ContentType.COMIC)) {
+            ComicChapter latest = comicChapterMapper.selectOne(
+                    Wrappers.<ComicChapter>lambdaQuery()
+                            .eq(ComicChapter::getContentId, contentId)
+                            .orderByDesc(ComicChapter::getChapterNo)
+                            .orderByDesc(ComicChapter::getPublishTime)
+                            .orderByDesc(ComicChapter::getId)
+                            .last("LIMIT 1")
+            );
+            return latest == null ? null : latest.getId();
+        }
+        if (ContentType.isAnyOf(contentType, ContentType.NOVEL)) {
+            NovelChapter latest = novelChapterMapper.selectOne(
+                    Wrappers.<NovelChapter>lambdaQuery()
+                            .eq(NovelChapter::getNovelId, contentId)
+                            .orderByDesc(NovelChapter::getChapterIndex)
+                            .orderByDesc(NovelChapter::getPublishTime)
+                            .orderByDesc(NovelChapter::getId)
+                            .last("LIMIT 1")
+            );
+            return latest == null ? null : latest.getId();
+        }
+        return null;
     }
 
     private void validateSelectionUnique(HomeCarouselItem item, Long excludeId) {

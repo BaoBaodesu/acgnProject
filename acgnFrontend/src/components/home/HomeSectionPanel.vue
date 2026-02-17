@@ -1,4 +1,4 @@
-<template>
+﻿<template>
   <div class="home-section-panel">
     <div class="panel-header">
       <div>
@@ -23,14 +23,41 @@
       <el-table-column label="状态" width="120">
         <template #default="scope">
           <el-tag :type="scope.row.enabled ? 'success' : 'info'">
-            {{ scope.row.enabled ? '启用' : '停用' }}
+            {{ scope.row.enabled ? '上架' : '下架' }}
           </el-tag>
         </template>
       </el-table-column>
       <el-table-column prop="sort" label="排序" width="90" />
+      <el-table-column v-if="isTodayAlbum" label="开始时间" width="190">
+        <template #default="scope">
+          <el-date-picker
+            v-model="scope.row.startTime"
+            type="datetime"
+            placeholder="可选"
+            format="yyyy-MM-dd HH:mm"
+            value-format="yyyy-MM-dd HH:mm:ss"
+            style="width: 170px"
+          />
+        </template>
+      </el-table-column>
+      <el-table-column v-if="isTodayAlbum" label="结束时间" width="190">
+        <template #default="scope">
+          <el-date-picker
+            v-model="scope.row.endTime"
+            type="datetime"
+            placeholder="可选"
+            format="yyyy-MM-dd HH:mm"
+            value-format="yyyy-MM-dd HH:mm:ss"
+            style="width: 170px"
+          />
+        </template>
+      </el-table-column>
       <el-table-column prop="updatedAt" label="更新时间" width="180" />
       <el-table-column label="操作" width="220">
         <template #default="scope">
+          <el-button size="small" type="warning" @click="toggleEnabled(scope.$index)">
+            {{ scope.row.enabled ? '设为下架' : '设为上架' }}
+          </el-button>
           <el-button size="small" @click="moveItem(scope.$index, -1)">上移</el-button>
           <el-button size="small" @click="moveItem(scope.$index, 1)">下移</el-button>
           <el-button size="small" type="danger" @click="removeItem(scope.$index)">移除</el-button>
@@ -132,10 +159,10 @@ const searchTotal = ref(0)
 
 const allTypeOptions = [
   { label: '音乐专辑', value: 7 },
-  { label: '番剧', value: 1 },
+  { label: '动画', value: 1 },
   { label: '视频', value: 2 },
   { label: '漫画', value: 3 },
-  { label: '轻小说', value: 4 },
+  { label: '小说', value: 4 },
   { label: '游戏', value: 5 },
   { label: '音乐', value: 6 }
 ]
@@ -147,6 +174,7 @@ const sectionTypeMap = {
   'hot-novel': [4],
   'game-center': [5]
 }
+const isTodayAlbum = computed(() => props.sectionKey === 'today-album')
 
 const allowedTypes = computed(() => sectionTypeMap[props.sectionKey] || null)
 const typeOptions = computed(() => {
@@ -227,6 +255,7 @@ const loadConfig = async () => {
 }
 
 const handleSaveDraft = async () => {
+  if (!validateSectionRules()) return
   updatePayload()
   try {
     const res = await saveHomeConfig({ payload: configPayload.value })
@@ -242,6 +271,7 @@ const handleSaveDraft = async () => {
 }
 
 const handlePublish = async () => {
+  if (!validateSectionRules()) return
   updatePayload()
   try {
     const res = await publishHomeConfig({ payload: configPayload.value })
@@ -281,6 +311,27 @@ const removeItem = (index) => {
   }))
 }
 
+const enabledCount = () => items.value.filter((item) => Number(item?.enabled ?? 1) === 1).length
+
+const validateSectionRules = () => {
+  if (isTodayAlbum.value && enabledCount() > 3) {
+    ElMessage.warning('今日推荐专辑最多上架 3 条')
+    return false
+  }
+  return true
+}
+
+const toggleEnabled = (index) => {
+  const target = items.value[index]
+  if (!target) return
+  const nextEnabled = target.enabled ? 0 : 1
+  if (isTodayAlbum.value && nextEnabled === 1 && enabledCount() >= 3) {
+    ElMessage.warning('今日推荐专辑最多上架 3 条')
+    return
+  }
+  target.enabled = nextEnabled
+}
+
 const openDialog = async () => {
   syncSearchType()
   dialogVisible.value = true
@@ -312,7 +363,7 @@ const fetchSearch = async () => {
 const addItem = (row) => {
   const targetId = toIdString(row?.id)
   if (!targetId) {
-    ElMessage.warning('内容ID无效，无法添加')
+    ElMessage.warning('内容 ID 无效，无法添加')
     return
   }
   if (items.value.some((item) => toIdString(item?.contentId) === targetId)) {
@@ -320,6 +371,7 @@ const addItem = (row) => {
     return
   }
   const nextSort = items.value.length + 1
+  const canEnable = !(isTodayAlbum.value && enabledCount() >= 3)
   items.value.push({
     contentId: targetId,
     title: row.title,
@@ -329,8 +381,13 @@ const addItem = (row) => {
     status: row.status,
     sort: nextSort,
     updatedAt: row.updateTime,
-    enabled: 1
+    enabled: canEnable ? 1 : 0,
+    startTime: null,
+    endTime: null
   })
+  if (!canEnable) {
+    ElMessage.info('已添加为下架状态（今日推荐专辑最多上架 3 条）')
+  }
 }
 
 const isAdded = (row) => {

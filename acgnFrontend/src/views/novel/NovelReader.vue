@@ -446,6 +446,9 @@ const loadChapters = async () => {
     chapters.value = items.map((item, idx) => ({
       id: toIdString(item.id ?? item.chapterId),
       index: item.chapterIndex ?? item.orderNo ?? idx + 1,
+      volumeId: item.volumeId ?? null,
+      chapterInVolume: item.chapterInVolume ?? null,
+      volumeTitle: item.volumeTitle ?? '',
       title: item.title ?? '',
       publishTime: item.publishTime ?? '',
       wordCount: item.wordCount ?? 0,

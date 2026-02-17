@@ -7,6 +7,7 @@ com\acgn\dto\comic\MyFavoriteComicDTO.class
 com\acgn\dto\music\MusicDiscoverDto$MusicDiscoverDtoBuilder.class
 com\acgn\controller\VideoController.class
 com\acgn\controller\HelloController.class
+com\acgn\controller\NovelController$1.class
 com\acgn\entity\enums\AudioQualityLevel.class
 com\acgn\service\storage\video\impl\VideoTranscodeServiceImpl$1.class
 com\acgn\service\portal\PortalNewAnimeService$AdminNewAnimeResponse.class
@@ -95,7 +96,6 @@ com\acgn\config\StorageProperties.class
 com\acgn\entity\CommentReport.class
 com\acgn\controller\AnimeController$UpdateAnimeReq.class
 com\acgn\mapper\ArtistMapper.class
-com\acgn\controller\NovelController$NovelImportTask.class
 com\acgn\mapper\HomeConfigHistoryMapper.class
 com\acgn\service\content\ContentStatsService.class
 com\acgn\service\storage\comic\ArchiveExtractionResult.class
@@ -305,6 +305,7 @@ com\acgn\service\storage\video\VideoTranscodeService$MediaInfo.class
 com\acgn\dto\MonthlyHighlightVO.class
 com\acgn\entity\Video.class
 com\acgn\mapper\GamePlatformMapMapper.class
+com\acgn\entity\NovelImportTaskRecord.class
 com\acgn\service\impl\novel\NovelImportServiceImpl$OpfData.class
 com\acgn\controller\PortalNewAnimeController.class
 com\acgn\service\storage\dto\ComicPageInfo.class
@@ -330,6 +331,7 @@ com\acgn\dto\music\AlbumCardDto$AlbumCardDtoBuilder.class
 com\acgn\vo\CarouselItemVO.class
 com\acgn\mapper\NovelChapterSqlProvider.class
 com\acgn\service\portal\PortalNewAnimeService$SaveSeasonRequest.class
+com\acgn\util\EpubSanitizer.class
 com\acgn\entity\enums\CommentTargetType.class
 com\acgn\service\impl\game\GameQueryServiceImpl.class
 com\acgn\dto\search\UserCardVO.class
@@ -339,6 +341,7 @@ com\acgn\dto\music\ArtistDetailDto$ArtistDetailDtoBuilder.class
 com\acgn\dto\music\ArtistDto$ArtistDtoBuilder.class
 com\acgn\dto\history\HistoryRecordRaw.class
 com\acgn\dto\game\GameNewsQuery.class
+com\acgn\mapper\NovelImportTaskMapper.class
 com\acgn\entity\GamePlayHistory.class
 com\acgn\mapper\HomeSectionConfigMapper.class
 com\acgn\controller\AnimeInteractionController.class
@@ -355,6 +358,7 @@ com\acgn\dto\music\IdListRequest.class
 com\acgn\dto\music\AlbumDetailDto.class
 com\acgn\service\game\GameAdminService.class
 com\acgn\mapper\PersonMapper.class
+com\acgn\controller\NovelController$ChapterContentPayload.class
 com\acgn\service\notify\impl\NotificationServiceImpl$1.class
 com\acgn\service\impl\anime\AnimeServiceImpl.class
 com\acgn\service\storage\video\impl\VideoTranscodeServiceImpl$TranscodeTarget.class
@@ -368,7 +372,6 @@ com\acgn\dto\game\GameStatsVO.class
 com\acgn\entity\ContentTag.class
 com\acgn\dto\history\HistoryRecordDTO.class
 com\acgn\controller\GameInteractionController.class
-com\acgn\controller\NovelController$ByteArrayMultipartFile.class
 com\acgn\service\portal\PortalNewAnimeService$SeasonPreset.class
 com\acgn\dto\game\GamePlatformGameQuery.class
 com\acgn\service\game\GameInteractionService.class
@@ -382,11 +385,13 @@ com\acgn\dto\ranking\RankingQuery.class
 com\acgn\service\game\GameMetaService.class
 com\acgn\vo\game\news\GameNewsAdminDetailVO.class
 com\acgn\common\CustomResponse.class
+com\acgn\mapper\NovelVolumeMapper.class
 com\acgn\entity\enums\UserActionType.class
 com\acgn\service\impl\anime\TxCallbacks.class
 com\acgn\controller\MusicController$CreatePlaylistRequest.class
 com\acgn\common\ContentType.class
 com\acgn\controller\NotificationController.class
+com\acgn\controller\NovelController$PathMultipartFile.class
 com\acgn\service\music\MusicService.class
 com\acgn\service\video\VideoService.class
 com\acgn\entity\VideoMedia.class
@@ -442,6 +447,7 @@ com\acgn\task\HomeScheduleTask.class
 com\acgn\entity\HomePageConfig.class
 com\acgn\controller\UserController.class
 com\acgn\controller\VideoController$UpdateVideoReq.class
+com\acgn\entity\NovelVolume.class
 com\acgn\controller\ComicController$CreateComicRequest.class
 com\acgn\config\CorsFilter.class
 com\acgn\mapper\TagMapper.class

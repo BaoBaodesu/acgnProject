@@ -10,6 +10,6 @@ public class GameNewsAdminQueryRequest {
     private String keyword;
     private Integer status;
     private Long gameId;
-    private String orderBy = "publish_time";
+    private String orderBy = "update_time";
     private String orderDir = "desc";
 }

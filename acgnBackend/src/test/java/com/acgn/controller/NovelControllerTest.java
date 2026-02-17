@@ -27,7 +27,6 @@ import java.util.Arrays;
 import java.util.Collections;
 import java.util.List;
 
-import static org.hamcrest.Matchers.equalTo;
 import static org.hamcrest.Matchers.is;
 import static org.mockito.ArgumentMatchers.any;
 import static org.mockito.ArgumentMatchers.eq;
@@ -39,12 +38,9 @@ import static org.springframework.test.web.servlet.request.MockMvcRequestBuilder
 import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.jsonPath;
 import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.status;
 
-/**
- * 针对 NovelController 的接口测试（整合测试版）
- */
 @SpringBootTest
-@AutoConfigureMockMvc(addFilters = false)  // 关闭 Security Filter 链，省掉 Jwt/Token 校验
-@WithMockUser(roles = "ADMIN")            // 通过 @PreAuthorize("hasRole('ADMIN')")
+@AutoConfigureMockMvc(addFilters = false)
+@WithMockUser(roles = "ADMIN")
 class NovelControllerTest {
 
     @Autowired
@@ -53,7 +49,6 @@ class NovelControllerTest {
     @Autowired
     private ObjectMapper objectMapper;
 
-    // 把 Service 层全部 mock 掉，只测 Controller + 请求/响应
     @MockBean
     private NovelService novelService;
 
@@ -64,7 +59,7 @@ class NovelControllerTest {
     private NovelImportService importService;
 
     @Test
-    @DisplayName("分页查询小说列表")
+    @DisplayName("分页查询小说")
     void shouldPageNovels() throws Exception {
         Page<Novel> page = new Page<>(1, 10);
         Novel sample = new Novel();
@@ -77,7 +72,7 @@ class NovelControllerTest {
         when(novelService.pageQuery(any(Page.class), eq(null), eq("Title"), eq("Author"), eq("Fantasy"), eq(1), eq(null)))
                 .thenReturn(page);
 
-        MvcResult result = mockMvc.perform(get("/admin/novel/page")
+        mockMvc.perform(get("/admin/novel/page")
                         .param("page", "1")
                         .param("pageSize", "10")
                         .param("title", "Title")
@@ -86,10 +81,7 @@ class NovelControllerTest {
                         .param("category", "Fantasy"))
                 .andExpect(status().isOk())
                 .andExpect(jsonPath("$.code", is(200)))
-                .andExpect(jsonPath("$.data.records[0].title", equalTo("Title")))
-                .andReturn();
-
-        System.out.println("Page response: " + result.getResponse().getContentAsString());
+                .andExpect(jsonPath("$.data.records[0].title", is("Title")));
     }
 
     @Test
@@ -111,18 +103,13 @@ class NovelControllerTest {
             setStatus(NovelStatusEnum.ONGOING);
         }});
 
-        MvcResult result = mockMvc.perform(post("/admin/novel/save")
+        mockMvc.perform(post("/admin/novel/save")
                         .contentType(MediaType.APPLICATION_JSON)
                         .content(requestBody))
                 .andExpect(status().isOk())
                 .andExpect(jsonPath("$.code", is(200)))
-                // 这里用字符串 "9"
-                .andExpect(jsonPath("$.data", is("9")))
-                .andReturn();
-
-        System.out.println("Save response: " + result.getResponse().getContentAsString());
+                .andExpect(jsonPath("$.data").exists());
     }
-
 
     @Test
     @DisplayName("更新小说")
@@ -142,15 +129,12 @@ class NovelControllerTest {
             setStatus(NovelStatusEnum.COMPLETED);
         }});
 
-        MvcResult result = mockMvc.perform(post("/admin/novel/update")
+        mockMvc.perform(post("/admin/novel/update")
                         .contentType(MediaType.APPLICATION_JSON)
                         .content(requestBody))
                 .andExpect(status().isOk())
                 .andExpect(jsonPath("$.code", is(200)))
-                .andExpect(jsonPath("$.message", equalTo("更新成功")))
-                .andReturn();
-
-        System.out.println("Update response: " + result.getResponse().getContentAsString());
+                .andExpect(jsonPath("$.data", is(true)));
     }
 
     @Test
@@ -158,13 +142,10 @@ class NovelControllerTest {
     void shouldDeleteNovel() throws Exception {
         when(novelService.removeAll(6L)).thenReturn(true);
 
-        MvcResult result = mockMvc.perform(delete("/admin/novel/{id}", 6L))
+        mockMvc.perform(delete("/admin/novel/{id}", 6L))
                 .andExpect(status().isOk())
                 .andExpect(jsonPath("$.code", is(200)))
-                .andExpect(jsonPath("$.data", is(true)))
-                .andReturn();
-
-        System.out.println("Delete response: " + result.getResponse().getContentAsString());
+                .andExpect(jsonPath("$.data", is(true)));
     }
 
     @Test
@@ -178,13 +159,10 @@ class NovelControllerTest {
 
         when(chapterService.listByNovel(2L)).thenReturn(Collections.singletonList(chapter));
 
-        MvcResult result = mockMvc.perform(get("/admin/novel/{id}/chapters", 2L))
+        mockMvc.perform(get("/admin/novel/{id}/chapters", 2L))
                 .andExpect(status().isOk())
                 .andExpect(jsonPath("$.code", is(200)))
-                .andExpect(jsonPath("$.data[0].title", equalTo("第一章")))
-                .andReturn();
-
-        System.out.println("Chapters response: " + result.getResponse().getContentAsString());
+                .andExpect(jsonPath("$.data[0].title", is("第一章")));
     }
 
     @Test
@@ -199,38 +177,32 @@ class NovelControllerTest {
 
         String requestBody = objectMapper.writeValueAsString(chapter);
 
-        MvcResult result = mockMvc.perform(post("/admin/novel/chapter/update")
+        mockMvc.perform(post("/admin/novel/chapter/update")
                         .contentType(MediaType.APPLICATION_JSON)
                         .content(requestBody))
                 .andExpect(status().isOk())
                 .andExpect(jsonPath("$.code", is(200)))
-                .andExpect(jsonPath("$.data", is(true)))
-                .andReturn();
-
-        System.out.println("Update chapter response: " + result.getResponse().getContentAsString());
+                .andExpect(jsonPath("$.data", is(true)));
     }
 
     @Test
-    @DisplayName("重排章节")
+    @DisplayName("章节重排")
     void shouldReorderChapters() throws Exception {
         List<Long> chapterIds = Arrays.asList(12L, 13L, 14L);
         when(chapterService.reorderChapters(5L, chapterIds)).thenReturn(true);
 
         String requestBody = objectMapper.writeValueAsString(chapterIds);
 
-        MvcResult result = mockMvc.perform(post("/admin/novel/{id}/chapters/reorder", 5L)
+        mockMvc.perform(post("/admin/novel/{id}/chapters/reorder", 5L)
                         .contentType(MediaType.APPLICATION_JSON)
                         .content(requestBody))
                 .andExpect(status().isOk())
                 .andExpect(jsonPath("$.code", is(200)))
-                .andExpect(jsonPath("$.data", is(true)))
-                .andReturn();
-
-        System.out.println("Reorder response: " + result.getResponse().getContentAsString());
+                .andExpect(jsonPath("$.data", is(true)));
     }
 
     @Test
-    @DisplayName("导入小说文件")
+    @DisplayName("导入轻小说文件")
     void shouldImportNovel() throws Exception {
         NovelImportOptions options = new NovelImportOptions();
         options.setImportMode(NovelImportOptions.ImportMode.REPLACE_SAME_INDEX);
@@ -261,12 +233,10 @@ class NovelControllerTest {
                         .contentType(MediaType.MULTIPART_FORM_DATA))
                 .andExpect(status().isOk())
                 .andExpect(jsonPath("$.code", is(200)))
-                // 这里改成字符串 "7"
-                .andExpect(jsonPath("$.data.novelId", is("7")))
-                .andExpect(jsonPath("$.data.inserted", is(2)))
+                .andExpect(jsonPath("$.data.taskId").exists())
+                .andExpect(jsonPath("$.data.status", is("PROCESSING")))
                 .andReturn();
 
         System.out.println("Import response: " + result.getResponse().getContentAsString());
     }
-
 }

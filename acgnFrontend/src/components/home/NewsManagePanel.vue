@@ -1,4 +1,4 @@
-<template>
+﻿<template>
   <HomeSectionPanel title="最新资讯" section-key="news" />
 </template>
 

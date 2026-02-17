@@ -691,6 +691,8 @@ CREATE TABLE `home_carousel_item` (
   `custom_image_url` varchar(512) DEFAULT NULL COMMENT '自定义上传图片URL',
   `content_id` bigint unsigned DEFAULT NULL COMMENT '关联内容ID(image_type=2时)',
   `content_type` tinyint unsigned DEFAULT NULL COMMENT '内容类型:1番剧 2视频等',
+  `episode_id` bigint unsigned DEFAULT NULL COMMENT '关联分集ID（番剧/视频）',
+  `chapter_id` bigint unsigned DEFAULT NULL COMMENT '关联章节ID（漫画/小说）',
   `title` varchar(255) NOT NULL COMMENT '轮播标题',
   `subtitle` varchar(255) DEFAULT NULL COMMENT '副标题/推荐理由',
   `badge_text` varchar(20) DEFAULT NULL COMMENT '角标文字:NEW/HOT/独家等',
@@ -717,7 +719,7 @@ CREATE TABLE `home_carousel_item` (
 
 LOCK TABLES `home_carousel_item` WRITE;
 /*!40000 ALTER TABLE `home_carousel_item` DISABLE KEYS */;
-INSERT INTO `home_carousel_item` VALUES (2020544739976523777,1,1,'',2016569701304696834,1,'孤独摇滚',NULL,NULL,NULL,1,'/player/2016569701304696834',1,1,NULL,NULL,0,0,'2026-02-09 01:06:21','2026-02-09 01:06:21'),(2020857035583631362,1,1,'',2020526350214180866,1,'BanG Dream!第一季',NULL,NULL,NULL,1,'/player/2020526350214180866',2,1,NULL,NULL,0,0,'2026-02-09 21:47:18','2026-02-09 21:47:18');
+INSERT INTO `home_carousel_item` VALUES (2020544739976523777,1,1,'',2016569701304696834,1,NULL,NULL,'孤独摇滚',NULL,NULL,NULL,1,'/player/2016569701304696834',1,1,NULL,NULL,0,0,'2026-02-09 01:06:21','2026-02-09 01:06:21'),(2020857035583631362,1,1,'',2020526350214180866,1,NULL,NULL,'BanG Dream!第一季',NULL,NULL,NULL,1,'/player/2020526350214180866',2,1,NULL,NULL,0,0,'2026-02-09 21:47:18','2026-02-09 21:47:18');
 /*!40000 ALTER TABLE `home_carousel_item` ENABLE KEYS */;
 UNLOCK TABLES;
 
