@@ -71,14 +71,17 @@
 
               <!-- 操作按钮 -->
               <div
-                  class="admin-card-action-bar"
+                  class="admin-action-bar"
                   :class="{ 'is-visible': adminSettings.actionButtonMode === 'always' || hoverRowId === row.id }"
               >
-                <div class="admin-card-action-buttons">
-                  <el-button class="admin-card-action-btn" type="primary" size="small" @click="openEditDialog(row)">
+                <div class="admin-action-buttons">
+                  <el-button class="admin-action-btn" type="primary" size="small" @click="openEditDialog(row)">
                     编辑信息
                   </el-button>
-                  <el-button class="admin-card-delete-btn" size="small" type="danger" @click="deleteAnimeRow(row)">
+                  <el-button class="admin-stats-btn" type="primary" size="small" @click="openStats(row)">
+                    查看统计
+                  </el-button>
+                  <el-button class="admin-delete-btn" size="small" type="danger" @click="deleteAnimeRow(row)">
                     删除
                   </el-button>
                 </div>
@@ -315,6 +318,13 @@
         </div>
       </template>
     </el-dialog>
+
+    <ContentStatsDrawer
+      v-model:visible="statsDrawerVisible"
+      :content-id="statsTargetId"
+      :content-type="1"
+      :content-title="statsTargetTitle"
+    />
   </div>
 </template>
 
@@ -337,6 +347,7 @@ import { useAvatarCropper } from '@/js/useAvatarCropper.js'
 import { useAdminSettings } from '@/js/adminSettings.js'
 import '@/assets/styles/admin-card.css'
 import dayjs from 'dayjs'
+import ContentStatsDrawer from '@/components/admin/stats/ContentStatsDrawer.vue'
 import { listTags } from '@/api/tag.js'
 
 const keyword = ref('')
@@ -349,6 +360,9 @@ const tableData = ref([])
 const isLoading = ref(false)
 
 const hoverRowId = ref(null)
+const statsDrawerVisible = ref(false)
+const statsTargetId = ref(null)
+const statsTargetTitle = ref('')
 const { getSettings } = useAdminSettings()
 const adminSettings = getSettings()
 
@@ -359,6 +373,12 @@ function statusTagType(status) {
   if (status === 2) return 'info'
   if (status === 3) return 'warning'
   return 'info'
+}
+
+function openStats(row) {
+  statsTargetId.value = row.id
+  statsTargetTitle.value = row.title ?? ''
+  statsDrawerVisible.value = true
 }
 
 const statusOptions = [
@@ -976,6 +996,7 @@ fetchAnimes()
 </script>
 
 <style scoped>
+@import '@/styles/admin-action-btn.css';
 .anime-manage {
   padding: 10px;
 }

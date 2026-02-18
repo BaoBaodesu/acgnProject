@@ -90,17 +90,20 @@
 
               <!-- 操作按钮 -->
               <div
-                  class="admin-card-action-bar"
+                  class="admin-action-bar"
                   :class="{ 'is-visible': adminSettings.actionButtonMode === 'always' || hoverRowId === row.id }"
               >
-                <div class="admin-card-action-buttons">
-                  <el-button class="admin-card-action-btn" type="primary" size="small" @click="openChapterDrawer(row)">
+                <div class="admin-action-buttons">
+                  <el-button class="admin-action-btn" type="primary" size="small" @click="openChapterDrawer(row)">
                     章节管理
                   </el-button>
-                  <el-button class="admin-card-action-btn" type="primary" size="small" @click="openEditDialog(row)">
+                  <el-button class="admin-action-btn" type="primary" size="small" @click="openEditDialog(row)">
                     编辑信息
                   </el-button>
-                  <el-button class="admin-card-delete-btn" size="small" type="danger" @click="deleteComicRow(row)">
+                  <el-button class="admin-stats-btn" type="primary" size="small" @click="openStats(row)">
+                    查看统计
+                  </el-button>
+                  <el-button class="admin-delete-btn" size="small" type="danger" @click="deleteComicRow(row)">
                     删除
                   </el-button>
                 </div>
@@ -557,6 +560,13 @@
         <el-button type="primary" @click="savePage">保存</el-button>
       </template>
     </el-dialog>
+
+    <ContentStatsDrawer
+      v-model:visible="statsDrawerVisible"
+      :content-id="statsTargetId"
+      :content-type="3"
+      :content-title="statsTargetTitle"
+    />
   </div>
 </template>
 
@@ -568,6 +578,7 @@ import { Menu as MenuIcon, UploadFilled } from '@element-plus/icons-vue'
 import { useAdminSettings } from '@/js/adminSettings.js'
 import { useAvatarCropper } from '@/js/useAvatarCropper.js'
 import '@/assets/styles/admin-card.css'
+import ContentStatsDrawer from '@/components/admin/stats/ContentStatsDrawer.vue'
 import {
   getComicList,
   getComicDetail,
@@ -605,6 +616,9 @@ const total = ref(0)
 const tableData = ref([])
 const isLoading = ref(false)
 const hoverRowId = ref(null)
+const statsDrawerVisible = ref(false)
+const statsTargetId = ref(null)
+const statsTargetTitle = ref('')
 
 const comicStatusOptions = [
   { label: '连载中', value: 1 },
@@ -627,6 +641,12 @@ const pageTurnOptions = [
   { label: '从右到左', value: 'MANGA' },
 ]
 const pageTurnMap = { NORMAL: '从左到右', MANGA: '从右到左' }
+
+function openStats(row) {
+  statsTargetId.value = row.comicId ?? row.id
+  statsTargetTitle.value = row.title ?? ''
+  statsDrawerVisible.value = true
+}
 
 const pageDisplayModeOptions = [
   { label: '单页', value: 'SINGLE' },
@@ -1750,6 +1770,7 @@ onBeforeUnmount(() => {
 </script>
 
 <style scoped>
+@import '@/styles/admin-action-btn.css';
 .list-title{
   font-size: 20px;
   margin-bottom: 16px;
@@ -2049,7 +2070,7 @@ onBeforeUnmount(() => {
   background: #fafafa;
 }
 
-.comic-manage .admin-card-action-bar {
+.comic-manage .admin-action-bar {
   margin-top: 24px;
 }
 .comic-manage .admin-card-thumb-a5{

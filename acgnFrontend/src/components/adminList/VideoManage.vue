@@ -78,12 +78,12 @@
                 </span>
               </div>
               <div
-                  class="video-action-bar"
+                  class="admin-action-bar"
                   :class="{ 'is-visible': adminSettings.actionButtonMode === 'always' || hoverRowId === row.id }"
               >
-                <div class="video-action-buttons">
+                <div class="admin-action-buttons">
                   <el-button
-                      class="video-action-btn"
+                      class="admin-action-btn"
                       type="primary"
                       size="small"
                       @click="openEpisodeDrawer(row)"
@@ -91,7 +91,7 @@
                     分集管理
                   </el-button>
                   <el-button
-                      class="video-action-btn"
+                      class="admin-action-btn"
                       type="primary"
                       size="small"
                       @click="openEditDialog(row)"
@@ -99,7 +99,7 @@
                     编辑信息
                   </el-button>
                   <el-button
-                      class="video-action-btn"
+                      class="admin-stats-btn"
                       type="primary"
                       size="small"
                       @click="viewStatistics(row)"
@@ -107,7 +107,7 @@
                     查看统计
                   </el-button>
                   <el-button
-                      class="video-delete-btn"
+                      class="admin-delete-btn"
                       size="small"
                       type="danger"
                       @click="deleteVideoRow(row)"
@@ -388,6 +388,13 @@
         </template>
       </el-dialog>
     </el-dialog>
+
+    <ContentStatsDrawer
+      v-model:visible="statsDrawerVisible"
+      :content-id="statsTargetId"
+      :content-type="2"
+      :content-title="statsTargetTitle"
+    />
   </div>
 </template>
 
@@ -421,6 +428,7 @@ import {
 import { useAvatarCropper } from '@/js/useAvatarCropper.js'
 import AnimeSelectDialog from "@/components/video/AnimeSelect.vue"
 import { useAdminSettings } from '@/js/adminSettings.js'
+import ContentStatsDrawer from '@/components/admin/stats/ContentStatsDrawer.vue'
 import Sortable from 'sortablejs'
 import { Menu as MenuIcon, UploadFilled } from '@element-plus/icons-vue'
 
@@ -443,6 +451,9 @@ const total = ref(0)
 const tableData = ref([])
 const isLoading = ref(false)
 const hoverRowId = ref(null)
+const statsDrawerVisible = ref(false)
+const statsTargetId = ref(null)
+const statsTargetTitle = ref('')
 
 /* ───────────────── 选项 ───────────────── */
 const statusOptions = [
@@ -866,7 +877,9 @@ async function saveVideo() {
 }
 
 function viewStatistics(row) {
-  ElMessage.info(`统计功能开发中（ID：${row.id}）`)
+  statsTargetId.value = row.id
+  statsTargetTitle.value = row.title ?? ''
+  statsDrawerVisible.value = true
 }
 
 
@@ -1471,6 +1484,7 @@ fetchVideos()
 
 
 <style scoped>
+@import '@/styles/admin-action-btn.css';
 .video-manage {
   padding: 10px;
 }
@@ -1786,74 +1800,5 @@ fetchVideos()
   line-height: 1.6;
 }
 
-.video-action-bar {
-  opacity: 0;
-  pointer-events: none;
-  transform: translateY(12px);
-  transition: opacity 0.25s ease, transform 0.25s ease;
-  margin-top: 14px;
-}
-
-.video-action-bar.is-visible {
-  opacity: 1;
-  pointer-events: auto;
-  transform: translateY(0);
-}
-
-
-.video-action-buttons {
-  display: flex;
-  align-items: center;
-  flex-wrap: wrap;
-  gap: 12px;
-}
-
-.video-action-btn.el-button {
-  --el-button-size-small-padding-horizontal: 18px;
-  --el-button-bg-color: #2563eb; /* 基础蓝 */
-  --el-button-border-color: #2563eb;
-  --el-button-hover-bg-color: #3b82f6; /* 变亮 */
-  --el-button-hover-border-color: #3b82f6;
-  --el-button-active-bg-color: #60a5fa; /* 按下更亮 */
-  --el-button-active-border-color: #60a5fa;
-  --el-button-text-color: #fff;
-  --el-button-hover-text-color: #fff;
-  --el-button-active-text-color: #fff;
-  border-radius: 999px;
-  font-weight: 600;
-  letter-spacing: 0.4px;
-  min-width: 80px;
-  min-height: 30px;
-  transition: all 0.2s ease;
-}
-
-.video-action-btn.el-button:hover,
-.video-action-btn.el-button:focus {
-  transform: scale(1.05);
-  filter: brightness(1.1); /* 整体提亮 */
-}
-
-/* 删除按钮 */
-.video-delete-btn {
-  --el-button-size-small-padding-horizontal: 18px;
-  border-radius: 999px;
-  background-color: var(--el-color-danger);
-  border-color: var(--el-color-danger);
-  color: #fff;
-  font-weight: 600;
-  letter-spacing: 0.4px;
-  min-width: 80px;
-  min-height: 30px;
-  transition: all 0.2s ease;
-}
-
-.video-delete-btn:hover,
-.video-delete-btn:focus {
-  background-color: #f87171; /* 稍亮的红色 */
-  border-color: #f87171;
-  color: #fff;
-  transform: scale(1.05);
-  filter: brightness(1.08); /* 红色整体提亮 */
-}
 
 </style>

@@ -47,9 +47,10 @@
               <span>更新时间：{{ formatDate(row.latestUpdateTime) }}</span>
             </div>
 
-            <div class="novel-item-actions">
-              <el-button type="primary" @click="openChapterDrawer(row)">章节管理</el-button>
-              <el-button type="primary" plain @click="openEditDialog(row)">编辑信息</el-button>
+            <div class="novel-item-actions admin-action-buttons">
+              <el-button class="admin-action-btn" type="primary" @click="openChapterDrawer(row)">章节管理</el-button>
+              <el-button class="admin-action-btn" type="primary" @click="openEditDialog(row)">编辑信息</el-button>
+              <el-button class="admin-stats-btn" type="primary" @click="openStats(row)">查看统计</el-button>
               <el-dropdown :disabled="statusUpdatingId === row.id" @command="command => handleStatusCommand(row, command)">
                 <el-button type="warning" plain :loading="statusUpdatingId === row.id">更改状态</el-button>
                 <template #dropdown>
@@ -65,7 +66,7 @@
                   </el-dropdown-menu>
                 </template>
               </el-dropdown>
-              <el-button type="danger" @click="handleDelete(row)">删除</el-button>
+              <el-button class="admin-delete-btn" type="danger" @click="handleDelete(row)">删除</el-button>
             </div>
           </div>
 
@@ -126,6 +127,13 @@
         <el-button type="primary" @click="saveNovelInfo">保存</el-button>
       </template>
     </el-dialog>
+
+    <ContentStatsDrawer
+      v-model:visible="statsDrawerVisible"
+      :content-id="statsTargetId"
+      :content-type="4"
+      :content-title="statsTargetTitle"
+    />
 
     <el-drawer v-model="chapterDrawerVisible" title="章节管理" direction="rtl" size="680px" :destroy-on-close="true">
       <div class="drawer-header">
@@ -272,6 +280,7 @@ import {
   unpublishChapter,
 } from '@/api/novelApi.js'
 import { listTags } from '@/api/tag.js'
+import ContentStatsDrawer from '@/components/admin/stats/ContentStatsDrawer.vue'
 
 const keyword = ref('')
 const statusFilter = ref()
@@ -282,6 +291,9 @@ const currentPage = ref(1)
 const pageSize = ref(10)
 const isLoading = ref(false)
 const statusUpdatingId = ref(null)
+const statsDrawerVisible = ref(false)
+const statsTargetId = ref(null)
+const statsTargetTitle = ref('')
 
 const statusOptions = [
   { label: '连载', value: 0 },
@@ -332,6 +344,12 @@ function statusTagType(status) {
   return 'info'
 }
 
+
+function openStats(row) {
+  statsTargetId.value = row.id
+  statsTargetTitle.value = row.title ?? ''
+  statsDrawerVisible.value = true
+}
 function formatDate(val) {
   if (!val) return '-'
   const date = new Date(val)
@@ -787,6 +805,7 @@ onMounted(() => {
 </script>
 
 <style scoped>
+@import '@/styles/admin-action-btn.css';
 .novel-manage { min-height: 100vh; padding: 16px 24px; background: #fff; }
 .novel-title { font-size: 22px; font-weight: 700; margin: 0 0 14px; color: #1f2d3d; }
 .novel-toolbar { display: flex; flex-wrap: wrap; gap: 12px; align-items: center; margin-bottom: 12px; }

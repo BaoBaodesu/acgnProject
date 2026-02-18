@@ -1,0 +1,71 @@
+.admin-action-bar {
+  opacity: 0;
+  pointer-events: none;
+  transform: translateY(10px);
+  transition: opacity 0.25s ease, transform 0.25s ease;
+  margin-top: 12px;
+}
+
+.admin-action-bar.is-visible {
+  opacity: 1;
+  pointer-events: auto;
+  transform: translateY(0);
+}
+
+.admin-action-buttons {
+  display: flex;
+  align-items: center;
+  flex-wrap: wrap;
+  gap: 12px;
+}
+
+.admin-action-btn.el-button,
+.admin-stats-btn.el-button,
+.admin-delete-btn.el-button {
+  --el-button-size-small-padding-horizontal: 18px;
+  border-radius: 999px;
+  font-weight: 600;
+  min-width: 80px;
+  min-height: 30px;
+  transition: transform 0.2s ease, filter 0.2s ease, background-color 0.2s ease, border-color 0.2s ease;
+}
+
+.admin-action-btn.el-button {
+  --el-button-bg-color: #2563eb;
+  --el-button-border-color: #2563eb;
+  --el-button-hover-bg-color: #3b82f6;
+  --el-button-hover-border-color: #3b82f6;
+  --el-button-active-bg-color: #1d4ed8;
+  --el-button-active-border-color: #1d4ed8;
+  --el-button-text-color: #fff;
+}
+
+.admin-stats-btn.el-button {
+  --el-button-bg-color: #7c3aed;
+  --el-button-border-color: #7c3aed;
+  --el-button-hover-bg-color: #8b5cf6;
+  --el-button-hover-border-color: #8b5cf6;
+  --el-button-active-bg-color: #6d28d9;
+  --el-button-active-border-color: #6d28d9;
+  --el-button-text-color: #fff;
+}
+
+.admin-delete-btn.el-button {
+  --el-button-bg-color: #ef4444;
+  --el-button-border-color: #ef4444;
+  --el-button-hover-bg-color: #f87171;
+  --el-button-hover-border-color: #f87171;
+  --el-button-active-bg-color: #dc2626;
+  --el-button-active-border-color: #dc2626;
+  --el-button-text-color: #fff;
+}
+
+.admin-action-btn.el-button:hover,
+.admin-stats-btn.el-button:hover,
+.admin-delete-btn.el-button:hover,
+.admin-action-btn.el-button:focus,
+.admin-stats-btn.el-button:focus,
+.admin-delete-btn.el-button:focus {
+  transform: scale(1.05);
+  filter: brightness(1.08);
+}
