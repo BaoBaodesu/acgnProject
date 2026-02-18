@@ -191,11 +191,11 @@ async function loadStats() {
   loading.value = true
   try {
     const res = await getContentStats(props.contentId)
-    if (res?.data?.code === 200) {
-      stats.value = res.data.data || {}
+    if (res?.code === 200) {
+      stats.value = res.data || {}
       return
     }
-    ElMessage.error(res?.data?.message || '加载统计失败')
+    ElMessage.error(res?.message || '加载统计失败')
   } catch (error) {
     console.error(error)
     ElMessage.error('加载统计失败')
@@ -209,12 +209,12 @@ async function loadSubItems() {
   subLoading.value = true
   try {
     const res = await getSubItemStats(props.contentId, props.contentType)
-    if (res?.data?.code === 200) {
-      subItems.value = Array.isArray(res.data.data) ? res.data.data : []
+    if (res?.code === 200) {
+      subItems.value = Array.isArray(res.data) ? res.data : []
       subLoaded.value = true
       return
     }
-    ElMessage.error(res?.data?.message || '加载子项统计失败')
+    ElMessage.error(res?.message || '加载子项统计失败')
   } catch (error) {
     console.error(error)
     ElMessage.error('加载子项统计失败')
