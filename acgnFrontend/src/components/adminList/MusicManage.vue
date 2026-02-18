@@ -57,14 +57,15 @@
               </el-tag>
             </template>
           </el-table-column>
-          <el-table-column label="操作" width="320" fixed="right">
+          <el-table-column label="操作" width="420" fixed="right">
             <template #default="{ row }">
-              <el-button type="primary" size="small" @click="openTrackDialog(row)">编辑</el-button>
+              <el-button class="admin-action-btn" type="primary" size="small" @click="openTrackDialog(row)">编辑</el-button>
+              <el-button class="admin-stats-btn" type="primary" size="small" @click="openStats(row)">查看统计</el-button>
               <el-button type="info" size="small" @click="openUploadDialog(row)">上传音源</el-button>
               <el-button type="warning" size="small" @click="toggleTrackStatus(row)">
                 {{ row.status === trackStatusOnline ? '下架' : '上架' }}
               </el-button>
-              <el-button type="danger" size="small" @click="handleTrackDelete(row)">删除</el-button>
+              <el-button class="admin-delete-btn" type="danger" size="small" @click="handleTrackDelete(row)">删除</el-button>
             </template>
           </el-table-column>
         </el-table>
@@ -506,6 +507,12 @@
         <el-button type="primary" @click="saveAlbum">保存</el-button>
       </template>
     </el-dialog>
+    <ContentStatsDrawer
+      v-model:visible="statsDrawerVisible"
+      :content-id="statsTargetId"
+      :content-type="6"
+      :content-title="statsTargetTitle"
+    />
   </div>
 </template>
 
@@ -534,8 +541,12 @@ import {
   uploadTrackSource,
 } from '@/api/adminMusicApi'
 import CoverUploadCropper from '../music/CoverUploadCropper.vue'
+import ContentStatsDrawer from '@/components/admin/stats/ContentStatsDrawer.vue'
 
 const activeTab = ref('tracks')
+const statsDrawerVisible = ref(false)
+const statsTargetId = ref(null)
+const statsTargetTitle = ref('')
 
 const trackKeyword = ref('')
 const trackList = ref([])
@@ -547,6 +558,12 @@ const trackDialogVisible = ref(false)
 const trackDialogMode = ref('create')
 const trackDialogSnapshot = ref('')
 const trackSaving = ref(false)
+function openStats(row) {
+  statsTargetId.value = row.id
+  statsTargetTitle.value = row.title || row.name || ''
+  statsDrawerVisible.value = true
+}
+
 const trackForm = reactive({
   id: null,
   title: '',
@@ -1370,6 +1387,7 @@ watch(() => albumDialogVisible.value, (visible) => {
 </script>
 
 <style scoped>
+@import '@/styles/admin-action-btn.css';
 .music-manage {
   padding: 16px 12px;
 }
