@@ -41,28 +41,13 @@
       </el-col>
     </el-row>
 
-    <!-- 内容概览 + 快捷操作 -->
+    <!-- 内容概览（ECharts 柱状图 + 饼图） + 快捷操作 -->
     <el-row :gutter="16" class="content-row">
-      <!-- 内容占比 -->
+      <!-- 柱状图 -->
       <el-col :span="14">
         <div class="panel">
           <h3 class="panel-title">内容概览</h3>
-          <div class="bar-chart">
-            <div
-                v-for="bar in chartBars"
-                :key="bar.label"
-                class="bar-item"
-            >
-              <span class="bar-label">{{ bar.label }}</span>
-              <div class="bar-track">
-                <div
-                    class="bar-fill"
-                    :style="{ width: bar.percent + '%', backgroundColor: bar.color }"
-                ></div>
-              </div>
-              <span class="bar-count">{{ bar.value }}</span>
-            </div>
-          </div>
+          <v-chart :option="barOption" style="height: 320px" autoresize />
         </div>
       </el-col>
 
@@ -87,24 +72,47 @@
       </el-col>
     </el-row>
 
-    <!-- 近期动态 -->
-    <div class="panel" style="margin-top: 16px;">
-      <h3 class="panel-title">系统信息</h3>
-      <el-descriptions :column="2" border size="default">
-        <el-descriptions-item label="系统版本">v1.0.0</el-descriptions-item>
-        <el-descriptions-item label="Spring Boot">2.1.3.RELEASE</el-descriptions-item>
-        <el-descriptions-item label="前端框架">Vue 3 + Element Plus</el-descriptions-item>
-        <el-descriptions-item label="数据库">MySQL 8</el-descriptions-item>
-        <el-descriptions-item label="JDK">1.8</el-descriptions-item>
-        <el-descriptions-item label="构建工具">Maven 3.5.2 / Vite</el-descriptions-item>
-      </el-descriptions>
-    </div>
+    <!-- 饼图 -->
+    <el-row :gutter="16" style="margin-top: 16px;">
+      <el-col :span="12">
+        <div class="panel">
+          <h3 class="panel-title">内容占比</h3>
+          <v-chart :option="pieOption" style="height: 320px" autoresize />
+        </div>
+      </el-col>
+      <el-col :span="12">
+        <div class="panel">
+          <h3 class="panel-title">系统信息</h3>
+          <el-descriptions :column="2" border size="default">
+            <el-descriptions-item label="系统版本">v1.0.0</el-descriptions-item>
+            <el-descriptions-item label="Spring Boot">2.1.3.RELEASE</el-descriptions-item>
+            <el-descriptions-item label="前端框架">Vue 3 + Element Plus</el-descriptions-item>
+            <el-descriptions-item label="数据库">MySQL 8</el-descriptions-item>
+            <el-descriptions-item label="JDK">1.8</el-descriptions-item>
+            <el-descriptions-item label="构建工具">Maven 3.5.2 / Vite</el-descriptions-item>
+          </el-descriptions>
+        </div>
+      </el-col>
+    </el-row>
   </div>
 </template>
 
 <script setup>
 import { ref, computed, onMounted } from 'vue'
 import request from '@/api/request.js'
+
+/* ========== ECharts 按需引入 ========== */
+import VChart from 'vue-echarts'
+import { use } from 'echarts/core'
+import { CanvasRenderer } from 'echarts/renderers'
+import { BarChart, PieChart } from 'echarts/charts'
+import {
+  GridComponent,
+  TooltipComponent,
+  LegendComponent
+} from 'echarts/components'
+
+use([CanvasRenderer, BarChart, PieChart, GridComponent, TooltipComponent, LegendComponent])
 
 /* ---------- 日期 ---------- */
 const weekMap = ['日', '一', '二', '三', '四', '五', '六']
@@ -146,7 +154,6 @@ const fetchStats = async () => {
       stats.value = { ...stats.value, ...res.data }
     }
   } catch (e) {
-    // 接口尚未实现时静默处理，卡片显示 0
     console.warn('仪表盘统计接口暂未实现', e)
   }
 }
@@ -191,19 +198,68 @@ const statCards2 = computed(() => [
   }
 ])
 
-/* ---------- 柱状图数据 ---------- */
-const chartBars = computed(() => {
-  const items = [
-    { label: '番剧', value: stats.value.animeCount, color: '#E6A23C' },
-    { label: '漫画', value: stats.value.comicCount, color: '#F56C6C' },
-    { label: '小说', value: stats.value.novelCount, color: '#67C23A' },
-    { label: '游戏', value: stats.value.gameCount, color: '#9B59B6' },
-    { label: '视频', value: stats.value.videoCount, color: '#1ABC9C' },
-    { label: '专辑', value: stats.value.musicAlbumCount, color: '#E74C3C' }
-  ]
-  const max = Math.max(...items.map(i => i.value), 1)
-  return items.map(i => ({ ...i, percent: Math.round((i.value / max) * 100) }))
-})
+/* ========== ECharts 配置 ========== */
+const colorList = ['#E6A23C', '#F56C6C', '#67C23A', '#9B59B6', '#1ABC9C', '#E74C3C']
+
+/* 柱状图 */
+const barOption = computed(() => ({
+  tooltip: {
+    trigger: 'axis',
+    axisPointer: { type: 'shadow' }
+  },
+  grid: { left: 60, right: 30, top: 20, bottom: 30 },
+  xAxis: {
+    type: 'category',
+    data: ['番剧', '漫画', '小说', '游戏', '视频', '专辑'],
+    axisLabel: { color: '#606266' }
+  },
+  yAxis: {
+    type: 'value',
+    axisLabel: { color: '#909399' },
+    splitLine: { lineStyle: { type: 'dashed' } }
+  },
+  series: [{
+    type: 'bar',
+    barWidth: '40%',
+    data: [
+      { value: stats.value.animeCount, itemStyle: { color: colorList[0] } },
+      { value: stats.value.comicCount, itemStyle: { color: colorList[1] } },
+      { value: stats.value.novelCount, itemStyle: { color: colorList[2] } },
+      { value: stats.value.gameCount,  itemStyle: { color: colorList[3] } },
+      { value: stats.value.videoCount, itemStyle: { color: colorList[4] } },
+      { value: stats.value.musicAlbumCount, itemStyle: { color: colorList[5] } }
+    ],
+    itemStyle: { borderRadius: [4, 4, 0, 0] }
+  }]
+}))
+
+/* 饼图 */
+const pieOption = computed(() => ({
+  tooltip: {
+    trigger: 'item',
+    formatter: '{b}：{c} ({d}%)'
+  },
+  legend: {
+    bottom: 0,
+    textStyle: { color: '#606266' }
+  },
+  series: [{
+    type: 'pie',
+    radius: ['40%', '70%'],
+    center: ['50%', '45%'],
+    avoidLabelOverlap: true,
+    itemStyle: { borderRadius: 6, borderColor: '#fff', borderWidth: 2 },
+    label: { show: true, formatter: '{b} {d}%' },
+    data: [
+      { value: stats.value.animeCount, name: '番剧', itemStyle: { color: colorList[0] } },
+      { value: stats.value.comicCount, name: '漫画', itemStyle: { color: colorList[1] } },
+      { value: stats.value.novelCount, name: '小说', itemStyle: { color: colorList[2] } },
+      { value: stats.value.gameCount,  name: '游戏', itemStyle: { color: colorList[3] } },
+      { value: stats.value.videoCount, name: '视频', itemStyle: { color: colorList[4] } },
+      { value: stats.value.musicAlbumCount, name: '专辑', itemStyle: { color: colorList[5] } }
+    ]
+  }]
+}))
 
 /* ---------- 快捷操作 ---------- */
 const shortcuts = [
@@ -312,46 +368,6 @@ onMounted(() => {
   margin: 0 0 16px 0;
   padding-bottom: 12px;
   border-bottom: 1px solid #f0f0f0;
-}
-
-/* 内容概览柱状 */
-.bar-chart {
-  display: flex;
-  flex-direction: column;
-  gap: 14px;
-}
-.bar-item {
-  display: flex;
-  align-items: center;
-  gap: 10px;
-}
-.bar-label {
-  width: 40px;
-  font-size: 13px;
-  color: #606266;
-  text-align: right;
-  flex-shrink: 0;
-}
-.bar-track {
-  flex: 1;
-  height: 18px;
-  background: #f5f7fa;
-  border-radius: 4px;
-  overflow: hidden;
-}
-.bar-fill {
-  height: 100%;
-  border-radius: 4px;
-  transition: width 0.6s ease;
-  min-width: 4px;
-}
-.bar-count {
-  width: 36px;
-  font-size: 13px;
-  color: #303133;
-  font-weight: 600;
-  text-align: right;
-  flex-shrink: 0;
 }
 
 /* 快捷操作 */
