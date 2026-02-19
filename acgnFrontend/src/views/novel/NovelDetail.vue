@@ -124,7 +124,7 @@ const loadVolumes = async () => {
 
 const readChapter = (chapterId) => {
   if (!chapterId) return
-  router.push({ path: `/novel/${novelId.value}/reader`, query: { chapterId } })
+  router.push({ name: 'NovelReader', params: { id: novelId.value }, query: { chapterId } })
 }
 
 const startReading = () => {
