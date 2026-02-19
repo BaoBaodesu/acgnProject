@@ -1,263 +1,80 @@
-<!-- src/views/NovelDetail.vue：小说详情页（浅色主题版） -->
 <template>
   <div class="min-h-screen bg-gray-100 text-slate-900">
-    <div class="max-w-6xl mx-auto px-4 py-6 space-y-6">
-      <!-- 面包屑 -->
-<!--      <nav class="text-xs text-gray-500 flex items-center gap-1">-->
-<!--        <button class="hover:text-gray-800" @click="goHome">首页</button>-->
-<!--        <span>/</span>-->
-<!--        <button class="hover:text-gray-800" @click="goNovelHome">小说</button>-->
-<!--        <span>/</span>-->
-<!--        <span class="text-gray-700 truncate">{{ novel.title }}</span>-->
-<!--      </nav>-->
-
-      <!-- 顶部：封面 + 基本信息 -->
-      <section
-          class="flex flex-col gap-4 md:flex-row md:gap-6 rounded-2xl bg-white p-4 md:p-5 border border-gray-200 shadow-sm"
-      >
-        <!-- 封面 -->
-        <div class="flex-shrink-0">
-          <div
-              class="relative w-40 sm:w-44 md:w-48 lg:w-52 aspect-[148/210]
-                   rounded-xl overflow-hidden bg-gray-100 border border-gray-200"
-          >
-            <img
-                :src="novel.coverUrl"
-                :alt="novel.title"
-                class="w-full h-full object-cover"
-            />
-            <div
-                v-if="novel.statusLabel"
-                class="absolute top-2 left-2 px-2 py-0.5 rounded text-[11px] font-medium
-                     bg-black/70 text-white"
-            >
-              {{ novel.statusLabel }}
+    <div class="mx-auto max-w-6xl space-y-6 px-4 py-6">
+      <section class="rounded-2xl border border-gray-200 bg-white p-5 shadow-sm">
+        <div class="flex flex-col gap-4 md:flex-row">
+          <img :src="novel.coverUrl" :alt="novel.title" class="h-56 w-40 rounded-xl border border-gray-200 object-cover" />
+          <div class="flex-1 space-y-3">
+            <h1 class="text-2xl font-semibold">{{ novel.title }}</h1>
+            <p class="text-sm text-gray-600">作者：{{ novel.author || '未知' }}</p>
+            <div class="flex flex-wrap gap-2 text-xs text-gray-600">
+              <span>状态：{{ novel.statusLabel || '连载中' }}</span>
+              <span>字数：{{ novel.wordCountDisplay }}</span>
+              <span>章节：{{ totalChapterCount }}</span>
+              <span>卷数：{{ realVolumeCount }}</span>
             </div>
-          </div>
-        </div>
-
-        <!-- 文本信息 -->
-        <div class="flex-1 flex flex-col gap-3">
-          <!-- 标题 + 作者 -->
-          <div class="space-y-1">
-            <h1 class="text-2xl md:text-3xl font-semibold leading-tight text-gray-900">
-              {{ novel.title }}
-            </h1>
-            <p v-if="novel.author" class="text-sm text-gray-600">
-              作者：
-              <span class="text-gray-900">{{ novel.author }}</span>
-            </p>
-          </div>
-
-          <!-- 标签 -->
-          <div v-if="novel.tags && novel.tags.length" class="flex flex-wrap gap-2">
-            <span
-                v-for="tag in novel.tags"
-                :key="tag"
-                class="px-2 py-0.5 rounded-full bg-gray-100 text-[11px] text-gray-700 border border-gray-200"
-            >
-              {{ tag }}
-            </span>
-          </div>
-
-          <!-- Meta 信息：状态 / 字数 / 更新 / 人气 -->
-          <div class="flex flex-wrap gap-x-4 gap-y-1 text-xs text-gray-600">
-            <span v-if="novel.statusLabel">状态：{{ novel.statusLabel }}</span>
-            <span v-if="novel.wordCountDisplay">字数：{{ novel.wordCountDisplay }}</span>
-            <span v-if="novel.updatedAtDisplay">最近更新：{{ novel.updatedAtDisplay }}</span>
-            <span v-if="novel.viewCount">人气：{{ novel.viewCount }}</span>
-            <span v-if="novel.favoriteCount">收藏：{{ novel.favoriteCount }}</span>
-          </div>
-
-          <!-- 简介 -->
-          <p class="mt-1 text-sm leading-relaxed text-gray-700">
-            {{ novel.intro }}
-          </p>
-
-          <!-- 操作按钮 -->
-          <div class="mt-2 flex flex-wrap items-center gap-3">
-            <div class="flex flex-wrap items-center gap-2 text-sm">
-              <button
-                  class="inline-flex items-center gap-1 rounded-full border px-3 py-1 transition hover:bg-gray-100 disabled:opacity-60"
-                  :class="interaction.liked ? 'border-blue-500 text-blue-600 bg-blue-50' : 'border-gray-300 text-gray-700'"
-                  @click="onToggleLike"
-                  :disabled="interactionLoading"
-              >
-                <component :is="interaction.liked ? HandThumbUpIcon : HandThumbUpOutline" class="h-5 w-5" />
-                <span>点赞</span>
-              </button>
-
-              <button
-                  class="inline-flex items-center gap-1 rounded-full border px-3 py-1 transition hover:bg-gray-100 disabled:opacity-60"
-                  :class="interaction.disliked ? 'border-gray-500 text-gray-700 bg-gray-100' : 'border-gray-300 text-gray-700'"
-                  @click="onToggleDislike"
-                  :disabled="interactionLoading"
-              >
-                <component :is="interaction.disliked ? HandThumbDownIcon : HandThumbDownOutline" class="h-5 w-5" />
-                <span>不喜欢</span>
-              </button>
-
-              <button
-                  class="inline-flex items-center gap-1 rounded-full border px-3 py-1 transition hover:bg-gray-100 disabled:opacity-60"
-                  :class="interaction.subscribed ? 'border-emerald-500 text-emerald-600 bg-emerald-50' : 'border-gray-300 text-gray-700'"
-                  @click="onToggleSubscribe"
-                  :disabled="interactionLoading"
-              >
-                <component :is="interaction.subscribed ? BookmarkIcon : BookmarkOutline" class="h-5 w-5" />
-                <span>{{ interaction.subscribed ? '已在书架' : '加入书架' }}</span>
-              </button>
-            </div>
-
-            <button
-                type="button"
-                class="inline-flex items-center justify-center rounded-full bg-blue-500
-                     px-5 py-2 text-sm font-medium text-white hover:bg-blue-600
-                     active:bg-blue-700 transition"
-                @click="startReading"
-            >
-              从第 1 章开始阅读
-            </button>
-
-            <button
-                v-if="novel.lastReadChapterId"
-                type="button"
-                class="inline-flex items-center justify-center rounded-full border border-gray-300
-                     px-4 py-2 text-xs text-gray-700 bg-white hover:bg-gray-50 transition"
-                @click="continueReading"
-            >
-              续看：{{ novel.lastReadChapterTitle }}
+            <p class="text-sm text-gray-700">{{ novel.intro }}</p>
+            <button class="rounded-full bg-blue-500 px-4 py-2 text-sm text-white hover:bg-blue-600" @click="startReading">
+              开始阅读
             </button>
           </div>
         </div>
       </section>
 
-      <!-- 详细信息 + 章节列表 -->
-      <section class="grid gap-4 lg:grid-cols-[minmax(0,_2fr)_minmax(0,_1.1fr)]">
-        <!-- 左侧：章节列表 -->
-        <div
-            class="rounded-2xl bg-white p-4 md:p-5 border border-gray-200 shadow-sm space-y-3"
-        >
-          <div class="flex items-center justify-between mb-1">
-            <h2 class="text-base font-semibold text-gray-900">章节目录</h2>
-            <span class="text-xs text-gray-500">
-              共 {{ chapters.length }} 章
-            </span>
-          </div>
-
-          <!-- 排序切换 -->
-          <div class="flex items-center justify-between text-xs mb-1">
-            <span class="text-gray-400">点击章节标题即可开始阅读</span>
-            <button
-                type="button"
-                class="text-gray-600 hover:text-blue-500"
-                @click="toggleOrder"
-            >
+      <section class="grid grid-cols-1 gap-6 lg:grid-cols-[2fr_1fr]">
+        <div class="rounded-2xl border border-gray-200 bg-white p-4 shadow-sm">
+          <div class="mb-2 flex items-center justify-between text-xs">
+            <span class="text-gray-500">按卷展示目录</span>
+            <button class="text-gray-600 hover:text-blue-500" @click="toggleOrder">
               {{ ascOrder ? '升序（1 → N）' : '倒序（N → 1）' }}
             </button>
           </div>
-
-          <div
-              class="max-h-[520px] overflow-y-auto rounded-xl border border-gray-200 bg-gray-50/80"
-          >
-            <div
-                v-if="!orderedChapters.length"
-                class="flex h-40 items-center justify-center text-xs text-gray-500"
-            >
-              暂无章节
-            </div>
-            <ul v-else class="divide-y divide-gray-200">
-              <li
-                  v-for="chapter in orderedChapters"
-                  :key="chapter.id"
-                  class="px-3 py-2.5 text-sm flex items-center gap-3 cursor-pointer hover:bg-gray-100"
-                  @click="readChapter(chapter.id)"
-              >
-                <span class="text-xs text-gray-500 shrink-0 w-10">
-                  第 {{ chapter.index }} 章
-                </span>
-                <div class="flex-1 min-w-0">
-                  <p
-                      class="text-gray-900 truncate hover:text-blue-500"
-                      :title="chapter.title"
-                  >
-                    {{ chapter.title }}
-                  </p>
-                  <p class="mt-0.5 text-[11px] text-gray-500">
-                    <span v-if="chapter.volumeTitle || chapter.volumeId">
-                      {{ chapter.volumeTitle || `第${chapter.volumeId}卷` }} ·
-                    </span>
-                    {{ chapter.publishTime }} · {{ chapter.wordCountDisplay }}
-                  </p>
-                </div>
-                <span
-                    v-if="chapter.isVip"
-                    class="text-[11px] px-1.5 py-0.5 rounded-full bg-amber-100 text-amber-700 border border-amber-300"
+          <div class="max-h-[560px] overflow-y-auto rounded-xl border border-gray-200 bg-gray-50">
+            <div v-if="chaptersLoading" class="p-4 text-center text-sm text-gray-500">章节加载中...</div>
+            <div v-else-if="!orderedVolumes.length" class="p-4 text-center text-sm text-gray-500">暂无章节</div>
+            <div v-else class="divide-y divide-gray-200">
+              <div v-for="vol in orderedVolumes" :key="volumeKey(vol)">
+                <button
+                  class="flex w-full items-center gap-2 px-3 py-2 text-left hover:bg-gray-100"
+                  @click="toggleVolume(vol)"
                 >
-                  VIP
-                </span>
-              </li>
-            </ul>
+                  <component :is="isCollapsed(vol) ? ChevronRightIcon : ChevronDownIcon" class="h-4 w-4 text-gray-500" />
+                  <img v-if="vol.coverUrl" :src="vol.coverUrl" class="h-10 w-8 rounded border border-gray-200 object-cover" />
+                  <div class="min-w-0 flex-1">
+                    <p class="truncate text-sm font-medium text-gray-800">
+                      {{ vol.title }}（{{ vol.chapters.length }}章）
+                      <span v-if="vol.sourceType === 1" class="ml-1 rounded bg-emerald-100 px-1 py-0.5 text-[10px] text-emerald-700">EPUB</span>
+                    </p>
+                  </div>
+                </button>
+
+                <ul v-if="!isCollapsed(vol)" class="divide-y divide-gray-100 bg-white/80">
+                  <li
+                    v-for="chapter in orderedChapters(vol.chapters)"
+                    :key="chapter.id"
+                    class="flex cursor-pointer items-center gap-3 px-4 py-2 text-sm hover:bg-gray-100"
+                    @click="readChapter(chapter.id)"
+                  >
+                    <span class="w-14 shrink-0 text-xs text-gray-500">
+                      第 {{ chapter.chapterInVolume || chapter.chapterIndex }} 章
+                    </span>
+                    <span class="min-w-0 flex-1 truncate">{{ chapter.title }}</span>
+                  </li>
+                </ul>
+              </div>
+            </div>
           </div>
         </div>
 
-        <!-- 右侧：作品信息面板 -->
-        <aside
-            class="rounded-2xl bg-white p-4 md:p-5 border border-gray-200 shadow-sm space-y-4"
-        >
-          <h2 class="text-base font-semibold text-gray-900">作品信息</h2>
-
+        <aside class="rounded-2xl border border-gray-200 bg-white p-4 shadow-sm">
+          <h2 class="mb-3 text-base font-semibold text-gray-900">作品信息</h2>
           <dl class="space-y-2 text-xs text-gray-700">
-            <div class="flex">
-              <dt class="w-20 text-gray-500 shrink-0">作品类型</dt>
-              <dd class="flex-1">{{ novel.categoryLabel }}</dd>
-            </div>
-            <div class="flex">
-              <dt class="w-20 text-gray-500 shrink-0">状态</dt>
-              <dd class="flex-1">{{ novel.statusLabel }}</dd>
-            </div>
-            <div class="flex">
-              <dt class="w-20 text-gray-500 shrink-0">总字数</dt>
-              <dd class="flex-1">{{ novel.wordCountDisplay }}</dd>
-            </div>
-            <div class="flex">
-              <dt class="w-20 text-gray-500 shrink-0">首发时间</dt>
-              <dd class="flex-1">{{ novel.firstPublishAt }}</dd>
-            </div>
-            <div class="flex">
-              <dt class="w-20 text-gray-500 shrink-0">最近更新</dt>
-              <dd class="flex-1">{{ novel.updatedAtDisplay }}</dd>
-            </div>
-            <div class="flex">
-              <dt class="w-20 text-gray-500 shrink-0">最新章节</dt>
-              <dd class="flex-1 truncate" :title="novel.latestChapterTitle">
-                {{ novel.latestChapterTitle }}
-              </dd>
-            </div>
-            <div class="flex">
-              <dt class="w-20 text-gray-500 shrink-0">标签</dt>
-              <dd class="flex-1">
-                <span v-if="!novel.tags || !novel.tags.length" class="text-gray-500">
-                  暂无
-                </span>
-                <div
-                    v-else
-                    class="mt-0.5 flex flex-wrap gap-1.5"
-                >
-                  <span
-                      v-for="tag in novel.tags"
-                      :key="tag"
-                      class="px-2 py-0.5 rounded-full bg-gray-100 text-[11px] text-gray-700 border border-gray-200"
-                  >
-                    {{ tag }}
-                  </span>
-                </div>
-              </dd>
-            </div>
+            <div class="flex"><dt class="w-16 text-gray-500">分类</dt><dd>{{ novel.categoryLabel }}</dd></div>
+            <div class="flex"><dt class="w-16 text-gray-500">状态</dt><dd>{{ novel.statusLabel }}</dd></div>
+            <div class="flex"><dt class="w-16 text-gray-500">卷数</dt><dd>{{ realVolumeCount }}</dd></div>
+            <div class="flex"><dt class="w-16 text-gray-500">章节</dt><dd>{{ totalChapterCount }}</dd></div>
+            <div class="flex"><dt class="w-16 text-gray-500">更新</dt><dd>{{ novel.updatedAtDisplay }}</dd></div>
           </dl>
-
-          <div class="pt-2 border-t border-gray-200 text-xs text-gray-500 leading-relaxed">
-            本页为小说详情与章节目录展示页面，内容已通过后端接口加载。
-          </div>
         </aside>
       </section>
     </div>
@@ -267,274 +84,109 @@
 <script setup>
 import { computed, onMounted, ref, watch } from 'vue'
 import { useRoute, useRouter } from 'vue-router'
-import {
-  HandThumbUpIcon,
-  HandThumbDownIcon,
-  BookmarkIcon,
-} from '@heroicons/vue/24/solid'
-import {
-  HandThumbUpIcon as HandThumbUpOutline,
-  HandThumbDownIcon as HandThumbDownOutline,
-  BookmarkIcon as BookmarkOutline,
-} from '@heroicons/vue/24/outline'
-import { getNovelChapters, getNovelDetail, resolveCoverUrl } from '@/api/novelApi'
-import {
-  fetchNovelInteraction,
-  toggleNovelDislike,
-  toggleNovelLike,
-  toggleNovelSubscribe,
-} from '@/api/novelInteraction'
+import { ChevronDownIcon, ChevronRightIcon } from '@heroicons/vue/24/solid'
+import { getNovelDetail, getNovelVolumes, resolveCoverUrl } from '@/api/novelApi'
 import { toIdString } from '@/js/id'
 
 const route = useRoute()
 const router = useRouter()
 
 const novelId = ref(toIdString(route.params.id))
-const contentId = computed(() => toIdString(route.params.id))
-const interactionLoading = ref(false)
-const interaction = ref({
-  liked: false,
-  disliked: false,
-  favorited: false,
-  subscribed: false,
-  lastReadChapterIndex: 0,
-  lastReadPercent: 0,
-  favoriteChapterIds: [],
-})
-
 const novel = ref({
   id: novelId.value,
   title: '',
   author: '',
   coverUrl: '',
-  status: null,
-  statusLabel: '',
-  wordCount: 0,
-  updatedAt: '',
-  latestUpdateTime: '',
-  updatedAtDisplay: '',
-  firstPublishAt: '',
-  viewCount: 0,
-  likeCount: 0,
-  favoriteCount: 0,
-  latestChapterTitle: '',
-  latestChapterId: null,
-  lastReadChapterId: null,
-  lastReadChapterTitle: '',
-  category: '',
-  categoryLabel: '',
-  tags: [],
-  intro: ''
+  intro: '暂无简介',
+  statusLabel: '连载中',
+  wordCountDisplay: '0',
+  categoryLabel: '-',
+  updatedAtDisplay: '-',
 })
-
-async function loadInteraction() {
-  if (!contentId.value) return
-  const res = await fetchNovelInteraction(toIdString(contentId.value))
-  if (res.code === 200 && res.data) {
-    interaction.value = res.data
-  }
-}
-
-async function onToggleLike() {
-  if (!contentId.value || interactionLoading.value) return
-  interactionLoading.value = true
-  try {
-    const res = await toggleNovelLike(toIdString(contentId.value))
-    if (res.code === 200) {
-      interaction.value.liked = res.data
-      if (res.data) interaction.value.disliked = false
-    }
-  } finally {
-    interactionLoading.value = false
-  }
-}
-
-async function onToggleDislike() {
-  if (!contentId.value || interactionLoading.value) return
-  interactionLoading.value = true
-  try {
-    const res = await toggleNovelDislike(toIdString(contentId.value))
-    if (res.code === 200) {
-      interaction.value.disliked = res.data
-      if (res.data) interaction.value.liked = false
-    }
-  } finally {
-    interactionLoading.value = false
-  }
-}
-
-async function onToggleSubscribe() {
-  if (!contentId.value || interactionLoading.value) return
-  interactionLoading.value = true
-  try {
-    const res = await toggleNovelSubscribe(toIdString(contentId.value))
-    if (res.code === 200) {
-      interaction.value.subscribed = res.data
-    }
-  } finally {
-    interactionLoading.value = false
-  }
-}
-
-const chapters = ref([])
-
-const statusLabelMap = {
-  0: '连载',
-  1: '完结',
-  2: '下架'
-}
-
-const categoryLabelMap = {
-  fantasy: '奇幻',
-  scifi: '科幻',
-  romance: '恋爱',
-  campus: '校园',
-  suspense: '悬疑',
-  light_novel: '轻小说'
-}
-
-const formatDate = (value) => {
-  if (!value) return ''
-  const date = new Date(value)
-  if (Number.isNaN(date.getTime())) return ''
-  return `${date.getFullYear()}-${String(date.getMonth() + 1).padStart(2, '0')}-${String(
-      date.getDate()
-  ).padStart(2, '0')}`
-}
-
-const formatDateTime = (value) => {
-  if (!value) return ''
-  const date = new Date(value)
-  if (Number.isNaN(date.getTime())) return ''
-  const pad = (n) => String(n).padStart(2, '0')
-  return `${date.getFullYear()}-${pad(date.getMonth() + 1)}-${pad(date.getDate())} ${pad(
-      date.getHours()
-  )}:${pad(date.getMinutes())}`
-}
-
-const novelWordCountDisplay = computed(() => {
-  const n = novel.value.wordCount || 0
-  if (n >= 10000) {
-    const w = (n / 10000).toFixed(n % 10000 === 0 ? 0 : 1)
-    return `${w} 万字`
-  }
-  return `${n} 字`
-})
-
-const applyNovelDisplayFields = () => {
-  const categoryLabel = categoryLabelMap[novel.value.category] || novel.value.category || ''
-  novel.value.statusLabel = statusLabelMap[novel.value.status] || ''
-  novel.value.wordCountDisplay = novelWordCountDisplay.value
-  novel.value.updatedAtDisplay = formatDateTime(novel.value.latestUpdateTime ?? novel.value.updatedAt)
-  novel.value.firstPublishAt = formatDate(novel.value.firstPublishAt)
-  novel.value.categoryLabel = categoryLabel
-}
-
-const normalizeChapter = (chapter, idx = 0) => {
-  const wordCount = chapter.wordCount ?? 0
-  return {
-    id: chapter.id ?? chapter.chapterId,
-    index: chapter.chapterIndex ?? chapter.orderNo ?? idx + 1,
-    volumeId: chapter.volumeId ?? null,
-    chapterInVolume: chapter.chapterInVolume ?? null,
-    volumeTitle: chapter.volumeTitle ?? '',
-    title: chapter.title ?? '',
-    publishTime: formatDate(chapter.publishTime),
-    wordCount,
-    wordCountDisplay:
-        wordCount >= 10000 ? `${(wordCount / 10000).toFixed(1)} 万字` : `${wordCount} 字`,
-    isVip: Boolean(chapter.isVip)
-  }
-}
-
-const loadNovelDetail = async () => {
-  if (!novelId.value) return
-  const detail = await getNovelDetail(novelId.value)
-  if (!detail) return
-  novel.value = {
-    ...novel.value,
-    id: detail.id,
-    title: detail.title,
-    author: detail.author,
-    coverUrl: resolveCoverUrl(detail.coverUrl),
-    status: detail.status,
-    wordCount: detail.wordCount,
-    latestUpdateTime: detail.latestUpdateTime ?? detail.updateTime,
-    firstPublishAt: detail.createTime,
-    viewCount: detail.viewCount,
-    likeCount: detail.likeCount,
-    favoriteCount: detail.favoriteCount,
-    latestChapterTitle: detail.latestChapterTitle,
-    latestChapterId: detail.latestChapterId,
-    category: detail.category,
-    tags: detail.tags ?? [],
-    intro: detail.intro ?? detail.description ?? ''
-  }
-  applyNovelDisplayFields()
-}
-
-const loadChapters = async () => {
-  if (!novelId.value) return
-  const { items } = await getNovelChapters(novelId.value)
-  chapters.value = items
-      .map((item, idx) => normalizeChapter(item, idx))
-      .sort((a, b) => (a.index || 0) - (b.index || 0))
-}
 
 const ascOrder = ref(true)
+const volumes = ref([])
+const collapsedVolumes = ref(new Set())
+const chaptersLoading = ref(false)
 
-const orderedChapters = computed(() => {
-  const arr = [...chapters.value]
+const totalChapterCount = computed(() => volumes.value.reduce((sum, vol) => sum + vol.chapters.length, 0))
+const realVolumeCount = computed(() => volumes.value.filter(v => v.id !== null && v.id !== undefined).length)
+const orderedVolumes = computed(() => {
+  const arr = [...volumes.value]
   return ascOrder.value ? arr : arr.slice().reverse()
 })
 
-const goHome = () => {
-  router.push('/')
+const orderedChapters = (chapterList) => {
+  const arr = [...chapterList].sort((a, b) =>
+    (a.chapterInVolume ?? a.chapterIndex ?? 0) - (b.chapterInVolume ?? b.chapterIndex ?? 0),
+  )
+  return ascOrder.value ? arr : arr.reverse()
 }
 
-const goNovelHome = () => {
-  router.push('/novel')
-}
-
-const startReading = () => {
-  const first = chapters.value[0]
-  if (!first) return
-  readChapter(first.id)
-}
-
-const continueReading = () => {
-  if (!novel.value.lastReadChapterId) {
-    startReading()
-    return
+const volumeKey = (vol) => vol.id ?? 'orphan'
+const isCollapsed = (vol) => collapsedVolumes.value.has(volumeKey(vol))
+const toggleVolume = (vol) => {
+  const key = volumeKey(vol)
+  if (collapsedVolumes.value.has(key)) {
+    collapsedVolumes.value.delete(key)
+  } else {
+    collapsedVolumes.value.add(key)
   }
-  readChapter(novel.value.lastReadChapterId)
-}
-
-const readChapter = (chapterId) => {
-  if (!chapterId) return
-  router.push({
-    path: `/novel/${novel.value.id}/read`,
-    query: { chapterId: toIdString(chapterId) }
-  })
+  collapsedVolumes.value = new Set(collapsedVolumes.value)
 }
 
 const toggleOrder = () => {
   ascOrder.value = !ascOrder.value
 }
 
-onMounted(() => {
-  loadNovelDetail()
-  loadChapters()
-  loadInteraction()
+const loadNovelDetail = async () => {
+  const detail = await getNovelDetail(novelId.value)
+  if (!detail) return
+  novel.value = {
+    ...novel.value,
+    ...detail,
+    coverUrl: resolveCoverUrl(detail.coverUrl),
+    intro: detail.intro || detail.description || '暂无简介',
+    statusLabel: detail.status === 1 ? '已完结' : '连载中',
+    wordCountDisplay: `${Number(detail.wordCount || 0).toLocaleString()} 字`,
+    categoryLabel: detail.category || '-',
+    updatedAtDisplay: detail.latestUpdateTime || '-',
+  }
+}
+
+const loadVolumes = async () => {
+  chaptersLoading.value = true
+  try {
+    volumes.value = await getNovelVolumes(novelId.value)
+  } finally {
+    chaptersLoading.value = false
+  }
+}
+
+const readChapter = (chapterId) => {
+  router.push({ path: `/novel/${novelId.value}/read`, query: { chapterId } })
+}
+
+const startReading = () => {
+  const firstVolume = orderedVolumes.value.find(v => Array.isArray(v.chapters) && v.chapters.length > 0)
+  if (!firstVolume) return
+  const firstChapter = orderedChapters(firstVolume.chapters)[0]
+  if (firstChapter?.id) {
+    readChapter(firstChapter.id)
+  }
+}
+
+onMounted(async () => {
+  await loadNovelDetail()
+  await loadVolumes()
 })
 
 watch(
-    () => route.params.id,
-    (next) => {
-      novelId.value = toIdString(next)
-      loadNovelDetail()
-      loadChapters()
-      loadInteraction()
-    }
+  () => route.params.id,
+  async (id) => {
+    novelId.value = toIdString(id)
+    await loadNovelDetail()
+    await loadVolumes()
+  },
 )
 </script>
