@@ -8,8 +8,10 @@ import com.acgn.entity.ContentWeeklySchedule;
 import com.acgn.entity.Novel;
 import com.acgn.entity.NovelChapter;
 import com.acgn.entity.NovelImportTaskRecord;
+import com.acgn.entity.NovelVolume;
 import com.acgn.entity.Tag;
 import com.acgn.mapper.NovelImportTaskMapper;
+import com.acgn.mapper.NovelVolumeMapper;
 import com.acgn.service.content.ContentService;
 import com.acgn.service.novel.NovelChapterService;
 import com.acgn.service.novel.NovelChapterContentService;
@@ -74,6 +76,7 @@ public class NovelController {
     private final TagService tagService;
     private final ContentTagService contentTagService;
     private final NovelImportTaskMapper novelImportTaskMapper;
+    private final NovelVolumeMapper novelVolumeMapper;
     private final ObjectMapper objectMapper;
     private final ExecutorService importTaskExecutor = new ThreadPoolExecutor(
             IMPORT_TASK_THREADS,
@@ -294,6 +297,65 @@ public class NovelController {
         }
         boolean result = scheduleService.replaceSchedules(id, request == null ? null : request.getItems());
         return CustomResponse.success(result);
+    }
+
+
+
+    /**
+     * 查询小说所有卷列表
+     * GET /admin/novel/{id}/volumes
+     */
+    @GetMapping("/{id:\\d+}/volumes")
+    public CustomResponse<List<NovelVolume>> listVolumes(@PathVariable Long id) {
+        List<NovelVolume> volumes = novelVolumeMapper.selectByNovelId(id);
+        return CustomResponse.success(volumes);
+    }
+
+    /**
+     * 修改卷标题
+     * POST /admin/novel/{id}/volumes/{vid}
+     */
+    @PostMapping("/{id:\\d+}/volumes/{vid:\\d+}")
+    public CustomResponse<Boolean> updateVolume(@PathVariable Long id,
+                                                @PathVariable Long vid,
+                                                @RequestBody VolumeUpdatePayload payload) {
+        NovelVolume existed = novelVolumeMapper.selectById(vid);
+        if (existed == null || !id.equals(existed.getNovelId())) {
+            return CustomResponse.error("卷不存在");
+        }
+        if (payload == null || !StringUtils.hasText(payload.getTitle())) {
+            return CustomResponse.error("标题不能为空");
+        }
+        NovelVolume update = new NovelVolume();
+        update.setId(vid);
+        update.setTitle(payload.getTitle().trim());
+        return CustomResponse.success(novelVolumeMapper.updateById(update) > 0);
+    }
+
+    /**
+     * 删除卷（同步删除该卷下所有章节及章节内容）
+     * DELETE /admin/novel/{id}/volumes/{vid}
+     */
+    @DeleteMapping("/{id:\\d+}/volumes/{vid:\\d+}")
+    public CustomResponse<Boolean> deleteVolume(@PathVariable Long id,
+                                                @PathVariable Long vid) {
+        NovelVolume existed = novelVolumeMapper.selectById(vid);
+        if (existed == null || !id.equals(existed.getNovelId())) {
+            return CustomResponse.error("卷不存在");
+        }
+        List<NovelChapter> chapters = chapterService.listByVolume(id, vid);
+        if (!chapters.isEmpty()) {
+            List<Long> chapterIds = chapters.stream()
+                    .map(NovelChapter::getId)
+                    .filter(Objects::nonNull)
+                    .collect(Collectors.toList());
+            chapterService.deleteChapters(chapterIds);
+        }
+        NovelVolume del = new NovelVolume();
+        del.setId(vid);
+        del.setIsDeleted(1);
+        boolean ok = novelVolumeMapper.updateById(del) > 0;
+        return CustomResponse.success("删除成功", ok);
     }
 
     @PreDestroy
@@ -705,5 +767,10 @@ public class NovelController {
     @Data
     public static class ChapterContentPayload {
         private String contentText;
+    }
+
+    @Data
+    public static class VolumeUpdatePayload {
+        private String title;
     }
 }

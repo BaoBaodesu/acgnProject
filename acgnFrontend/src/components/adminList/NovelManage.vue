@@ -145,6 +145,8 @@
         </div>
       </div>
 
+      <NovelVolumePanel v-if="currentNovelId" :novel-id="currentNovelId" @change="fetchNovelList" />
+
       <el-table :data="chapterList" size="small" v-loading="chapterLoading" class="chapter-table" height="100%">
         <el-table-column label="序号" width="70">
           <template #default="{ $index }">{{ $index + 1 }}</template>
@@ -281,6 +283,7 @@ import {
 } from '@/api/novelApi.js'
 import { listTags } from '@/api/tag.js'
 import ContentStatsDrawer from '@/components/admin/stats/ContentStatsDrawer.vue'
+import NovelVolumePanel from '@/components/novel/NovelVolumePanel.vue'
 
 const keyword = ref('')
 const statusFilter = ref()

@@ -267,7 +267,7 @@ public class NovelImportServiceImpl implements NovelImportService {
                     update.setTitle(resolveVolumeTitle(volumeTitle));
                 }
                 if (StringUtils.hasText(contentRoot)) {
-                    update.setContentRoot(contentRoot);
+                    update.setContentRoot(ensureTrailingSlash(contentRoot));
                 }
                 if (StringUtils.hasText(coverRelPath)) {
                     update.setCoverRelPath(coverRelPath);
@@ -282,7 +282,7 @@ public class NovelImportServiceImpl implements NovelImportService {
         NovelVolume created = new NovelVolume();
         created.setNovelId(novelId);
         created.setTitle(resolveVolumeTitle(volumeTitle));
-        created.setContentRoot(contentRoot);
+        created.setContentRoot(ensureTrailingSlash(contentRoot == null ? "" : contentRoot));
         created.setCoverRelPath(coverRelPath);
         created.setVolumeIndex(maxVolumeIndex + 1);
         novelVolumeMapper.insert(created);
@@ -368,7 +368,7 @@ public class NovelImportServiceImpl implements NovelImportService {
     }
 
     private String parseContainer(Path extractRoot) throws IOException {
-        Document doc = parseXml(Files.readAllBytes(extractRoot.resolve("META-INF/container.xml")));
+        Document doc = parseXml(stripUtf8Bom(Files.readAllBytes(extractRoot.resolve("META-INF/container.xml"))));
         NodeList roots = elementsByLocalName(doc, "rootfile");
         if (roots.getLength() == 0) {
             throw new IllegalArgumentException("container.xml缺少rootfile");
@@ -453,7 +453,7 @@ public class NovelImportServiceImpl implements NovelImportService {
         if (parent != null && !parent.equals(extractRoot)) {
             ncxRoot = normalizeRel(extractRoot.relativize(parent).toString());
         }
-        Document doc = parseXml(Files.readAllBytes(ncxPath));
+        Document doc = parseXml(stripUtf8Bom(Files.readAllBytes(ncxPath)));
         NodeList navPoints = elementsByLocalName(doc, "navPoint");
         List<TocItem> list = new ArrayList<>();
         for (int i = 0; i < navPoints.getLength(); i++) {
@@ -530,9 +530,10 @@ public class NovelImportServiceImpl implements NovelImportService {
     }
 
     private String toEpubMetaContent(String coverRelPath, String contentRoot, String resourcePath) {
+        String root = ensureTrailingSlash(contentRoot == null ? "" : contentRoot);
         return EPUB_META_PREFIX
                 + "coverRelPath=" + (coverRelPath == null ? "" : coverRelPath)
-                + "\ncontentRoot=" + (contentRoot == null ? "" : contentRoot)
+                + "\ncontentRoot=" + root
                 + "\nresourcePath=" + resourcePath;
     }
 
@@ -745,6 +746,30 @@ public class NovelImportServiceImpl implements NovelImportService {
         private String contentRoot;
         private String ncxPath;
         private String coverRelPath;
+    }
+
+
+    /**
+     * 剥离 UTF-8 BOM（EF BB BF），避免 XML 解析器报 "Content is not allowed in prolog"
+     */
+    private static byte[] stripUtf8Bom(byte[] bytes) {
+        if (bytes != null && bytes.length >= 3
+                && (bytes[0] & 0xFF) == 0xEF
+                && (bytes[1] & 0xFF) == 0xBB
+                && (bytes[2] & 0xFF) == 0xBF) {
+            return java.util.Arrays.copyOfRange(bytes, 3, bytes.length);
+        }
+        return bytes;
+    }
+
+    /**
+     * 确保路径以 "/" 结尾，用于 contentRoot 作为 iframe base 时的路径拼接
+     */
+    private static String ensureTrailingSlash(String value) {
+        if (value == null || value.isEmpty()) {
+            return "";
+        }
+        return value.endsWith("/") ? value : value + "/";
     }
 
     private static class ImportStats {
