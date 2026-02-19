@@ -29,9 +29,12 @@ export const useGameNewsStore = defineStore('gameNews', {
     },
     async loadDetail(id) {
       this.loading = true
+      this.detail = null
       try {
         const data = await fetchGameNewsDetail(id)
         this.detail = data || null
+      } catch (error) {
+        this.detail = null
       } finally {
         this.loading = false
       }
