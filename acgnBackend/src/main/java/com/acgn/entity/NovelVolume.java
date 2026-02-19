@@ -31,6 +31,10 @@ public class NovelVolume {
     @TableField("cover_rel_path")
     private String coverRelPath;
 
+    /** 来源：0=手动录入，1=EPUB 导入，对应数据库 source_type */
+    @TableField("source_type")
+    private Integer sourceType;
+
     @TableField(value = "create_time", fill = FieldFill.INSERT)
     private LocalDateTime createTime;
 
