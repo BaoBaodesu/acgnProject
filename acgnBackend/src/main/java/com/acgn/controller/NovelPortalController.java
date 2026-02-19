@@ -9,6 +9,8 @@ import com.acgn.entity.Novel;
 import com.acgn.entity.NovelChapter;
 import com.acgn.entity.NovelChapterContent;
 import com.acgn.entity.Tag;
+import com.acgn.entity.NovelVolume;
+import com.acgn.mapper.NovelVolumeMapper;
 import com.acgn.service.content.ContentService;
 import com.acgn.service.content.ContentStatsService;
 import com.acgn.service.novel.NovelChapterContentService;
@@ -55,6 +57,7 @@ public class NovelPortalController {
     private final ContentStatsService contentStatsService;
     private final ContentTagService contentTagService;
     private final StorageService storageService;
+    private final NovelVolumeMapper novelVolumeMapper;
 
     @GetMapping("/page")
     public CustomResponse<IPage<NovelSummaryResponse>> page(@RequestParam(value = "page", required = false) Long page,
@@ -124,6 +127,58 @@ public class NovelPortalController {
         return CustomResponse.success(chapterService.listByNovel(id));
     }
 
+    @GetMapping("/{id:\\d+}/volumes")
+    public CustomResponse<List<VolumeWithChaptersResponse>> volumes(@PathVariable Long id) {
+        if (id == null) {
+            return CustomResponse.error("缺少小说ID");
+        }
+        Novel novel = novelService.getById(id);
+        if (novel == null) {
+            return CustomResponse.error("小说不存在");
+        }
+        if (isOffShelf(novel)) {
+            return CustomResponse.error("小说已下架");
+        }
+
+        List<NovelVolume> volumeList = novelVolumeMapper.selectByNovelId(id);
+        List<NovelChapter> allChapters = chapterService.listByNovel(id);
+
+        java.util.Map<Long, List<NovelChapter>> byVolume = allChapters.stream()
+                .filter(c -> c.getVolumeId() != null)
+                .collect(Collectors.groupingBy(NovelChapter::getVolumeId));
+
+        List<NovelChapter> orphans = allChapters.stream()
+                .filter(c -> c.getVolumeId() == null)
+                .collect(Collectors.toList());
+
+        List<VolumeWithChaptersResponse> result = new java.util.ArrayList<VolumeWithChaptersResponse>();
+
+        for (NovelVolume vol : volumeList) {
+            VolumeWithChaptersResponse r = new VolumeWithChaptersResponse();
+            r.setId(vol.getId());
+            r.setTitle(vol.getTitle());
+            r.setVolumeIndex(vol.getVolumeIndex());
+            r.setSourceType(vol.getSourceType());
+            if (StringUtils.hasText(vol.getCoverRelPath())) {
+                r.setCoverUrl(buildResUrl(id, vol.getId(), vol.getCoverRelPath()));
+            }
+            r.setChapters(byVolume.getOrDefault(vol.getId(), Collections.emptyList()));
+            result.add(r);
+        }
+
+        if (!orphans.isEmpty()) {
+            VolumeWithChaptersResponse noVol = new VolumeWithChaptersResponse();
+            noVol.setId(null);
+            noVol.setTitle("正文");
+            noVol.setVolumeIndex(0);
+            noVol.setSourceType(0);
+            noVol.setChapters(orphans);
+            result.add(0, noVol);
+        }
+
+        return CustomResponse.success(result);
+    }
+
     @GetMapping("/chapters/{chapterId:\\d+}/content")
     public CustomResponse<NovelChapterContentResponse> chapterContent(@PathVariable Long chapterId) {
         if (chapterId == null) {
@@ -191,7 +246,8 @@ public class NovelPortalController {
             }
             response.setRenderType("EPUB_HTML");
             response.setResourceUrl(buildResUrl(response.getNovelId(), response.getVolumeId(), resourcePath));
-            response.setContentRootUrl(buildResUrl(response.getNovelId(), response.getVolumeId(), contentRoot));
+            String crUrl = buildResUrl(response.getNovelId(), response.getVolumeId(), contentRoot);
+            response.setContentRootUrl(crUrl.isEmpty() || crUrl.endsWith("/") ? crUrl : crUrl + "/");
             if (StringUtils.hasText(coverRelPath)) {
                 response.setCoverUrl(buildResUrl(response.getNovelId(), response.getVolumeId(), coverRelPath));
             }
@@ -301,6 +357,16 @@ public class NovelPortalController {
         return novel != null
                 && novel.getStatus() != null
                 && novel.getStatus() == NovelStatusEnum.OFF_SHELF.getCode();
+    }
+
+    @Data
+    public static class VolumeWithChaptersResponse {
+        private Long id;
+        private String title;
+        private Integer volumeIndex;
+        private String coverUrl;
+        private Integer sourceType;
+        private List<NovelChapter> chapters;
     }
 
     @Data

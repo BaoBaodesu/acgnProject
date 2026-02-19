@@ -379,6 +379,56 @@ export async function getNovelImportTaskStatus(taskId) {
   return unwrap(res)
 }
 
+export async function getNovelVolumes(novelId) {
+  if (!novelId) throw new Error("缺少小说ID")
+  const res = await request.get(`/portal/novels/${novelId}/volumes`)
+  const body = unwrap(res)
+  const list = Array.isArray(body) ? body : []
+  return list.map((vol) => ({
+    id: vol.id ?? null,
+    title: vol.title ?? "正文",
+    volumeIndex: vol.volumeIndex ?? 0,
+    coverUrl: vol.coverUrl ? toAbsoluteUrl(vol.coverUrl) : "",
+    sourceType: vol.sourceType ?? 0,
+    chapters: (Array.isArray(vol.chapters) ? vol.chapters : []).map((item, idx) => ({
+      id: item.id ?? item.chapterId ?? idx,
+      chapterId: item.id ?? item.chapterId ?? idx,
+      title: item.title ?? item.name ?? `第${idx + 1}章`,
+      chapterIndex: item.chapterIndex ?? item.orderNo ?? idx + 1,
+      chapterInVolume: item.chapterInVolume ?? null,
+      isVip: item.isVip ?? false,
+      wordCount: item.wordCount ?? 0,
+      publishTime: item.publishTime ?? null,
+      volumeId: item.volumeId ?? vol.id ?? null,
+    })),
+  }))
+}
+
+export function getVolumesAdmin(novelId) {
+  if (!novelId) throw new Error("缺少小说ID")
+  return adminRequest.get(`/novel/${novelId}/volumes`)
+}
+
+export function updateVolumeAdmin(novelId, volumeId, payload) {
+  if (!novelId || !volumeId) throw new Error("缺少参数")
+  return adminRequest.post(`/novel/${novelId}/volumes/${volumeId}`, payload)
+}
+
+export function deleteVolumeAdmin(novelId, volumeId) {
+  if (!novelId || !volumeId) throw new Error("缺少参数")
+  return adminRequest.delete(`/novel/${novelId}/volumes/${volumeId}`)
+}
+
+export async function reimportEpubToVolume(novelId, volumeId, file) {
+  if (!novelId) throw new Error("缺少小说ID")
+  if (!file) throw new Error("缺少上传文件")
+  const options = { volumeId }
+  const formData = new FormData()
+  formData.append("file", file)
+  formData.append("options", new Blob([JSON.stringify(options)], { type: "application/json" }))
+  return adminRequest.post(`/novel/${novelId}/imports`, formData)
+}
+
 export default {
   getNovelPage,
   getNovelPageAdmin,
@@ -400,4 +450,9 @@ export default {
   importNovelChapters,
   startNovelImportTask,
   getNovelImportTaskStatus,
+  reimportEpubToVolume,
+  deleteVolumeAdmin,
+  updateVolumeAdmin,
+  getVolumesAdmin,
+  getNovelVolumes,
 }
