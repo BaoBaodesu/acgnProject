@@ -94,32 +94,47 @@ const loadData = async () => {
 }
 
 const pollTask = async (taskId) => {
+  if (!taskId) {
+    throw new Error('缺少任务ID')
+  }
   taskDialogVisible.value = true
   taskStatus.value = 'PROCESSING'
-  for (let i = 0; i < 120; i += 1) {
-    const info = await getNovelImportTaskStatus(taskId)
-    taskProgress.value = info?.progress || 0
-    taskStatus.value = info?.status || 'PROCESSING'
-    taskStatusText.value = info?.error || info?.status || '处理中'
-    if (taskStatus.value === 'COMPLETED') break
-    if (taskStatus.value === 'FAILED') break
-    await new Promise(r => setTimeout(r, 1500))
+  taskProgress.value = 0
+  taskStatusText.value = '处理中'
+  try {
+    for (let i = 0; i < 120; i += 1) {
+      const info = await getNovelImportTaskStatus(taskId)
+      taskProgress.value = info?.progress || 0
+      taskStatus.value = info?.status || 'PROCESSING'
+      taskStatusText.value = info?.error || info?.status || '处理中'
+      if (taskStatus.value === 'COMPLETED') {
+        await loadData()
+        emit('change')
+        return info
+      }
+      if (taskStatus.value === 'FAILED') {
+        throw new Error(info?.error || '导入失败')
+      }
+      await new Promise(r => setTimeout(r, 1500))
+    }
+    throw new Error('任务处理超时，请稍后刷新查看结果')
+  } finally {
+    taskDialogVisible.value = false
   }
-  taskDialogVisible.value = false
-  await loadData()
-  emit('change')
 }
 
 const onUploadNew = async (uploadFile) => {
   const res = await startNovelImportTask(props.novelId, { file: uploadFile.raw })
   const taskId = res?.data?.taskId || res?.taskId
-  if (taskId) await pollTask(taskId)
+  await pollTask(taskId)
+  ElMessage.success('导入完成')
 }
 
 const onReimport = async (vol, uploadFile) => {
-  await reimportEpubToVolume(props.novelId, vol.id, uploadFile.raw)
-  ElMessage.success('已提交重导入任务')
-  emit('change')
+  const res = await reimportEpubToVolume(props.novelId, vol.id, uploadFile.raw)
+  const taskId = res?.data?.taskId || res?.taskId
+  await pollTask(taskId)
+  ElMessage.success('重导入完成')
 }
 
 const renameVolume = async (vol) => {

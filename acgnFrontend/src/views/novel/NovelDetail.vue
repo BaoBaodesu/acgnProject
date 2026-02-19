@@ -168,9 +168,11 @@ const readChapter = (chapterId) => {
 }
 
 const startReading = () => {
-  const firstVolume = orderedVolumes.value.find(v => Array.isArray(v.chapters) && v.chapters.length > 0)
+  const volumeSorted = [...volumes.value].sort((a, b) => (a.volumeIndex ?? 0) - (b.volumeIndex ?? 0))
+  const firstVolume = volumeSorted.find(v => Array.isArray(v.chapters) && v.chapters.length > 0)
   if (!firstVolume) return
-  const firstChapter = orderedChapters(firstVolume.chapters)[0]
+  const firstChapter = [...firstVolume.chapters]
+    .sort((a, b) => (a.chapterInVolume ?? a.chapterIndex ?? 0) - (b.chapterInVolume ?? b.chapterIndex ?? 0))[0]
   if (firstChapter?.id) {
     readChapter(firstChapter.id)
   }
