@@ -26,6 +26,7 @@ export const useHomeStore = defineStore('home', {
     hotGames: [],
     upcomingGames: [],
     gameNews: [],
+    gameCenterEntryRoute: '/game/news',
     rankingList: [],
 
     loading: false,
@@ -93,11 +94,17 @@ export const useHomeStore = defineStore('home', {
           this.comicsList = (sections['hot-comic']?.items || []).map(item => this.normalizeItem(item))
           this.novelsList = (sections['hot-novel']?.items || []).map(item => this.normalizeItem(item))
 
-          const gameCenter = (sections['game-center']?.items || []).map(item => this.normalizeItem(item))
+          const gameCenterSection = sections['game-center'] || {}
+          const gameCenter = (gameCenterSection.items || []).map(item => this.normalizeItem(item))
           this.hotGames = gameCenter.filter(g => g.category === 'hot')
           this.upcomingGames = gameCenter.filter(g => g.category === 'upcoming')
+          this.gameCenterEntryRoute = gameCenterSection.entryRoute || '/game/news'
 
-          this.gameNews = (sections.news?.items || []).map(item => this.normalizeItem(item))
+          const gameCenterTopNews = (gameCenterSection.topGameNews || []).map(item => this.normalizeItem(item))
+
+          this.gameNews = gameCenterTopNews.length
+            ? gameCenterTopNews
+            : (sections.news?.items || []).map(item => this.normalizeItem(item))
           this.rankingList = (sections.ranking?.items || []).map(item => this.normalizeItem(item))
 
           this.loaded = true
