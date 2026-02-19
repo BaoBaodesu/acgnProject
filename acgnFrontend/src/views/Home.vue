@@ -452,7 +452,7 @@
                 <span
                     class="text-xs text-gray-400 whitespace-nowrap"
                 >
-                  {{ news.date }}
+                  {{ formatNewsDate(news) }}
                 </span>
               </li>
             </ul>
@@ -543,6 +543,7 @@ const {
   comicsList,
   novelsList,
   gameNews,
+  gameCenterEntryRoute,
   rankingList,
   fortune,
   date,
@@ -715,12 +716,18 @@ const handleCarouselClick = (item) => {
 }
 const goToComics = () => router.push('/comic')
 const goToNovels = () => router.push('/novel')
-const goToGames = () => router.push('/game')
+const goToGames = () => router.push(gameCenterEntryRoute.value || '/game/news')
 const goToNews = () => router.push('/game/news')
 const goToNewsDetail = (news) => {
   const newsId = news?.contentId ?? news?.id
   if (!newsId) return
   router.push(`/game/news/${newsId}`)
+}
+const formatNewsDate = (news) => {
+  const raw = news?.publishTime || news?.date
+  if (!raw) return ''
+  const d = new Date(raw)
+  return Number.isNaN(d.getTime()) ? '' : d.toLocaleDateString('zh-CN')
 }
 const goMore = (path) => router.push(path)
 
@@ -774,4 +781,3 @@ const scrollToTop = () => {
   font-size: 14px;
 }
 </style>
-

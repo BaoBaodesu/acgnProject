@@ -50,7 +50,6 @@ import java.util.Objects;
 import java.util.regex.Matcher;
 import java.util.regex.Pattern;
 import java.util.stream.Collectors;
-import java.nio.file.Paths;
 import java.util.zip.ZipEntry;
 import java.util.zip.ZipFile;
 import java.util.zip.ZipInputStream;
@@ -192,35 +191,8 @@ public class NovelImportServiceImpl implements NovelImportService {
             result.setMessage("EPUB导入成功");
             return result;
         } catch (IOException e) {
-            // #region agent log
-            Map<String, Object> failData = new HashMap<>();
-            failData.put("error", e.getMessage());
-            appendDebugLog("NovelImportServiceImpl.importEpub.fail", "EPUB import failed", failData);
-            // #endregion
             throw new IllegalStateException("EPUB导入失败", e);
         }
-    }
-
-    private static void appendDebugLog(String location, String message, Map<String, Object> data) {
-        try {
-            java.nio.file.Path logPath = Paths.get("debug-8bb5fb.log");
-            String line = String.format("{\"sessionId\":\"8bb5fb\",\"location\":\"%s\",\"message\":\"%s\",\"data\":%s,\"timestamp\":%d}%n",
-                    location.replace("\"", "\\\""), message.replace("\"", "\\\""), toJsonMap(data), System.currentTimeMillis());
-            Files.write(logPath, line.getBytes(StandardCharsets.UTF_8), java.nio.file.StandardOpenOption.CREATE, java.nio.file.StandardOpenOption.APPEND);
-        } catch (Throwable ignored) { }
-    }
-
-    private static String toJsonMap(Map<String, Object> data) {
-        if (data == null || data.isEmpty()) return "{}";
-        StringBuilder sb = new StringBuilder("{");
-        for (Map.Entry<String, Object> e : data.entrySet()) {
-            if (sb.length() > 1) sb.append(",");
-            sb.append("\"").append(e.getKey().replace("\"", "\\\"")).append("\":");
-            Object v = e.getValue();
-            if (v instanceof Number) sb.append(v);
-            else sb.append("\"").append(String.valueOf(v).replace("\\", "\\\\").replace("\"", "\\\"")).append("\"");
-        }
-        return sb.append("}").toString();
     }
 
     private ImportStats rewriteEpubVolume(Long novelId,
@@ -396,27 +368,13 @@ public class NovelImportServiceImpl implements NovelImportService {
     }
 
     private String parseContainer(Path extractRoot) throws IOException {
-        // #region agent log
-        Path containerPath = extractRoot.resolve("META-INF/container.xml");
-        byte[] containerBytes = Files.readAllBytes(containerPath);
-        Map<String, Object> entryData = new HashMap<>();
-        entryData.put("size", containerBytes.length);
-        entryData.put("firstByte", containerBytes.length > 0 ? (containerBytes[0] & 0xFF) : 0);
-        appendDebugLog("NovelImportServiceImpl.parseContainer.entry", "container.xml read", entryData);
-        // #endregion
-        Document doc = parseXml(containerBytes);
+        Document doc = parseXml(Files.readAllBytes(extractRoot.resolve("META-INF/container.xml")));
         NodeList roots = elementsByLocalName(doc, "rootfile");
         if (roots.getLength() == 0) {
             throw new IllegalArgumentException("container.xml缺少rootfile");
         }
         Element root = (Element) roots.item(0);
-        String opfPath = normalizeRel(root.getAttribute("full-path"));
-        // #region agent log
-        Map<String, Object> exitData = new HashMap<>();
-        exitData.put("opfPath", opfPath);
-        appendDebugLog("NovelImportServiceImpl.parseContainer.exit", "container parsed", exitData);
-        // #endregion
-        return opfPath;
+        return normalizeRel(root.getAttribute("full-path"));
     }
 
     private OpfData parseOpf(Path extractRoot, Path epubPath, String opfPath) throws IOException {
@@ -471,13 +429,6 @@ public class NovelImportServiceImpl implements NovelImportService {
         resolveInside(extractRoot, data.ncxPath, "NCX");
         String coverHref = idToHref.get(coverId);
         data.coverRelPath = StringUtils.hasText(coverHref) ? joinRel(contentRoot, coverHref) : "";
-        // #region agent log
-        Map<String, Object> opfExitData = new HashMap<>();
-        opfExitData.put("contentRoot", contentRoot);
-        opfExitData.put("ncxPath", data.ncxPath);
-        opfExitData.put("coverRelPath", data.coverRelPath);
-        appendDebugLog("NovelImportServiceImpl.parseOpf.exit", "OPF parsed", opfExitData);
-        // #endregion
         return data;
     }
 
@@ -526,11 +477,6 @@ public class NovelImportServiceImpl implements NovelImportService {
             item.resourcePath = resourcePath;
             list.add(item);
         }
-        // #region agent log
-        Map<String, Object> ncxExitData = new HashMap<>();
-        ncxExitData.put("tocSize", list.size());
-        appendDebugLog("NovelImportServiceImpl.parseNcx.exit", "NCX parsed", ncxExitData);
-        // #endregion
         return list;
     }
 

@@ -17,8 +17,10 @@ import com.acgn.mapper.HomePageConfigMapper;
 import com.acgn.mapper.AlbumMapper;
 import com.acgn.mapper.MusicMapper;
 import com.acgn.service.content.ContentService;
+import com.acgn.service.game.GameNewsPortalService;
 import com.acgn.service.portal.HomeCarouselService;
 import com.acgn.service.portal.HomePageConfigService;
+import com.acgn.vo.game.news.GameNewsPortalListItemVO;
 import com.baomidou.mybatisplus.core.conditions.query.QueryWrapper;
 import com.baomidou.mybatisplus.core.toolkit.Wrappers;
 import com.baomidou.mybatisplus.extension.plugins.pagination.Page;
@@ -59,6 +61,7 @@ public class HomePageConfigServiceImpl implements HomePageConfigService {
     private final AlbumMapper albumMapper;
     private final MusicMapper musicMapper;
     private final HomeCarouselService homeCarouselService;
+    private final GameNewsPortalService gameNewsPortalService;
 
     @Override
     public HomeConfigDTO getPortalConfig() {
@@ -308,9 +311,26 @@ public class HomePageConfigServiceImpl implements HomePageConfigService {
         }
         injectCarouselSection(payload, config.getId());
         enrichContentMeta(payload);
+        enrichGameCenter(payload);
         HomeConfigDTO dto = toDto(config, defaultPayload());
         dto.setPayload(payload);
         return dto;
+    }
+
+    private void enrichGameCenter(Map<String, Object> payload) {
+        if (payload == null) {
+            return;
+        }
+        Object sectionsObj = payload.get("sections");
+        Map<String, Object> sections = sectionsObj instanceof Map ? (Map<String, Object>) sectionsObj : new HashMap<>();
+        Object gameCenterObj = sections.get("game-center");
+        Map<String, Object> gameCenter = gameCenterObj instanceof Map ? (Map<String, Object>) gameCenterObj : createEmptySection();
+
+        gameCenter.put("entryRoute", "/game/news");
+        List<GameNewsPortalListItemVO> topGameNews = gameNewsPortalService.topN(6);
+        gameCenter.put("topGameNews", topGameNews);
+        sections.put("game-center", gameCenter);
+        payload.put("sections", sections);
     }
 
     private Map<String, Object> loadCachedSections(Long configId) {
