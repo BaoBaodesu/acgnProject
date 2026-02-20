@@ -18,6 +18,7 @@ import com.acgn.service.novel.NovelChapterService;
 import com.acgn.service.novel.NovelService;
 import com.acgn.service.tag.ContentTagService;
 import com.acgn.service.storage.StorageService;
+import com.acgn.util.EpubSanitizer;
 import com.baomidou.mybatisplus.core.metadata.IPage;
 import com.baomidou.mybatisplus.extension.plugins.pagination.Page;
 import lombok.Data;
@@ -40,6 +41,7 @@ import org.springframework.web.bind.annotation.RestController;
 import java.util.Collections;
 import java.nio.file.Path;
 import java.nio.file.Files;
+import java.nio.charset.StandardCharsets;
 import java.util.concurrent.TimeUnit;
 import java.util.List;
 import java.util.Optional;
@@ -198,7 +200,7 @@ public class NovelPortalController {
     }
 
     @GetMapping("/{novelId:\\d+}/volumes/{volumeId:\\d+}/res/**")
-    public ResponseEntity<Resource> volumeResource(@PathVariable Long novelId,
+    public ResponseEntity<?> volumeResource(@PathVariable Long novelId,
                                                    @PathVariable Long volumeId,
                                                    javax.servlet.http.HttpServletRequest request) throws java.io.IOException {
         String uri = request.getRequestURI();
@@ -221,6 +223,19 @@ public class NovelPortalController {
         CacheControl cache = isStaticAsset(relPath)
                 ? CacheControl.maxAge(7, TimeUnit.DAYS).cachePublic()
                 : CacheControl.noCache();
+        if (isTextAsset(relPath)) {
+            byte[] rawBytes = Files.readAllBytes(resolved);
+            String text = EpubSanitizer.decodeText(rawBytes);
+            byte[] utf8Bytes = text.getBytes(StandardCharsets.UTF_8);
+            String contentType = resolveContentType(resolved, mediaType);
+            if (!contentType.toLowerCase().contains("charset=")) {
+                contentType = contentType + ";charset=UTF-8";
+            }
+            return ResponseEntity.ok()
+                    .cacheControl(cache)
+                    .header(HttpHeaders.CONTENT_TYPE, contentType)
+                    .body(utf8Bytes);
+        }
         return ResponseEntity.ok()
                 .cacheControl(cache)
                 .header(HttpHeaders.CONTENT_TYPE, resolveContentType(resolved, mediaType))
@@ -282,6 +297,17 @@ public class NovelPortalController {
         String value = path == null ? "" : path.toLowerCase();
         return value.endsWith(".css") || value.endsWith(".jpg") || value.endsWith(".jpeg")
                 || value.endsWith(".png") || value.endsWith(".gif") || value.endsWith(".svg") || value.endsWith(".webp");
+    }
+
+    private boolean isTextAsset(String path) {
+        String value = path == null ? "" : path.toLowerCase();
+        return value.endsWith(".html")
+                || value.endsWith(".htm")
+                || value.endsWith(".xhtml")
+                || value.endsWith(".xml")
+                || value.endsWith(".css")
+                || value.endsWith(".js")
+                || value.endsWith(".txt");
     }
 
     private NovelSummaryResponse toSummary(Novel novel, List<Content> contents, List<ContentStats> statsList) {

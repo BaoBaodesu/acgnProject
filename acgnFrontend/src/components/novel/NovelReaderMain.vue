@@ -43,7 +43,15 @@
         </header>
 
         <section v-if="props.renderType === 'EPUB_HTML'" class="mt-4">
+          <div
+            v-if="!props.resourceUrl"
+            class="rounded-lg border border-amber-500/40 bg-amber-500/10 p-4 text-sm text-amber-200"
+          >
+            章节资源地址为空，无法加载 EPUB 内容。
+          </div>
           <iframe
+            v-else
+            :key="props.resourceUrl"
             :src="props.resourceUrl"
             class="w-full h-[70vh] rounded-lg border border-slate-700 bg-white"
             sandbox="allow-same-origin"

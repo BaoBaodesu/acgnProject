@@ -259,15 +259,24 @@ export async function getNovelChaptersAdmin(novelId) {
 
 export function updateChapter(novelId, chapterId, payload) {
   if (!novelId) throw new Error("缺少小说ID")
+  const normalizedIsVip = payload?.isVip === undefined || payload?.isVip === null
+    ? undefined
+    : (payload.isVip === true || payload.isVip === 1 || payload.isVip === "1")
+      ? 1
+      : 0
+  const normalizedPayload = {
+    ...payload,
+    ...(normalizedIsVip === undefined ? {} : { isVip: normalizedIsVip }),
+  }
   if (chapterId) {
     return adminRequest.post("/novel/chapter/update", {
-      ...payload,
+      ...normalizedPayload,
       id: chapterId,
       novelId,
     })
   }
   return adminRequest.post("/novel/chapter/create", {
-    ...payload,
+    ...normalizedPayload,
     novelId,
   })
 }
@@ -340,7 +349,7 @@ export async function importNovelChapters(novelId, payload = {}) {
 
 export async function startNovelImportTask(novelId, payload = {}) {
   if (!novelId) throw new Error("缺少小说ID")
-  const { file, encoding, isVip, strategy, regex, mode, startIndex, continueIndex, onProgress } = payload
+  const { file, encoding, isVip, strategy, regex, mode, startIndex, continueIndex, volumeId, onProgress } = payload
   const importModeMap = {
     append: "APPEND",
     overwrite: "REPLACE_SAME_INDEX",
@@ -359,6 +368,7 @@ export async function startNovelImportTask(novelId, payload = {}) {
     continueIndex: resolvedContinueIndex,
     encoding: encoding || "UTF-8",
     startIndex: startIndex ?? 1,
+    volumeId: volumeId ?? undefined,
     isVip: typeof isVip === "boolean" ? isVip : undefined,
   }
   const formData = new FormData()
@@ -407,6 +417,11 @@ export async function getNovelVolumes(novelId) {
 export function getVolumesAdmin(novelId) {
   if (!novelId) throw new Error("缺少小说ID")
   return adminRequest.get(`/novel/${novelId}/volumes`)
+}
+
+export function createVolumeAdmin(novelId, payload) {
+  if (!novelId) throw new Error("缺少小说ID")
+  return adminRequest.post(`/novel/${novelId}/volumes`, payload || { title: '新卷' })
 }
 
 export function updateVolumeAdmin(novelId, volumeId, payload) {

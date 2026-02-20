@@ -130,6 +130,7 @@ E:\springBootProject\acgnProject\acgnBackend\src\main\java\com\acgn\mapper\GameL
 E:\springBootProject\acgnProject\acgnBackend\src\main\java\com\acgn\entity\ContentTag.java
 E:\springBootProject\acgnProject\acgnBackend\src\main\java\com\acgn\service\storage\video\VideoAssetType.java
 E:\springBootProject\acgnProject\acgnBackend\src\main\java\com\acgn\controller\NotificationStreamController.java
+E:\springBootProject\acgnProject\acgnBackend\src\main\java\com\acgn\controller\AdminContentStatsController.java
 E:\springBootProject\acgnProject\acgnBackend\src\main\java\com\acgn\service\tag\ContentTagService.java
 E:\springBootProject\acgnProject\acgnBackend\src\main\java\com\acgn\common\CustomResponse.java
 E:\springBootProject\acgnProject\acgnBackend\src\main\java\com\acgn\mapper\UserActionMapper.java
@@ -211,6 +212,7 @@ E:\springBootProject\acgnProject\acgnBackend\src\main\java\com\acgn\config\MyMet
 E:\springBootProject\acgnProject\acgnBackend\src\main\java\com\acgn\dto\novel\NovelInteractionStateDTO.java
 E:\springBootProject\acgnProject\acgnBackend\src\main\java\com\acgn\mapper\CommentStatsMapper.java
 E:\springBootProject\acgnProject\acgnBackend\src\main\java\com\acgn\entity\UserAction.java
+E:\springBootProject\acgnProject\acgnBackend\src\main\java\com\acgn\vo\game\news\GameNewsPortalListItemVO.java
 E:\springBootProject\acgnProject\acgnBackend\src\main\java\com\acgn\service\impl\user\UserServiceImpl.java
 E:\springBootProject\acgnProject\acgnBackend\src\main\java\com\acgn\service\novel\NovelChapterContentService.java
 E:\springBootProject\acgnProject\acgnBackend\src\main\java\com\acgn\controller\ComicController.java
@@ -238,6 +240,7 @@ E:\springBootProject\acgnProject\acgnBackend\src\main\java\com\acgn\service\stor
 E:\springBootProject\acgnProject\acgnBackend\src\main\java\com\acgn\dto\music\PlaylistAdminSaveRequest.java
 E:\springBootProject\acgnProject\acgnBackend\src\main\java\com\acgn\dto\comic\MyFavoriteComicDTO.java
 E:\springBootProject\acgnProject\acgnBackend\src\main\java\com\acgn\controller\ContentWeeklySchedulePortalController.java
+E:\springBootProject\acgnProject\acgnBackend\src\main\java\com\acgn\service\game\GameNewsPortalService.java
 E:\springBootProject\acgnProject\acgnBackend\src\main\java\com\acgn\controller\GamePortalController.java
 E:\springBootProject\acgnProject\acgnBackend\src\main\java\com\acgn\dto\game\GameNewsDetailVO.java
 E:\springBootProject\acgnProject\acgnBackend\src\main\java\com\acgn\mapper\NovelChapterContentMapper.java
@@ -260,6 +263,7 @@ E:\springBootProject\acgnProject\acgnBackend\src\main\java\com\acgn\controller\P
 E:\springBootProject\acgnProject\acgnBackend\src\main\java\com\acgn\dto\comment\CommentPageVO.java
 E:\springBootProject\acgnProject\acgnBackend\src\main\java\com\acgn\dto\novel\MyFollowNovelDTO.java
 E:\springBootProject\acgnProject\acgnBackend\src\main\java\com\acgn\service\portal\PortalNewAnimeService.java
+E:\springBootProject\acgnProject\acgnBackend\src\main\java\com\acgn\service\impl\game\GameNewsPortalServiceImpl.java
 E:\springBootProject\acgnProject\acgnBackend\src\main\java\com\acgn\service\notify\AnimeUpdateNotifyService.java
 E:\springBootProject\acgnProject\acgnBackend\src\main\java\com\acgn\service\storage\novel\impl\NovelStorageServiceImpl.java
 E:\springBootProject\acgnProject\acgnBackend\src\main\java\com\acgn\config\security\AdminAuthenticationFilter.java
@@ -324,6 +328,7 @@ E:\springBootProject\acgnProject\acgnBackend\src\main\java\com\acgn\service\stor
 E:\springBootProject\acgnProject\acgnBackend\src\main\java\com\acgn\controller\RankingController.java
 E:\springBootProject\acgnProject\acgnBackend\src\main\java\com\acgn\dto\music\PlaylistAdminDto.java
 E:\springBootProject\acgnProject\acgnBackend\src\main\java\com\acgn\controller\UserCommentController.java
+E:\springBootProject\acgnProject\acgnBackend\src\main\java\com\acgn\vo\game\news\GameNewsPortalDetailVO.java
 E:\springBootProject\acgnProject\acgnBackend\src\main\java\com\acgn\dto\music\MusicHomeDto.java
 E:\springBootProject\acgnProject\acgnBackend\src\main\java\com\acgn\config\SecurityRoleHierarchyConfig.java
 E:\springBootProject\acgnProject\acgnBackend\src\main\java\com\acgn\dto\game\GameNewsItemVO.java
@@ -344,6 +349,7 @@ E:\springBootProject\acgnProject\acgnBackend\src\main\java\com\acgn\dto\game\Gam
 E:\springBootProject\acgnProject\acgnBackend\src\main\java\com\acgn\service\notify\ContentUpdateNotifyService.java
 E:\springBootProject\acgnProject\acgnBackend\src\main\java\com\acgn\controller\AdminAuthController.java
 E:\springBootProject\acgnProject\acgnBackend\src\main\java\com\acgn\entity\VideoMedia.java
+E:\springBootProject\acgnProject\acgnBackend\src\main\java\com\acgn\controller\portal\GameNewsPortalController.java
 E:\springBootProject\acgnProject\acgnBackend\src\main\java\com\acgn\dto\game\GameAdminDetailVO.java
 E:\springBootProject\acgnProject\acgnBackend\src\main\java\com\acgn\service\notify\impl\NotificationServiceImpl.java
 E:\springBootProject\acgnProject\acgnBackend\src\main\java\com\acgn\dto\IdListRequest.java

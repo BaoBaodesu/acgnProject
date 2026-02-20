@@ -48,24 +48,18 @@
             </div>
 
             <div class="novel-item-actions admin-action-buttons">
-              <el-button class="admin-action-btn" type="primary" @click="openChapterDrawer(row)">章节管理</el-button>
+              <el-button class="admin-action-btn" type="primary" @click="openChapterDrawer(row)">卷管理</el-button>
               <el-button class="admin-action-btn" type="primary" @click="openEditDialog(row)">编辑信息</el-button>
               <el-button class="admin-stats-btn" type="primary" @click="openStats(row)">查看统计</el-button>
-              <el-dropdown :disabled="statusUpdatingId === row.id" @command="command => handleStatusCommand(row, command)">
-                <el-button type="warning" plain :loading="statusUpdatingId === row.id">更改状态</el-button>
-                <template #dropdown>
-                  <el-dropdown-menu>
-                    <el-dropdown-item
-                      v-for="item in statusOptions"
-                      :key="item.value"
-                      :command="item.value"
-                      :disabled="normalizeStatusValue(row.status) === item.value"
-                    >
-                      {{ item.label }}
-                    </el-dropdown-item>
-                  </el-dropdown-menu>
-                </template>
-              </el-dropdown>
+              <el-button
+                class="admin-action-btn"
+                type="primary"
+                :loading="statusUpdatingId === row.id"
+                :disabled="statusUpdatingId === row.id"
+                @click="toggleShelfStatus(row)"
+              >
+                {{ normalizeStatusValue(row.status) === 2 ? '上架' : '下架' }}
+              </el-button>
               <el-button class="admin-delete-btn" type="danger" @click="handleDelete(row)">删除</el-button>
             </div>
           </div>
@@ -135,157 +129,28 @@
       :content-title="statsTargetTitle"
     />
 
-    <el-drawer v-model="chapterDrawerVisible" title="章节管理" direction="rtl" size="680px" :destroy-on-close="true">
-      <div class="drawer-header">
-        <div class="drawer-title-text">共 {{ chapterList.length }} 章</div>
-        <div class="drawer-actions">
-          <el-button text type="primary" @click="toggleChapterOrder">{{ sortOrder === 'asc' ? '升序' : '降序' }}</el-button>
-          <el-button type="primary" @click="openChapterDialog()">添加章节</el-button>
-          <el-button type="success" @click="openImportDialog">上传小说文件导入章节</el-button>
-        </div>
-      </div>
-
+    <el-drawer v-model="chapterDrawerVisible" title="卷管理" direction="rtl" size="800px" :destroy-on-close="true">
       <NovelVolumePanel
         v-if="currentNovel?.id"
         :novel-id="currentNovel.id"
         @change="fetchNovelList"
       />
-
-      <el-divider />
-
-      <el-table :data="chapterList" size="small" v-loading="chapterLoading" class="chapter-table" height="100%">
-        <el-table-column label="序号" width="70">
-          <template #default="{ $index }">{{ $index + 1 }}</template>
-        </el-table-column>
-        <el-table-column prop="title" label="标题" min-width="210" show-overflow-tooltip />
-        <el-table-column label="会员" width="80">
-          <template #default="{ row }">
-            <el-tag size="small" :type="row.isVip ? 'danger' : 'info'">{{ row.isVip ? 'VIP' : '免费' }}</el-tag>
-          </template>
-        </el-table-column>
-        <el-table-column prop="wordCount" label="字数" width="100" />
-        <el-table-column label="状态" width="90">
-          <template #default="{ row }">
-            <el-tag :type="row.publishTime ? 'success' : 'info'" size="small">{{ row.publishTime ? '已上架' : '草稿' }}</el-tag>
-          </template>
-        </el-table-column>
-        <el-table-column label="发布时间" width="160">
-          <template #default="{ row }">{{ formatDate(row.publishTime) }}</template>
-        </el-table-column>
-        <el-table-column label="操作" width="300">
-          <template #default="{ row }">
-            <el-button size="small" @click="openChapterDialog(row)">编辑</el-button>
-            <el-button size="small" type="primary" text @click="openContentEditor(row)">内容</el-button>
-            <el-button size="small" :type="row.publishTime ? 'warning' : 'success'" @click="toggleChapterPublish(row)">
-              {{ row.publishTime ? '下架' : '上架' }}
-            </el-button>
-            <el-button size="small" type="danger" @click="handleDeleteChapter(row)">删除</el-button>
-          </template>
-        </el-table-column>
-      </el-table>
     </el-drawer>
 
-    <el-dialog v-model="chapterDialogVisible" :title="chapterDialogMode === 'create' ? '添加章节' : '编辑章节'" width="520px">
-      <el-form :model="chapterForm" label-width="100px">
-        <el-form-item label="标题"><el-input v-model="chapterForm.title" /></el-form-item>
-        <el-form-item label="字数"><el-input-number v-model="chapterForm.wordCount" :min="0" :step="500" /></el-form-item>
-        <el-form-item label="VIP 章节"><el-switch v-model="chapterForm.isVip" /></el-form-item>
-        <el-form-item label="发布时间">
-          <el-date-picker v-model="chapterForm.publishTime" type="datetime" placeholder="选择时间" value-format="YYYY-MM-DD HH:mm:ss" />
-        </el-form-item>
-      </el-form>
-      <template #footer>
-        <el-button @click="chapterDialogVisible = false">取消</el-button>
-        <el-button type="primary" @click="saveChapter">保存</el-button>
-      </template>
-    </el-dialog>
-
-    <el-dialog v-model="contentDialogVisible" title="章节内容" width="860px" destroy-on-close>
-      <el-input v-model="contentText" type="textarea" :rows="20" resize="vertical" :disabled="contentLoading || contentSaving" placeholder="请输入章节正文" />
-      <template #footer>
-        <el-button @click="contentDialogVisible = false" :disabled="contentSaving">取消</el-button>
-        <el-button type="primary" :loading="contentSaving" :disabled="contentLoading" @click="saveContent">保存内容</el-button>
-      </template>
-    </el-dialog>
-
-    <el-dialog v-model="importDialogVisible" title="上传小说文件导入章节" width="640px">
-      <el-form :model="importForm" label-width="140px">
-        <el-form-item label="上传文件">
-          <el-upload
-            drag
-            :auto-upload="false"
-            :limit="1"
-            accept=".txt,.epub,.zip"
-            :file-list="importFileList"
-            :on-change="handleImportFileChange"
-            :on-remove="handleImportFileRemove"
-            :disabled="importSubmitting"
-          >
-            <el-icon class="upload-icon"><UploadFilled /></el-icon>
-            <div class="el-upload__text">将文件拖到此处，或<em>点击上传</em></div>
-            <div class="el-upload__tip">支持 .txt / .epub / .zip</div>
-          </el-upload>
-        </el-form-item>
-        <el-form-item label="文件编码">
-          <el-select v-model="importForm.encoding" placeholder="UTF-8" :disabled="importSubmitting">
-            <el-option label="UTF-8" value="UTF-8" />
-            <el-option label="GBK" value="GBK" />
-          </el-select>
-        </el-form-item>
-        <el-form-item label="分章策略">
-          <el-select v-model="importForm.strategy" :disabled="importSubmitting">
-            <el-option label="自动识别" value="auto" />
-            <el-option label="正则分章" value="regex" />
-          </el-select>
-        </el-form-item>
-        <el-form-item label="分章正则" v-if="importForm.strategy === 'regex'">
-          <el-input v-model="importForm.regex" placeholder="例如：第(\\d+)章" :disabled="importSubmitting" />
-        </el-form-item>
-        <el-form-item label="导入模式">
-          <el-select v-model="importForm.mode" :disabled="importSubmitting">
-            <el-option label="仅追加" value="append" />
-            <el-option label="覆盖同编号" value="overwrite" />
-            <el-option label="清空后导入" value="reset" />
-          </el-select>
-        </el-form-item>
-        <el-form-item label="起始章节序号"><el-input-number v-model="importForm.startIndex" :min="1" :disabled="importSubmitting" /></el-form-item>
-        <el-form-item label="是否 VIP"><el-switch v-model="importForm.isVip" :disabled="importSubmitting" /></el-form-item>
-        <el-form-item label="上传进度" v-if="importUploadProgress > 0 || importPolling">
-          <el-progress :percentage="importUploadProgress" :status="importProgressStatusType" :stroke-width="14" class="pg" />
-          <div class="upload-status-text">{{ importStatusText || '正在上传' }}</div>
-        </el-form-item>
-      </el-form>
-      <template #footer>
-        <el-button @click="importDialogVisible = false" :disabled="importSubmitting">取消</el-button>
-        <el-button type="primary" :loading="importSubmitting" :disabled="importSubmitting" @click="submitImport">
-          {{ importPolling ? '后台处理中' : '开始导入' }}
-        </el-button>
-      </template>
-    </el-dialog>
   </div>
 </template>
 
 <script setup>
 import { computed, onMounted, reactive, ref } from 'vue'
 import { ElMessage, ElMessageBox } from 'element-plus'
-import { UploadFilled } from '@element-plus/icons-vue'
 import {
-  deleteChapter,
   deleteNovel,
-  getChapterContentAdmin,
-  getNovelChaptersAdmin,
-  getNovelImportTaskStatus,
   getNovelPageAdmin,
-  saveChapterContentAdmin,
   saveNovel,
   saveNovelWeeklySchedule,
-  startNovelImportTask,
   toAbsoluteUrl,
-  updateChapter,
   updateNovel,
   uploadNovelCover,
-  publishChapter,
-  unpublishChapter,
 } from '@/api/novelApi.js'
 import { listTags } from '@/api/tag.js'
 import ContentStatsDrawer from '@/components/admin/stats/ContentStatsDrawer.vue'
@@ -505,306 +370,30 @@ async function handleDelete(row) {
   }
 }
 
-async function handleStatusCommand(row, status) {
-  const nextStatus = normalizeStatusValue(status)
+async function toggleShelfStatus(row) {
   const currentStatus = normalizeStatusValue(row?.status)
-  if (nextStatus === currentStatus) return
+  const nextStatus = currentStatus === 2 ? 0 : 2
+  const actionText = nextStatus === 2 ? '下架' : '上架'
   try {
-    await ElMessageBox.confirm(`确定将《${row.title}》状态调整为“${resolveStatusLabel(nextStatus)}”吗？`, '提示', { type: 'warning' })
+    await ElMessageBox.confirm(`确定${actionText}《${row.title}》吗？`, '提示', { type: 'warning' })
     statusUpdatingId.value = row.id
     const res = await updateNovel(row.id, { status: nextStatus })
-    if (res?.data === false) throw new Error('状态更新失败')
+    if (res?.data === false) throw new Error(`${actionText}失败`)
     row.status = nextStatus
-    ElMessage.success('状态已更新')
+    ElMessage.success(`${actionText}成功`)
   } catch (error) {
-    if (error !== 'cancel') ElMessage.error(error?.message || '状态更新失败')
+    if (error !== 'cancel') ElMessage.error(error?.message || `${actionText}失败`)
   } finally {
     statusUpdatingId.value = null
   }
 }
 
 const chapterDrawerVisible = ref(false)
-const chapterList = ref([])
-const chapterLoading = ref(false)
 const currentNovel = ref(null)
-const sortOrder = ref('asc')
 
 function openChapterDrawer(row) {
   currentNovel.value = row
   chapterDrawerVisible.value = true
-  fetchChapters()
-}
-
-async function fetchChapters() {
-  if (!currentNovel.value?.id) return
-  chapterLoading.value = true
-  try {
-    const { items } = await getNovelChaptersAdmin(currentNovel.value.id)
-    const sorted = (items || []).slice().sort((a, b) => (a.orderNo || 0) - (b.orderNo || 0))
-    chapterList.value = sortOrder.value === 'asc' ? sorted : sorted.reverse()
-  } catch (error) {
-    console.error('获取章节失败', error)
-    ElMessage.error(error?.message || '获取章节失败')
-  } finally {
-    chapterLoading.value = false
-  }
-}
-
-function toggleChapterOrder() {
-  sortOrder.value = sortOrder.value === 'asc' ? 'desc' : 'asc'
-  chapterList.value = chapterList.value.slice().reverse()
-}
-
-const chapterDialogVisible = ref(false)
-const chapterDialogMode = ref('create')
-const chapterForm = reactive({
-  id: null,
-  title: '',
-  isVip: false,
-  wordCount: 0,
-  publishTime: '',
-})
-
-function openChapterDialog(row) {
-  if (row) {
-    chapterDialogMode.value = 'edit'
-    Object.assign(chapterForm, {
-      id: row.id,
-      title: row.title,
-      isVip: !!row.isVip,
-      wordCount: row.wordCount || 0,
-      publishTime: row.publishTime || '',
-    })
-  } else {
-    chapterDialogMode.value = 'create'
-    Object.assign(chapterForm, {
-      id: null,
-      title: '',
-      isVip: false,
-      wordCount: 0,
-      publishTime: '',
-    })
-  }
-  chapterDialogVisible.value = true
-}
-
-async function saveChapter() {
-  if (!chapterForm.title) {
-    ElMessage.warning('请填写章节标题')
-    return
-  }
-  if (!currentNovel.value?.id) return
-  try {
-    const payload = {
-      title: chapterForm.title,
-      isVip: chapterForm.isVip,
-      wordCount: chapterForm.wordCount,
-      publishTime: chapterForm.publishTime,
-    }
-    const res = await updateChapter(currentNovel.value.id, chapterForm.id, payload)
-    if (chapterForm.id && res?.data === false) throw new Error('保存章节失败')
-    if (!chapterForm.id && !res?.data) throw new Error('创建章节失败')
-    ElMessage.success('章节已保存')
-    chapterDialogVisible.value = false
-    fetchChapters()
-  } catch (error) {
-    console.error('保存章节失败', error)
-    ElMessage.error(error?.message || '保存章节失败')
-  }
-}
-
-async function handleDeleteChapter(row) {
-  try {
-    await ElMessageBox.confirm(`确定删除章节「${row.title}」吗？此操作不可恢复。`, '提示', { type: 'warning' })
-    await deleteChapter(row.id)
-    ElMessage.success('删除成功')
-    fetchChapters()
-  } catch (error) {
-    if (error !== 'cancel') ElMessage.error(error?.message || '删除失败')
-  }
-}
-
-async function toggleChapterPublish(row) {
-  const action = row.publishTime ? '下架' : '上架'
-  try {
-    await ElMessageBox.confirm(`确定${action}章节「${row.title}」吗？`, '提示', { type: 'warning' })
-    if (row.publishTime) {
-      const res = await unpublishChapter(row.id)
-      if (res?.data === false) throw new Error('下架失败')
-      row.publishTime = null
-    } else {
-      const res = await publishChapter(row.id)
-      if (res?.data === false) throw new Error('上架失败')
-      row.publishTime = new Date().toISOString()
-    }
-    ElMessage.success(`${action}成功`)
-  } catch (error) {
-    if (error !== 'cancel') ElMessage.error(error?.message || `${action}失败`)
-  }
-}
-
-const contentDialogVisible = ref(false)
-const contentLoading = ref(false)
-const contentSaving = ref(false)
-const contentChapterId = ref(null)
-const contentText = ref('')
-
-async function openContentEditor(row) {
-  const chapterId = row?.id
-  if (!chapterId) {
-    ElMessage.warning('章节ID无效')
-    return
-  }
-  contentChapterId.value = chapterId
-  contentText.value = ''
-  contentDialogVisible.value = true
-  contentLoading.value = true
-  try {
-    const { contentText: text } = await getChapterContentAdmin(chapterId)
-    contentText.value = text || ''
-  } catch (error) {
-    console.error('获取章节内容失败', error)
-    ElMessage.error(error?.message || '获取章节内容失败')
-  } finally {
-    contentLoading.value = false
-  }
-}
-
-async function saveContent() {
-  if (!contentChapterId.value) return
-  contentSaving.value = true
-  try {
-    const res = await saveChapterContentAdmin(contentChapterId.value, contentText.value)
-    if (res?.data === false) throw new Error('保存章节内容失败')
-    ElMessage.success('章节内容已保存')
-    contentDialogVisible.value = false
-    fetchChapters()
-  } catch (error) {
-    console.error('保存章节内容失败', error)
-    ElMessage.error(error?.message || '保存章节内容失败')
-  } finally {
-    contentSaving.value = false
-  }
-}
-
-const importDialogVisible = ref(false)
-const importForm = reactive({
-  encoding: 'UTF-8',
-  strategy: 'auto',
-  regex: '',
-  mode: 'append',
-  startIndex: 1,
-  isVip: false,
-})
-const importFileList = ref([])
-const importFile = ref(null)
-const importSubmitting = ref(false)
-const importPolling = ref(false)
-const importUploadProgress = ref(0)
-const importStatusText = ref('')
-let importCancelled = false
-
-const importProgressStatusType = computed(() => {
-  if (importStatusText.value && /失败|错误/i.test(importStatusText.value)) return 'exception'
-  if (importUploadProgress.value >= 100 && !importPolling.value) return 'success'
-  return undefined
-})
-
-function openImportDialog() {
-  importCancelled = false
-  importSubmitting.value = false
-  importPolling.value = false
-  importUploadProgress.value = 0
-  importStatusText.value = ''
-  importDialogVisible.value = true
-}
-
-function handleImportFileChange(file) {
-  importFile.value = file.raw
-  importFileList.value = [file]
-}
-
-function handleImportFileRemove() {
-  importFile.value = null
-  importFileList.value = []
-}
-
-async function pollNovelImportTask(taskId) {
-  if (!taskId) return 'UNKNOWN'
-  importPolling.value = true
-  try {
-    for (let i = 0; i < 80; i += 1) {
-      if (importCancelled) return 'CANCELLED'
-      const status = await getNovelImportTaskStatus(taskId)
-      if (status?.progress != null) {
-        importUploadProgress.value = Math.max(importUploadProgress.value, status.progress)
-      }
-      if (status?.status === 'COMPLETED') {
-        importUploadProgress.value = 100
-        importStatusText.value = '处理完成'
-        return 'COMPLETED'
-      }
-      if (status?.status === 'FAILED') {
-        throw new Error(status?.error || '导入失败')
-      }
-      importStatusText.value = '后台处理中，请稍候...'
-      await new Promise(resolve => setTimeout(resolve, 1200))
-    }
-    importStatusText.value = '后台处理中，请稍后刷新查看结果'
-    return 'TIMEOUT'
-  } finally {
-    importPolling.value = false
-  }
-}
-
-async function submitImport() {
-  if (!currentNovel.value?.id) return
-  if (!importFile.value) {
-    ElMessage.warning('请上传文件')
-    return
-  }
-  importSubmitting.value = true
-  importUploadProgress.value = 0
-  importStatusText.value = ''
-  importCancelled = false
-  try {
-    const resp = await startNovelImportTask(currentNovel.value.id, {
-      file: importFile.value,
-      encoding: importForm.encoding,
-      strategy: importForm.strategy,
-      regex: importForm.regex,
-      mode: importForm.mode,
-      startIndex: importForm.startIndex,
-      isVip: importForm.isVip,
-      onProgress: (progress) => {
-        importUploadProgress.value = progress
-      },
-    })
-    importStatusText.value = '上传完成，后台处理中...'
-    const taskId = resp?.data?.taskId || resp?.taskId
-    let taskState = 'COMPLETED'
-    if (taskId) {
-      taskState = await pollNovelImportTask(taskId)
-    } else {
-      importUploadProgress.value = 100
-      importStatusText.value = '处理完成'
-    }
-    if (taskState === 'COMPLETED') {
-      ElMessage.success('导入任务完成')
-      importDialogVisible.value = false
-      handleImportFileRemove()
-      fetchChapters()
-    } else if (taskState === 'TIMEOUT') {
-      ElMessage.warning('导入任务仍在后台处理中，请稍后刷新章节列表')
-    }
-  } catch (error) {
-    console.error('导入章节失败', error)
-    importStatusText.value = error?.message || '导入失败'
-    ElMessage.error(error?.message || '导入失败')
-  } finally {
-    importSubmitting.value = false
-    importPolling.value = false
-  }
 }
 
 onMounted(() => {

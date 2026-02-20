@@ -207,6 +207,11 @@ const routes = [
                 meta: { title: "小说列表", hideNavbar: true, hideFooter: true, requiresAuth: true, breadcrumb: false, hideBreadcrumb: true },
             },
             {
+                path: "novel",
+                redirect: "/admin/novels",
+                meta: { hideNavbar: true, hideFooter: true, requiresAuth: true, breadcrumb: false, hideBreadcrumb: true },
+            },
+            {
                 path: "tags",
                 component: () => import("@/components/adminList/TagManage.vue"),
                 meta: { title: "标签管理", hideNavbar: true, hideFooter: true, requiresAuth: true, breadcrumb: false, hideBreadcrumb: true },

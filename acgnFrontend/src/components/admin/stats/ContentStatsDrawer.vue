@@ -1,4 +1,4 @@
-<template>
+﻿<template>
   <el-drawer
     :model-value="visible"
     size="52%"
@@ -9,7 +9,7 @@
   >
     <div class="stats-drawer" v-loading="loading">
       <div class="head-card" v-if="stats">
-        <el-image :src="stats.coverUrl" fit="cover" class="head-cover">
+        <el-image :src="statsCoverUrl" fit="cover" class="head-cover">
           <template #error><div class="cover-ph">无封面</div></template>
         </el-image>
         <div class="head-main">
@@ -68,6 +68,24 @@
         </el-tab-pane>
 
         <el-tab-pane v-if="typeMeta.hasSubItems" label="子项统计" name="subItems">
+          <div class="trend-toolbar">
+            <el-radio-group v-model="trendDays" size="small" @change="loadTrend">
+              <el-radio-button :label="7">近7天</el-radio-button>
+              <el-radio-button :label="30">近30天</el-radio-button>
+            </el-radio-group>
+            <el-radio-group v-model="trendMetric" size="small">
+              <el-radio-button label="view">阅读/播放</el-radio-button>
+              <el-radio-button label="favorite">收藏</el-radio-button>
+            </el-radio-group>
+          </div>
+          <div class="panel trend-panel" v-loading="trendLoading">
+            <div class="panel-title">子项时间趋势</div>
+            <div v-if="trendHasData">
+              <v-chart :option="trendOption" style="height: 280px" autoresize />
+            </div>
+            <el-empty v-else description="暂无趋势数据" />
+          </div>
+
           <el-table :data="subItems" border stripe v-loading="subLoading" size="small">
             <el-table-column prop="no" label="序号" width="90" />
             <el-table-column prop="title" label="标题" min-width="220" show-overflow-tooltip />
@@ -76,7 +94,7 @@
                 <el-tag size="small" :type="statusType(row.status)">{{ statusLabel(row.status) }}</el-tag>
               </template>
             </el-table-column>
-            <el-table-column label="发布时间" width="130">
+            <el-table-column label="发布时间" width="140">
               <template #default="{ row }">{{ String(row.publishTime || '-').slice(0, 10) }}</template>
             </el-table-column>
             <el-table-column :label="typeMeta.viewLabel" width="130">
@@ -95,7 +113,15 @@
 <script setup>
 import { computed, ref, watch } from 'vue'
 import { ElMessage } from 'element-plus'
-import { getContentStats, getSubItemStats } from '@/api/adminStats.js'
+import { getContentStats, getSubItemStats, getSubItemTrend } from '@/api/adminStats.js'
+import { toAbsoluteUrl } from '@/api/novelApi.js'
+import VChart from 'vue-echarts'
+import { use } from 'echarts/core'
+import { CanvasRenderer } from 'echarts/renderers'
+import { LineChart } from 'echarts/charts'
+import { GridComponent, TooltipComponent, LegendComponent } from 'echarts/components'
+
+use([CanvasRenderer, LineChart, GridComponent, TooltipComponent, LegendComponent])
 
 const props = defineProps({
   visible: { type: Boolean, default: false },
@@ -107,11 +133,11 @@ const props = defineProps({
 const emit = defineEmits(['update:visible'])
 
 const TYPE_META = {
-  1: { label: '番剧', hasSubItems: true, subLabel: '分集', viewLabel: '播放量' },
-  2: { label: '视频', hasSubItems: true, subLabel: '分集', viewLabel: '播放量' },
-  3: { label: '漫画', hasSubItems: true, subLabel: '话', viewLabel: '浏览量' },
-  4: { label: '小说', hasSubItems: true, subLabel: '章', viewLabel: '阅读量' },
-  6: { label: '音乐', hasSubItems: false, subLabel: '', viewLabel: '播放量' },
+  1: { label: '番剧', hasSubItems: true, viewLabel: '播放量' },
+  2: { label: '视频', hasSubItems: true, viewLabel: '播放量' },
+  3: { label: '漫画', hasSubItems: true, viewLabel: '阅读量' },
+  4: { label: '轻小说', hasSubItems: true, viewLabel: '阅读量' },
+  6: { label: '音乐', hasSubItems: false, viewLabel: '播放量' },
 }
 
 const HERO_ICONS = {
@@ -130,6 +156,13 @@ const activeTab = ref('overview')
 const stats = ref({})
 const subItems = ref([])
 const subLoaded = ref(false)
+const statsCoverUrl = computed(() => toAbsoluteUrl(stats.value?.coverUrl || ''))
+const trendDays = ref(7)
+const trendMetric = ref('view')
+const trendLoading = ref(false)
+const trendDates = ref([])
+const trendSeries = ref([])
+const trendHasData = computed(() => trendDates.value.length > 0 && trendSeries.value.length > 0)
 
 const metricCards = computed(() => [
   { key: 'view', label: typeMeta.value.viewLabel, value: stats.value.viewCount || 0, color: '#2563eb', icon: HERO_ICONS.play },
@@ -144,6 +177,7 @@ const likeRate = computed(() => {
   const base = Number(stats.value.likeCount || 0) + Number(stats.value.dislikeCount || 0)
   return base ? toRate(stats.value.likeCount || 0, base) : 0
 })
+
 const dislikeRate = computed(() => {
   const base = Number(stats.value.likeCount || 0) + Number(stats.value.dislikeCount || 0)
   return base ? toRate(stats.value.dislikeCount || 0, base) : 0
@@ -156,7 +190,9 @@ const rateList = computed(() => {
     { label: '收藏率', rate: toRate(stats.value.collectCount || 0, base) },
     { label: '评论率', rate: toRate(stats.value.commentCount || 0, base) },
   ]
-  if (typeMeta.value.hasSubItems) list.push({ label: '追更率', rate: toRate(stats.value.followCount || 0, base) })
+  if (typeMeta.value.hasSubItems) {
+    list.push({ label: '追更率', rate: toRate(stats.value.followCount || 0, base) })
+  }
   return list
 })
 
@@ -172,18 +208,40 @@ const warnings = computed(() => {
   return rows
 })
 
+const trendOption = computed(() => {
+  const key = trendMetric.value === 'favorite' ? 'favoriteCounts' : 'viewCounts'
+  const suffix = trendMetric.value === 'favorite' ? '收藏' : (typeMeta.value.viewLabel || '阅读/播放')
+  return {
+    tooltip: { trigger: 'axis' },
+    legend: { top: 0, type: 'scroll' },
+    grid: { left: 36, right: 16, top: 36, bottom: 24 },
+    xAxis: { type: 'category', data: trendDates.value },
+    yAxis: { type: 'value', minInterval: 1 },
+    series: trendSeries.value.map(item => ({
+      type: 'line',
+      smooth: true,
+      name: `#${item.no || '-'} ${item.title || item.id} ${suffix}`,
+      data: Array.isArray(item[key]) ? item[key] : [],
+    })),
+  }
+})
+
 watch(() => props.visible, async visible => {
   if (!visible) return
   activeTab.value = 'overview'
   stats.value = {}
   subItems.value = []
   subLoaded.value = false
+  trendDates.value = []
+  trendSeries.value = []
+  trendDays.value = 7
+  trendMetric.value = 'view'
   await loadStats()
 }, { immediate: true })
 
 watch(activeTab, async tab => {
   if (tab !== 'subItems' || !typeMeta.value.hasSubItems || subLoaded.value) return
-  await loadSubItems()
+  await Promise.all([loadSubItems(), loadTrend()])
 })
 
 async function loadStats() {
@@ -191,11 +249,12 @@ async function loadStats() {
   loading.value = true
   try {
     const res = await getContentStats(props.contentId)
-    if (res?.code === 200) {
-      stats.value = res.data || {}
+    const body = res?.data && res?.code === undefined ? res.data : res
+    if (body?.code === 200) {
+      stats.value = body.data || {}
       return
     }
-    ElMessage.error(res?.message || '加载统计失败')
+    ElMessage.error(body?.message || '加载统计失败')
   } catch (error) {
     console.error(error)
     ElMessage.error('加载统计失败')
@@ -209,17 +268,39 @@ async function loadSubItems() {
   subLoading.value = true
   try {
     const res = await getSubItemStats(props.contentId, props.contentType)
-    if (res?.code === 200) {
-      subItems.value = Array.isArray(res.data) ? res.data : []
+    const body = res?.data && res?.code === undefined ? res.data : res
+    if (body?.code === 200) {
+      subItems.value = Array.isArray(body.data) ? body.data : []
       subLoaded.value = true
       return
     }
-    ElMessage.error(res?.message || '加载子项统计失败')
+    ElMessage.error(body?.message || '加载子项统计失败')
   } catch (error) {
     console.error(error)
     ElMessage.error('加载子项统计失败')
   } finally {
     subLoading.value = false
+  }
+}
+
+async function loadTrend() {
+  if (!props.contentId || !typeMeta.value.hasSubItems) return
+  trendLoading.value = true
+  try {
+    const res = await getSubItemTrend(props.contentId, props.contentType, trendDays.value)
+    const body = res?.data && res?.code === undefined ? res.data : res
+    if (body?.code === 200) {
+      const payload = body.data || {}
+      trendDates.value = Array.isArray(payload.dates) ? payload.dates : []
+      trendSeries.value = Array.isArray(payload.series) ? payload.series : []
+      return
+    }
+    ElMessage.error(body?.message || '加载趋势数据失败')
+  } catch (error) {
+    console.error(error)
+    ElMessage.error('加载趋势数据失败')
+  } finally {
+    trendLoading.value = false
   }
 }
 
@@ -237,11 +318,18 @@ function toRate(part, base) {
 }
 
 function statusLabel(status) {
-  return { 0: '草稿', 1: '已发布', 2: '已下架', 3: '已下架' }[Number(status)] || '未知'
+  const n = Number(status)
+  if (n === 0) return '草稿/连载'
+  if (n === 1) return '已发布/完结'
+  if (n === 2 || n === 3) return '下架'
+  return '未知'
 }
 
 function statusType(status) {
-  return { 0: 'info', 1: 'success', 2: 'danger', 3: 'danger' }[Number(status)] || 'info'
+  const n = Number(status)
+  if (n === 1) return 'success'
+  if (n === 2 || n === 3) return 'danger'
+  return 'info'
 }
 </script>
 
@@ -254,6 +342,8 @@ function statusType(status) {
 .head-title { font-size:16px; font-weight:600; color:#1f2937; margin-bottom: 8px; }
 .head-meta { display:flex; flex-wrap:wrap; gap:8px 12px; color:#606266; font-size:12px; align-items:center; }
 .warn-item { margin-bottom: 10px; }
+.trend-toolbar { margin-bottom: 10px; display: flex; justify-content: space-between; align-items: center; gap: 12px; }
+.trend-panel { margin-bottom: 14px; }
 .metric-grid { display:grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 12px; margin-bottom: 14px; }
 .metric-card { border-radius: 12px; padding: 12px; background: color-mix(in srgb, var(--tone) 14%, #ffffff); display:flex; align-items:center; gap:12px; transition: transform .2s ease, box-shadow .2s ease; }
 .metric-card:hover { transform: translateY(-3px); box-shadow:0 8px 16px rgba(15,23,42,.12); }

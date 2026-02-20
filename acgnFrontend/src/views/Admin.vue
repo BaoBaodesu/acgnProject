@@ -167,7 +167,7 @@ const openMenus = computed(() => {
   if (route.path.startsWith('/admin/games')) return ['game']
   // 音乐管理匹配逻辑：只要路径以 /admin/music 开头，就展开 music 菜单
   if (route.path.startsWith('/admin/music')) return ['music']
-  if (route.path.startsWith('/admin/novels')) return ['novel']
+  if (route.path.startsWith('/admin/novel')) return ['novel']
   if (route.path.startsWith('/admin/tags')) return ['tag']
   if (route.path.startsWith('/admin/settings')) return ['setting']
   return []

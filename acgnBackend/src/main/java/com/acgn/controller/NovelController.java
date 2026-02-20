@@ -123,11 +123,19 @@ public class NovelController {
     @PostMapping("/update")
     public CustomResponse<Boolean> update(@RequestBody NovelPayload payload) {
         Novel novel = buildNovelFromPayload(payload);
-        if (novel == null || novel.getId() == null) {
+        if (novel == null) {
+            return CustomResponse.error("缺少小说信息");
+        }
+        Long novelId = novel.getId();
+        if (novelId == null && payload.getNovel() != null) {
+            novelId = payload.getNovel().getId();
+        }
+        if (novelId == null) {
             return CustomResponse.error("缺少小说ID");
         }
+        novel.setId(novelId);
         boolean updated = novelService.updateWithContent(novel, payload.getTitle(), payload.getCoverUrl(), toStatusCode(payload));
-        replaceTags(novel.getId(), payload);
+        replaceTags(novelId, payload);
         return CustomResponse.success("更新成功", updated);
     }
 
@@ -305,6 +313,25 @@ public class NovelController {
         return CustomResponse.success(volumes);
     }
 
+    @PostMapping("/{id:\\d+}/volumes")
+    public CustomResponse<Long> createVolume(@PathVariable Long id,
+                                            @RequestBody VolumeUpdatePayload payload) {
+        if (!contentService.isTypeIn(id, ContentType.NOVEL)) {
+            return CustomResponse.error("小说不存在");
+        }
+        String title = payload != null && StringUtils.hasText(payload.getTitle()) 
+                ? payload.getTitle().trim() 
+                : "新卷";
+        int maxVolumeIndex = novelVolumeMapper.selectMaxVolumeIndexByNovelId(id);
+        NovelVolume volume = new NovelVolume();
+        volume.setNovelId(id);
+        volume.setTitle(title);
+        volume.setVolumeIndex(maxVolumeIndex + 1);
+        volume.setSourceType(0);
+        novelVolumeMapper.insert(volume);
+        return CustomResponse.success("创建成功", volume.getId());
+    }
+
     @PostMapping("/{id:\\d+}/volumes/{vid:\\d+}")
     public CustomResponse<Boolean> updateVolume(@PathVariable Long id,
                                                 @PathVariable Long vid,
@@ -382,6 +409,9 @@ public class NovelController {
             return null;
         }
         Novel novel = payload.getNovel() != null ? payload.getNovel() : new Novel();
+        if (novel.getId() == null && payload.getNovel() != null) {
+            novel.setId(payload.getNovel().getId());
+        }
         if (StringUtils.hasText(payload.getTitle())) {
             novel.setTitle(payload.getTitle());
         }
@@ -668,6 +698,16 @@ public class NovelController {
     public CustomResponse<NovelImportTaskResponse> startImportTask(@PathVariable Long id,
                                                                    @RequestPart("file") MultipartFile file,
                                                                    @RequestPart(value = "options", required = false) String options) {
+        // #region agent log
+        agentDebugLogCtl(
+                "CTL1",
+                "NovelController#startImportTask",
+                "startImportTask called",
+                "{\"novelId\":" + id
+                        + ",\"fileName\":\"" + (file == null ? "" : String.valueOf(file.getOriginalFilename())) + "\""
+                        + ",\"optionsPresent\":" + (options != null) + "}"
+        );
+        // #endregion
         return enqueueImportTask(id, file, options);
     }
 
@@ -759,4 +799,26 @@ public class NovelController {
     public static class VolumeUpdatePayload {
         private String title;
     }
+
+    // #region agent log
+    private void agentDebugLogCtl(String hypothesisId, String location, String message, String dataJson) {
+        try {
+            String json = "{\"sessionId\":\"d8611c\""
+                    + ",\"runId\":\"pre-fix\""
+                    + ",\"hypothesisId\":\"" + hypothesisId + "\""
+                    + ",\"location\":\"" + location + "\""
+                    + ",\"message\":\"" + message + "\""
+                    + ",\"data\":" + dataJson
+                    + ",\"timestamp\":" + System.currentTimeMillis()
+                    + "}";
+            java.nio.file.Files.write(
+                    java.nio.file.Paths.get("debug-d8611c.log"),
+                    (json + System.lineSeparator()).getBytes(java.nio.charset.StandardCharsets.UTF_8),
+                    java.nio.file.StandardOpenOption.CREATE,
+                    java.nio.file.StandardOpenOption.APPEND
+            );
+        } catch (Exception ignored) {
+        }
+    }
+    // #endregion
 }

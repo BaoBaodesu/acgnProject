@@ -11,3 +11,11 @@ export function getSubItemStats(contentId, contentType) {
     params: { contentType },
   })
 }
+
+export function getSubItemTrend(contentId, contentType, days = 7) {
+  return request({
+    method: 'get',
+    url: `/admin/stats/${contentId}/sub-items/trend`,
+    params: { contentType, days },
+  })
+}

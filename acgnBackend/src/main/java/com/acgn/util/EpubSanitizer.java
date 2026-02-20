@@ -9,6 +9,8 @@ import java.nio.CharBuffer;
 import java.nio.charset.Charset;
 import java.nio.charset.CodingErrorAction;
 import java.nio.charset.StandardCharsets;
+import java.nio.file.Files;
+import java.nio.file.Path;
 import java.util.zip.ZipEntry;
 import java.util.zip.ZipFile;
 
@@ -57,6 +59,20 @@ public final class EpubSanitizer {
     public static String readAndFixOpf(ZipFile zip, String opfPath) throws IOException {
         String content = readEntry(zip, opfPath);
         return fixCommonOpfIssues(content);
+    }
+
+    /**
+     * Read XML-like files from disk with BOM and charset handling.
+     */
+    public static String readFile(Path path) throws IOException {
+        return decodeBytes(Files.readAllBytes(path));
+    }
+
+    /**
+     * Decode raw text bytes with BOM/charset auto-detection.
+     */
+    public static String decodeText(byte[] raw) {
+        return decodeBytes(raw);
     }
 
     /**

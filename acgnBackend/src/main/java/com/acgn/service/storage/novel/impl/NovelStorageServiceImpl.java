@@ -19,6 +19,8 @@ import java.nio.file.StandardCopyOption;
 import java.time.LocalDateTime;
 import java.time.format.DateTimeFormatter;
 import java.util.Comparator;
+import java.nio.charset.Charset;
+import java.nio.charset.StandardCharsets;
 import java.util.zip.ZipEntry;
 import java.util.zip.ZipInputStream;
 import java.util.stream.Stream;
@@ -86,7 +88,23 @@ public class NovelStorageServiceImpl implements NovelStorageService {
             deleteDirectoryRecursively(extractRoot);
         }
         Files.createDirectories(extractRoot);
-        try (ZipInputStream zis = new ZipInputStream(Files.newInputStream(epubFile))) {
+        try {
+            extractEpubWithCharset(epubFile, extractRoot, StandardCharsets.UTF_8);
+        } catch (IOException | IllegalArgumentException firstEx) {
+            deleteDirectoryRecursively(extractRoot);
+            Files.createDirectories(extractRoot);
+            try {
+                extractEpubWithCharset(epubFile, extractRoot, Charset.forName("GBK"));
+            } catch (IOException | IllegalArgumentException secondEx) {
+                secondEx.addSuppressed(firstEx);
+                throw secondEx;
+            }
+        }
+        return extractRoot;
+    }
+
+    private void extractEpubWithCharset(Path epubFile, Path extractRoot, Charset charset) throws IOException {
+        try (ZipInputStream zis = new ZipInputStream(Files.newInputStream(epubFile), charset)) {
             ZipEntry entry;
             while ((entry = zis.getNextEntry()) != null) {
                 if (entry.isDirectory()) {
@@ -100,7 +118,6 @@ public class NovelStorageServiceImpl implements NovelStorageService {
                 Files.copy(zis, output, StandardCopyOption.REPLACE_EXISTING);
             }
         }
-        return extractRoot;
     }
 
     @Override

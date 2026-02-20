@@ -90,6 +90,7 @@ com\acgn\mapper\GameNewsMapper.class
 com\acgn\service\game\GameQueryService.class
 com\acgn\service\impl\portal\HomePageConfigServiceImpl$1.class
 com\acgn\config\FileUploadProperties.class
+com\acgn\controller\NovelPortalController$VolumeWithChaptersResponse.class
 com\acgn\Application.class
 com\acgn\entity\Tag.class
 com\acgn\config\StorageProperties.class
@@ -119,8 +120,10 @@ com\acgn\service\portal\PortalConfigService.class
 com\acgn\mapper\ComicMapper.class
 com\acgn\service\portal\HomeCarouselService.class
 com\acgn\service\impl\anime\AnimeInteractionServiceImpl.class
+com\acgn\controller\AdminContentStatsController$SubItemTrendSeriesVO.class
 com\acgn\dto\music\PlaylistTrackSaveItem.class
 com\acgn\vo\game\news\GameNewsAdminListItemVO.class
+com\acgn\controller\AdminContentStatsController.class
 com\acgn\service\storage\video\impl\VideoTranscodeServiceImpl.class
 com\acgn\controller\ComicController$UploadPageFile.class
 com\acgn\mapper\UserMapper.class
@@ -162,6 +165,7 @@ com\acgn\dto\music\PlaylistAdminSaveRequest.class
 com\acgn\entity\GamePlatform.class
 com\acgn\service\security\AdminUserDetailsService.class
 com\acgn\entity\ContentWeeklySchedule.class
+com\acgn\vo\game\news\GameNewsPortalListItemVO.class
 com\acgn\service\portal\PortalNewAnimeService$SeasonItemView.class
 com\acgn\mapper\AnimeDetailMapper.class
 com\acgn\service\portal\PortalNewAnimeService$StoredConfig.class
@@ -276,6 +280,7 @@ com\acgn\service\impl\email\SendEmailServiceImpl.class
 com\acgn\service\storage\local\impl\LocalStorageServiceImpl.class
 com\acgn\service\impl\ranking\RankingServiceImpl.class
 com\acgn\service\storage\support\StorageFileUtils.class
+com\acgn\controller\AdminContentStatsController$ContentStatsVO.class
 com\acgn\controller\AdminMusicController.class
 com\acgn\controller\PortalHomeController.class
 com\acgn\entity\FavoriteItem.class
@@ -345,9 +350,11 @@ com\acgn\mapper\NovelImportTaskMapper.class
 com\acgn\entity\GamePlayHistory.class
 com\acgn\mapper\HomeSectionConfigMapper.class
 com\acgn\controller\AnimeInteractionController.class
+com\acgn\controller\portal\GameNewsPortalController.class
 com\acgn\controller\HistoryController.class
 com\acgn\entity\GameLibrary.class
 com\acgn\service\impl\novel\NovelImportServiceImpl$1.class
+com\acgn\vo\game\news\GameNewsPortalDetailVO.class
 com\acgn\config\security\AdminAuthenticationFilter.class
 com\acgn\service\impl\video\VideoMediaServiceImpl.class
 com\acgn\service\portal\PortalNewAnimeService$PortalNewAnimeResponse.class
@@ -391,6 +398,7 @@ com\acgn\service\impl\anime\TxCallbacks.class
 com\acgn\controller\MusicController$CreatePlaylistRequest.class
 com\acgn\common\ContentType.class
 com\acgn\controller\NotificationController.class
+com\acgn\controller\NovelController$VolumeUpdatePayload.class
 com\acgn\controller\NovelController$PathMultipartFile.class
 com\acgn\service\music\MusicService.class
 com\acgn\service\video\VideoService.class
@@ -447,6 +455,7 @@ com\acgn\task\HomeScheduleTask.class
 com\acgn\entity\HomePageConfig.class
 com\acgn\controller\UserController.class
 com\acgn\controller\VideoController$UpdateVideoReq.class
+com\acgn\controller\AdminContentStatsController$SubItemMeta.class
 com\acgn\entity\NovelVolume.class
 com\acgn\controller\ComicController$CreateComicRequest.class
 com\acgn\config\CorsFilter.class
@@ -468,6 +477,7 @@ com\acgn\service\storage\comic\impl\ComicArchiveExtractorImpl.class
 com\acgn\dto\SimplePlatformVO.class
 com\acgn\service\impl\anime\AnimeServiceImpl$2.class
 com\acgn\service\novel\dto\NovelImportResult.class
+com\acgn\service\game\GameNewsPortalService.class
 com\acgn\service\impl\tag\ContentTagServiceImpl.class
 com\acgn\dto\game\news\GameNewsAdminSaveRequest.class
 com\acgn\controller\MusicController$IdsRequest.class
@@ -492,6 +502,8 @@ com\acgn\config\MyMetaObjectHandler.class
 com\acgn\service\portal\PortalNewAnimeService$StoredSeason.class
 com\acgn\mapper\GamePlatformMapper.class
 com\acgn\controller\NovelPortalController.class
+com\acgn\service\impl\game\GameNewsPortalServiceImpl.class
+com\acgn\controller\AdminContentStatsController$SubItemTrendVO.class
 com\acgn\mapper\HomeBlacklistMapper.class
 com\acgn\dto\history\HistoryPageDTO.class
 com\acgn\service\storage\StorageService.class
@@ -502,4 +514,5 @@ com\acgn\controller\ComicController$UploadTaskResponse.class
 com\acgn\controller\NovelController$NovelImportTaskStatusResponse.class
 com\acgn\mapper\VideoEpisodeMapper.class
 com\acgn\dto\music\MusicDiscoverDto.class
+com\acgn\controller\AdminContentStatsController$SubItemStatsVO.class
 com\acgn\controller\admin\UserAdminController.class

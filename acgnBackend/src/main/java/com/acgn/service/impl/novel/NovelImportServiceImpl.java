@@ -75,6 +75,7 @@ public class NovelImportServiceImpl implements NovelImportService {
     @Transactional(rollbackFor = Exception.class)
     public NovelImportResult importFromFile(MultipartFile file, NovelImportOptions options) {
         if (file == null || file.isEmpty()) {
+
             throw new IllegalArgumentException("上传文件为空");
         }
         if (options == null || options.getNovelId() == null) {
@@ -97,9 +98,20 @@ public class NovelImportServiceImpl implements NovelImportService {
     }
 
     private NovelImportResult importPlainText(MultipartFile file, Novel novel, NovelImportOptions options) {
+        Long novelId = novel.getId();
+        Long requestedVolumeId = normalizeVolumeId(options == null ? null : options.getVolumeId());
+        if (requestedVolumeId == null) {
+            throw new IllegalArgumentException("上传文件前必须先创建卷");
+        }
+        NovelVolume volume = novelVolumeMapper.selectById(requestedVolumeId);
+        if (volume == null || !novelId.equals(volume.getNovelId())) {
+            throw new IllegalArgumentException("卷不存在或不属于该小说");
+        }
+        Long volumeId = volume.getId();
+
         String rawPath;
         try {
-            rawPath = storageService.saveNovelRaw(file, options.getNovelId(), file.getOriginalFilename());
+            rawPath = storageService.saveNovelRaw(file, novelId, file.getOriginalFilename());
         } catch (IOException e) {
             throw new IllegalStateException("原始文件保存失败", e);
         }
@@ -110,12 +122,13 @@ public class NovelImportServiceImpl implements NovelImportService {
             throw new IllegalArgumentException("未解析到章节内容");
         }
 
-        ImportStats stats = rewriteChapters(novel.getId(), chunks, RENDER_TYPE_TEXT, options);
-        refreshNovelStats(novel.getId());
-        notifyLatestNovelChapter(novel.getId(), chunks);
+        ImportStats stats = rewriteChapters(novelId, volumeId, chunks, RENDER_TYPE_TEXT, options);
+        refreshNovelStats(novelId);
+        notifyLatestNovelChapter(novelId, chunks);
 
         NovelImportResult result = new NovelImportResult();
-        result.setNovelId(novel.getId());
+        result.setNovelId(novelId);
+        result.setVolumeId(volumeId);
         result.setInsertedCount(stats.inserted);
         result.setReplacedCount(stats.replaced);
         result.setClearedCount(stats.cleared);
@@ -125,6 +138,17 @@ public class NovelImportServiceImpl implements NovelImportService {
     }
 
     private NovelImportResult importArchiveText(MultipartFile file, Novel novel, NovelImportOptions options) {
+        Long novelId = novel.getId();
+        Long requestedVolumeId = normalizeVolumeId(options == null ? null : options.getVolumeId());
+        if (requestedVolumeId == null) {
+            throw new IllegalArgumentException("上传文件前必须先创建卷");
+        }
+        NovelVolume volume = novelVolumeMapper.selectById(requestedVolumeId);
+        if (volume == null || !novelId.equals(volume.getNovelId())) {
+            throw new IllegalArgumentException("卷不存在或不属于该小说");
+        }
+        Long volumeId = volume.getId();
+
         String rawPath;
         try {
             rawPath = storageService.saveNovelRaw(file, options.getNovelId(), file.getOriginalFilename());
@@ -138,12 +162,13 @@ public class NovelImportServiceImpl implements NovelImportService {
             throw new IllegalArgumentException("压缩包内未解析到章节内容");
         }
 
-        ImportStats stats = rewriteChapters(novel.getId(), chunks, RENDER_TYPE_TEXT, options);
-        refreshNovelStats(novel.getId());
-        notifyLatestNovelChapter(novel.getId(), chunks);
+        ImportStats stats = rewriteChapters(novelId, volumeId, chunks, RENDER_TYPE_TEXT, options);
+        refreshNovelStats(novelId);
+        notifyLatestNovelChapter(novelId, chunks);
 
         NovelImportResult result = new NovelImportResult();
-        result.setNovelId(novel.getId());
+        result.setNovelId(novelId);
+        result.setVolumeId(volumeId);
         result.setInsertedCount(stats.inserted);
         result.setReplacedCount(stats.replaced);
         result.setClearedCount(stats.cleared);
@@ -155,6 +180,9 @@ public class NovelImportServiceImpl implements NovelImportService {
     private NovelImportResult importEpub(MultipartFile file, Novel novel, NovelImportOptions options) {
         Long novelId = novel.getId();
         Long requestedVolumeId = normalizeVolumeId(options == null ? null : options.getVolumeId());
+        if (requestedVolumeId == null) {
+            throw new IllegalArgumentException("上传文件前必须先创建卷");
+        }
         NovelVolume volume = ensureVolume(
                 novelId,
                 requestedVolumeId,
@@ -308,22 +336,40 @@ public class NovelImportServiceImpl implements NovelImportService {
         return normalized;
     }
 
-    private ImportStats rewriteChapters(Long novelId, List<ChapterChunk> chunks, String renderType, NovelImportOptions options) {
-        List<NovelChapter> existing = chapterService.listByNovel(novelId);
+    private ImportStats rewriteChapters(Long novelId, Long volumeId, List<ChapterChunk> chunks, String renderType, NovelImportOptions options) {
+        List<NovelChapter> existing = chapterService.listByVolume(novelId, volumeId);
         List<Long> chapterIds = existing.stream().map(NovelChapter::getId).collect(Collectors.toList());
         int cleared = 0;
         if (!chapterIds.isEmpty()) {
             chapterContentService.removeByChapterIdsForce(chapterIds);
-            chapterService.removeByNovelIdForce(novelId);
+            chapterService.removeByIdsForce(chapterIds);
             cleared = chapterIds.size();
         }
 
         int inserted = 0;
         LocalDateTime now = LocalDateTime.now();
+        int maxChapterIndex = chapterService.listByNovel(novelId).stream()
+                .map(NovelChapter::getChapterIndex)
+                .filter(Objects::nonNull)
+                .mapToInt(Integer::intValue)
+                .max()
+                .orElse(0);
+        int maxChapterInVolume = existing.stream()
+                .map(NovelChapter::getChapterInVolume)
+                .filter(Objects::nonNull)
+                .mapToInt(Integer::intValue)
+                .max()
+                .orElse(0);
+        int chapterIndexSeed = maxChapterIndex;
+        int chapterInVolumeSeed = maxChapterInVolume;
         for (ChapterChunk chunk : chunks) {
+            chapterIndexSeed++;
+            chapterInVolumeSeed++;
             NovelChapter chapter = new NovelChapter();
             chapter.setNovelId(novelId);
-            chapter.setChapterIndex(chunk.getIndex());
+            chapter.setVolumeId(volumeId);
+            chapter.setChapterIndex(chapterIndexSeed);
+            chapter.setChapterInVolume(chapterInVolumeSeed);
             chapter.setTitle(chunk.getTitle());
             chapter.setIsVip(options != null && Boolean.TRUE.equals(options.getIsVip()) ? 1 : 0);
             chapter.setWordCount(chunk.getWordCount());
@@ -368,7 +414,9 @@ public class NovelImportServiceImpl implements NovelImportService {
     }
 
     private String parseContainer(Path extractRoot) throws IOException {
-        Document doc = parseXml(Files.readAllBytes(extractRoot.resolve("META-INF/container.xml")));
+        Path containerPath = resolveInside(extractRoot, "META-INF/container.xml", "container.xml");
+        String containerXml = EpubSanitizer.readFile(containerPath);
+        Document doc = parseXml(containerXml.getBytes(StandardCharsets.UTF_8));
         NodeList roots = elementsByLocalName(doc, "rootfile");
         if (roots.getLength() == 0) {
             throw new IllegalArgumentException("container.xml缺少rootfile");
@@ -385,7 +433,7 @@ public class NovelImportServiceImpl implements NovelImportService {
         String contentRoot = "";
         int idx = opfPath.lastIndexOf('/');
         if (idx >= 0) {
-            contentRoot = normalizeRel(opfPath.substring(0, idx));
+            contentRoot = ensureTrailingSlash(normalizeRel(opfPath.substring(0, idx)));
         }
 
         NodeList manifests = elementsByLocalName(doc, "item");
@@ -453,7 +501,8 @@ public class NovelImportServiceImpl implements NovelImportService {
         if (parent != null && !parent.equals(extractRoot)) {
             ncxRoot = normalizeRel(extractRoot.relativize(parent).toString());
         }
-        Document doc = parseXml(Files.readAllBytes(ncxPath));
+        String ncxXml = EpubSanitizer.readFile(ncxPath);
+        Document doc = parseXml(ncxXml.getBytes(StandardCharsets.UTF_8));
         NodeList navPoints = elementsByLocalName(doc, "navPoint");
         List<TocItem> list = new ArrayList<>();
         for (int i = 0; i < navPoints.getLength(); i++) {
@@ -718,6 +767,13 @@ public class NovelImportServiceImpl implements NovelImportService {
             return "";
         }
         return value.replace('\\', '/').replaceAll("^/+", "").replaceAll("/+$", "");
+    }
+
+    private String ensureTrailingSlash(String value) {
+        if (!StringUtils.hasText(value)) {
+            return "";
+        }
+        return value.endsWith("/") ? value : value + "/";
     }
 
     private Path resolveInside(Path root, String relPath, String label) {
