@@ -124,6 +124,8 @@ export async function getNovelDetail(id) {
     latestChapterId: body.latestChapterId ?? null,
     latestUpdateTime: body.latestUpdateTime ?? null,
     category: body.category ?? "",
+    description: body.description ?? body.intro ?? "",
+    intro: body.intro ?? body.description ?? "",
     viewCount: body.viewCount ?? 0,
     likeCount: body.likeCount ?? 0,
     favoriteCount: body.favoriteCount ?? body.collectCount ?? 0,

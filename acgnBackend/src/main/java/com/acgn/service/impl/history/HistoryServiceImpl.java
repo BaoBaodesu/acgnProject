@@ -14,6 +14,7 @@ import com.fasterxml.jackson.databind.ObjectMapper;
 import lombok.RequiredArgsConstructor;
 import org.springframework.data.redis.core.StringRedisTemplate;
 import org.springframework.stereotype.Service;
+import org.springframework.data.redis.RedisConnectionFailureException;
 import org.springframework.util.StringUtils;
 
 import java.io.IOException;
@@ -142,17 +143,24 @@ public class HistoryServiceImpl implements HistoryService {
 
     @Override
     public boolean isPaused(Long userId) {
-        String val = redisTemplate.opsForValue().get(PAUSE_KEY_PREFIX + userId);
-        return "1".equals(val);
+        try {
+            String val = redisTemplate.opsForValue().get(PAUSE_KEY_PREFIX + userId);
+            return "1".equals(val);
+        } catch (RedisConnectionFailureException e) {
+            return false;
+        }
     }
 
     @Override
     public void setPaused(Long userId, boolean paused) {
-        String key = PAUSE_KEY_PREFIX + userId;
-        if (paused) {
-            redisTemplate.opsForValue().set(key, "1");
-        } else {
-            redisTemplate.delete(key);
+        try {
+            String key = PAUSE_KEY_PREFIX + userId;
+            if (paused) {
+                redisTemplate.opsForValue().set(key, "1");
+            } else {
+                redisTemplate.delete(key);
+            }
+        } catch (RedisConnectionFailureException ignored) {
         }
     }
 

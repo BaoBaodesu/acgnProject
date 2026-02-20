@@ -45,6 +45,9 @@ public class Novel {
 
     private String category;
 
+    /** 简介/描述 */
+    private String description;
+
     @TableField(exist = false)
     private String coverUrl;
 

@@ -340,10 +340,20 @@ const routes = [
         meta: { requiresAuth: true, breadcrumb: "轻小说", breadcrumbParent: "Home", breadcrumbLevel: 1 },
     },
     {
+        path: "/novels",
+        redirect: "/novel",
+        meta: { requiresAuth: true, breadcrumb: false, hideBreadcrumb: true },
+    },
+    {
         path: "/novel/all",
         name: "NovelList",
         component: () => import("@/views/novel/NovelList.vue"),
         meta: { requiresAuth: true, breadcrumb: "全部小说", breadcrumbParent: "Novel", breadcrumbLevel: 2 },
+    },
+    {
+        path: "/novels/all",
+        redirect: "/novel/all",
+        meta: { requiresAuth: true, breadcrumb: false, hideBreadcrumb: true },
     },
     {
         path: "/novel/:id",

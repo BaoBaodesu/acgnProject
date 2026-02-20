@@ -42,6 +42,7 @@ import java.time.LocalDateTime;
 import java.util.ArrayList;
 import java.util.Comparator;
 import java.util.HashMap;
+import java.util.LinkedHashSet;
 import java.util.List;
 import java.util.Locale;
 import java.util.concurrent.atomic.AtomicInteger;
@@ -197,9 +198,9 @@ public class NovelImportServiceImpl implements NovelImportService {
 
             String opfPath = parseContainer(extractRoot);
             OpfData opf = parseOpf(extractRoot, epubPath, opfPath);
-            List<TocItem> toc = parseNcx(extractRoot, opf.ncxPath);
+            List<TocItem> toc = parseToc(extractRoot, opf);
             if (toc.isEmpty()) {
-                throw new IllegalArgumentException("未解析到NCX目录");
+                throw new IllegalArgumentException("未解析到EPUB目录");
             }
 
             volume = ensureVolume(novelId, volumeId, file == null ? null : file.getOriginalFilename(), opf.contentRoot, opf.coverRelPath);
@@ -457,10 +458,6 @@ public class NovelImportServiceImpl implements NovelImportService {
                 }
             }
         }
-        if (!StringUtils.hasText(ncxHref)) {
-            throw new IllegalArgumentException("OPF缺少NCX目录文件");
-        }
-
         String coverId = null;
         NodeList metas = elementsByLocalName(doc, "meta");
         for (int i = 0; i < metas.getLength(); i++) {
@@ -473,11 +470,73 @@ public class NovelImportServiceImpl implements NovelImportService {
 
         OpfData data = new OpfData();
         data.contentRoot = contentRoot;
-        data.ncxPath = joinRel(contentRoot, ncxHref);
-        resolveInside(extractRoot, data.ncxPath, "NCX");
+        if (StringUtils.hasText(ncxHref)) {
+            data.ncxPath = joinRel(contentRoot, ncxHref);
+            resolveInside(extractRoot, data.ncxPath, "NCX");
+        }
         String coverHref = idToHref.get(coverId);
         data.coverRelPath = StringUtils.hasText(coverHref) ? joinRel(contentRoot, coverHref) : "";
+        data.manifestPathById = idToHref;
+        data.spineItemIds = parseSpineItemIds(doc);
         return data;
+    }
+
+    private List<String> parseSpineItemIds(Document doc) {
+        List<String> ids = new ArrayList<>();
+        NodeList itemRefs = elementsByLocalName(doc, "itemref");
+        for (int i = 0; i < itemRefs.getLength(); i++) {
+            Element itemRef = (Element) itemRefs.item(i);
+            String idref = itemRef.getAttribute("idref");
+            if (StringUtils.hasText(idref)) {
+                ids.add(idref);
+            }
+        }
+        return ids;
+    }
+
+    private List<TocItem> parseToc(Path extractRoot, OpfData opf) throws IOException {
+        List<TocItem> fromNcx = new ArrayList<>();
+        if (opf != null && StringUtils.hasText(opf.ncxPath)) {
+            try {
+                fromNcx = parseNcx(extractRoot, opf.ncxPath);
+            } catch (Exception ex) {
+                log.warn("NCX解析失败，回退Spine: {}", ex.getMessage());
+            }
+        }
+        if (!fromNcx.isEmpty()) {
+            return fromNcx;
+        }
+        return parseFromSpine(extractRoot, opf);
+    }
+
+    private List<TocItem> parseFromSpine(Path extractRoot, OpfData opf) throws IOException {
+        List<TocItem> list = new ArrayList<>();
+        if (opf == null || opf.manifestPathById == null || opf.spineItemIds == null) {
+            return list;
+        }
+        LinkedHashSet<String> unique = new LinkedHashSet<>();
+        for (String id : opf.spineItemIds) {
+            String href = opf.manifestPathById.get(id);
+            if (!StringUtils.hasText(href)) {
+                continue;
+            }
+            String resourcePath = joinRel(opf.contentRoot, href);
+            String lower = resourcePath.toLowerCase(Locale.ROOT);
+            if (!(lower.endsWith(".xhtml") || lower.endsWith(".html") || lower.endsWith(".htm"))) {
+                continue;
+            }
+            resolveInside(extractRoot, resourcePath, "Spine章节资源");
+            unique.add(resourcePath);
+        }
+        int idx = 1;
+        for (String path : unique) {
+            TocItem item = new TocItem();
+            item.title = "第" + idx + "章";
+            item.resourcePath = path;
+            list.add(item);
+            idx++;
+        }
+        return list;
     }
 
     private String readAndFixOpfFromEpub(Path epubPath, String opfPath) throws IOException {
@@ -801,6 +860,8 @@ public class NovelImportServiceImpl implements NovelImportService {
         private String contentRoot;
         private String ncxPath;
         private String coverRelPath;
+        private Map<String, String> manifestPathById;
+        private List<String> spineItemIds;
     }
 
     private static class ImportStats {

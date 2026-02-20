@@ -80,6 +80,11 @@ public class StorageServiceImpl implements StorageService {
     }
 
     @Override
+    public boolean deleteNovelVolume(Long novelId, Long volumeId) throws IOException {
+        return novelStorageService.deleteNovelVolume(novelId, volumeId);
+    }
+
+    @Override
     public void deleteNovelAll(Long novelId) throws IOException {
         novelStorageService.deleteNovelAll(novelId);
     }

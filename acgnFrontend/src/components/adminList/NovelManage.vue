@@ -375,14 +375,13 @@ async function toggleShelfStatus(row) {
   const nextStatus = currentStatus === 2 ? 0 : 2
   const actionText = nextStatus === 2 ? '下架' : '上架'
   try {
-    await ElMessageBox.confirm(`确定${actionText}《${row.title}》吗？`, '提示', { type: 'warning' })
     statusUpdatingId.value = row.id
     const res = await updateNovel(row.id, { status: nextStatus })
     if (res?.data === false) throw new Error(`${actionText}失败`)
     row.status = nextStatus
     ElMessage.success(`${actionText}成功`)
   } catch (error) {
-    if (error !== 'cancel') ElMessage.error(error?.message || `${actionText}失败`)
+    ElMessage.error(error?.message || `${actionText}失败`)
   } finally {
     statusUpdatingId.value = null
   }

@@ -90,6 +90,8 @@ public interface StorageService {
 
     java.nio.file.Path resolveNovelExtractFile(Long novelId, Long volumeId, String relPath);
 
+    boolean deleteNovelVolume(Long novelId, Long volumeId) throws IOException;
+
     void deleteNovelAll(Long novelId) throws IOException;
 
     /**

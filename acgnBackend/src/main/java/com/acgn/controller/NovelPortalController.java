@@ -42,6 +42,8 @@ import java.util.Collections;
 import java.nio.file.Path;
 import java.nio.file.Files;
 import java.nio.charset.StandardCharsets;
+import java.net.URLDecoder;
+import java.net.URLEncoder;
 import java.util.concurrent.TimeUnit;
 import java.util.List;
 import java.util.Optional;
@@ -210,6 +212,7 @@ public class NovelPortalController {
             return ResponseEntity.notFound().build();
         }
         String relPath = uri.substring(start + prefix.length());
+        relPath = URLDecoder.decode(relPath, StandardCharsets.UTF_8.name());
         Path root = storageService.resolveNovelExtractRoot(novelId, volumeId).toAbsolutePath().normalize();
         Path resolved = root.resolve(relPath).normalize();
         if (!resolved.startsWith(root)) {
@@ -279,6 +282,18 @@ public class NovelPortalController {
 
     private String buildResUrl(Long novelId, Long volumeId, String resourcePath) {
         String normalized = resourcePath == null ? "" : resourcePath.replace("\\", "/").replaceAll("^/+", "");
+        if (StringUtils.hasText(normalized)) {
+            String[] parts = normalized.split("/");
+            normalized = java.util.Arrays.stream(parts)
+                    .map(part -> {
+                        try {
+                            return URLEncoder.encode(part, StandardCharsets.UTF_8.name()).replace("+", "%20");
+                        } catch (Exception e) {
+                            return part;
+                        }
+                    })
+                    .collect(Collectors.joining("/"));
+        }
         return "/portal/novels/" + novelId + "/volumes/" + volumeId + "/res/" + normalized;
     }
 
@@ -358,6 +373,7 @@ public class NovelPortalController {
         detail.setLatestChapterId(novel.getLatestChapterId());
         detail.setLatestUpdateTime(novel.getLatestUpdateTime());
         detail.setCategory(novel.getCategory());
+        detail.setDescription(novel.getDescription());
         detail.setCreateTime(novel.getCreateTime());
         detail.setUpdateTime(novel.getUpdateTime());
         if (content != null) {
@@ -426,6 +442,7 @@ public class NovelPortalController {
         private Long latestChapterId;
         private java.time.LocalDateTime latestUpdateTime;
         private String category;
+        private String description;
         private Long viewCount;
         private Long likeCount;
         private Long favoriteCount;

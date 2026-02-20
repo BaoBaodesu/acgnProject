@@ -349,7 +349,7 @@ const date = new Date().toLocaleDateString();
 // 路由跳转函数
 const goToAlbum = (album) => router.push(`/album/${album.title}`);
 const goToComics = () => router.push("/comics");
-const goToNovels = () => router.push("/novels");
+const goToNovels = () => router.push("/novel");
 const goToGames = () => router.push("/game");
 const goToNews = () => router.push("/news");
 const goToNewsDetail = (news) => router.push(`/news/${news.id}`);

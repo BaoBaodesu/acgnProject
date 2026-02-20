@@ -3,32 +3,30 @@
     <div class="flex items-center justify-between">
       <div class="text-sm text-gray-600">卷管理（{{ volumeList.length }}）</div>
       <div class="flex items-center gap-2">
-        <el-button size="small" type="primary" @click="createNewVolume">添加卷</el-button>
-        <el-upload :auto-upload="false" :show-file-list="false" accept=".epub,.txt,.zip" :on-change="onUploadToNewVolume" :disabled="volumeList.length === 0">
-          <el-button size="small" type="success" :disabled="volumeList.length === 0">上传小说文件到新卷</el-button>
-        </el-upload>
+        <el-button size="small" type="primary" @click="openAddVolumeDialog">添加卷</el-button>
+        <el-button size="small" type="success" :disabled="volumeList.length === 0" @click="openUploadDialog()">上传卷文件</el-button>
       </div>
     </div>
 
-    <el-card v-for="vol in volumeList" :key="vol.id" shadow="never" class="volume-card">
+    <el-card v-for="vol in volumeList" :key="vol.id" shadow="never" class="volume-card" :class="{ 'volume-card-unshelved': vol.isDeleted }">
       <template #header>
         <div class="flex items-center justify-between gap-3">
           <div class="flex items-center gap-3">
             <img v-if="vol.coverUrl" :src="vol.coverUrl" class="h-12 w-10 rounded border object-cover" />
             <el-input v-model="vol.editTitle" size="small" style="width: 220px" />
             <el-tag size="small" :type="vol.sourceType === 1 ? 'success' : 'info'">{{ vol.sourceType === 1 ? 'EPUB' : '手动' }}</el-tag>
+            <el-tag v-if="vol.isDeleted" size="small" type="info">已下架</el-tag>
             <span class="text-xs text-gray-500">章节 {{ vol.chapters.length }}</span>
           </div>
-          <div class="flex items-center gap-2">
+          <div class="flex flex-wrap items-center gap-2">
             <el-button size="small" @click="toggleFold(vol.id)">{{ collapsedIds.has(vol.id) ? '展开' : '折叠' }}</el-button>
+            <el-button size="small" :type="vol.isDeleted ? 'success' : 'warning'" @click="toggleVolumeShelf(vol)">
+              {{ vol.isDeleted ? '上架' : '下架' }}
+            </el-button>
             <el-button size="small" type="primary" @click="renameVolume(vol)">重命名</el-button>
-            <el-upload :auto-upload="false" :show-file-list="false" accept=".epub,.txt,.zip" :on-change="(f)=>onUploadToVolume(vol, f)">
-              <el-button size="small" type="success">上传小说文件</el-button>
-            </el-upload>
+            <el-button size="small" type="success" @click="openUploadDialog(vol)">上传文件</el-button>
             <el-button size="small" type="primary" plain @click="createChapterInVolume(vol)">新建章节</el-button>
-            <el-popconfirm title="确认删除该卷及章节？" @confirm="removeVolume(vol)">
-              <template #reference><el-button size="small" type="danger">删除</el-button></template>
-            </el-popconfirm>
+            <el-button size="small" type="danger" @click="confirmRemoveVolume(vol)">删除</el-button>
           </div>
         </div>
       </template>
@@ -53,6 +51,46 @@
       </el-table>
     </el-card>
 
+    <el-dialog v-model="volumeDialogVisible" title="添加卷" width="420px" destroy-on-close @closed="onVolumeDialogClosed">
+      <el-form label-width="90px">
+        <el-form-item label="卷标题" required>
+          <el-input v-model="volumeFormTitle" placeholder="请输入卷标题" clearable />
+        </el-form-item>
+      </el-form>
+      <template #footer>
+        <el-button @click="volumeDialogVisible = false">取消</el-button>
+        <el-button type="primary" @click="confirmVolumeDialog">确认添加</el-button>
+      </template>
+    </el-dialog>
+
+    <el-dialog v-model="uploadDialogVisible" title="上传卷文件" width="520px" destroy-on-close @closed="onUploadDialogClosed">
+      <el-form label-width="90px">
+        <el-form-item label="目标卷" required>
+          <el-select v-model="uploadTargetVolumeId" placeholder="请选择卷" style="width: 100%">
+            <el-option v-for="vol in volumeList" :key="vol.id" :label="vol.title || `卷 ${vol.id}`" :value="vol.id" />
+          </el-select>
+        </el-form-item>
+        <el-form-item label="上传文件" required>
+          <el-upload
+            drag
+            :auto-upload="false"
+            :limit="1"
+            accept=".epub,.txt,.zip"
+            :file-list="uploadFileList"
+            :on-change="handleUploadFileChange"
+            :on-remove="handleUploadFileRemove"
+          >
+            <div class="el-upload__text">将文件拖到此处，或<em>点击上传</em></div>
+            <div class="el-upload__tip">仅支持 .epub / .txt / .zip</div>
+          </el-upload>
+        </el-form-item>
+      </el-form>
+      <template #footer>
+        <el-button @click="uploadDialogVisible = false">取消</el-button>
+        <el-button type="primary" @click="confirmUploadDialog">确认上传</el-button>
+      </template>
+    </el-dialog>
+
     <el-dialog v-model="taskDialogVisible" title="上传进度" width="420px" append-to-body>
       <el-progress :percentage="taskProgress" :status="taskStatus === 'FAILED' ? 'exception' : undefined" />
       <p class="mt-2 text-xs text-gray-500">{{ taskStatusText }}</p>
@@ -62,7 +100,7 @@
 
 <script setup>
 import { onMounted, reactive, ref } from 'vue'
-import { ElMessage } from 'element-plus'
+import { ElMessage, ElMessageBox } from 'element-plus'
 import {
   createVolumeAdmin,
   deleteChapter,
@@ -80,24 +118,62 @@ const emit = defineEmits(['change'])
 
 const volumeList = ref([])
 const collapsedIds = reactive(new Set())
+
 const taskDialogVisible = ref(false)
 const taskProgress = ref(0)
 const taskStatus = ref('PROCESSING')
 const taskStatusText = ref('处理中...')
 
-const loadData = async () => {
-  const [volRes, chapterRes] = await Promise.all([getVolumesAdmin(props.novelId), getNovelChaptersAdmin(props.novelId)])
+const volumeDialogVisible = ref(false)
+const volumeFormTitle = ref('新卷')
+
+const uploadDialogVisible = ref(false)
+const uploadTargetVolumeId = ref(null)
+const uploadFileList = ref([])
+const uploadFile = ref(null)
+
+const ALLOWED_EXT = ['.epub', '.txt', '.zip']
+
+function isAllowedFile(file) {
+  const name = String(file?.name || '').toLowerCase()
+  return ALLOWED_EXT.some(ext => name.endsWith(ext))
+}
+
+function encodePathSegments(path) {
+  const clean = String(path || '').replace(/\\/g, '/').replace(/^\/+/, '')
+  if (!clean) return ''
+  return clean.split('/').map(seg => encodeURIComponent(seg)).join('/')
+}
+
+function toVolumeCoverUrl(novelId, volumeId, coverRelPath) {
+  if (!coverRelPath) return ''
+  const encoded = encodePathSegments(coverRelPath)
+  return `/portal/novels/${novelId}/volumes/${volumeId}/res/${encoded}`
+}
+
+function asSuccess(res) {
+  if (res === false) return false
+  if (res && typeof res === 'object' && 'data' in res) return res.data !== false
+  return true
+}
+
+async function loadData() {
+  const [volRes, chapterRes] = await Promise.all([
+    getVolumesAdmin(props.novelId),
+    getNovelChaptersAdmin(props.novelId),
+  ])
   const volumes = Array.isArray(volRes?.data) ? volRes.data : Array.isArray(volRes) ? volRes : []
   const chapters = Array.isArray(chapterRes?.items) ? chapterRes.items : []
   volumeList.value = volumes.map(v => ({
     ...v,
     editTitle: v.title,
-    coverUrl: v.coverRelPath ? `/portal/novels/${props.novelId}/volumes/${v.id}/res/${v.coverRelPath}` : '',
+    coverUrl: toVolumeCoverUrl(props.novelId, v.id, v.coverRelPath),
+    isDeleted: v.isDeleted ?? v.is_deleted ?? 0,
     chapters: chapters.filter(c => c.volumeId === v.id),
   }))
 }
 
-const pollTask = async (taskId) => {
+async function pollTask(taskId) {
   if (!taskId) throw new Error('缺少任务ID')
   taskDialogVisible.value = true
   taskStatus.value = 'PROCESSING'
@@ -125,64 +201,142 @@ const pollTask = async (taskId) => {
   }
 }
 
-const uploadByPayload = async (payload, successText) => {
+async function uploadByPayload(payload, successText) {
   const res = await startNovelImportTask(props.novelId, payload)
   const taskId = res?.data?.taskId || res?.taskId
   await pollTask(taskId)
   ElMessage.success(successText)
 }
 
-const createNewVolume = async () => {
+function openAddVolumeDialog() {
+  volumeFormTitle.value = '新卷'
+  volumeDialogVisible.value = true
+}
+
+function onVolumeDialogClosed() {
+  volumeFormTitle.value = '新卷'
+}
+
+async function confirmVolumeDialog() {
+  const title = (volumeFormTitle.value || '').trim()
+  if (!title) {
+    ElMessage.warning('请填写卷标题')
+    return
+  }
   try {
-    await createVolumeAdmin(props.novelId, { title: '新卷' })
+    const res = await createVolumeAdmin(props.novelId, { title })
+    const volumeId = res?.data?.id ?? res?.data ?? res
+    if (!volumeId) throw new Error('创建卷失败')
+    volumeDialogVisible.value = false
     ElMessage.success('卷已创建')
     await loadData()
     emit('change')
   } catch (error) {
-    console.error('创建卷失败', error)
     ElMessage.error(error?.message || '创建卷失败')
   }
 }
 
-const onUploadToNewVolume = async (uploadFile) => {
+function openUploadDialog(vol) {
   if (volumeList.value.length === 0) {
-    ElMessage.warning('请先创建卷')
+    ElMessage.warning('请先添加卷')
+    return
+  }
+  uploadTargetVolumeId.value = vol?.id ?? volumeList.value[0]?.id ?? null
+  uploadFile.value = null
+  uploadFileList.value = []
+  uploadDialogVisible.value = true
+}
+
+function onUploadDialogClosed() {
+  uploadTargetVolumeId.value = null
+  uploadFile.value = null
+  uploadFileList.value = []
+}
+
+function handleUploadFileChange(file, fileList) {
+  const raw = file?.raw
+  if (!raw) return
+  if (!isAllowedFile(raw)) {
+    ElMessage.warning('仅支持 .epub / .txt / .zip 文件')
+    uploadFile.value = null
+    uploadFileList.value = []
+    return
+  }
+  uploadFile.value = raw
+  uploadFileList.value = fileList.slice(-1)
+}
+
+function handleUploadFileRemove() {
+  uploadFile.value = null
+  uploadFileList.value = []
+}
+
+async function confirmUploadDialog() {
+  if (!uploadTargetVolumeId.value) {
+    ElMessage.warning('请选择目标卷')
+    return
+  }
+  if (!uploadFile.value) {
+    ElMessage.warning('请先选择上传文件')
     return
   }
   try {
-    // 先创建新卷
-    const newVolumeRes = await createVolumeAdmin(props.novelId, { title: '新卷' })
-    const newVolumeId = newVolumeRes?.data?.id ?? newVolumeRes?.data ?? newVolumeRes
-    if (!newVolumeId) {
-      throw new Error('创建新卷失败')
-    }
-    // 然后上传文件到新卷
-    await uploadByPayload({ file: uploadFile.raw, volumeId: newVolumeId }, '新卷上传完成')
+    await uploadByPayload(
+      { file: uploadFile.value, volumeId: uploadTargetVolumeId.value },
+      '卷文件上传完成',
+    )
+    uploadDialogVisible.value = false
   } catch (error) {
-    console.error('上传到新卷失败', error)
-    ElMessage.error(error?.message || '上传到新卷失败')
+    ElMessage.error(error?.message || '上传失败')
   }
 }
 
-const onUploadToVolume = async (vol, uploadFile) => {
-  await uploadByPayload({ file: uploadFile.raw, volumeId: vol.id }, '卷内上传完成')
-}
-
-const renameVolume = async (vol) => {
+async function renameVolume(vol) {
   await updateVolumeAdmin(props.novelId, vol.id, { title: vol.editTitle })
   ElMessage.success('卷标题已更新')
   await loadData()
   emit('change')
 }
 
-const removeVolume = async (vol) => {
-  await deleteVolumeAdmin(props.novelId, vol.id)
-  ElMessage.success('卷已删除')
-  await loadData()
-  emit('change')
+async function toggleVolumeShelf(vol) {
+  const shelved = !!vol.isDeleted
+  try {
+    await updateVolumeAdmin(props.novelId, vol.id, { shelved })
+    ElMessage.success(shelved ? '已上架' : '已下架')
+    await loadData()
+    emit('change')
+  } catch (error) {
+    ElMessage.error(error?.message || '操作失败')
+  }
 }
 
-const createChapterInVolume = async (vol) => {
+function confirmRemoveVolume(vol) {
+  ElMessageBox.confirm(
+    '确认永久删除该卷？将删除该卷下所有章节、章节内容及卷目录文件，且不可恢复。',
+    '删除卷',
+    {
+      confirmButtonText: '确认删除',
+      cancelButtonText: '取消',
+      type: 'warning',
+    },
+  )
+    .then(() => removeVolume(vol))
+    .catch(() => {})
+}
+
+async function removeVolume(vol) {
+  try {
+    const res = await deleteVolumeAdmin(props.novelId, vol.id)
+    if (!asSuccess(res)) throw new Error('删除失败')
+    ElMessage.success('卷已删除')
+    await loadData()
+    emit('change')
+  } catch (error) {
+    ElMessage.error(error?.message || '删除卷失败')
+  }
+}
+
+async function createChapterInVolume(vol) {
   const nextInVolume = (Array.isArray(vol.chapters) ? vol.chapters.length : 0) + 1
   await updateChapter(props.novelId, null, {
     title: `第${nextInVolume}章`,
@@ -196,7 +350,7 @@ const createChapterInVolume = async (vol) => {
   emit('change')
 }
 
-const renameChapter = async (row) => {
+async function renameChapter(row) {
   await updateChapter(props.novelId, row.id, {
     title: row.title,
     wordCount: row.wordCount,
@@ -207,17 +361,29 @@ const renameChapter = async (row) => {
   })
 }
 
-const removeChapter = async (row) => {
+async function removeChapter(row) {
   await deleteChapter(row.id)
   ElMessage.success('章节已删除')
   await loadData()
   emit('change')
 }
 
-const toggleFold = (id) => {
+function toggleFold(id) {
   if (collapsedIds.has(id)) collapsedIds.delete(id)
   else collapsedIds.add(id)
 }
 
 onMounted(loadData)
 </script>
+
+<style scoped>
+.volume-card :deep(.el-card__header) {
+  padding: 10px 14px;
+}
+.volume-card-unshelved {
+  opacity: 0.85;
+}
+.volume-card-unshelved :deep(.el-card__header) {
+  background: var(--el-fill-color-light);
+}
+</style>

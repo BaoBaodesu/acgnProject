@@ -28,6 +28,8 @@ import java.util.stream.Stream;
 @Service
 @RequiredArgsConstructor
 public class NovelStorageServiceImpl implements NovelStorageService {
+    private static final String NOVEL_DIR = "novel";
+    private static final String LEGACY_NOVELS_DIR = "novels";
 
     private final StorageProperties storageProperties;
     private final LocalStorageService localStorageService;
@@ -59,7 +61,7 @@ public class NovelStorageServiceImpl implements NovelStorageService {
             return false;
         }
         Path base = Paths.get(storageProperties.getLocalRoot()).toAbsolutePath().normalize();
-        Path target = base.resolve(Paths.get("novel", "raw", String.valueOf(novelId))).normalize();
+        Path target = base.resolve(Paths.get(NOVEL_DIR, "raw", String.valueOf(novelId))).normalize();
         if (!target.startsWith(base)) {
             throw new IllegalArgumentException("非法路径");
         }
@@ -122,7 +124,12 @@ public class NovelStorageServiceImpl implements NovelStorageService {
 
     @Override
     public Path resolveExtractRoot(Long novelId, Long volumeId) {
-        return resolveNovelRoot(novelId, volumeId).resolve("extract").normalize();
+        Path primary = resolveNovelRootUnder(NOVEL_DIR, novelId, volumeId).resolve("extract").normalize();
+        if (Files.exists(primary)) {
+            return primary;
+        }
+        Path legacy = resolveNovelRootUnder(LEGACY_NOVELS_DIR, novelId, volumeId).resolve("extract").normalize();
+        return Files.exists(legacy) ? legacy : primary;
     }
 
     @Override
@@ -132,18 +139,45 @@ public class NovelStorageServiceImpl implements NovelStorageService {
     }
 
     @Override
-    public void deleteNovelAll(Long novelId) throws IOException {
-        Path root = Paths.get(storageProperties.getLocalRoot()).toAbsolutePath().normalize()
-                .resolve(Paths.get("novels", String.valueOf(novelId))).normalize();
-        if (!Files.exists(root)) {
-            return;
+    public boolean deleteNovelVolume(Long novelId, Long volumeId) throws IOException {
+        if (novelId == null || volumeId == null) {
+            return false;
         }
-        deleteDirectoryRecursively(root);
+        boolean deleted = false;
+        Path primary = resolveNovelRootUnder(NOVEL_DIR, novelId, volumeId);
+        if (Files.exists(primary)) {
+            deleteDirectoryRecursively(primary);
+            deleted = true;
+        }
+        Path legacy = resolveNovelRootUnder(LEGACY_NOVELS_DIR, novelId, volumeId);
+        if (Files.exists(legacy)) {
+            deleteDirectoryRecursively(legacy);
+            deleted = true;
+        }
+        return deleted;
+    }
+
+    @Override
+    public void deleteNovelAll(Long novelId) throws IOException {
+        Path primary = Paths.get(storageProperties.getLocalRoot()).toAbsolutePath().normalize()
+                .resolve(Paths.get(NOVEL_DIR, String.valueOf(novelId))).normalize();
+        if (Files.exists(primary)) {
+            deleteDirectoryRecursively(primary);
+        }
+        Path legacy = Paths.get(storageProperties.getLocalRoot()).toAbsolutePath().normalize()
+                .resolve(Paths.get(LEGACY_NOVELS_DIR, String.valueOf(novelId))).normalize();
+        if (Files.exists(legacy)) {
+            deleteDirectoryRecursively(legacy);
+        }
     }
 
     private Path resolveNovelRoot(Long novelId, Long volumeId) {
+        return resolveNovelRootUnder(NOVEL_DIR, novelId, volumeId);
+    }
+
+    private Path resolveNovelRootUnder(String dirName, Long novelId, Long volumeId) {
         return Paths.get(storageProperties.getLocalRoot()).toAbsolutePath().normalize()
-                .resolve(Paths.get("novels", String.valueOf(novelId), "volumes", String.valueOf(volumeId))).normalize();
+                .resolve(Paths.get(dirName, String.valueOf(novelId), "volumes", String.valueOf(volumeId))).normalize();
     }
 
     private void deleteDirectoryRecursively(Path dir) throws IOException {

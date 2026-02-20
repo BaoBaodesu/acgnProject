@@ -8,6 +8,8 @@ import org.springframework.web.bind.annotation.RequestMapping;
 import org.springframework.web.bind.annotation.RestController;
 import org.springframework.web.servlet.mvc.method.annotation.SseEmitter;
 
+import java.io.IOException;
+
 @RestController
 @RequestMapping("/notify")
 @RequiredArgsConstructor
@@ -18,7 +20,18 @@ public class NotificationStreamController {
 
     @GetMapping("/stream")
     public SseEmitter stream() {
-        Long uid = loginUserProvider.getCurrentUserId();
+        Long uid = loginUserProvider.getCurrentUserIdOrNull();
+        if (uid == null) {
+            SseEmitter emitter = new SseEmitter(0L);
+            try {
+                emitter.send(SseEmitter.event().name("error").data("UNAUTHORIZED"));
+            } catch (IOException ignore) {
+                // Ignore write failure on unauthorized stream bootstrap.
+            } finally {
+                emitter.complete();
+            }
+            return emitter;
+        }
         return notifyRealtimeHub.subscribe(uid);
     }
 }

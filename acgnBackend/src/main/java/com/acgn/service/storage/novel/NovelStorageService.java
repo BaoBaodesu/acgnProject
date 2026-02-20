@@ -19,5 +19,7 @@ public interface NovelStorageService {
 
     Path resolveExtractFile(Long novelId, Long volumeId, String relPath);
 
+    boolean deleteNovelVolume(Long novelId, Long volumeId) throws IOException;
+
     void deleteNovelAll(Long novelId) throws IOException;
 }

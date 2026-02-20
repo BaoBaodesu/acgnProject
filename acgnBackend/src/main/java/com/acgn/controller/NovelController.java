@@ -20,6 +20,7 @@ import com.acgn.service.novel.NovelService;
 import com.acgn.service.novel.dto.NovelImportOptions;
 import com.acgn.service.novel.dto.NovelImportResult;
 import com.acgn.service.schedule.ContentWeeklyScheduleService;
+import com.acgn.service.storage.StorageService;
 import com.acgn.service.storage.dto.UploadStatus;
 import com.acgn.service.notify.ContentUpdateNotifyService;
 import com.acgn.service.tag.ContentTagService;
@@ -31,6 +32,7 @@ import lombok.Data;
 import lombok.RequiredArgsConstructor;
 import lombok.extern.slf4j.Slf4j;
 import org.springframework.security.access.prepost.PreAuthorize;
+import org.springframework.transaction.annotation.Transactional;
 import org.springframework.util.StringUtils;
 import org.springframework.web.bind.annotation.*;
 import org.springframework.web.multipart.MultipartFile;
@@ -73,6 +75,7 @@ public class NovelController {
     private final ContentUpdateNotifyService contentUpdateNotifyService;
     private final ContentWeeklyScheduleService scheduleService;
     private final ContentService contentService;
+    private final StorageService storageService;
     private final TagService tagService;
     private final ContentTagService contentTagService;
     private final NovelImportTaskMapper novelImportTaskMapper;
@@ -309,7 +312,7 @@ public class NovelController {
 
     @GetMapping("/{id:\\d+}/volumes")
     public CustomResponse<List<NovelVolume>> listVolumes(@PathVariable Long id) {
-        List<NovelVolume> volumes = novelVolumeMapper.selectByNovelId(id);
+        List<NovelVolume> volumes = novelVolumeMapper.selectByNovelIdIncludeDeleted(id);
         return CustomResponse.success(volumes);
     }
 
@@ -336,26 +339,36 @@ public class NovelController {
     public CustomResponse<Boolean> updateVolume(@PathVariable Long id,
                                                 @PathVariable Long vid,
                                                 @RequestBody VolumeUpdatePayload payload) {
-        NovelVolume existed = novelVolumeMapper.selectById(vid);
-        if (existed == null || !id.equals(existed.getNovelId())) {
+        NovelVolume existed = novelVolumeMapper.selectByIdAndNovelId(vid, id);
+        if (existed == null) {
             return CustomResponse.error("卷不存在");
         }
-        if (payload == null || !StringUtils.hasText(payload.getTitle())) {
-            return CustomResponse.error("标题不能为空");
+        if (payload == null) {
+            return CustomResponse.error("参数不能为空");
         }
         NovelVolume update = new NovelVolume();
         update.setId(vid);
-        update.setTitle(payload.getTitle().trim());
+        if (StringUtils.hasText(payload.getTitle())) {
+            update.setTitle(payload.getTitle().trim());
+        }
+        if (payload.getShelved() != null) {
+            update.setIsDeleted(payload.getShelved() ? 0 : 1);
+        }
+        if (update.getTitle() == null && update.getIsDeleted() == null) {
+            return CustomResponse.error("标题或上架状态至少填一项");
+        }
         return CustomResponse.success(novelVolumeMapper.updateById(update) > 0);
     }
 
     @DeleteMapping("/{id:\\d+}/volumes/{vid:\\d+}")
+    @Transactional(rollbackFor = Exception.class)
     public CustomResponse<Boolean> deleteVolume(@PathVariable Long id,
                                                 @PathVariable Long vid) {
-        NovelVolume existed = novelVolumeMapper.selectById(vid);
-        if (existed == null || !id.equals(existed.getNovelId())) {
+        NovelVolume existed = novelVolumeMapper.selectByIdAndNovelId(vid, id);
+        if (existed == null) {
             return CustomResponse.error("卷不存在");
         }
+        // 1. 删除该卷下所有章节（含章节内容表）
         List<NovelChapter> chapters = chapterService.listByVolume(id, vid);
         if (!chapters.isEmpty()) {
             List<Long> chapterIds = chapters.stream()
@@ -364,11 +377,18 @@ public class NovelController {
                     .collect(Collectors.toList());
             chapterService.deleteChapters(chapterIds);
         }
-        NovelVolume del = new NovelVolume();
-        del.setId(vid);
-        del.setIsDeleted(1);
-        boolean ok = novelVolumeMapper.updateById(del) > 0;
-        return CustomResponse.success("删除成功", ok);
+        // 2. 物理删除卷记录
+        int deleted = novelVolumeMapper.deletePhysicalById(vid);
+        if (deleted <= 0) {
+            return CustomResponse.error("删除卷记录失败");
+        }
+        // 3. 删除卷目录下的文件（raw/extract 等）
+        try {
+            storageService.deleteNovelVolume(id, vid);
+        } catch (IOException e) {
+            log.warn("删除卷文件失败 novelId={} volumeId={}", id, vid, e);
+        }
+        return CustomResponse.success("删除成功", true);
     }
 
     @PreDestroy
@@ -424,6 +444,9 @@ public class NovelController {
         }
         if (payload.getStatus() != null) {
             novel.setStatus(payload.getStatus().getCode());
+        }
+        if (payload.getDescription() != null) {
+            novel.setDescription(payload.getDescription());
         }
         return novel;
     }
@@ -798,6 +821,8 @@ public class NovelController {
     @Data
     public static class VolumeUpdatePayload {
         private String title;
+        /** 上架 true / 下架 false，下架为软删除（is_deleted=1） */
+        private Boolean shelved;
     }
 
     // #region agent log
