@@ -9,3 +9,6 @@
 .codex/
 .cursor/
 .docs/
+target/
+*.jar
+*.jar.original

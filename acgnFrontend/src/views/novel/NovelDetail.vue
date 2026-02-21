@@ -14,9 +14,21 @@
               <span>卷数：{{ realVolumeCount }}</span>
             </div>
             <p class="text-sm text-gray-700">{{ novel.intro }}</p>
-            <button class="rounded-full bg-blue-500 px-4 py-2 text-sm text-white hover:bg-blue-600" @click="startReading">
-              开始阅读
-            </button>
+            <div class="flex flex-wrap gap-2">
+              <button
+                  class="rounded-full border px-4 py-2 text-sm transition disabled:opacity-60"
+                  :class="shelfSubscribed
+                    ? 'border-emerald-500 bg-emerald-50 text-emerald-600'
+                    : 'border-gray-300 bg-white text-gray-700 hover:bg-gray-50'"
+                  :disabled="shelfLoading || !isLoggedIn"
+                  @click="toggleShelf"
+              >
+                {{ shelfLoading ? '处理中...' : shelfSubscribed ? '已加入书架' : '加入书架' }}
+              </button>
+              <button class="rounded-full bg-blue-500 px-4 py-2 text-sm text-white hover:bg-blue-600" @click="startReading">
+                开始阅读
+              </button>
+            </div>
           </div>
         </div>
       </section>
@@ -86,7 +98,11 @@ import { computed, onMounted, ref, watch } from 'vue'
 import { useRoute, useRouter } from 'vue-router'
 import { ChevronDownIcon, ChevronRightIcon } from '@heroicons/vue/24/solid'
 import { getNovelDetail, getNovelVolumes, resolveCoverUrl } from '@/api/novelApi'
+import { fetchNovelInteraction, toggleNovelSubscribe } from '@/api/novelInteraction'
+import { useBreadcrumbTitlesStore } from '@/stores/breadcrumbTitles'
 import { toIdString } from '@/js/id'
+import { isTokenValid } from '@/js/auth'
+import { ElMessage } from 'element-plus'
 
 const route = useRoute()
 const router = useRouter()
@@ -108,6 +124,10 @@ const ascOrder = ref(true)
 const volumes = ref([])
 const collapsedVolumes = ref(new Set())
 const chaptersLoading = ref(false)
+const shelfSubscribed = ref(false)
+const shelfLoading = ref(false)
+
+const isLoggedIn = computed(() => isTokenValid())
 
 const totalChapterCount = computed(() => volumes.value.reduce((sum, vol) => sum + vol.chapters.length, 0))
 const realVolumeCount = computed(() => volumes.value.filter(v => v.id !== null && v.id !== undefined).length)
@@ -139,9 +159,11 @@ const toggleOrder = () => {
   ascOrder.value = !ascOrder.value
 }
 
+const breadcrumbTitles = useBreadcrumbTitlesStore()
 const loadNovelDetail = async () => {
   const detail = await getNovelDetail(novelId.value)
   if (!detail) return
+  breadcrumbTitles.setNovelTitle(novelId.value, detail.title)
   novel.value = {
     ...novel.value,
     ...detail,
@@ -163,6 +185,37 @@ const loadVolumes = async () => {
   }
 }
 
+const loadInteraction = async () => {
+  if (!novelId.value || !isLoggedIn.value) return
+  try {
+    const res = await fetchNovelInteraction(novelId.value)
+    if (res?.code === 200 && res?.data) {
+      shelfSubscribed.value = Boolean(res.data.subscribed)
+    }
+  } catch {
+    shelfSubscribed.value = false
+  }
+}
+
+const toggleShelf = async () => {
+  if (!novelId.value || shelfLoading.value || !isLoggedIn.value) {
+    if (!isLoggedIn.value) ElMessage.info('登录后才能加入书架')
+    return
+  }
+  shelfLoading.value = true
+  try {
+    const res = await toggleNovelSubscribe(novelId.value)
+    if (res?.code === 200 && res.data !== undefined) {
+      shelfSubscribed.value = Boolean(res.data)
+      ElMessage.success(res.data ? '已加入书架' : '已移出书架')
+    }
+  } catch (err) {
+    ElMessage.error(err?.message || '操作失败')
+  } finally {
+    shelfLoading.value = false
+  }
+}
+
 const readChapter = (chapterId) => {
   router.push({ path: `/novel/${novelId.value}/read`, query: { chapterId } })
 }
@@ -180,7 +233,7 @@ const startReading = () => {
 
 onMounted(async () => {
   await loadNovelDetail()
-  await loadVolumes()
+  await Promise.all([loadVolumes(), loadInteraction()])
 })
 
 watch(
@@ -188,7 +241,7 @@ watch(
   async (id) => {
     novelId.value = toIdString(id)
     await loadNovelDetail()
-    await loadVolumes()
+    await Promise.all([loadVolumes(), loadInteraction()])
   },
 )
 </script>

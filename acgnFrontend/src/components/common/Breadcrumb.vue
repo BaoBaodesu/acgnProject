@@ -1,6 +1,7 @@
 <script setup>
 import { computed } from "vue";
 import { useRoute, useRouter } from "vue-router";
+import { useBreadcrumbTitlesStore } from "@/stores/breadcrumbTitles";
 
 const route = useRoute();
 const router = useRouter();
@@ -95,8 +96,19 @@ const parseFromQuery = (currentRoute) => {
   return { name: text };
 };
 
+const breadcrumbTitles = useBreadcrumbTitlesStore();
+
 const resolveLabel = (record, activeRoute, fallbackLabel) => {
   if (!record) return fallbackLabel || "";
+  const id = activeRoute?.params?.id;
+  if (record.name === "NovelDetail" && id) {
+    const title = breadcrumbTitles.getNovelTitle(id);
+    if (title) return title;
+  }
+  if (record.name === "ComicDetail" && id) {
+    const title = breadcrumbTitles.getComicTitle(id);
+    if (title) return title;
+  }
   const metaValue = record.meta?.breadcrumb;
   if (metaValue === false) return false;
   if (typeof metaValue === "function") {

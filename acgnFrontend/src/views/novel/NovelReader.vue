@@ -192,7 +192,7 @@ import NovelReaderHeader from '@/components/novel/NovelReaderHeader.vue'
 import NovelReaderMain from '@/components/novel/NovelReaderMain.vue'
 import NovelReaderToolbar from '@/components/novel/NovelReaderToolbar.vue'
 import ChapterList from '@/components/novel/ChapterList.vue'
-import { saveNovelChapterProgress, toggleNovelChapterFavorite } from '@/api/novelInteraction'
+import { fetchNovelInteraction, saveNovelChapterProgress, toggleNovelChapterFavorite } from '@/api/novelInteraction'
 import { recordHistory } from '@/api/historyApi'
 import { isTokenValid } from '@/js/auth'
 import { useUserStore } from '@/js/user'
@@ -204,6 +204,7 @@ import {
   resolveCoverUrl
 } from '@/api/novelApi'
 import { toIdString } from '@/js/id'
+import { useBreadcrumbTitlesStore } from '@/stores/breadcrumbTitles'
 
 const route = useRoute()
 const router = useRouter()
@@ -440,6 +441,7 @@ const loadNovelDetail = async () => {
   try {
     const detail = await getNovelDetail(novelId.value)
     if (!detail) return
+    useBreadcrumbTitlesStore().setNovelTitle(novelId.value, detail.title)
     novel.value = {
       id: toIdString(detail.id ?? novelId.value),
       title: detail.title ?? '',
@@ -453,23 +455,35 @@ const loadNovelDetail = async () => {
 const loadChapters = async () => {
   if (!novelId.value) return
   try {
-    const { items } = await getNovelChapters(novelId.value)
-    chapters.value = items.map((item, idx) => ({
-      id: toIdString(item.id ?? item.chapterId),
-      index: item.chapterIndex ?? item.orderNo ?? idx + 1,
-      volumeId: item.volumeId ?? null,
-      chapterInVolume: item.chapterInVolume ?? null,
-      volumeTitle: item.volumeTitle ?? '',
-      title: item.title ?? '',
-      publishTime: item.publishTime ?? '',
-      wordCount: item.wordCount ?? 0,
-      isVip: Boolean(item.isVip),
-      favorited: Boolean(item.favorited),
-      content: [],
-      renderType: 'TEXT',
-      resourceUrl: '',
-      contentRootUrl: ''
-    }))
+    const [chaptersRes, interactionRes] = await Promise.all([
+      getNovelChapters(novelId.value),
+      fetchNovelInteraction(contentId.value).catch(() => ({ data: null }))
+    ])
+    const items = chaptersRes?.items ?? []
+    const favoriteChapterIds = new Set(
+      (interactionRes?.data?.favoriteChapterIds || [])
+        .map((id) => toIdString(id))
+        .filter(Boolean)
+    )
+    chapters.value = items.map((item, idx) => {
+      const cid = toIdString(item.id ?? item.chapterId)
+      return {
+        id: cid,
+        index: item.chapterIndex ?? item.orderNo ?? idx + 1,
+        volumeId: item.volumeId ?? null,
+        chapterInVolume: item.chapterInVolume ?? null,
+        volumeTitle: item.volumeTitle ?? '',
+        title: item.title ?? '',
+        publishTime: item.publishTime ?? '',
+        wordCount: item.wordCount ?? 0,
+        isVip: Boolean(item.isVip),
+        favorited: Boolean(item.favorited) || favoriteChapterIds.has(cid),
+        content: [],
+        renderType: 'TEXT',
+        resourceUrl: '',
+        contentRootUrl: ''
+      }
+    })
     const targetId = route.query.chapterId ? toIdString(route.query.chapterId) : ''
     const initialIndex = targetId
         ? chapters.value.findIndex((c) => toIdString(c.id) === targetId)

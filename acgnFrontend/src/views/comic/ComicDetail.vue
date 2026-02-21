@@ -113,6 +113,7 @@ import {
   BookmarkIcon as BookmarkOutline,
 } from '@heroicons/vue/24/outline'
 import { getComicDetail, getComicChapters, getRelatedComics } from '@/api/comicApi.js'
+import { useBreadcrumbTitlesStore } from '@/stores/breadcrumbTitles'
 import {
   fetchComicInteraction,
   toggleComicDislike,
@@ -300,6 +301,10 @@ async function loadDetail() {
       getRelatedComics(id.value)
     ])
     detail.value = detailData || null
+    const titlesStore = useBreadcrumbTitlesStore()
+    if (detail.value?.id != null && detail.value?.title != null) {
+      titlesStore.setComicTitle(detail.value.id, detail.value.title)
+    }
     const nextTitle = detail.value?.title ? String(detail.value.title) : ""
     const currentTitle = typeof route.query?.title === 'string' ? route.query.title : ''
     if (nextTitle && nextTitle !== currentTitle) {
