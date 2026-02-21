@@ -545,11 +545,17 @@ router.beforeEach((to, from, next) => {
         return next({ path: isAdminRole() ? "/admin" : "/home" });
     }
 
-    // 需要登录的后台页面
+    // 需要登录的后台页面，且必须是管理员角色
     if (isAdminRoute) {
-        if (authed) return next();
-        if (from.name) ElMessage.warning("请先登录");
-        return next({ name: "AdminLogin", query: { redirect: to.fullPath } });
+        if (!authed) {
+            if (from.name) ElMessage.warning("请先登录");
+            return next({ name: "AdminLogin", query: { redirect: to.fullPath } });
+        }
+        if (!isAdminRole()) {
+            if (from.name) ElMessage.warning("无权限访问管理后台");
+            return next({ path: "/home" });
+        }
+        return next();
     }
 
     // 观看具体内容时需要登录

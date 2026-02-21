@@ -33,6 +33,7 @@ export function clearAuth() {
     localStorage.removeItem(KEY_EXPIRES_AT);
     localStorage.removeItem(KEY_UID);
     localStorage.removeItem(KEY_ROLE);
+    localStorage.removeItem('adminToken');
 }
 
 export function getToken() {

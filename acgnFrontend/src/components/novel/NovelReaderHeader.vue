@@ -89,8 +89,12 @@
           </button>
         </div>
 
-        <!-- 用户信息 -->
-        <div class="flex items-center gap-2 pl-3 border-l border-slate-700/70">
+        <!-- 用户信息（可点击跳转个人空间） -->
+        <div
+            class="flex items-center gap-2 pl-3 border-l border-slate-700/70 hover:opacity-90 transition"
+            :class="{ 'cursor-pointer': userUid && String(userUid) !== '0' }"
+            @click="emitProfile"
+        >
           <img
               :src="displayAvatar"
               alt="avatar"
@@ -138,10 +142,14 @@ const props = defineProps({
   userStatus: {
     type: String,
     default: ''
+  },
+  userUid: {
+    type: [String, Number],
+    default: ''
   }
 })
 
-const emit = defineEmits(['back', 'toggle-directory', 'mouseenter', 'mouseleave'])
+const emit = defineEmits(['back', 'toggle-directory', 'profile', 'mouseenter', 'mouseleave'])
 
 const displayAvatar = computed(() => props.userAvatar || defaultAvatar)
 const displayNickname = computed(() => props.userNickname || '游客')
@@ -153,5 +161,12 @@ const emitBack = () => {
 
 const emitToggleDirectory = () => {
   emit('toggle-directory')
+}
+
+const emitProfile = () => {
+  const uid = props.userUid
+  if (uid && String(uid) !== '0') {
+    emit('profile')
+  }
 }
 </script>

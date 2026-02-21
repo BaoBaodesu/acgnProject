@@ -234,7 +234,6 @@ export const createAdminAlbum = (payload) =>
 
 export const updateAdminAlbum = (id, payload = {}) => {
   const data = {
-    title: payload?.title ?? payload?.name ?? '',
     description: payload?.description,
     artistName: payload?.artistName,
     artistIds: Array.isArray(payload?.artistIds) ? payload.artistIds.map(value => String(value)) : payload?.artistIds,
@@ -243,6 +242,9 @@ export const updateAdminAlbum = (id, payload = {}) => {
     trackIds: Array.isArray(payload?.trackIds) ? payload.trackIds.map(value => String(value)) : undefined,
   }
 
+  if (payload?.title != null || payload?.name != null) {
+    data.title = (payload?.title ?? payload?.name ?? '').toString().trim()
+  }
   if (Object.prototype.hasOwnProperty.call(payload, 'coverUrl')) {
     data.coverUrl = normalizeCoverUrl(payload.coverUrl)
   }

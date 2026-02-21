@@ -152,6 +152,7 @@ import { useRoute, useRouter } from 'vue-router'
 import { ElMessage } from 'element-plus'
 import request, { BASE_URL } from '@/api/request.js'
 import { clearAuth } from '@/js/auth.js'
+import { useAdminStore } from '@/stores/admin'
 
 const router = useRouter()
 const route = useRoute()
@@ -200,6 +201,9 @@ const logout = async () => {
     console.warn('注销失败', error)
   } finally {
     clearAuth()
+    try {
+      useAdminStore().clearToken()
+    } catch (_) { /* Pinia 可能未就绪 */ }
     ElMessage.success('已退出登录')
     router.replace({ name: 'LoginRegister' })
   }

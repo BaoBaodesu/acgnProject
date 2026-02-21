@@ -61,8 +61,9 @@ public class NovelInteractionController {
             @PathVariable long contentId,
             @PathVariable long chapterId,
             @RequestParam("index") int chapterIndex,
-            @RequestParam("percent") int percent) {
-        novelInteractionService.saveChapterProgress(uid(), contentId, chapterId, chapterIndex, percent);
+            @RequestParam("percent") double percent) {
+        int pct = (int) Math.round(Math.max(0, Math.min(100, percent)));
+        novelInteractionService.saveChapterProgress(uid(), contentId, chapterId, chapterIndex, pct);
         return CustomResponse.success();
     }
 

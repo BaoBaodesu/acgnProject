@@ -862,7 +862,7 @@ public class MusicAdminServiceImpl implements MusicAdminService {
         if (content == null || (content.getIsDeleted() != null && content.getIsDeleted() == 1) || !ContentType.isAnyOf(content.getContentType(), ContentType.ALBUM)) {
             throw new IllegalArgumentException("专辑不存在");
         }
-        if (request.getTitle() != null) {
+        if (StringUtils.hasText(request.getTitle())) {
             content.setTitle(request.getTitle());
         }
         if (request.getCoverUrl() != null) {
@@ -876,7 +876,7 @@ public class MusicAdminServiceImpl implements MusicAdminService {
             String previousTitle = album.getTitle();
             String previousCoverUrl = album.getCoverUrl();
             String updatedCoverUrl = null;
-            if (request.getTitle() != null) {
+            if (StringUtils.hasText(request.getTitle())) {
                 album.setTitle(request.getTitle());
             }
             if (request.getCoverUrl() != null && !request.getCoverUrl().equals(album.getCoverUrl())) {

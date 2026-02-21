@@ -6,11 +6,13 @@
         :show-header="showUi"
         :book-title="novel.title"
         :chapter-title="currentChapter.title"
-        :user-avatar="user.avatar"
-        :user-nickname="user.nickname"
-        :user-status="user.status"
+        :user-avatar="userAvatar"
+        :user-nickname="userNickname"
+        :user-status="userStatus"
+        :user-uid="userUid"
         @back="goDetail"
         @toggle-directory="toggleDirectory"
+        @profile="goProfile"
         @mouseenter="handleToolbarEnter"
         @mouseleave="handleToolbarLeave"
     />
@@ -20,9 +22,11 @@
 
     <!-- 中间：正文阅读区域 -->
     <NovelReaderMain
+        ref="readerMainRef"
         :content="currentChapter.content"
         :render-type="currentChapter.renderType"
         :resource-url="currentChapter.resourceUrl"
+        :content-root-url="currentChapter.contentRootUrl"
         :chapter-title="currentChapter.title"
         :chapter-info="{
       publishTime: currentChapter.publishTime,
@@ -191,6 +195,8 @@ import ChapterList from '@/components/novel/ChapterList.vue'
 import { saveNovelChapterProgress, toggleNovelChapterFavorite } from '@/api/novelInteraction'
 import { recordHistory } from '@/api/historyApi'
 import { isTokenValid } from '@/js/auth'
+import { useUserStore } from '@/js/user'
+import { toAbsoluteUrl } from '@/api/novelApi'
 import {
   getNovelChapterContent,
   getNovelChapters,
@@ -214,11 +220,15 @@ const novel = ref({
   coverUrl: ''
 })
 
-const user = ref({
-  avatar: '',
-  nickname: '测试用户',
-  status: '已登录'
+const userStore = useUserStore()
+const userAvatar = computed(() => {
+  const a = userStore.user?.avatar
+  if (!a) return ''
+  return toAbsoluteUrl(a)
 })
+const userNickname = computed(() => userStore.user?.nickname || userStore.user?.username || '游客')
+const userStatus = computed(() => userStore.isLoggedIn ? '已登录' : '未登录')
+const userUid = computed(() => userStore.user?.uid ?? localStorage.getItem('uid') ?? '0')
 
 const chapters = ref([])
 const currentIndex = ref(0)
@@ -228,6 +238,7 @@ const currentChapter = computed(() => chapters.value[currentIndex.value] || {})
 const showUi = ref(true)
 const showDirectory = ref(false)
 const showShortcutGuide = ref(false)
+const readerMainRef = ref(null)
 
 // ========== 自动隐藏机制（新逻辑：隐藏后不自动显示） ==========
 let hideTimer = null
@@ -316,10 +327,10 @@ const shortcutGroups = [
     ]
   },
   {
-    title: '章节翻页',
+    title: '正文滚动',
     shortcuts: [
-      { key: '↑ / PageUp', desc: '上一章' },
-      { key: '↓ / PageDown', desc: '下一章' }
+      { key: '↑ / PageUp', desc: '上滑' },
+      { key: '↓ / PageDown', desc: '下滑' }
     ]
   },
   {
@@ -366,17 +377,17 @@ function handleKeydown(e) {
     return
   }
 
-  // 上一章
+  // 正文上滑
   if (e.key === 'ArrowUp' || e.key === 'PageUp') {
     e.preventDefault()
-    goPrevChapter()
+    readerMainRef.value?.scrollUp?.()
     return
   }
 
-  // 下一章
+  // 正文下滑
   if (e.key === 'ArrowDown' || e.key === 'PageDown') {
     e.preventDefault()
-    goNextChapter()
+    readerMainRef.value?.scrollDown?.()
     return
   }
 
@@ -456,7 +467,8 @@ const loadChapters = async () => {
       favorited: Boolean(item.favorited),
       content: [],
       renderType: 'TEXT',
-      resourceUrl: ''
+      resourceUrl: '',
+      contentRootUrl: ''
     }))
     const targetId = route.query.chapterId ? toIdString(route.query.chapterId) : ''
     const initialIndex = targetId
@@ -482,6 +494,7 @@ const loadChapterContent = async (chapter) => {
     const res = await getNovelChapterContent(chapter.id)
     chapter.renderType = res?.renderType || 'TEXT'
     chapter.resourceUrl = res?.resourceUrl || ''
+    chapter.contentRootUrl = res?.contentRootUrl ?? ''
     chapter.content = chapter.renderType === 'EPUB_HTML' ? [] : formatChapterContent(res?.contentText)
   } catch (err) {
     console.error('加载章节内容失败:', err)
@@ -622,6 +635,13 @@ const toggleDirectory = () => {
 
 const goDetail = () => {
   router.push(`/novel/${toIdString(novel.value.id)}`)
+}
+
+const goProfile = () => {
+  const uid = userUid.value
+  if (uid && uid !== '0') {
+    router.push(`/user/${uid}`)
+  }
 }
 
 const scrollToTop = () => {

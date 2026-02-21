@@ -37,7 +37,9 @@ const clearSession = () => {
 request.interceptors.request.use(config => {
     const header = authHeader();
     const adminToken = localStorage.getItem('adminToken');
-    const currentPath = router?.currentRoute?.value?.path;
+    const currentPath = (typeof router?.currentRoute?.value?.path === 'string')
+        ? router.currentRoute.value.path
+        : (typeof window !== 'undefined' ? window.location?.pathname || '' : '');
     const isAdminRoute = typeof currentPath === 'string' && currentPath.startsWith('/admin');
     const isAdminRequest = typeof config.url === 'string' && config.url.startsWith('/admin/');
     if (adminToken && (isAdminRequest || isAdminRoute)) {

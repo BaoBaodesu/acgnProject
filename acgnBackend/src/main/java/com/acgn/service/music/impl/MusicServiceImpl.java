@@ -50,6 +50,7 @@ import java.time.LocalDateTime;
 import java.util.ArrayList;
 import java.util.Collections;
 import java.util.List;
+import java.util.NoSuchElementException;
 import java.util.Objects;
 import java.util.stream.Collectors;
 
@@ -509,7 +510,7 @@ public class MusicServiceImpl implements MusicService {
         Album album = albumMapper.selectOne(new QueryWrapper<Album>().eq("content_id", contentId).eq("is_deleted", 0));
         Content content = contentMapper.selectById(contentId);
         if (album == null || Objects.equals(album.getIsDeleted(), 1) || content == null || !ContentType.isAnyOf(content.getContentType(), ContentType.ALBUM)) {
-            throw new RuntimeException("Album not found");
+            throw new NoSuchElementException("专辑不存在");
         }
         List<Music> albumTracks = musicMapper.selectList(new QueryWrapper<Music>()
                 .eq("album_id", album.getId())

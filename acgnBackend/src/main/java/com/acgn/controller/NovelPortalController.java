@@ -219,6 +219,19 @@ public class NovelPortalController {
             return ResponseEntity.status(403).build();
         }
         if (!Files.exists(resolved) || Files.isDirectory(resolved)) {
+            if (isStaticAsset(relPath)) {
+                String alt = relPath.contains("images/") ? relPath.replace("images/", "image/")
+                        : relPath.contains("image/") ? relPath.replace("image/", "images/") : relPath;
+                if (!alt.equals(relPath)) {
+                    Path altResolved = root.resolve(alt).normalize();
+                    if (altResolved.startsWith(root) && Files.exists(altResolved) && !Files.isDirectory(altResolved)) {
+                        resolved = altResolved;
+                        relPath = alt;
+                    }
+                }
+            }
+        }
+        if (!Files.exists(resolved) || Files.isDirectory(resolved)) {
             return ResponseEntity.notFound().build();
         }
         MediaType mediaType = MediaTypeFactory.getMediaType(resolved.getFileName().toString())

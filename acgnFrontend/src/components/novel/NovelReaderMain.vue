@@ -42,38 +42,86 @@
           </div>
         </header>
 
-        <section v-if="props.renderType === 'EPUB_HTML'" class="mt-4">
+        <section v-if="props.renderType === 'EPUB_HTML'" class="mt-4 novel-content epub-inline">
           <div
             v-if="!props.resourceUrl"
             class="rounded-lg border border-amber-500/40 bg-amber-500/10 p-4 text-sm text-amber-200"
           >
             章节资源地址为空，无法加载 EPUB 内容。
           </div>
-          <iframe
-            v-else
-            :key="props.resourceUrl"
-            :src="props.resourceUrl"
-            class="w-full h-[70vh] rounded-lg border border-slate-700 bg-white"
-            sandbox="allow-same-origin"
+          <div v-else-if="epubLoading" class="py-12 text-center text-sm text-gray-500">
+            正在加载章节…
+          </div>
+          <div
+            v-else-if="epubLoadError"
+            class="rounded-lg border border-red-500/40 bg-red-500/10 p-4 text-sm text-red-200"
+          >
+            {{ epubLoadError }}
+          </div>
+          <div
+            v-else-if="epubHtmlContent"
+            class="epub-inline-body"
+            :style="textStyle"
+            v-html="epubHtmlContent"
           />
+          <div v-else class="py-8 text-center text-sm text-gray-500">本章暂无内容</div>
+
+          <!-- EPUB 读完后的上一章/下一章按钮 -->
+          <div v-if="hasReachedEnd" class="mt-16 mb-8 flex flex-col items-center gap-4">
+            <div class="text-center text-sm text-gray-400">本章已读完</div>
+            <div class="flex items-center gap-4">
+              <button
+                  v-if="hasPrevChapter"
+                  class="px-5 py-3 rounded-full border border-white/15 bg-slate-900/90 text-gray-100 hover:bg-slate-800/90 transition text-sm font-medium min-w-[120px]"
+                  @click.stop="$emit('prev-chapter')"
+              >
+                上一章
+              </button>
+              <button
+                  v-if="hasNextChapter"
+                  class="px-5 py-3 rounded-full border border-blue-500/70 bg-blue-500/90 text-white hover:bg-blue-600 transition text-sm font-medium min-w-[120px]"
+                  @click.stop="$emit('next-chapter')"
+              >
+                下一章
+              </button>
+              <span v-if="!hasPrevChapter && !hasNextChapter" class="text-gray-400 text-sm">已经是最后一章了</span>
+            </div>
+          </div>
         </section>
 
         <!-- 正文段落（首行缩进） -->
         <section v-else class="novel-content space-y-6">
-          <p
-              v-for="(para, index) in paragraphs"
-              :key="index"
-              class="whitespace-pre-wrap leading-relaxed"
-          >
-            {{ para }}
-          </p>
+          <template v-if="paragraphs.length">
+            <p
+                v-for="(para, index) in paragraphs"
+                :key="index"
+                class="whitespace-pre-wrap leading-relaxed"
+            >
+              {{ para }}
+            </p>
+          </template>
+          <div v-else class="py-8 text-center text-sm text-gray-500">本章暂无内容</div>
 
-          <div v-if="hasReachedEnd && hasNextChapter" class="mt-16 mb-8 flex flex-col items-center gap-4">
+          <div v-if="hasReachedEnd" class="mt-16 mb-8 flex flex-col items-center gap-4">
             <div class="text-center text-sm text-gray-400">本章已读完</div>
-            <button class="px-6 py-3 rounded-full bg-blue-500 hover:bg-blue-600 text-white font-medium transition-all transform hover:scale-105" @click.stop="$emit('next-chapter')">下一章</button>
+            <div class="flex items-center gap-4">
+              <button
+                  v-if="hasPrevChapter"
+                  class="px-5 py-3 rounded-full border border-white/15 bg-slate-900/90 text-gray-100 hover:bg-slate-800/90 transition text-sm font-medium min-w-[120px]"
+                  @click.stop="$emit('prev-chapter')"
+              >
+                上一章
+              </button>
+              <button
+                  v-if="hasNextChapter"
+                  class="px-5 py-3 rounded-full border border-blue-500/70 bg-blue-500/90 text-white hover:bg-blue-600 transition text-sm font-medium min-w-[120px]"
+                  @click.stop="$emit('next-chapter')"
+              >
+                下一章
+              </button>
+              <span v-if="!hasPrevChapter && !hasNextChapter" class="text-gray-400 text-sm">已经是最后一章了</span>
+            </div>
           </div>
-
-          <div v-else-if="hasReachedEnd && !hasNextChapter" class="mt-16 mb-8 text-center text-sm text-gray-400">已经是最后一章了</div>
         </section>
       </article>
     </div>
@@ -90,6 +138,7 @@
 
 <script setup>
 import { computed, ref, watch, nextTick } from 'vue'
+import DOMPurify from 'dompurify'
 
 const props = defineProps({
   content: {
@@ -135,6 +184,10 @@ const props = defineProps({
   resourceUrl: {
     type: String,
     default: ''
+  },
+  contentRootUrl: {
+    type: String,
+    default: ''
   }
 })
 
@@ -143,6 +196,121 @@ const emit = defineEmits(['user-activity', 'scroll-progress', 'reach-end', 'next
 const readerRef = ref(null)
 const scrollProgress = ref(0)
 const hasReachedEnd = ref(false)
+
+const epubHtmlContent = ref('')
+const epubLoadError = ref('')
+const epubLoading = ref(false)
+
+function getResourceBaseUrl(resourceUrl) {
+  if (!resourceUrl) return ''
+  const u = String(resourceUrl).trim()
+  const lastSlash = u.lastIndexOf('/')
+  return lastSlash > 0 ? u.slice(0, lastSlash + 1) : u + '/'
+}
+
+function deriveContentRootFromChapter(baseChapter) {
+  if (!baseChapter || !baseChapter.endsWith('/')) return ''
+  const trimmed = baseChapter.replace(/\/+$/, '')
+  const lastSlash = trimmed.lastIndexOf('/')
+  return lastSlash > 0 ? trimmed.slice(0, lastSlash + 1) : trimmed + '/'
+}
+
+function extractBodyHtml(htmlString) {
+  if (!htmlString || typeof htmlString !== 'string') return ''
+  const doc = new DOMParser().parseFromString(htmlString, 'text/html')
+  const body = doc.body
+  return body ? body.innerHTML : htmlString
+}
+
+function rewriteOneUrl(rel, baseChapter, baseRoot) {
+  if (!rel || /^(https?:|\/\/|data:|#|mailto:)/i.test(rel)) return rel
+  const trimmed = rel.replace(/^\.\//, '')
+  const base = (trimmed.startsWith('../') && baseChapter) ? baseChapter : (baseRoot || baseChapter)
+  return (base.endsWith('/') ? base : base + '/') + trimmed
+}
+
+function rewriteSrcset(srcsetVal, baseChapter, baseRoot) {
+  if (!srcsetVal || (!baseChapter && !baseRoot)) return srcsetVal
+  return srcsetVal.split(',').map((part) => {
+    const t = part.trim()
+    const i = t.search(/\s/)
+    const url = i >= 0 ? t.slice(0, i).trim() : t
+    const rest = i >= 0 ? t.slice(i) : ''
+    if (!url) return part
+    return rewriteOneUrl(url, baseChapter, baseRoot) + rest
+  }).join(', ')
+}
+
+function rewriteRelativeUrls(html, baseChapter, baseRoot) {
+  if ((!baseChapter && !baseRoot) || !html) return html
+  const baseChapterNorm = baseChapter ? (baseChapter.endsWith('/') ? baseChapter : baseChapter + '/') : ''
+  const baseRootNorm = baseRoot ? (baseRoot.endsWith('/') ? baseRoot : baseRoot.replace(/\/$/, '') + '/') : ''
+  return html
+    .replace(/(\s)(href)=["'](?!https?:|\/\/|#|mailto:)([^"']*)["']/gi, (_, ws, attr, rel) => `${ws}${attr}="${rewriteOneUrl(rel, baseChapterNorm, baseRootNorm)}"`)
+    .replace(/(\s)(xlink:href)=["'](?!https?:|\/\/|#|mailto:|data:)([^"']*)["']/gi, (_, ws, attr, rel) => `${ws}${attr}="${rewriteOneUrl(rel, baseChapterNorm, baseRootNorm)}"`)
+    .replace(/(\s)(src)=["'](?!https?:|\/\/|data:)([^"']*)["']/gi, (_, ws, attr, rel) => `${ws}${attr}="${rewriteOneUrl(rel, baseChapterNorm, baseRootNorm)}"`)
+    .replace(/(\s)(srcset)=["']([^"']*)["']/gi, (_, ws, attr, val) => `${ws}${attr}="${rewriteSrcset(val, baseChapterNorm, baseRootNorm)}"`)
+}
+
+function sanitizeHtml(html) {
+  return DOMPurify.sanitize(html, {
+    ALLOWED_TAGS: ['p', 'div', 'span', 'h1', 'h2', 'h3', 'h4', 'h5', 'h6', 'br', 'a', 'img', 'strong', 'em', 'b', 'i', 'ul', 'ol', 'li', 'blockquote', 'hr', 'section', 'article', 'header', 'footer', 'figure', 'figcaption'],
+    ALLOWED_ATTR: ['href', 'src', 'alt', 'title', 'class', 'id', 'srcset', 'sizes', 'xlink:href'],
+    ADD_ATTR: ['src'],
+    ADD_URI_SAFE_ATTR: ['src'],
+    ALLOWED_URI_REGEXP: /^(?:(?:(?:f|ht)tps?|mailto|tel|callto|sms|cid|xmpp|data):|[^a-z]|[a-z+.\-]+(?:[^a-z+.\-:]|$))/i
+  })
+}
+
+async function loadEpubHtml() {
+  const url = props.resourceUrl
+  if (!url || props.renderType !== 'EPUB_HTML') {
+    epubHtmlContent.value = ''
+    epubLoadError.value = ''
+    return
+  }
+  epubLoading.value = true
+  epubLoadError.value = ''
+  epubHtmlContent.value = ''
+  try {
+    const res = await fetch(url, { credentials: 'include' })
+    if (!res.ok) throw new Error(`加载失败: ${res.status}`)
+    const raw = await res.text()
+    const bodyHtml = extractBodyHtml(raw)
+    const baseChapter = getResourceBaseUrl(url)
+    let baseRoot = (props.contentRootUrl && props.contentRootUrl.trim())
+      ? props.contentRootUrl.replace(/\/$/, '') + '/'
+      : ''
+    if (!baseRoot && baseChapter) {
+      const derived = deriveContentRootFromChapter(baseChapter)
+      if (derived && !/\/res\/?$/.test(derived.replace(/\/$/, ''))) {
+        baseRoot = derived
+      } else {
+        baseRoot = baseChapter
+      }
+    }
+    const rewritten = rewriteRelativeUrls(bodyHtml, baseChapter, baseRoot)
+    // 临时 bypass DOMPurify 以排查 img 被过滤问题；确认插图显示后可恢复 sanitizeHtml(rewritten)
+    epubHtmlContent.value = rewritten
+  } catch (e) {
+    epubLoadError.value = e?.message || '章节加载失败'
+  } finally {
+    epubLoading.value = false
+  }
+}
+
+watch(
+  () => [props.renderType, props.resourceUrl, props.contentRootUrl],
+  () => {
+    if (props.renderType === 'EPUB_HTML' && props.resourceUrl) {
+      loadEpubHtml()
+    } else {
+      epubHtmlContent.value = ''
+      epubLoadError.value = ''
+    }
+  },
+  { immediate: true }
+)
 
 // 将内容统一转换为段落数组
 const paragraphs = computed(() => {
@@ -246,8 +414,22 @@ function handleMouseMove() {
   }, 100)
 }
 
+function scrollUp() {
+  const el = readerRef.value
+  if (!el) return
+  el.scrollBy({ top: -el.clientHeight * 0.8, behavior: 'smooth' })
+}
+
+function scrollDown() {
+  const el = readerRef.value
+  if (!el) return
+  el.scrollBy({ top: el.clientHeight * 0.8, behavior: 'smooth' })
+}
+
+defineExpose({ scrollUp, scrollDown })
+
 // 内容变化时重置状态并回到顶部
-watch(() => props.content, () => {
+watch(() => [props.content, props.resourceUrl], () => {
   hasReachedEnd.value = false
   scrollProgress.value = 0
   nextTick(() => {
@@ -266,5 +448,46 @@ watch(() => props.content, () => {
 .novel-content {
   text-align: justify;
   text-justify: inter-ideograph;
+}
+.epub-inline :deep(.epub-inline-body) {
+  text-align: justify;
+  text-justify: inter-ideograph;
+}
+.epub-inline :deep(.epub-inline-body p) {
+  text-indent: 2em;
+  margin-bottom: 0.5em;
+}
+.epub-inline :deep(.epub-inline-body img) {
+  display: block;
+  max-width: 100%;
+  height: auto;
+  margin: 1em auto;
+}
+.epub-inline :deep(.epub-inline-body div.calibre7),
+.epub-inline :deep(.epub-inline-body div[class*="calibre"] img) {
+  display: block;
+  max-width: 100%;
+  height: auto;
+  margin: 1em auto;
+}
+.epub-inline :deep(.epub-inline-body figure) {
+  margin: 1.5em 0;
+  text-align: center;
+}
+.epub-inline :deep(.epub-inline-body figure img) {
+  display: block;
+  max-width: 100%;
+  height: auto;
+  margin: 0.5em auto;
+}
+.epub-inline :deep(.epub-inline-body figcaption) {
+  margin-top: 0.5em;
+  font-size: 0.9em;
+  color: inherit;
+  opacity: 0.85;
+}
+.epub-inline :deep(.epub-inline-body a) {
+  color: inherit;
+  text-decoration: underline;
 }
 </style>

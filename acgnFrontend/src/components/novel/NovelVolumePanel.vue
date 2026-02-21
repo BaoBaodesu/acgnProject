@@ -109,6 +109,7 @@ import {
   getNovelImportTaskStatus,
   getVolumesAdmin,
   startNovelImportTask,
+  toAbsoluteUrl,
   updateChapter,
   updateVolumeAdmin,
 } from '@/api/novelApi'
@@ -148,7 +149,8 @@ function encodePathSegments(path) {
 function toVolumeCoverUrl(novelId, volumeId, coverRelPath) {
   if (!coverRelPath) return ''
   const encoded = encodePathSegments(coverRelPath)
-  return `/portal/novels/${novelId}/volumes/${volumeId}/res/${encoded}`
+  const path = `/portal/novels/${novelId}/volumes/${volumeId}/res/${encoded}`
+  return toAbsoluteUrl(path)
 }
 
 function asSuccess(res) {
