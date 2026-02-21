@@ -1,4 +1,4 @@
-﻿<template>
+<template>
   <div class="min-h-screen bg-gray-50 font-sans text-gray-800">
     <div
       v-if="loading && !loaded"
@@ -692,8 +692,9 @@ const goToContent = (item) => {
       break
     case 6:
     case 7: {
-      if (albumId) {
-        router.push({ name: 'musicAlbumDetail', params: { id: String(albumId) } })
+      const musicAlbumId = albumId ?? contentId
+      if (musicAlbumId) {
+        router.push({ name: 'musicAlbumDetail', params: { id: String(musicAlbumId) } })
       } else {
         router.push('/music')
       }

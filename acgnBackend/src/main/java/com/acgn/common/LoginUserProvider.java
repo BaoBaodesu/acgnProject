@@ -40,6 +40,28 @@ public class LoginUserProvider {
         }
     }
 
+    /**
+     * 先尝试从 Header 取 token，若无则从 query 参数取（用于 EventSource 等无法带 Header 的场景）。
+     */
+    public Long getCurrentUserIdOrNullFromHeaderOrQuery(String queryTokenParamName) {
+        Long fromHeader = getCurrentUserIdOrNull();
+        if (fromHeader != null) {
+            return fromHeader;
+        }
+        String queryToken = request.getParameter(queryTokenParamName);
+        String token = StringUtils.hasText(queryToken) ? queryToken.trim() : null;
+        if (!StringUtils.hasText(token) || !tokenStore.isTokenValid(token)) {
+            return null;
+        }
+        try {
+            Claims claims = jwtUtil.parseToken(token);
+            return Long.valueOf(claims.getSubject());
+        } catch (Exception ex) {
+            tokenStore.removeToken(token);
+            return null;
+        }
+    }
+
     public Long getLoginUserId() {
         return getCurrentUserId();
     }

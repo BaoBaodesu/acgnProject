@@ -2,8 +2,8 @@ package com.acgn.service.music.impl;
 
 import com.acgn.common.ContentType;
 import com.acgn.dto.PageResult;
-import com.acgn.dto.music.AlbumDetailDto;
 import com.acgn.dto.music.AlbumCardDto;
+import com.acgn.dto.music.AlbumDetailDto;
 import com.acgn.dto.music.ArtistDetailDto;
 import com.acgn.dto.music.MusicHomeDto;
 import com.acgn.dto.music.MusicLibraryDto;
@@ -21,6 +21,7 @@ import com.acgn.entity.ContentStats;
 import com.acgn.entity.FavoriteItem;
 import com.acgn.entity.Music;
 import com.acgn.entity.MusicSource;
+import com.acgn.entity.Person;
 import com.acgn.entity.Playlist;
 import com.acgn.entity.PlaylistTrack;
 import com.acgn.entity.UserAction;
@@ -41,6 +42,7 @@ import com.acgn.service.history.HistoryService;
 import com.acgn.service.music.MusicService;
 import com.baomidou.mybatisplus.core.conditions.query.LambdaQueryWrapper;
 import com.baomidou.mybatisplus.core.conditions.query.QueryWrapper;
+import com.baomidou.mybatisplus.core.toolkit.Wrappers;
 import com.baomidou.mybatisplus.extension.plugins.pagination.Page;
 import lombok.RequiredArgsConstructor;
 import org.springframework.stereotype.Service;
@@ -88,9 +90,11 @@ public class MusicServiceImpl implements MusicService {
         List<TrackDto> newTracks = buildTracksByContentIds(fetchContentIdsOrdered("create_time desc", 12));
         List<TrackDto> hotTracks = buildTracksByStats(12);
         List<TrackDto> recent = currentUserId == null ? Collections.emptyList() : buildRecent(currentUserId);
+        List<AlbumCardDto> hotAlbums = defaultList(albumMapper.selectNewAlbums(12));
 
         return MusicHomeDto.builder()
                 .recommendPlaylists(defaultList(recommendPlaylists))
+                .hotAlbums(hotAlbums)
                 .newTracks(defaultList(newTracks))
                 .hotTracks(defaultList(hotTracks))
                 .recentPlayed(defaultList(recent))
@@ -108,7 +112,9 @@ public class MusicServiceImpl implements MusicService {
             recentPlaylists = defaultList(fetchRecentFavoritePlaylists(currentUserId, recentLimit));
         }
 
-        List<AlbumCardDto> recentAlbums = defaultList(albumMapper.selectLibraryAlbums(currentUserId));
+        List<AlbumCardDto> recentAlbums = currentUserId == null
+                ? Collections.emptyList()
+                : defaultList(albumMapper.selectLibraryAlbums(currentUserId));
         if (recentAlbums.size() > recentLimit) {
             recentAlbums = recentAlbums.subList(0, recentLimit);
         }
@@ -116,7 +122,9 @@ public class MusicServiceImpl implements MusicService {
         List<ArtistDto> artists = currentUserId == null
                 ? Collections.emptyList()
                 : defaultList(personMapper.selectLibraryArtists(currentUserId, artistLimit));
-        List<AlbumCardDto> albums = defaultList(albumMapper.selectLibraryAlbums(currentUserId));
+        List<AlbumCardDto> albums = currentUserId == null
+                ? Collections.emptyList()
+                : defaultList(albumMapper.selectLibraryAlbums(currentUserId));
 
         List<TrackDto> tracks = currentUserId == null
                 ? Collections.emptyList()
@@ -167,7 +175,27 @@ public class MusicServiceImpl implements MusicService {
                 .eq("owner_id", currentUserId)
                 .in("type", PLAYLIST_TYPE_MY, PLAYLIST_TYPE_SPECIAL)
                 .orderByDesc("update_time"));
-        return list.stream().map(this::toPlaylistCard).collect(Collectors.toList());
+        // 只保留一个「喜爱歌曲」：优先 short_name='favorite'，避免侧栏出现多个
+        List<Playlist> favoriteOnly = list.stream()
+                .filter(p -> "喜爱歌曲".equals(p.getTitle()) || "favorite".equals(p.getShortName()))
+                .collect(Collectors.toList());
+        Long keepFavoriteId = null;
+        if (!favoriteOnly.isEmpty()) {
+            Playlist preferred = favoriteOnly.stream()
+                    .filter(p -> "favorite".equals(p.getShortName()))
+                    .findFirst()
+                    .orElse(favoriteOnly.get(0));
+            keepFavoriteId = preferred.getId();
+        }
+        final Long singleFavoriteId = keepFavoriteId;
+        List<Playlist> deduped = list.stream()
+                .filter(p -> {
+                    boolean isFav = "喜爱歌曲".equals(p.getTitle()) || "favorite".equals(p.getShortName());
+                    if (!isFav) return true;
+                    return singleFavoriteId != null && p.getId().equals(singleFavoriteId);
+                })
+                .collect(Collectors.toList());
+        return deduped.stream().map(this::toPlaylistCard).collect(Collectors.toList());
     }
 
     @Override
@@ -684,6 +712,30 @@ public class MusicServiceImpl implements MusicService {
     }
 
     @Override
+    public PageResult<ArtistDto> pageAllArtists(int pageNo, int pageSize) {
+        int safePageNo = pageNo <= 0 ? 1 : pageNo;
+        int safePageSize = pageSize <= 0 ? 24 : pageSize;
+        Page<Person> page = personMapper.selectPage(
+                new Page<>(safePageNo, safePageSize),
+                Wrappers.<Person>lambdaQuery()
+                        .eq(Person::getIsDeleted, 0)
+                        .orderByDesc(Person::getId));
+        List<ArtistDto> items = page.getRecords().stream()
+                .map(p -> ArtistDto.builder()
+                        .id(p.getId())
+                        .name(p.getName())
+                        .avatarUrl(p.getAvatar())
+                        .description(p.getDescription())
+                        .build())
+                .collect(Collectors.toList());
+        return new PageResult<ArtistDto>()
+                .setPage((int) page.getCurrent())
+                .setPageSize((int) page.getSize())
+                .setTotal(page.getTotal())
+                .setItems(items);
+    }
+
+    @Override
     public PageResult<PlaylistCardDto> pageMyFavoritePlaylists(Long currentUserId, int pageNo, int pageSize) {
         if (currentUserId == null) {
             return PageResult.empty(pageNo, pageSize);
@@ -797,14 +849,20 @@ public class MusicServiceImpl implements MusicService {
         ContentStats stats = contentStatsMapper.selectById(contentId);
         String albumTitle = music == null ? null : music.getAlbum();
         Long albumId = null;
-        if (albumTitle != null && !albumTitle.trim().isEmpty()) {
-            Album album = albumMapper.selectOne(new QueryWrapper<Album>()
+        Long albumContentId = null;
+        Album album = null;
+        if (music != null && music.getAlbumId() != null) {
+            album = albumMapper.selectById(music.getAlbumId());
+        }
+        if (album == null && albumTitle != null && !albumTitle.trim().isEmpty()) {
+            album = albumMapper.selectOne(new QueryWrapper<Album>()
                     .eq("title", albumTitle)
                     .eq("is_deleted", 0)
                     .last("limit 1"));
-            if (album != null) {
-                albumId = album.getId();
-            }
+        }
+        if (album != null) {
+            albumId = album.getId();
+            albumContentId = album.getContentId();
         }
         return TrackDto.builder()
                 .contentId(content.getId())
@@ -812,7 +870,9 @@ public class MusicServiceImpl implements MusicService {
                 .coverUrl(content.getCoverUrl())
                 .albumId(albumId)
                 .albumTitle(albumTitle)
+                .albumContentId(albumContentId)
                 .primaryArtistName(music == null ? null : music.getArtist())
+                .primaryArtistId(music == null ? null : music.getPrimaryArtistId())
                 .durationSeconds(music == null ? null : music.getDurationSeconds())
                 .playCount(stats == null ? null : stats.getViewCount())
                 .build();

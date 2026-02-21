@@ -74,6 +74,7 @@ const mapTrack = (track) => ({
   id: track.contentId ?? track.id,
   contentId: track.contentId ?? track.id,
   albumId: track.albumId,
+  albumContentId: track.albumContentId,
   title: track.title,
   artistName: track.primaryArtistName ?? track.artistName,
   primaryArtistId: track.primaryArtistId ?? track.artistId,
@@ -135,8 +136,8 @@ const loadHome = async () => {
     // 推荐歌单
     recommendedPlaylists.value = (homeData.recommendPlaylists || []).map(mapPlaylistCard);
 
-    // 热门专辑（优先从 library 拿 albums，兜底取 recentAlbums）
-    const albums = libData.albums || libData.recentAlbums || [];
+    // 热门专辑（优先从 home 拿 hotAlbums，兜底取 library 的 albums/recentAlbums）
+    const albums = homeData.hotAlbums || libData.albums || libData.recentAlbums || [];
     hotAlbums.value = albums.map(mapAlbumCard);
 
     // 推荐歌单（第二行，可以和首页推荐去重或用不同源）

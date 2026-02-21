@@ -505,6 +505,24 @@ public class HomePageConfigServiceImpl implements HomePageConfigService {
                     contentId = parseContentId(item.get("id"));
                 }
                 Content content = contentMap.get(contentId);
+                Long albumIdVal = parseContentId(item.get("albumId"));
+                if (albumIdVal == null) {
+                    albumIdVal = parseContentId(item.get("album_id"));
+                }
+                if (content == null) {
+                    Album album = albumIdVal != null ? albumById.get(albumIdVal) : albumMapper.selectById(contentId);
+                    if (album != null && album.getContentId() != null) {
+                        item.put("contentId", album.getContentId());
+                        item.put("id", album.getContentId());
+                        content = contentMap.get(album.getContentId());
+                        if (content == null) {
+                            content = contentService.getById(album.getContentId());
+                            if (content != null) {
+                                contentMap.put(content.getId(), content);
+                            }
+                        }
+                    }
+                }
                 if (content == null) {
                     continue;
                 }
@@ -518,12 +536,23 @@ public class HomePageConfigServiceImpl implements HomePageConfigService {
                     item.put("contentType", content.getContentType());
                 }
                 Integer contentType = content.getContentType();
+                if (Objects.equals(contentType, ContentType.ALBUM.getCode())) {
+                    item.put("contentId", content.getId());
+                    item.put("id", content.getId());
+                    Album album = albumByContentId.get(content.getId());
+                    if (album != null && album.getId() != null) {
+                        item.put("albumId", album.getId());
+                    }
+                }
                 if (Objects.equals(contentType, 6)) {
-                    Long albumId = parseContentId(item.get("albumId"));
+                    Long albumId = albumIdVal;
+                    if (albumId == null) {
+                        albumId = parseContentId(item.get("albumId"));
+                    }
                     if (albumId == null) {
                         albumId = parseContentId(item.get("album_id"));
                     }
-                    Album album = albumId != null ? albumById.get(albumId) : albumByContentId.get(contentId);
+                    Album album = albumId != null ? albumById.get(albumId) : albumByContentId.get(content.getId());
                     if (albumId == null && album != null) {
                         albumId = album.getId();
                     }

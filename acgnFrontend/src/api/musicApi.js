@@ -90,3 +90,8 @@ export const uploadPlaylistCover = (file) => {
 export function fetchAllAlbums(pageNo = 1, pageSize = 24) {
   return request.get('/music/albums/all', { params: { pageNo, pageSize } });
 }
+
+/** 全部艺人（系统级分页） */
+export function fetchAllArtists(pageNo = 1, pageSize = 24) {
+  return request.get('/music/artists/all', { params: { pageNo, pageSize } });
+}

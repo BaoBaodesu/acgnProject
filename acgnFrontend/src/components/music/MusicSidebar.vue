@@ -22,8 +22,17 @@
         <MagnifyingGlassIcon class="nav-icon" />
         <span>搜索</span>
       </router-link>
+      <router-link :to="{ name: 'music-albums' }" class="nav-item" :class="{ active: routeName === 'music-albums' }">
+        <CircleStackIcon class="nav-icon" />
+        <span>全部专辑</span>
+      </router-link>
+      <router-link :to="{ name: 'music-artists' }" class="nav-item" :class="{ active: routeName === 'music-artists' }">
+        <UserIcon class="nav-icon" />
+        <span>全部艺人</span>
+      </router-link>
     </nav>
 
+    <template v-if="isLoggedIn">
     <div class="sidebar-section">
       <div class="section-header" @click="libOpen = !libOpen">
         <span class="section-label">资料库</span>
@@ -83,6 +92,7 @@
         <p v-else class="empty-text">暂无自建播放列表</p>
       </div>
     </div>
+    </template>
   </aside>
 </template>
 
@@ -90,6 +100,7 @@
 import { ref, computed, onMounted, watch } from 'vue';
 import { useRoute } from 'vue-router';
 import { useMusicPlayerStore } from '@/stores/useMusicPlayerStore';
+import { isTokenValid } from '@/js/auth';
 import {
   HomeIcon,
   GlobeAltIcon,
@@ -113,6 +124,7 @@ const store = useMusicPlayerStore();
 const libOpen = ref(true);
 const plOpen = ref(true);
 
+const isLoggedIn = computed(() => isTokenValid());
 const routeName = computed(() => route.name);
 const lib = computed(() => store.userLibrary || {});
 const userPlaylists = computed(() => store.playlists || []);
@@ -122,6 +134,7 @@ function isLib(section) {
 }
 
 onMounted(() => {
+  if (!isLoggedIn.value) return;
   if (!store.userLibrary?.loaded) {
     store.loadUserLibrarySummary();
   }
@@ -131,8 +144,15 @@ onMounted(() => {
 });
 
 watch(() => route.name, () => {
-  if (route.name === 'music-library' && !store.userLibrary?.loaded) {
+  if (route.name === 'music-library' && isLoggedIn.value && !store.userLibrary?.loaded) {
     store.loadUserLibrarySummary();
+  }
+});
+
+watch(isLoggedIn, (val) => {
+  if (val) {
+    store.loadUserLibrarySummary();
+    store.loadPlaylists();
   }
 });
 </script>

@@ -1,5 +1,6 @@
 import { defineStore } from 'pinia'
 import { fetchNotifyList, fetchUnreadCount, markAllNotifyRead, markNotifyRead } from '@/api/notify'
+import { getToken } from '@/js/auth'
 
 let sseThrottleTimer = null
 
@@ -51,11 +52,13 @@ export const useNotifyStore = defineStore('notify', {
         return
       }
       const base = import.meta.env.VITE_API_BASE_URL || ''
-      this.eventSource = new EventSource(`${base}/notify/stream`, { withCredentials: true })
+      const token = getToken()
+      const url = token ? `${base}/notify/stream?token=${encodeURIComponent(token)}` : `${base}/notify/stream`
+      this.eventSource = new EventSource(url, { withCredentials: true })
       this.eventSource.onopen = () => {
         this.sseConnected = true
       }
-      this.eventSource.onmessage = () => {
+      this.eventSource.onmessage = (e) => {
         if (sseThrottleTimer) return
         sseThrottleTimer = window.setTimeout(async () => {
           await this.fetchUnreadCount().catch(() => void 0)

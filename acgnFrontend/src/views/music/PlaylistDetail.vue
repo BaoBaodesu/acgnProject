@@ -1,4 +1,4 @@
-﻿<template>
+<template>
   <div class="w-full min-h-full pb-20 bg-white">
 
     <div v-if="loading" class="flex items-center justify-center h-96">
@@ -374,6 +374,7 @@ const mapTrack = (track) => ({
   id: track.contentId ?? track.id,
   contentId: track.contentId ?? track.id,
   albumId: track.albumId,
+  albumContentId: track.albumContentId,
   title: track.title,
   artistName: track.primaryArtistName ?? track.artistName,
   primaryArtistId: track.primaryArtistId ?? track.artistId,
@@ -510,13 +511,21 @@ const handleAddPage = async () => {
       ElMessage.warning('没有可添加的歌曲');
       return;
     }
-    await resolveSuccess(await addTracksToLibrary(ids), '添加失败');
+    const ok = await resolveSuccess(await addTracksToLibrary(ids), '添加失败');
+    if (ok === false) {
+      ElMessage.warning('请先登录');
+      return;
+    }
     isAddedToLibrary.value = true;
     ElMessage.success('已加入资料库');
   } else {
     // 歌单加入资料库（后端是 favorite_item 逻辑）
     const res = await togglePlaylistFavorite(playlistData.value.playlist.id, true);
     const nextValue = resolveSuccess(res, '收藏失败');
+    if (nextValue === false) {
+      ElMessage.warning('请先登录');
+      return;
+    }
     isFavorite.value = Boolean(nextValue ?? true);
     isAddedToLibrary.value = true;
     ElMessage.success('已加入资料库');
@@ -539,9 +548,12 @@ const handleStarPage = async () => {
     return;
   }
 
-  await resolveSuccess(await favoriteTracks(ids), '添加失败');
+  const ok = await resolveSuccess(await favoriteTracks(ids), '添加失败');
+  if (ok === false) {
+    ElMessage.warning('请先登录');
+    return;
+  }
   ids.forEach((id) => likedTrackIdSet.value.add(Number(id)));
-
   isStarred.value = true;
   ElMessage.success('已添加到喜爱');
   await playerStore.loadPlaylists();
@@ -562,7 +574,12 @@ const onMenuAddToLibrary = async () => {
     ElMessage.warning('没有可添加的歌曲');
     return;
   }
-  await resolveSuccess(await addTracksToLibrary(ids), '添加失败');
+  const ok = await resolveSuccess(await addTracksToLibrary(ids), '添加失败');
+  if (ok === false) {
+    ElMessage.warning('请先登录');
+    closeMenu();
+    return;
+  }
   ElMessage.success('已加入资料库');
   closeMenu();
 };
@@ -592,7 +609,12 @@ const onMenuFavorite = async () => {
     closeMenu();
     return;
   }
-  await resolveSuccess(await favoriteTracks(ids), '添加失败');
+  const ok = await resolveSuccess(await favoriteTracks(ids), '添加失败');
+  if (ok === false) {
+    ElMessage.warning('请先登录');
+    closeMenu();
+    return;
+  }
   ids.forEach((id) => likedTrackIdSet.value.add(Number(id)));
   ElMessage.success('已添加到喜爱');
   await playerStore.loadPlaylists();

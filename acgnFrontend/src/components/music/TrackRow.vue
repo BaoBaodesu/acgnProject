@@ -162,8 +162,8 @@ const handleArtistClick = () => {
 };
 
 const handleAlbumClick = () => {
-  const albumId = props.track.albumId;
-  if (albumId) {
+  const albumId = props.track.albumContentId ?? props.track.albumId;
+  if (albumId != null) {
     router.push({ name: 'musicAlbumDetail', params: { id: String(albumId) } });
   }
 };

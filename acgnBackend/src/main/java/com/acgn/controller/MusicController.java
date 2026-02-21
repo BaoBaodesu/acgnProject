@@ -6,6 +6,7 @@ import com.acgn.dto.PageResult;
 import com.acgn.dto.music.AlbumCardDto;
 import com.acgn.dto.music.AlbumDetailDto;
 import com.acgn.dto.music.ArtistDetailDto;
+import com.acgn.dto.music.ArtistDto;
 import com.acgn.dto.music.MusicHomeDto;
 import com.acgn.dto.music.MusicLibraryDto;
 import com.acgn.dto.music.MusicSearchQuery;
@@ -213,6 +214,13 @@ public class MusicController {
             @RequestParam(value = "pageNo", defaultValue = "1") int pageNo,
             @RequestParam(value = "pageSize", defaultValue = "24") int pageSize) {
         return CustomResponse.success(musicService.pageAllAlbums(pageNo, pageSize));
+    }
+
+    @GetMapping("/artists/all")
+    public CustomResponse<PageResult<ArtistDto>> allArtists(
+            @RequestParam(value = "pageNo", defaultValue = "1") int pageNo,
+            @RequestParam(value = "pageSize", defaultValue = "24") int pageSize) {
+        return CustomResponse.success(musicService.pageAllArtists(pageNo, pageSize));
     }
 
     private static class CreatePlaylistRequest {

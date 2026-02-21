@@ -20,7 +20,7 @@ public class NotificationStreamController {
 
     @GetMapping("/stream")
     public SseEmitter stream() {
-        Long uid = loginUserProvider.getCurrentUserIdOrNull();
+        Long uid = loginUserProvider.getCurrentUserIdOrNullFromHeaderOrQuery("token");
         if (uid == null) {
             SseEmitter emitter = new SseEmitter(0L);
             try {

@@ -248,7 +248,6 @@ export const updateAdminAlbum = (id, payload = {}) => {
   if (Object.prototype.hasOwnProperty.call(payload, 'coverUrl')) {
     data.coverUrl = normalizeCoverUrl(payload.coverUrl)
   }
-
   return adminRequest.put(`/music/albums/${encodeURIComponent(String(id))}`, data).then(unwrap)
 }
 

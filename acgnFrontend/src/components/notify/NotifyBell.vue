@@ -98,9 +98,10 @@ async function handleClick(item: any) {
   }
 }
 
-function formatTime(t?: string) {
-  if (!t) return "";
-  return t.replace("T", " ").slice(0, 16);
+function formatTime(t?: string | number) {
+  if (t == null) return "";
+  if (typeof t === "number") return new Date(t).toISOString().replace("T", " ").slice(0, 16);
+  return String(t).replace("T", " ").slice(0, 16);
 }
 
 onMounted(() => {

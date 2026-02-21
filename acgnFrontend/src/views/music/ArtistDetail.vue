@@ -180,6 +180,7 @@ const mapTrack = (track) => ({
   id: track.contentId ?? track.id,
   contentId: track.contentId ?? track.id,
   albumId: track.albumId,
+  albumContentId: track.albumContentId,
   title: track.title,
   artistName: track.primaryArtistName ?? track.artistName,
   primaryArtistId: track.primaryArtistId ?? track.artistId,

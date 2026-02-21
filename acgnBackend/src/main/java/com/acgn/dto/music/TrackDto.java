@@ -17,6 +17,7 @@ public class TrackDto {
     private String primaryArtistName;
     private Long primaryArtistId;
     private Long albumId;
+    private Long albumContentId;
     private String albumTitle;
     private Integer durationSeconds;
     private Long playCount;

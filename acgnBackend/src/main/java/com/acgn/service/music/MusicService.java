@@ -3,6 +3,7 @@ package com.acgn.service.music;
 import com.acgn.dto.music.AlbumCardDto;
 import com.acgn.dto.music.AlbumDetailDto;
 import com.acgn.dto.music.ArtistDetailDto;
+import com.acgn.dto.music.ArtistDto;
 import com.acgn.dto.music.MusicHomeDto;
 import com.acgn.dto.music.MusicLibraryDto;
 import com.acgn.dto.music.MusicSearchQuery;
@@ -52,4 +53,6 @@ public interface MusicService {
     boolean favoriteTracks(Long currentUserId, List<Long> contentIds);
 
     PageResult<AlbumCardDto> pageAllAlbums(int pageNo, int pageSize);
+
+    PageResult<ArtistDto> pageAllArtists(int pageNo, int pageSize);
 }
