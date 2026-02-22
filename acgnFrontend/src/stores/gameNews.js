@@ -46,9 +46,20 @@ export const useGameNewsStore = defineStore('gameNews', () => {
     detail.value = null
     try {
       const res = await fetchGameNewsDetail(id)
-      detail.value = res?.data ?? res ?? null
+      // 兼容两种返回：
+      // 1) 拦截器返回 CustomResponse：{ code, data, message }
+      // 2) 直接返回 detail 数据对象
+      const isCustomResponse = res && typeof res === 'object' && 'code' in res
+      if (isCustomResponse) {
+        const isSuccess = Number(res.code) === 200
+        const data = res?.data
+        detail.value = isSuccess && data && typeof data === 'object' ? data : null
+      } else {
+        detail.value = res && typeof res === 'object' ? res : null
+      }
     } catch (e) {
       console.error('[gameNews] loadDetail error', e)
+      detail.value = null
     } finally {
       loading.value = false
     }
