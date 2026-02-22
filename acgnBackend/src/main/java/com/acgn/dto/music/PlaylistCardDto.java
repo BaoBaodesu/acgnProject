@@ -30,4 +30,6 @@ public class PlaylistCardDto {
     private Boolean isPublic;
 
     private String ownerName;
+
+    private String shortName;
 }

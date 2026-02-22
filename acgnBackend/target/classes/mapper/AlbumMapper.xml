@@ -58,6 +58,25 @@
         ORDER BY a.release_date DESC, a.create_time DESC
     </select>
 
+    <!-- 艺人作为非主艺人参与的专辑（通过 music_artist 关联） -->
+    <select id="selectAlbumsByArtistIdInMusicArtist" resultType="com.acgn.dto.music.AlbumCardDto">
+        SELECT
+            a.content_id AS id,
+            a.title,
+            a.cover_url              AS coverUrl,
+            a.artist_name            AS artistName,
+            a.total_tracks           AS trackCount,
+            a.total_duration         AS totalDurationSeconds,
+            a.region,
+            DATE_FORMAT(a.release_date, '%Y-%m-%d') AS releaseDate
+        FROM album a
+        INNER JOIN music m ON m.album_id = a.id AND m.is_deleted = 0
+        INNER JOIN music_artist ma ON ma.music_id = m.id AND ma.artist_id = #{artistId}
+        WHERE a.is_deleted = 0 AND a.status = 1
+        ORDER BY a.release_date DESC, a.create_time DESC
+    </select>
+
+    <!-- 资料库专辑：至少有一首曲目被用户加入资料库的专辑（ua.content_id 为曲目 content_id，对应 music.id） -->
     <select id="selectLibraryAlbums" resultType="com.acgn.dto.music.AlbumCardDto">
         SELECT
             a.content_id AS id,
@@ -72,15 +91,42 @@
         WHERE a.is_deleted = 0
           AND a.status = 1
           <if test="userId != null">
-              AND a.content_id IN (
-                  SELECT DISTINCT ua.content_id
+              AND a.id IN (
+                  SELECT DISTINCT m.album_id
                   FROM user_action ua
+                  INNER JOIN music m ON m.id = ua.content_id AND m.is_deleted = 0 AND m.album_id IS NOT NULL
                   WHERE ua.uid = #{userId}
                     AND ua.content_type = 6
                     AND ua.action = 3
               )
           </if>
         ORDER BY a.release_date DESC, a.create_time DESC
+    </select>
+
+    <!-- 资料库专辑按「最近添加」排序，用于「最近添加」区块 -->
+    <select id="selectLibraryAlbumsOrderByRecent" resultType="com.acgn.dto.music.AlbumCardDto">
+        SELECT
+            a.content_id AS id,
+            a.title,
+            a.cover_url              AS coverUrl,
+            a.artist_name            AS artistName,
+            a.total_tracks           AS trackCount,
+            a.total_duration         AS totalDurationSeconds,
+            a.region,
+            DATE_FORMAT(a.release_date, '%Y-%m-%d') AS releaseDate
+        FROM album a
+        INNER JOIN (
+            SELECT m.album_id, MAX(ua.created_at) AS last_added
+            FROM user_action ua
+            INNER JOIN music m ON m.id = ua.content_id AND m.is_deleted = 0 AND m.album_id IS NOT NULL
+            WHERE ua.uid = #{userId}
+              AND ua.content_type = 6
+              AND ua.action = 3
+            GROUP BY m.album_id
+        ) rec ON rec.album_id = a.id
+        WHERE a.is_deleted = 0 AND a.status = 1
+        ORDER BY rec.last_added DESC
+        LIMIT #{limit}
     </select>
 
     <select id="selectAlbumsByKeyword" resultType="com.acgn.dto.music.AlbumCardDto">

@@ -14,7 +14,20 @@
       </div>
     </div>
 
-    <div v-if="store.loading" class="mt-5 text-sm text-gray-500">加载中...</div>
+    <div v-if="store.loading" class="mt-5 grid grid-cols-1 gap-3 md:grid-cols-2">
+      <div
+        v-for="i in 8"
+        :key="i"
+        class="flex gap-3 rounded-lg border p-4 animate-pulse"
+      >
+        <div class="h-16 w-16 shrink-0 rounded bg-gray-200" />
+        <div class="min-w-0 flex-1 space-y-2">
+          <div class="h-4 w-3/4 rounded bg-gray-200" />
+          <div class="h-3 w-full rounded bg-gray-200" />
+          <div class="h-3 w-1/2 rounded bg-gray-200" />
+        </div>
+      </div>
+    </div>
 
     <div v-else class="mt-5 grid grid-cols-1 gap-3 md:grid-cols-2">
       <button
@@ -25,7 +38,7 @@
       >
         <div class="flex gap-3">
           <div v-if="item.coverUrl" class="h-16 w-16 shrink-0 overflow-hidden rounded bg-gray-100">
-            <img :src="item.coverUrl" class="h-full w-full object-cover" alt="" />
+            <img :src="toAbsoluteUrl(item.coverUrl)" class="h-full w-full object-cover" alt="" />
           </div>
           <div class="min-w-0 flex-1">
             <div class="truncate text-sm font-medium">{{ item.title }}</div>
@@ -56,24 +69,67 @@
 </template>
 
 <script setup>
-import { onMounted, ref } from 'vue'
-import { useRouter } from 'vue-router'
+import { nextTick, onMounted, ref, watch } from 'vue'
+import { useRoute, useRouter } from 'vue-router'
 import { useGameNewsStore } from '@/stores/gameNews'
+import { toAbsoluteUrl } from '@/api/animeApi'
 
+const route = useRoute()
 const router = useRouter()
 const store = useGameNewsStore()
 const keyword = ref(store.keyword)
 
-onMounted(() => {
-  store.loadPage(1)
+let debounceTimer = null
+let skipKeywordWatch = false
+function debouncedSearch() {
+  if (debounceTimer) clearTimeout(debounceTimer)
+  debounceTimer = setTimeout(() => {
+    store.keyword = keyword.value
+    store.loadPage(1)
+    debounceTimer = null
+  }, 350)
+}
+
+watch(keyword, () => {
+  if (skipKeywordWatch) return
+  debouncedSearch()
 })
 
+async function initFromQuery() {
+  const q = route.query
+  const page = q.page ? Number(q.page) : 1
+  const kw = (q.keyword ?? '') || ''
+  skipKeywordWatch = true
+  store.page = page
+  store.keyword = kw
+  keyword.value = kw
+  await nextTick()
+  skipKeywordWatch = false
+  store.loadPage(page)
+}
+
+onMounted(() => {
+  initFromQuery()
+})
+
+watch(() => route.query, () => {
+  initFromQuery()
+}, { deep: true })
+
 function onSearch() {
+  if (debounceTimer) {
+    clearTimeout(debounceTimer)
+    debounceTimer = null
+  }
   store.keyword = keyword.value
   store.loadPage(1)
 }
 
 function onReset() {
+  if (debounceTimer) {
+    clearTimeout(debounceTimer)
+    debounceTimer = null
+  }
   keyword.value = ''
   store.keyword = ''
   store.loadPage(1)
@@ -84,7 +140,14 @@ function changePage(p) {
 }
 
 function goDetail(id) {
-  router.push({ name: 'GameNewsDetail', params: { id } })
+  router.push({
+    name: 'GameNewsDetail',
+    params: { id: String(id) },
+    query: {
+      fromPage: store.page,
+      keyword: store.keyword || undefined,
+    },
+  })
 }
 
 function formatTime(t) {

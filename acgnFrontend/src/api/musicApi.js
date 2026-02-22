@@ -74,8 +74,11 @@ export const removeTracksFromPlaylist = (playlistId, ids) =>
   request.delete(`/music/playlists/${playlistId}/tracks`, { data: { ids } })
 
 // 新增：资料库/喜爱
+export const fetchLibraryTrackIds = () => request.get('/music/library/track-ids')
 export const addTracksToLibrary = (ids) => request.post('/music/library/tracks', { ids })
+export const removeTracksFromLibrary = (ids) => request.delete('/music/library/tracks', { data: { ids } })
 export const favoriteTracks = (ids) => request.post('/music/tracks/favorite', { ids })
+export const unfavoriteTracks = (ids) => request.delete('/music/tracks/favorite', { data: { ids } })
 
 export const uploadPlaylistCover = (file) => {
   const formData = new FormData();

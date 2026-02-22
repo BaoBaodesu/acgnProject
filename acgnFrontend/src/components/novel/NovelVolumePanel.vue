@@ -5,6 +5,7 @@
       <div class="flex items-center gap-2">
         <el-button size="small" type="primary" @click="openAddVolumeDialog">添加卷</el-button>
         <el-button size="small" type="success" :disabled="volumeList.length === 0" @click="openUploadDialog()">上传卷文件</el-button>
+        <el-button size="small" type="info" :disabled="volumeList.length === 0" :loading="refreshWordLoading" @click="onRefreshWordCounts">刷新字数</el-button>
       </div>
     </div>
 
@@ -41,8 +42,16 @@
         <el-table-column label="发布时间" width="170">
           <template #default="{ row }">{{ row.publishTime || '-' }}</template>
         </el-table-column>
-        <el-table-column label="操作" width="80">
+        <el-table-column label="操作" width="180">
           <template #default="{ row }">
+            <el-button
+              size="small"
+              :type="row.publishTime ? 'warning' : 'success'"
+              text
+              @click="toggleChapterShelf(row)"
+            >
+              {{ row.publishTime ? '下架' : '上架' }}
+            </el-button>
             <el-popconfirm title="删除章节？" @confirm="removeChapter(row)">
               <template #reference><el-button size="small" type="danger" text>删除</el-button></template>
             </el-popconfirm>
@@ -108,6 +117,9 @@ import {
   getNovelChaptersAdmin,
   getNovelImportTaskStatus,
   getVolumesAdmin,
+  refreshChapterWordCounts,
+  publishChapter,
+  unpublishChapter,
   startNovelImportTask,
   toAbsoluteUrl,
   updateChapter,
@@ -127,6 +139,7 @@ const taskStatusText = ref('处理中...')
 
 const volumeDialogVisible = ref(false)
 const volumeFormTitle = ref('新卷')
+const refreshWordLoading = ref(false)
 
 const uploadDialogVisible = ref(false)
 const uploadTargetVolumeId = ref(null)
@@ -368,6 +381,36 @@ async function removeChapter(row) {
   ElMessage.success('章节已删除')
   await loadData()
   emit('change')
+}
+
+async function toggleChapterShelf(row) {
+  try {
+    if (row.publishTime) {
+      await unpublishChapter(row.id)
+      ElMessage.success('已下架，用户端将不可见')
+    } else {
+      await publishChapter(row.id)
+      ElMessage.success('已上架')
+    }
+    await loadData()
+    emit('change')
+  } catch (error) {
+    ElMessage.error(error?.message || '操作失败')
+  }
+}
+
+async function onRefreshWordCounts() {
+  refreshWordLoading.value = true
+  try {
+    await refreshChapterWordCounts(props.novelId)
+    ElMessage.success('字数已刷新')
+    await loadData()
+    emit('change')
+  } catch (error) {
+    ElMessage.error(error?.message || '刷新字数失败')
+  } finally {
+    refreshWordLoading.value = false
+  }
 }
 
 function toggleFold(id) {

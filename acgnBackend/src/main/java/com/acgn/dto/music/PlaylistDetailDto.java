@@ -34,4 +34,9 @@ public class PlaylistDetailDto {
     private String ownerName;
 
     private String typeText;
+
+    /** 当前用户资料库中曲目 contentId 列表，用于前端显示「已添加」 */
+    private List<Long> libraryTrackIds;
+    /** 当前用户在喜爱歌单中的曲目 contentId 列表，用于前端显示「已喜爱」 */
+    private List<Long> likedTrackIds;
 }

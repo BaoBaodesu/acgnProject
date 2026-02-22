@@ -79,12 +79,16 @@
           <QueueListIcon class="nav-icon" />
           <span>所有播放列表</span>
         </router-link>
-        <router-link :to="{ name: 'music-library', query: { section: 'favorites' } }" class="nav-item" :class="{ active: isLib('favorites') }">
+        <router-link
+            :to="favoritePlaylistId ? { name: 'playlist-detail', params: { id: favoritePlaylistId } } : { name: 'music-library', query: { section: 'playlists' } }"
+            class="nav-item"
+            :class="{ active: isFavoritePlaylistActive || (!favoritePlaylistId && isLib('playlists')) }"
+        >
           <HeartIcon class="nav-icon" />
           <span>喜爱歌曲</span>
         </router-link>
-        <template v-if="userPlaylists && userPlaylists.length">
-          <router-link v-for="pl in userPlaylists" :key="pl.id" :to="{ name: 'playlist-detail', params: { id: pl.id } }" class="nav-item" active-class="active">
+        <template v-if="playlistsForList && playlistsForList.length">
+          <router-link v-for="pl in playlistsForList" :key="pl.id" :to="{ name: 'playlist-detail', params: { id: pl.id } }" class="nav-item" active-class="active">
             <MusicalNoteIcon class="nav-icon" />
             <span class="truncate-text">{{ pl.title || pl.name }}</span>
           </router-link>
@@ -128,6 +132,24 @@ const isLoggedIn = computed(() => isTokenValid());
 const routeName = computed(() => route.name);
 const lib = computed(() => store.userLibrary || {});
 const userPlaylists = computed(() => store.playlists || []);
+
+const favoritePlaylistId = computed(() => {
+  const list = store.playlists || [];
+  const pl = list.find((p) => p.shortName === 'favorite' || p.title === '喜爱歌曲');
+  return pl?.id ?? null;
+});
+
+/** 用于侧栏列表的播放列表：排除喜爱歌曲，避免与上方固定「喜爱歌曲」重复显示 */
+const playlistsForList = computed(() => {
+  const list = userPlaylists.value || [];
+  const fid = favoritePlaylistId.value;
+  if (fid == null) return list;
+  return list.filter((p) => String(p.id) !== String(fid));
+});
+
+const isFavoritePlaylistActive = computed(() =>
+  route.name === 'playlist-detail' && favoritePlaylistId.value != null && String(route.params?.id) === String(favoritePlaylistId.value)
+);
 
 function isLib(section) {
   return route.name === 'music-library' && route.query.section === section;

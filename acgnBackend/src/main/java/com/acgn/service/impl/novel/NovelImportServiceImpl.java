@@ -252,13 +252,18 @@ public class NovelImportServiceImpl implements NovelImportService {
                 .orElse(0);
         AtomicInteger chapterIndexSeed = new AtomicInteger(maxChapterIndex);
         LocalDateTime now = LocalDateTime.now();
-        for (int i = 0; i < toc.size(); i++) {
-            TocItem item = toc.get(i);
+        int chapterInVolume = 0;
+        for (TocItem item : toc) {
+            String title = item.title == null ? "" : item.title.trim();
+            if ("封面".equals(title)) {
+                continue;
+            }
+            chapterInVolume++;
             NovelChapter chapter = new NovelChapter();
             chapter.setNovelId(novelId);
             chapter.setVolumeId(vid);
             Objects.requireNonNull(chapter.getVolumeId(), "EPUB导入场景下volumeId不能为空");
-            chapter.setChapterInVolume(i + 1);
+            chapter.setChapterInVolume(chapterInVolume);
             chapter.setChapterIndex(chapterIndexSeed.incrementAndGet());
             chapter.setTitle(item.title);
             chapter.setIsVip(options != null && Boolean.TRUE.equals(options.getIsVip()) ? 1 : 0);
@@ -364,6 +369,10 @@ public class NovelImportServiceImpl implements NovelImportService {
         int chapterIndexSeed = maxChapterIndex;
         int chapterInVolumeSeed = maxChapterInVolume;
         for (ChapterChunk chunk : chunks) {
+            String chunkTitle = chunk.getTitle() == null ? "" : chunk.getTitle().trim();
+            if ("封面".equals(chunkTitle)) {
+                continue;
+            }
             chapterIndexSeed++;
             chapterInVolumeSeed++;
             NovelChapter chapter = new NovelChapter();

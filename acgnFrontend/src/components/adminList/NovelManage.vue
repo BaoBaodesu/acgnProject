@@ -132,7 +132,7 @@
     <el-drawer v-model="chapterDrawerVisible" title="卷管理" direction="rtl" size="800px" :destroy-on-close="true">
       <NovelVolumePanel
         v-if="currentNovel?.id"
-        :novel-id="currentNovel.id"
+        :novel-id="toIdString(currentNovel.id)"
         @change="fetchNovelList"
       />
     </el-drawer>
@@ -152,6 +152,7 @@ import {
   updateNovel,
   uploadNovelCover,
 } from '@/api/novelApi.js'
+import { toIdString } from '@/js/id'
 import { listTags } from '@/api/tag.js'
 import ContentStatsDrawer from '@/components/admin/stats/ContentStatsDrawer.vue'
 import NovelVolumePanel from '@/components/novel/NovelVolumePanel.vue'

@@ -128,7 +128,7 @@ public class NovelPortalController {
         if (isOffShelf(novel)) {
             return CustomResponse.error("小说已下架");
         }
-        return CustomResponse.success(chapterService.listByNovel(id));
+        return CustomResponse.success(chapterService.listByNovelPublished(id));
     }
 
     @GetMapping("/{id:\\d+}/volumes")
@@ -145,7 +145,7 @@ public class NovelPortalController {
         }
 
         List<NovelVolume> volumeList = novelVolumeMapper.selectByNovelId(id);
-        List<NovelChapter> allChapters = chapterService.listByNovel(id);
+        List<NovelChapter> allChapters = chapterService.listByNovelPublished(id);
 
         java.util.Map<Long, List<NovelChapter>> byVolume = allChapters.stream()
                 .filter(c -> c.getVolumeId() != null)

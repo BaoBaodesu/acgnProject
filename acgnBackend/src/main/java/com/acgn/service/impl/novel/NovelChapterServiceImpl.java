@@ -16,6 +16,7 @@ import java.util.ArrayList;
 import java.util.Collections;
 import java.util.List;
 import java.util.Objects;
+import java.util.Optional;
 
 @Service
 @RequiredArgsConstructor
@@ -31,12 +32,36 @@ public class NovelChapterServiceImpl extends ServiceImpl<NovelChapterMapper, Nov
     }
 
     @Override
+    public List<NovelChapter> listByNovelPublished(Long novelId) {
+        return this.list(new LambdaQueryWrapper<NovelChapter>()
+                .eq(NovelChapter::getNovelId, novelId)
+                .isNotNull(NovelChapter::getPublishTime)
+                .orderByAsc(NovelChapter::getChapterIndex));
+    }
+
+    @Override
     public List<NovelChapter> listByVolume(Long novelId, Long volumeId) {
         Long normalizedVolumeId = normalizeVolumeId(volumeId);
         LambdaQueryWrapper<NovelChapter> qw = new LambdaQueryWrapper<>();
         qw.eq(novelId != null, NovelChapter::getNovelId, novelId)
                 .eq(normalizedVolumeId != null, NovelChapter::getVolumeId, normalizedVolumeId);
 
+        if (normalizedVolumeId != null) {
+            qw.orderByAsc(NovelChapter::getChapterInVolume);
+        } else {
+            qw.orderByAsc(NovelChapter::getChapterIndex);
+        }
+        qw.orderByAsc(NovelChapter::getId);
+        return this.list(qw);
+    }
+
+    @Override
+    public List<NovelChapter> listByVolumePublished(Long novelId, Long volumeId) {
+        Long normalizedVolumeId = normalizeVolumeId(volumeId);
+        LambdaQueryWrapper<NovelChapter> qw = new LambdaQueryWrapper<>();
+        qw.eq(novelId != null, NovelChapter::getNovelId, novelId)
+                .eq(normalizedVolumeId != null, NovelChapter::getVolumeId, normalizedVolumeId)
+                .isNotNull(NovelChapter::getPublishTime);
         if (normalizedVolumeId != null) {
             qw.orderByAsc(NovelChapter::getChapterInVolume);
         } else {
@@ -159,6 +184,44 @@ public class NovelChapterServiceImpl extends ServiceImpl<NovelChapterMapper, Nov
         }
         chapter.setPublishTime(null);
         return this.updateById(chapter);
+    }
+
+    @Override
+    @Transactional
+    public boolean updateWordCountFromContent(Long chapterId) {
+        if (chapterId == null) {
+            return false;
+        }
+        NovelChapter chapter = this.getById(chapterId);
+        if (chapter == null) {
+            return false;
+        }
+        String contentText = chapterContentService.findByChapterId(chapterId)
+                .map(c -> c.getContentText())
+                .orElse(null);
+        long count = computeWordCountFromContentText(contentText);
+        chapter.setWordCount(count);
+        return this.updateById(chapter);
+    }
+
+    /**
+     * 从章节正文计算字数（ strip "renderType=XXX\n" 前缀后按字符数计）
+     */
+    static long computeWordCountFromContentText(String contentText) {
+        if (contentText == null) {
+            return 0L;
+        }
+        String text = contentText.trim();
+        if (text.isEmpty()) {
+            return 0L;
+        }
+        if (text.startsWith("renderType=")) {
+            int first = text.indexOf('\n');
+            if (first >= 0 && first < text.length() - 1) {
+                text = text.substring(first + 1).trim();
+            }
+        }
+        return text.length();
     }
 
     private Long normalizeVolumeId(Long volumeId) {

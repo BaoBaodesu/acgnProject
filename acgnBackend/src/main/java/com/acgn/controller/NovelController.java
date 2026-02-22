@@ -242,6 +242,9 @@ public class NovelController {
             content.setContentText(contentText);
             ok = chapterContentService.updateById(content);
         }
+        if (ok) {
+            chapterService.updateWordCountFromContent(chapterId);
+        }
         return CustomResponse.success("保存成功", ok);
     }
 
@@ -276,6 +279,22 @@ public class NovelController {
     public CustomResponse<Boolean> reorder(@PathVariable Long id, @RequestBody List<Long> chapterIds) {
         boolean result = chapterService.reorderChapters(id, chapterIds);
         return CustomResponse.success(result);
+    }
+
+    /** 根据章节正文重新计算并更新所有章节字数及小说总字数 */
+    @PostMapping("/{id:\\d+}/chapters/refresh-word-counts")
+    public CustomResponse<Boolean> refreshChapterWordCounts(@PathVariable Long id) {
+        if (!contentService.isTypeIn(id, ContentType.NOVEL)) {
+            return CustomResponse.error("小说不存在");
+        }
+        List<NovelChapter> chapters = chapterService.listByNovel(id);
+        for (NovelChapter ch : chapters) {
+            if (ch.getId() != null) {
+                chapterService.updateWordCountFromContent(ch.getId());
+            }
+        }
+        novelService.refreshNovelWordCount(id);
+        return CustomResponse.success("字数已刷新", true);
     }
 
     @Deprecated

@@ -303,6 +303,11 @@ export function reorderChapters(novelId, orderedChapterIds = []) {
   return adminRequest.post(`/novel/${novelId}/chapters/reorder`, orderedChapterIds)
 }
 
+export function refreshChapterWordCounts(novelId) {
+  if (!novelId) throw new Error("缺少小说ID")
+  return adminRequest.post(`/novel/${novelId}/chapters/refresh-word-counts`)
+}
+
 export async function getChapterContentAdmin(chapterId) {
   if (!chapterId) throw new Error("缺少章节ID")
   const res = await adminRequest.get(`/novel/chapter/${chapterId}/content`)

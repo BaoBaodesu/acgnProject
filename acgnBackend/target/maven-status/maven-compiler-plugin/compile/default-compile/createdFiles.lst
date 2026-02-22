@@ -341,6 +341,7 @@ com\acgn\entity\enums\CommentTargetType.class
 com\acgn\service\impl\game\GameQueryServiceImpl.class
 com\acgn\dto\search\UserCardVO.class
 com\acgn\config\SecurityRoleHierarchyConfig.class
+com\acgn\service\impl\portal\HomePageConfigServiceImpl$2.class
 com\acgn\service\storage\dto\ComicArchiveResult.class
 com\acgn\dto\music\ArtistDetailDto$ArtistDetailDtoBuilder.class
 com\acgn\dto\music\ArtistDto$ArtistDtoBuilder.class

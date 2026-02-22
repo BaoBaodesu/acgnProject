@@ -59,7 +59,7 @@
       <ul class="space-y-1">
         <li
             v-for="(track, index) in currentList"
-            :key="track.id || index"
+            :key="activeTab === 'queue' ? index : (track.id || index)"
             class="group flex items-center p-2 rounded-lg hover:bg-gray-200/50 transition-colors cursor-pointer relative"
             :class="{ 'bg-gray-200/80': currentTrack && currentTrack.id === track.id }"
             @click="handlePlay(track)"
@@ -100,7 +100,7 @@
 
             <button
                 v-if="activeTab === 'queue'"
-                @click="handleRemove(track, $event)"
+                @click="handleRemove(track, index, $event)"
                 class="hidden group-hover:block p-1.5 text-gray-400 hover:text-red-500 hover:bg-red-50 rounded transition-colors"
                 title="从队列移除"
             >
@@ -205,10 +205,10 @@ const handlePlay = (track) => {
 };
 
 // 移除歌曲 (仅在队列模式下允许移除单曲，历史记录通常只支持清空)
-const handleRemove = (track, event) => {
+const handleRemove = (track, index, event) => {
   event.stopPropagation(); // 防止触发播放
   if (props.activeTab === 'queue') {
-    emit('remove-track', track.id);
+    emit('remove-track', { id: track.id, index });
   }
 };
 

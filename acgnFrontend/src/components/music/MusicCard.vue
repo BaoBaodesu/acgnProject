@@ -198,6 +198,7 @@ const resolvedCoverUrl = computed(() => (props.coverUrl ? toAbsoluteUrl(props.co
 const showCoverButton = computed(() => true);
 
 const goDetail = () => {
+  if (props.type === 'track') return;
   if (props.type === 'album') {
     router.push({ name: 'musicAlbumDetail', params: { id: String(props.id) } });
     return;

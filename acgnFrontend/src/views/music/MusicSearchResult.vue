@@ -155,18 +155,27 @@ const collectionItems = computed(() => {
   return [...playlists, ...albums];
 });
 
-const mapTrack = (track) => ({
-  id: track.contentId ?? track.id,
-  contentId: track.contentId ?? track.id,
-  albumId: track.albumId,
-  albumContentId: track.albumContentId,
-  title: track.title,
-  artistName: track.primaryArtistName ?? track.artistName,
-  primaryArtistId: track.primaryArtistId ?? track.artistId,
-  albumName: track.albumTitle ?? track.albumName,
-  duration: track.durationSeconds ?? track.duration,
-  coverUrl: toAbsoluteUrl(track.coverUrl)
-});
+const mapTrack = (track) => {
+  const artistName = track.primaryArtistName ?? track.artistName;
+  const primaryArtistId = track.primaryArtistId ?? track.artistId;
+  const artists = Array.isArray(track.artists) && track.artists.length > 0
+    ? track.artists.map((a) => ({ id: a.id, name: a.name ?? '' }))
+    : (primaryArtistId || artistName ? [{ id: primaryArtistId, name: artistName ?? '' }] : []);
+  return {
+    id: track.contentId ?? track.id,
+    contentId: track.contentId ?? track.id,
+    albumId: track.albumId,
+    albumContentId: track.albumContentId,
+    title: track.title,
+    artistName,
+    primaryArtistId,
+    artists,
+    albumName: track.albumTitle ?? track.albumName,
+    duration: track.durationSeconds ?? track.duration,
+    coverUrl: toAbsoluteUrl(track.coverUrl),
+    hasSource: track.hasSource !== false,
+  };
+};
 
 const mapPlaylist = (playlist) => ({
   id: playlist.id,
@@ -239,9 +248,22 @@ watch(() => route.query.q, (newQ) => {
   }
 }, { immediate: true });
 
-// 播放歌曲
+// 播放歌曲：同曲切换播放/暂停，异曲则播放该曲
 const handlePlayTrack = ({ track }) => {
-  playerStore.play(track, searchResult.value.tracks);
+  const list = searchResult.value?.tracks || [];
+  const tid = track?.id ?? track?.contentId;
+  const current = playerStore.currentTrack;
+  const currentId = current?.id ?? current?.contentId;
+  const isSameTrack = tid != null && currentId != null && String(tid) === String(currentId);
+  if (isSameTrack) {
+    if (playerStore.isPlaying) {
+      playerStore.pause();
+    } else {
+      playerStore.togglePlay();
+    }
+    return;
+  }
+  playerStore.play(track, list);
 };
 
 // 跳转歌单/专辑

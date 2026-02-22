@@ -49,8 +49,11 @@ public interface MusicService {
     int addTracksToPlaylist(Long currentUserId, Long playlistId, List<Long> contentIds);
     int removeTracksFromPlaylist(Long currentUserId, Long playlistId, List<Long> contentIds);
 
+    List<Long> getLibraryTrackIds(Long currentUserId);
     boolean addTracksToLibrary(Long currentUserId, List<Long> contentIds);
+    boolean removeTracksFromLibrary(Long currentUserId, List<Long> contentIds);
     boolean favoriteTracks(Long currentUserId, List<Long> contentIds);
+    boolean unfavoriteTracks(Long currentUserId, List<Long> contentIds);
 
     PageResult<AlbumCardDto> pageAllAlbums(int pageNo, int pageSize);
 

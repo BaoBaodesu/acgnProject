@@ -1,4 +1,4 @@
-﻿<template>
+<template>
   <div class="news-manage admin-card-page">
     <el-card class="admin-card-panel" shadow="hover">
       <div class="card-header">
@@ -12,7 +12,20 @@
           <el-option label="发布" :value="1" />
           <el-option label="下架" :value="2" />
         </el-select>
-        <el-input v-model="filters.gameId" placeholder="关联游戏ID" clearable style="width: 160px" />
+        <el-select
+          v-model="filters.gameId"
+          placeholder="关联游戏"
+          clearable
+          filterable
+          style="width: 200px"
+        >
+          <el-option
+            v-for="g in gameOptions"
+            :key="g.id"
+            :label="g.title"
+            :value="g.id"
+          />
+        </el-select>
         <el-button type="primary" @click="handleSearch">查询</el-button>
         <el-button @click="resetFilters">重置</el-button>
         <el-button type="success" :icon="Plus" @click="openCreateDialog">新增</el-button>
@@ -78,8 +91,21 @@
             <el-option label="下架" :value="2" />
           </el-select>
         </el-form-item>
-        <el-form-item label="关联游戏ID">
-          <el-input-number v-model="form.gameId" :min="1" :step="1" controls-position="right" style="width: 100%" />
+        <el-form-item label="关联游戏">
+          <el-select
+            v-model="form.gameId"
+            placeholder="选择游戏（可清空）"
+            clearable
+            filterable
+            style="width: 100%"
+          >
+            <el-option
+              v-for="g in gameOptions"
+              :key="g.id"
+              :label="g.title"
+              :value="g.id"
+            />
+          </el-select>
         </el-form-item>
         <el-form-item label="摘要">
           <el-input v-model="form.summary" type="textarea" :rows="3" placeholder="可选" />
@@ -117,9 +143,18 @@ import {
   updateGameNews,
   updateGameNewsStatus,
 } from '@/api/admin/gameNewsAdminApi'
+import { adminRequest } from '@/api/adminRequest'
 import '@/assets/styles/admin-card.css'
 
+function unwrapData(resp) {
+  if (resp && typeof resp === 'object' && resp.data != null && !Array.isArray(resp.data)) {
+    return resp.data
+  }
+  return resp
+}
+
 const loading = ref(false)
+const gameOptions = ref([])
 const tableData = ref([])
 
 const filters = reactive({ keyword: '', status: null, gameId: '' })
@@ -178,9 +213,22 @@ const handleSearch = () => {
 const resetFilters = () => {
   filters.keyword = ''
   filters.status = null
-  filters.gameId = ''
+  filters.gameId = null
   pagination.page = 1
   fetchList()
+}
+
+const fetchGameOptions = async () => {
+  try {
+    const resp = await adminRequest.get('/game/list', {
+      params: { pageNo: 1, pageSize: 200 },
+    })
+    const body = unwrapData(resp)
+    const list = body?.records ?? body?.list ?? []
+    gameOptions.value = list.map((g) => ({ id: g.id, title: g.title || `游戏 ${g.id}` }))
+  } catch (e) {
+    gameOptions.value = []
+  }
 }
 
 const resetForm = () => {
@@ -276,7 +324,10 @@ const deleteRow = async (row) => {
   }
 }
 
-onMounted(fetchList)
+onMounted(() => {
+  fetchGameOptions()
+  fetchList()
+})
 </script>
 
 <style scoped>

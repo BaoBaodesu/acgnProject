@@ -39,8 +39,8 @@
                 v-for="item in libraryData.recent"
                 :key="`${item.type}-${item.id}`"
                 v-bind="item"
-                @click="handleAlbumClick(item)"
-                @play="handlePlayAlbum(item)"
+                @click="handleItemClick(item)"
+                @play="handlePlayItem(item)"
             />
           </div>
           <div v-else class="text-gray-400 py-10 text-center">
@@ -92,7 +92,7 @@
                 v-for="track in libraryData.tracks"
                 :key="track.contentId || track.id"
                 class="flex items-center gap-3 p-2 rounded-lg hover:bg-gray-50 cursor-pointer"
-                @click="handlePlayTrack(track)"
+                @dblclick="handlePlayTrack(track)"
             >
               <img v-if="track.coverUrl" :src="toAbsoluteUrl(track.coverUrl)" class="w-10 h-10 rounded object-cover" />
               <div v-else class="w-10 h-10 rounded bg-gray-100 flex items-center justify-center">
@@ -188,18 +188,27 @@ const syncLoginState = () => {
   isLoggedIn.value = isTokenValid();
 };
 
-const mapTrack = (track) => ({
-  id: track.contentId ?? track.id,
-  contentId: track.contentId ?? track.id,
-  albumId: track.albumId,
-  albumContentId: track.albumContentId,
-  title: track.title,
-  artistName: track.primaryArtistName ?? track.artistName,
-  primaryArtistId: track.primaryArtistId ?? track.artistId,
-  albumName: track.albumTitle ?? track.albumName,
-  duration: track.durationSeconds ?? track.duration,
-  coverUrl: track.coverUrl
-});
+const mapTrack = (track) => {
+  const artistName = track.primaryArtistName ?? track.artistName;
+  const primaryArtistId = track.primaryArtistId ?? track.artistId;
+  const artists = Array.isArray(track.artists) && track.artists.length > 0
+    ? track.artists.map((a) => ({ id: a.id, name: a.name ?? '' }))
+    : (primaryArtistId || artistName ? [{ id: primaryArtistId, name: artistName ?? '' }] : []);
+  return {
+    id: track.contentId ?? track.id,
+    contentId: track.contentId ?? track.id,
+    albumId: track.albumId,
+    albumContentId: track.albumContentId,
+    title: track.title,
+    artistName,
+    primaryArtistId,
+    artists,
+    albumName: track.albumTitle ?? track.albumName,
+    duration: track.durationSeconds ?? track.duration,
+    coverUrl: track.coverUrl,
+    hasSource: track.hasSource !== false,
+  };
+};
 
 const mapAlbumCard = (album) => ({
   id: album.id,
@@ -215,6 +224,15 @@ const mapPlaylistCard = (playlist) => ({
   description: playlist.description || playlist.tagText || (playlist.trackCount ? `${playlist.trackCount} 首歌` : ''),
   coverUrl: toAbsoluteUrl(playlist.coverUrl),
   type: 'playlist'
+});
+
+const mapTrackToCard = (track) => ({
+  id: track.contentId ?? track.id,
+  title: track.title,
+  description: track.primaryArtistName ?? track.artistName ?? '',
+  coverUrl: track.coverUrl ? toAbsoluteUrl(track.coverUrl) : '',
+  type: 'track',
+  track
 });
 
 
@@ -335,8 +353,23 @@ const handleArtistClick = (artist) => {
   router.push({ name: 'artist-detail', params: { id: artist.id } });
 };
 
+// 歌曲列表点击：同曲切换播放/暂停，异曲则播放该曲
 const handlePlayTrack = (track) => {
-  playerStore.play(mapTrack(track));
+  const mapped = mapTrack(track);
+  const list = libraryData.value.tracks || [];
+  const tid = mapped?.id ?? mapped?.contentId;
+  const current = playerStore.currentTrack;
+  const currentId = current?.id ?? current?.contentId;
+  const isSameTrack = tid != null && currentId != null && String(tid) === String(currentId);
+  if (isSameTrack) {
+    if (playerStore.isPlaying) {
+      playerStore.pause();
+    } else {
+      playerStore.togglePlay();
+    }
+    return;
+  }
+  playerStore.play(mapped, list.length ? list.map(mapTrack) : [mapped]);
 };
 
 const formatDuration = (seconds) => {
@@ -348,12 +381,30 @@ const formatDuration = (seconds) => {
 
 // 3. 跳转/播放专辑 (来自 MusicCard)
 const handleAlbumClick = (album) => {
-  // 点击卡片主体，进入详情页
   if (album.type === 'album') {
     router.push({ name: 'musicAlbumDetail', params: { id: album.id } });
   } else if (album.type === 'playlist') {
     router.push({ name: 'playlist-detail', params: { id: album.id } });
   }
+};
+
+// 最近添加区块：支持 track / album / playlist
+const handleItemClick = (item) => {
+  if (item.type === 'track' && item.track) {
+    const list = libraryData.value.tracks?.length ? libraryData.value.tracks.map(mapTrack) : [mapTrack(item.track)];
+    playerStore.play(mapTrack(item.track), list);
+    return;
+  }
+  handleAlbumClick(item);
+};
+
+const handlePlayItem = async (item) => {
+  if (item.type === 'track' && item.track) {
+    const list = libraryData.value.tracks?.length ? libraryData.value.tracks.map(mapTrack) : [mapTrack(item.track)];
+    playerStore.play(mapTrack(item.track), list);
+    return;
+  }
+  await handlePlayAlbum(item);
 };
 
 const handlePlayAlbum = async (album) => {
@@ -365,7 +416,6 @@ const handlePlayAlbum = async (album) => {
     const data = response?.data ?? response;
     const tracks = (data?.tracks || []).map(mapTrack);
     if (tracks.length) {
-      // 设置顺序播放
       playerStore.setPlayMode('sequence');
       playerStore.play(tracks[0], tracks);
     }

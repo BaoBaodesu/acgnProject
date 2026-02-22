@@ -537,6 +537,7 @@ public class MusicAdminServiceImpl implements MusicAdminService {
             file.transferTo(temp);
             List<MusicSource> sources = audioTranscodeService.generateSources(musicId, temp, resolvedLevel, fileNameHint);
             syncMusicDurationIfNeeded(musicId, sources);
+            autoSetPrimarySource(musicId, sources);
             List<MusicSourceDto> result = new ArrayList<>();
             for (int i = 0; i < sources.size(); i++) {
                 MusicSource s = sources.get(i);
@@ -558,6 +559,33 @@ public class MusicAdminServiceImpl implements MusicAdminService {
             if (temp != null && temp.exists()) {
                 temp.delete();
             }
+        }
+    }
+
+    /**
+     * 自动设置主音源：优先最高码率 FLAC，否则最高码率音源
+     */
+    private void autoSetPrimarySource(Long musicId, List<MusicSource> sources) {
+        if (musicId == null || CollectionUtils.isEmpty(sources)) {
+            return;
+        }
+        MusicSource flac = sources.stream()
+                .filter(s -> s != null && "flac".equalsIgnoreCase(s.getFormat()))
+                .max((a, b) -> Integer.compare(
+                        a.getBitrateKbps() != null ? a.getBitrateKbps() : 0,
+                        b.getBitrateKbps() != null ? b.getBitrateKbps() : 0))
+                .orElse(null);
+        MusicSource chosen = flac;
+        if (chosen == null) {
+            chosen = sources.stream()
+                    .filter(Objects::nonNull)
+                    .max((a, b) -> Integer.compare(
+                            a.getBitrateKbps() != null ? a.getBitrateKbps() : 0,
+                            b.getBitrateKbps() != null ? b.getBitrateKbps() : 0))
+                    .orElse(null);
+        }
+        if (chosen != null && chosen.getId() != null) {
+            setTrackPrimarySource(musicId, chosen.getId());
         }
     }
 

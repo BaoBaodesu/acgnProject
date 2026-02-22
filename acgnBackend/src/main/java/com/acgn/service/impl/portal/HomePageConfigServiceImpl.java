@@ -10,10 +10,12 @@ import com.acgn.entity.Content;
 import com.acgn.entity.HomeCacheSnapshot;
 import com.acgn.entity.HomeConfigHistory;
 import com.acgn.entity.HomePageConfig;
+import com.acgn.entity.HomeSectionConfig;
 import com.acgn.entity.Music;
 import com.acgn.mapper.HomeCacheSnapshotMapper;
 import com.acgn.mapper.HomeConfigHistoryMapper;
 import com.acgn.mapper.HomePageConfigMapper;
+import com.acgn.mapper.HomeSectionConfigMapper;
 import com.acgn.mapper.AlbumMapper;
 import com.acgn.mapper.MusicMapper;
 import com.acgn.service.content.ContentService;
@@ -62,6 +64,7 @@ public class HomePageConfigServiceImpl implements HomePageConfigService {
     private final MusicMapper musicMapper;
     private final HomeCarouselService homeCarouselService;
     private final GameNewsPortalService gameNewsPortalService;
+    private final HomeSectionConfigMapper homeSectionConfigMapper;
 
     @Override
     public HomeConfigDTO getPortalConfig() {
@@ -327,10 +330,34 @@ public class HomePageConfigServiceImpl implements HomePageConfigService {
         Map<String, Object> gameCenter = gameCenterObj instanceof Map ? (Map<String, Object>) gameCenterObj : createEmptySection();
 
         gameCenter.put("entryRoute", "/game/news");
-        List<GameNewsPortalListItemVO> topGameNews = gameNewsPortalService.topN(6);
+        int topGameNewsLimit = resolveTopGameNewsLimit();
+        List<GameNewsPortalListItemVO> topGameNews = gameNewsPortalService.topN(topGameNewsLimit);
         gameCenter.put("topGameNews", topGameNews);
         sections.put("game-center", gameCenter);
         payload.put("sections", sections);
+    }
+
+    private int resolveTopGameNewsLimit() {
+        try {
+            HomeSectionConfig section = homeSectionConfigMapper.selectOne(
+                    Wrappers.<HomeSectionConfig>lambdaQuery()
+                            .eq(HomeSectionConfig::getSectionKey, "game-center")
+                            .last("LIMIT 1")
+            );
+            if (section == null || !StringUtils.hasText(section.getExtraConfig())) {
+                return 6;
+            }
+            Map<String, Object> extra = objectMapper.readValue(section.getExtraConfig(),
+                    new TypeReference<Map<String, Object>>() {});
+            Object limitObj = extra != null ? extra.get("topGameNewsLimit") : null;
+            if (limitObj instanceof Number) {
+                int v = ((Number) limitObj).intValue();
+                return v > 0 ? Math.min(v, 20) : 6;
+            }
+        } catch (Exception e) {
+            log.debug("解析 game-center topGameNewsLimit 失败，使用默认值 6", e);
+        }
+        return 6;
     }
 
     private Map<String, Object> loadCachedSections(Long configId) {

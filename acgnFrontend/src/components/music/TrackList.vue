@@ -5,6 +5,7 @@
         v-if="showHeader"
         class="flex items-center px-4 pb-2 mb-1 border-b border-gray-200/60 text-xs font-medium text-gray-500 uppercase tracking-wider sticky top-0 bg-white/95 backdrop-blur z-10"
     >
+      <div class="w-6 flex-none mr-1 shrink-0"></div>
       <div class="w-10 flex-none text-center mr-2">#</div>
 
       <div
@@ -41,6 +42,7 @@
           :index="index"
           :active="currentTrackId === track.id"
           :is-playing="props.isPlaying && currentTrackId === track.id"
+          :is-liked="isTrackLiked(track)"
           @play="onPlay(track, index)"
           @pause="onPause(track, index)"
           @dblclick="onDblClick(track, index)"
@@ -56,6 +58,7 @@
 </template>
 
 <script setup>
+import { computed } from 'vue';
 import { Clock } from 'lucide-vue-next';
 import TrackRow from './TrackRow.vue';
 
@@ -80,8 +83,23 @@ const props = defineProps({
   isPlaying: {
     type: Boolean,
     default: false
+  },
+  /** 已加入喜爱歌单的曲目 id 列表，用于在行最左侧显示爱心 */
+  likedTrackIds: {
+    type: Array,
+    default: () => []
   }
 });
+
+const likedSet = computed(() => {
+  const ids = props.likedTrackIds || [];
+  return new Set(ids.map((id) => String(id)).filter(Boolean));
+});
+
+function isTrackLiked(track) {
+  const id = track.contentId ?? track.id;
+  return id != null && likedSet.value.has(String(id));
+}
 
 const emit = defineEmits(['play-track', 'pause-track', 'dblclick-track', 'more-click', 'sort-change']);
 

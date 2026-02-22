@@ -386,6 +386,15 @@ export const useMusicPlayerStore = defineStore('musicPlayer', {
         },
 
         /**
+         * 暂停当前播放
+         */
+        pause() {
+            if (audioInstance && !audioInstance.paused) {
+                audioInstance.pause();
+            }
+        },
+
+        /**
          * 设置进度 (百分比或具体时间，这里简化为接收具体时间)
          * @param {number} time - 目标时间(秒)
          */
@@ -446,6 +455,28 @@ export const useMusicPlayerStore = defineStore('musicPlayer', {
         },
 
         /**
+         * 按索引从队列移除（用于同一首歌可多次加入时的单条移除）
+         * @param {number} index
+         */
+        removeFromQueueByIndex(index) {
+            if (index < 0 || index >= this.queue.length) return;
+            this.queue.splice(index, 1);
+        },
+
+        /**
+         * 添加到下一曲播放（插入到当前播放的下一首，同一首歌可添加多次）
+         * @param {Track} track
+         */
+        addToNext(track) {
+            const normalizedTrack = { ...track, id: track.id ?? track.contentId };
+            const currentIndex = this.currentTrack
+                ? this.queue.findIndex(t => (t.id != null && String(t.id) === String(this.currentTrack.id)))
+                : -1;
+            const insertIndex = currentIndex < 0 ? 0 : currentIndex + 1;
+            this.queue.splice(insertIndex, 0, normalizedTrack);
+        },
+
+        /**
          * 清空队列
          */
         clearQueue() {
@@ -502,15 +533,23 @@ export const useMusicPlayerStore = defineStore('musicPlayer', {
                 // 顺序播放：播放下一首，如果是最后一首则停止
                 const currentIndex = this.queue.findIndex(t => t.id === this.currentTrack?.id);
                 if (currentIndex !== -1 && currentIndex < this.queue.length - 1) {
-                    // 还有下一首，继续播放
                     this.play(this.queue[currentIndex + 1]);
                 } else {
-                    // 已经是最后一首，停止播放
+                    this.isPlaying = false;
+                    this.currentTime = 0;
+                }
+            } else if (this.playMode === 'loop') {
+                // 列表循环：播完最后一首后从第一首继续
+                const currentIndex = this.queue.findIndex(t => t.id === this.currentTrack?.id);
+                if (currentIndex !== -1 && currentIndex < this.queue.length - 1) {
+                    this.play(this.queue[currentIndex + 1]);
+                } else if (this.queue.length > 0) {
+                    this.play(this.queue[0]);
+                } else {
                     this.isPlaying = false;
                     this.currentTime = 0;
                 }
             } else if (this.playMode === 'shuffle') {
-                // 随机播放：随机选择下一首（但避免重复当前歌曲）
                 this.playNext();
             }
         },

@@ -311,7 +311,9 @@
       v-model="uploadDialogVisible"
       title="上传歌曲音源"
       width="520px"
-      destroy-on-close
+      :show-close="false"
+      :close-on-click-modal="!uploadLoading"
+      :before-close="(done) => { if (!uploadLoading) { done() } }"
     >
       <div class="upload-hint">
         <div>歌曲：{{ uploadTarget?.title || uploadTarget?.name || '-' }}</div>
@@ -344,10 +346,28 @@
             <div class="el-upload__text">拖拽或点击上传音源</div>
           </el-upload>
         </el-form-item>
+        <el-form-item v-if="uploadProgress > 0 || uploadLoading || uploadDone" label="上传进度">
+          <el-progress
+            :percentage="uploadProgress"
+            :status="uploadProgress >= 100 ? 'success' : undefined"
+            :stroke-width="14"
+          />
+          <div class="upload-status-text">{{ uploadStatusText || '上传中...' }}</div>
+        </el-form-item>
+        <el-form-item v-if="(uploadProgress >= 100 && uploadLoading) || transcodeProgress > 0" label="后台处理">
+          <el-progress
+            :percentage="transcodeProgress"
+            :status="transcodeProgress >= 100 ? 'success' : undefined"
+            :stroke-width="14"
+          />
+          <div class="upload-status-text">{{ transcodeProgress >= 100 ? '处理完成' : '转码处理中...' }}</div>
+        </el-form-item>
       </el-form>
       <template #footer>
-        <el-button @click="uploadDialogVisible = false">取消</el-button>
-        <el-button type="primary" :loading="uploadLoading" @click="submitUpload">开始上传</el-button>
+        <el-button type="danger" :disabled="uploadLoading" @click="onUploadRemoveFile">删除</el-button>
+        <el-button type="primary" :loading="uploadLoading" :disabled="uploadLoading" @click="submitUpload">
+          {{ uploadLoading ? '处理中' : '开始上传' }}
+        </el-button>
       </template>
     </el-dialog>
 
@@ -538,6 +558,7 @@ import {
   updateAdminPlaylist,
   updateAdminTrack,
   uploadMusicCover,
+  startTrackSourceUploadTask,
   uploadTrackSource,
 } from '@/api/adminMusicApi'
 import CoverUploadCropper from '../music/CoverUploadCropper.vue'
@@ -585,6 +606,11 @@ const masterLevelOptions = [
   { label: 'Hi-Res', value: 4 },
 ]
 const uploadLoading = ref(false)
+const uploadProgress = ref(0)
+const uploadStatusText = ref('')
+const uploadDone = ref(false)
+const transcodeProgress = ref(0)
+const transcodeProgressTimer = ref(null)
 const uploadFileList = ref([])
 const uploadRef = ref(null)
 
@@ -1058,9 +1084,32 @@ const toggleTrackStatus = async (row) => {
 
 const openUploadDialog = (row) => {
   uploadTarget.value = row
-  masterLevel.value = 1 // 默认标准音质
+  masterLevel.value = 1
   uploadFileList.value = []
+  uploadProgress.value = 0
+  uploadStatusText.value = ''
+  uploadDone.value = false
+  transcodeProgress.value = 0
+  stopTranscodeProgressTimer()
   uploadDialogVisible.value = true
+}
+
+function stopTranscodeProgressTimer() {
+  if (transcodeProgressTimer.value) {
+    clearInterval(transcodeProgressTimer.value)
+    transcodeProgressTimer.value = null
+  }
+}
+
+const onUploadRemoveFile = () => {
+  if (uploadLoading.value) return
+  uploadFileList.value = []
+  uploadRef.value?.clearFiles()
+  uploadProgress.value = 0
+  uploadStatusText.value = ''
+  uploadDone.value = false
+  transcodeProgress.value = 0
+  stopTranscodeProgressTimer()
 }
 
 const handleUploadChange = (file, fileList) => {
@@ -1077,16 +1126,48 @@ const performUploadRequest = async (options) => {
     return
   }
   uploadLoading.value = true
+  uploadProgress.value = 0
+  uploadStatusText.value = '上传中...'
+  uploadDone.value = false
+  transcodeProgress.value = 0
+  stopTranscodeProgressTimer()
   try {
-    await uploadTrackSource(uploadTarget.value.id, options.file, masterLevel.value)
-    ElMessage.success('音源上传成功')
+    await startTrackSourceUploadTask(
+      uploadTarget.value.id,
+      options.file,
+      masterLevel.value,
+      (p) => {
+        uploadProgress.value = p
+        if (p >= 100) {
+          uploadStatusText.value = '上传完成，后台处理中...'
+          transcodeProgress.value = 0
+          if (!transcodeProgressTimer.value) {
+            let n = 0
+            transcodeProgressTimer.value = setInterval(() => {
+              n += 1
+              if (transcodeProgress.value < 90) {
+                transcodeProgress.value = Math.min(90, 10 + n * 8)
+              }
+            }, 400)
+          }
+        }
+      }
+    )
+    stopTranscodeProgressTimer()
+    transcodeProgress.value = 100
+    uploadStatusText.value = '上传完成'
+    uploadDone.value = true
+    ElMessage.success('音源上传成功，已自动设置主音源')
     options.onSuccess?.()
-    uploadDialogVisible.value = false
     uploadRef.value?.clearFiles()
+    uploadFileList.value = []
   } catch (error) {
     console.error('上传失败', error)
+    stopTranscodeProgressTimer()
+    transcodeProgress.value = 0
     ElMessage.error(error?.message || '音源上传失败')
     options.onError?.(error)
+    uploadStatusText.value = ''
   } finally {
     uploadLoading.value = false
   }
@@ -1434,6 +1515,12 @@ watch(() => albumDialogVisible.value, (visible) => {
   margin-top: 4px;
   color: #909399;
   font-size: 12px;
+}
+
+.upload-status-text {
+  margin-top: 6px;
+  font-size: 12px;
+  color: #909399;
 }
 
 .inline-button {

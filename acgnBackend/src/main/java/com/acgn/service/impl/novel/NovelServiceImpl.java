@@ -6,6 +6,7 @@ import com.acgn.entity.Content;
 import com.acgn.entity.ContentStats;
 import com.acgn.entity.ContentWeeklySchedule;
 import com.acgn.entity.Novel;
+import com.acgn.entity.NovelChapter;
 import com.acgn.mapper.NovelMapper;
 import com.acgn.service.content.ContentService;
 import com.acgn.service.content.ContentStatsService;
@@ -302,5 +303,23 @@ public class NovelServiceImpl extends ServiceImpl<NovelMapper, Novel> implements
                 novel.setCoverUrl(content.getCoverUrl());
             }
         });
+    }
+
+    @Override
+    @Transactional
+    public void refreshNovelWordCount(Long novelId) {
+        if (novelId == null) {
+            return;
+        }
+        List<NovelChapter> chapters = chapterService.listByNovel(novelId);
+        long total = chapters.stream()
+                .map(NovelChapter::getWordCount)
+                .filter(java.util.Objects::nonNull)
+                .mapToLong(Long::longValue)
+                .sum();
+        Novel update = new Novel();
+        update.setId(novelId);
+        update.setWordCount(total);
+        this.updateById(update);
     }
 }

@@ -20,4 +20,9 @@ public interface NovelService extends IService<Novel> {
     boolean removeAll(Long id);
 
     String updateCover(Long novelId, MultipartFile file);
+
+    /**
+     * 根据各章节 word_count 汇总更新小说的总字数
+     */
+    void refreshNovelWordCount(Long novelId);
 }

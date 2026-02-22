@@ -189,11 +189,19 @@ const sectionItems = computed(() => {
 })
 
 const normalizeItems = (source) => {
-  const normalized = source.map((item, index) => ({
-    ...item,
-    sort: item.sort ?? index + 1,
-    enabled: item.enabled ?? 1
-  }))
+  const normalized = source.map((item, index) => {
+    const normalizedItem = {
+      ...item,
+      contentId: toIdString(item?.contentId ?? item?.id),
+      sort: item.sort ?? index + 1,
+      enabled: item.enabled ?? 1
+    }
+    if (isTodayAlbum.value) {
+      delete normalizedItem.albumId
+      delete normalizedItem.album_id
+    }
+    return normalizedItem
+  })
   items.value = normalized
 }
 
@@ -233,6 +241,7 @@ const updatePayload = () => {
   sections[props.sectionKey] = {
     items: items.value.map((item, index) => ({
       ...item,
+      ...(isTodayAlbum.value ? { albumId: undefined, album_id: undefined } : {}),
       sort: index + 1
     }))
   }
@@ -361,7 +370,7 @@ const fetchSearch = async () => {
 }
 
 const addItem = (row) => {
-  const targetId = toIdString(row?.id)
+  const targetId = toIdString(row?.contentId ?? row?.id)
   if (!targetId) {
     ElMessage.warning('内容 ID 无效，无法添加')
     return
@@ -372,11 +381,10 @@ const addItem = (row) => {
   }
   const nextSort = items.value.length + 1
   const canEnable = !(isTodayAlbum.value && enabledCount() >= 3)
-  items.value.push({
+  const itemToAdd = {
     contentId: targetId,
     title: row.title,
     coverUrl: row.coverUrl,
-    albumId: row.albumId,
     contentType: row.contentType,
     status: row.status,
     sort: nextSort,
@@ -384,14 +392,18 @@ const addItem = (row) => {
     enabled: canEnable ? 1 : 0,
     startTime: null,
     endTime: null
-  })
+  }
+  if (!isTodayAlbum.value) {
+    itemToAdd.albumId = row.albumId
+  }
+  items.value.push(itemToAdd)
   if (!canEnable) {
     ElMessage.info('已添加为下架状态（今日推荐专辑最多上架 3 条）')
   }
 }
 
 const isAdded = (row) => {
-  const targetId = toIdString(row?.id)
+  const targetId = toIdString(row?.contentId ?? row?.id)
   if (!targetId) return false
   return items.value.some((item) => toIdString(item?.contentId) === targetId)
 }

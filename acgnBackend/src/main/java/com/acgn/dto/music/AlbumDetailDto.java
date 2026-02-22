@@ -38,4 +38,9 @@ public class AlbumDetailDto {
     private Integer totalDurationSeconds;
 
     private List<TrackDto> tracks;
+
+    /** 当前用户资料库中曲目 contentId 列表 */
+    private List<Long> libraryTrackIds;
+    /** 当前用户在喜爱歌单中的曲目 contentId 列表 */
+    private List<Long> likedTrackIds;
 }

@@ -50,7 +50,12 @@
                 :queue="playerStore.queue"
                 :history="playerStore.history"
                 :current-track="playerStore.currentTrack"
-                @play-item="handlePlayQueueItem"
+                :active-tab="activeQueueTab"
+                @update:activeTab="activeQueueTab = $event"
+                @play-track="handlePlayQueueItem"
+                @clear-queue="playerStore.clearQueue()"
+                @clear-history="playerStore.clearHistory()"
+                @remove-track="handleRemoveFromQueue"
             />
           </aside>
         </transition>
@@ -79,7 +84,7 @@
 </template>
 
 <script setup>
-import { onMounted } from 'vue';
+import { onMounted, ref } from 'vue';
 
 import { useMusicPlayerStore } from '@/stores/useMusicPlayerStore';
 
@@ -89,6 +94,7 @@ import MusicQueuePanel from './MusicQueuePanel.vue';
 import FullscreenPlayer from './FullscreenPlayer.vue';
 
 const playerStore = useMusicPlayerStore();
+const activeQueueTab = ref('queue');
 
 onMounted(() => {
   playerStore.loadPlaylists();
@@ -102,7 +108,27 @@ const handleVolumeChange = (vol) => playerStore.setVolume(vol);
 const handleModeChange = (mode) => playerStore.setPlayMode(mode);
 const handleQualityChange = (level) => playerStore.setQualityLevel(level);
 const handleToggleQueue = () => playerStore.toggleQueuePanel();
-const handlePlayQueueItem = (item) => playerStore.play(item);
+// 队列/历史点击：同曲切换播放/暂停，异曲则播放该曲
+const handlePlayQueueItem = (item) => {
+  const tid = item?.id ?? item?.contentId;
+  const currentId = playerStore.currentTrack?.id ?? playerStore.currentTrack?.contentId;
+  const isSameTrack = tid != null && currentId != null && String(tid) === String(currentId);
+  if (isSameTrack) {
+    if (playerStore.isPlaying) {
+      playerStore.pause();
+    } else {
+      playerStore.togglePlay();
+    }
+    return;
+  }
+  playerStore.play(item);
+};
+
+const handleRemoveFromQueue = ({ index }) => {
+  if (typeof index === 'number' && activeQueueTab.value === 'queue') {
+    playerStore.removeFromQueueByIndex(index);
+  }
+};
 
 // 全屏播放器控制 (新增)
 const handleToggleFullscreen = () => playerStore.toggleFullscreenPlayer();

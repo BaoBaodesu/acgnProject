@@ -80,18 +80,27 @@ const discoverData = ref({
   recommendArtists: []
 });
 
-const mapTrack = (track) => ({
-  id: track.contentId ?? track.id,
-  contentId: track.contentId ?? track.id,
-  albumId: track.albumId,
-  albumContentId: track.albumContentId,
-  title: track.title,
-  artistName: track.primaryArtistName ?? track.artistName,
-  primaryArtistId: track.primaryArtistId ?? track.artistId,
-  albumName: track.albumTitle ?? track.albumName,
-  coverUrl: toAbsoluteUrl(track.coverUrl),
-  duration: track.durationSeconds ?? track.duration
-});
+const mapTrack = (track) => {
+  const artistName = track.primaryArtistName ?? track.artistName;
+  const primaryArtistId = track.primaryArtistId ?? track.artistId;
+  const artists = Array.isArray(track.artists) && track.artists.length > 0
+    ? track.artists.map((a) => ({ id: a.id, name: a.name ?? '' }))
+    : (primaryArtistId || artistName ? [{ id: primaryArtistId, name: artistName ?? '' }] : []);
+  return {
+    id: track.contentId ?? track.id,
+    contentId: track.contentId ?? track.id,
+    albumId: track.albumId,
+    albumContentId: track.albumContentId,
+    title: track.title,
+    artistName,
+    primaryArtistId,
+    artists,
+    albumName: track.albumTitle ?? track.albumName,
+    coverUrl: toAbsoluteUrl(track.coverUrl),
+    duration: track.durationSeconds ?? track.duration,
+    hasSource: track.hasSource !== false,
+  };
+};
 
 const mapAlbumCard = (album) => ({
   id: album.id,

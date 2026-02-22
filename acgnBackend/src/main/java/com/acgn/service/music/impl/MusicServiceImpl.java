@@ -20,6 +20,7 @@ import com.acgn.entity.Content;
 import com.acgn.entity.ContentStats;
 import com.acgn.entity.FavoriteItem;
 import com.acgn.entity.Music;
+import com.acgn.entity.MusicArtist;
 import com.acgn.entity.MusicSource;
 import com.acgn.entity.Person;
 import com.acgn.entity.Playlist;
@@ -114,10 +115,11 @@ public class MusicServiceImpl implements MusicService {
 
         List<AlbumCardDto> recentAlbums = currentUserId == null
                 ? Collections.emptyList()
-                : defaultList(albumMapper.selectLibraryAlbums(currentUserId));
-        if (recentAlbums.size() > recentLimit) {
-            recentAlbums = recentAlbums.subList(0, recentLimit);
-        }
+                : defaultList(albumMapper.selectLibraryAlbumsOrderByRecent(currentUserId, recentLimit));
+
+        List<TrackDto> recentTracks = currentUserId == null
+                ? Collections.emptyList()
+                : defaultList(buildLibraryTracks(currentUserId, recentLimit));
 
         List<ArtistDto> artists = currentUserId == null
                 ? Collections.emptyList()
@@ -133,6 +135,7 @@ public class MusicServiceImpl implements MusicService {
         return MusicLibraryDto.builder()
                 .recentPlaylists(recentPlaylists)
                 .recentAlbums(recentAlbums)
+                .recentTracks(recentTracks)
                 .artists(artists)
                 .albums(albums)
                 .tracks(tracks)
@@ -313,10 +316,74 @@ public class MusicServiceImpl implements MusicService {
             action.setCreatedAt(LocalDateTime.now());
             userActionMapper.insert(action);
 
+            ensureMusicArtistsFromArtistName(cid);
             incrementCollect(cid);
             any = true;
         }
         return any;
+    }
+
+    /**
+     * 根据曲目 artist 字段（如 "A / B"）补齐 music_artist 表，使资料库艺人列表能显示所有艺人。
+     */
+    private void ensureMusicArtistsFromArtistName(Long contentId) {
+        if (contentId == null) return;
+        Music music = musicMapper.selectById(contentId);
+        if (music == null || music.getArtist() == null || !music.getArtist().contains(" / ")) return;
+        String[] parts = music.getArtist().split(" / ");
+        int sortOrder = 0;
+        LocalDateTime now = LocalDateTime.now();
+        for (String part : parts) {
+            String name = part.trim();
+            if (name.isEmpty()) continue;
+            Person p = personMapper.selectOne(new QueryWrapper<Person>().eq("name", name).last("limit 1"));
+            if (p == null || p.getId() == null) continue;
+            Long artistId = p.getId();
+            Integer exists = musicArtistMapper.selectCount(new QueryWrapper<MusicArtist>()
+                    .eq("music_id", contentId)
+                    .eq("artist_id", artistId));
+            if (exists != null && exists > 0) continue;
+            MusicArtist ma = new MusicArtist();
+            ma.setMusicId(contentId);
+            ma.setArtistId(artistId);
+            ma.setSortOrder(sortOrder++);
+            ma.setCreateTime(now);
+            musicArtistMapper.insert(ma);
+        }
+    }
+
+    @Override
+    public List<Long> getLibraryTrackIds(Long currentUserId) {
+        if (currentUserId == null) return Collections.emptyList();
+        List<UserAction> actions = userActionMapper.selectList(new QueryWrapper<UserAction>()
+                .eq("uid", currentUserId)
+                .eq("content_type", 6)
+                .eq("action", 3));
+        return actions.stream().map(UserAction::getContentId).filter(Objects::nonNull).distinct().collect(Collectors.toList());
+    }
+
+    @Override
+    public boolean removeTracksFromLibrary(Long currentUserId, List<Long> contentIds) {
+        if (currentUserId == null || CollectionUtils.isEmpty(contentIds)) return false;
+        List<Long> normalized = contentIds.stream().filter(Objects::nonNull).distinct().collect(Collectors.toList());
+        if (normalized.isEmpty()) return false;
+        int n = userActionMapper.delete(new QueryWrapper<UserAction>()
+                .eq("uid", currentUserId)
+                .eq("content_type", 6)
+                .eq("action", 3)
+                .in("content_id", normalized));
+        return n > 0;
+    }
+
+    @Override
+    public boolean unfavoriteTracks(Long currentUserId, List<Long> contentIds) {
+        if (currentUserId == null || CollectionUtils.isEmpty(contentIds)) return false;
+        Long favId = ensureFavoriteSongsPlaylist(currentUserId);
+        if (favId == null) return false;
+        List<Long> normalized = contentIds.stream().filter(Objects::nonNull).distinct().collect(Collectors.toList());
+        if (normalized.isEmpty()) return false;
+        int removed = removeTracksFromPlaylist(currentUserId, favId, normalized);
+        return removed > 0;
     }
 
     @Override
@@ -411,6 +478,16 @@ public class MusicServiceImpl implements MusicService {
         return p.getId();
     }
 
+    private List<Long> getLikedTrackIds(Long uid) {
+        if (uid == null) return Collections.emptyList();
+        Long favId = ensureFavoriteSongsPlaylist(uid);
+        if (favId == null) return Collections.emptyList();
+        List<PlaylistTrack> list = playlistTrackMapper.selectList(new QueryWrapper<PlaylistTrack>()
+                .eq("playlist_id", favId)
+                .orderByAsc("sort_order"));
+        return list.stream().map(PlaylistTrack::getContentId).filter(Objects::nonNull).distinct().collect(Collectors.toList());
+    }
+
     private void mergeFavoritePlaylists(Playlist primary, List<Playlist> duplicates) {
         if (primary == null || CollectionUtils.isEmpty(duplicates)) {
             return;
@@ -488,6 +565,8 @@ public class MusicServiceImpl implements MusicService {
         List<TrackDto> tracks = buildTracksByContentIds(ids);
         int totalDuration = tracks.stream().filter(t -> t.getDurationSeconds() != null)
                 .mapToInt(TrackDto::getDurationSeconds).sum();
+        List<Long> libraryIds = currentUserId != null ? getLibraryTrackIds(currentUserId) : Collections.emptyList();
+        List<Long> likedIds = currentUserId != null ? getLikedTrackIds(currentUserId) : Collections.emptyList();
         return PlaylistDetailDto.builder()
                 .id(playlist.getId())
                 .title(playlist.getTitle())
@@ -500,6 +579,8 @@ public class MusicServiceImpl implements MusicService {
                 .isPublic(playlist.getIsPublic() != null && playlist.getIsPublic() == 1)
                 .ownerName(playlist.getOwnerName())
                 .typeText(null)
+                .libraryTrackIds(libraryIds)
+                .likedTrackIds(likedIds)
                 .build();
     }
 
@@ -547,6 +628,8 @@ public class MusicServiceImpl implements MusicService {
         List<TrackDto> tracks = buildTracksByContentIds(ids);
         int totalDuration = tracks.stream().filter(t -> t.getDurationSeconds() != null)
                 .mapToInt(TrackDto::getDurationSeconds).sum();
+        List<Long> libraryIds = currentUserId != null ? getLibraryTrackIds(currentUserId) : Collections.emptyList();
+        List<Long> likedIds = currentUserId != null ? getLikedTrackIds(currentUserId) : Collections.emptyList();
         return AlbumDetailDto.builder()
                 .id(content.getId())
                 .contentId(content.getId())
@@ -561,6 +644,8 @@ public class MusicServiceImpl implements MusicService {
                 .trackCount(tracks.size())
                 .totalDurationSeconds(totalDuration)
                 .tracks(defaultList(tracks))
+                .libraryTrackIds(libraryIds)
+                .likedTrackIds(likedIds)
                 .build();
     }
 
@@ -571,16 +656,39 @@ public class MusicServiceImpl implements MusicService {
             throw new RuntimeException("Artist not found");
         }
         String artistName = artist.getName();
-        List<AlbumCardDto> albums = albumMapper.selectAlbumsByArtist(artistId);
+        List<AlbumCardDto> albumsByPrimary = defaultList(albumMapper.selectAlbumsByArtist(artistId));
+        List<AlbumCardDto> albumsByRelation = defaultList(albumMapper.selectAlbumsByArtistIdInMusicArtist(artistId));
+        List<AlbumCardDto> albums = mergeAlbumsWithoutDuplicate(albumsByPrimary, albumsByRelation);
         if (CollectionUtils.isEmpty(albums) && hasArtistName(artistName)) {
-            albums = albumMapper.selectAlbumsByArtistName(artistName);
+            albums = defaultList(albumMapper.selectAlbumsByArtistName(artistName));
         }
-        List<TrackDto> tracks = buildArtistTracks(artistId, artistName, 10);
+        List<TrackDto> rawTracks = buildArtistTracks(artistId, artistName, 10);
+        List<Long> contentIds = rawTracks.stream().map(TrackDto::getContentId).filter(Objects::nonNull).distinct().collect(Collectors.toList());
+        List<TrackDto> tracks = buildTracksByContentIds(contentIds);
+        tracks.sort((a, b) -> Long.compare(
+                b.getPlayCount() == null ? 0L : b.getPlayCount(),
+                a.getPlayCount() == null ? 0L : a.getPlayCount()));
+        if (tracks.size() > 10) {
+            tracks = tracks.subList(0, 10);
+        }
         return ArtistDetailDto.builder()
                 .artist(artist)
-                .hotTracks(defaultList(tracks))
+                .hotTracks(tracks)
                 .albums(defaultList(albums))
                 .build();
+    }
+
+    private List<AlbumCardDto> mergeAlbumsWithoutDuplicate(List<AlbumCardDto> a, List<AlbumCardDto> b) {
+        if (CollectionUtils.isEmpty(a)) return b != null ? b : Collections.emptyList();
+        if (CollectionUtils.isEmpty(b)) return a;
+        java.util.Map<Long, AlbumCardDto> byId = new java.util.LinkedHashMap<>();
+        for (AlbumCardDto dto : a) {
+            if (dto.getId() != null) byId.put(dto.getId(), dto);
+        }
+        for (AlbumCardDto dto : b) {
+            if (dto.getId() != null && !byId.containsKey(dto.getId())) byId.put(dto.getId(), dto);
+        }
+        return new ArrayList<>(byId.values());
     }
 
     @Override
@@ -588,9 +696,11 @@ public class MusicServiceImpl implements MusicService {
         if (artistId == null) {
             return Collections.emptyList();
         }
-        List<AlbumCardDto> albums = albumMapper.selectAlbumsByArtist(artistId);
+        List<AlbumCardDto> albumsByPrimary = defaultList(albumMapper.selectAlbumsByArtist(artistId));
+        List<AlbumCardDto> albumsByRelation = defaultList(albumMapper.selectAlbumsByArtistIdInMusicArtist(artistId));
+        List<AlbumCardDto> albums = mergeAlbumsWithoutDuplicate(albumsByPrimary, albumsByRelation);
         if (!CollectionUtils.isEmpty(albums)) {
-            return defaultList(albums);
+            return albums;
         }
         ArtistDto artist = personMapper.getById(artistId);
         if (artist == null || !hasArtistName(artist.getName())) {
@@ -864,6 +974,38 @@ public class MusicServiceImpl implements MusicService {
             albumId = album.getId();
             albumContentId = album.getContentId();
         }
+        Integer sourceCount = musicSourceMapper.selectCount(new QueryWrapper<MusicSource>()
+                .eq("content_id", contentId)
+                .ne("status", 2));
+        boolean hasSource = sourceCount != null && sourceCount > 0;
+        List<ArtistDto> artists = null;
+        if (music != null) {
+            List<Long> artistIds = musicArtistMapper.getArtistIdsByMusicId(contentId);
+            if (artistIds != null && !artistIds.isEmpty()) {
+                artists = new ArrayList<>(artistIds.size());
+                for (Long aid : artistIds) {
+                    Person p = personMapper.selectById(aid);
+                    artists.add(ArtistDto.builder()
+                            .id(aid)
+                            .name(p != null ? p.getName() : null)
+                            .build());
+                }
+            }
+            // 当无关联艺人且艺人名字符串含 " / " 时，按 " / " 拆成多人，便于前端每人单独链接
+            if ((artists == null || artists.isEmpty()) && music.getArtist() != null && music.getArtist().contains(" / ")) {
+                String[] parts = music.getArtist().split(" / ");
+                artists = new ArrayList<>(parts.length);
+                for (String part : parts) {
+                    String name = part == null ? null : part.trim();
+                    if (name == null || name.isEmpty()) continue;
+                    Person p = personMapper.selectOne(new QueryWrapper<Person>().eq("name", name).last("limit 1"));
+                    artists.add(ArtistDto.builder()
+                            .id(p != null ? p.getId() : null)
+                            .name(name)
+                            .build());
+                }
+            }
+        }
         return TrackDto.builder()
                 .contentId(content.getId())
                 .title(content.getTitle())
@@ -873,8 +1015,10 @@ public class MusicServiceImpl implements MusicService {
                 .albumContentId(albumContentId)
                 .primaryArtistName(music == null ? null : music.getArtist())
                 .primaryArtistId(music == null ? null : music.getPrimaryArtistId())
+                .artists(artists)
                 .durationSeconds(music == null ? null : music.getDurationSeconds())
                 .playCount(stats == null ? null : stats.getViewCount())
+                .hasSource(hasSource)
                 .build();
     }
 
@@ -890,6 +1034,7 @@ public class MusicServiceImpl implements MusicService {
         dto.setTagText(playlist.getTagText());
         dto.setIsPublic(playlist.getIsPublic() != null && playlist.getIsPublic() == 1);
         dto.setOwnerName(playlist.getOwnerName());
+        dto.setShortName(playlist.getShortName());
         return dto;
     }
 

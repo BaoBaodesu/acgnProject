@@ -17,6 +17,9 @@ public class MusicLibraryDto {
 
     private List<AlbumCardDto> recentAlbums;
 
+    /** 最近添加的曲目（按 user_action.created_at 倒序），用于「最近添加」区块 */
+    private List<TrackDto> recentTracks;
+
     private List<ArtistDto> artists;
 
     private List<AlbumCardDto> albums;

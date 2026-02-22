@@ -23,7 +23,7 @@
       </div>
 
       <div v-if="store.detail.coverUrl" class="mt-4 overflow-hidden rounded-lg bg-gray-100">
-        <img :src="store.detail.coverUrl" class="w-full object-cover" alt="" />
+        <img :src="detailCoverUrl" class="w-full object-cover" alt="" />
       </div>
 
       <div v-if="store.detail.summary" class="mt-4 rounded-lg border p-4 text-sm text-gray-700">
@@ -40,13 +40,18 @@
 </template>
 
 <script setup>
-import { onMounted, watch } from 'vue'
+import { computed, onMounted, watch } from 'vue'
 import { useRoute, useRouter } from 'vue-router'
 import { useGameNewsStore } from '@/stores/gameNews'
+import { toAbsoluteUrl } from '@/api/animeApi'
 
 const route = useRoute()
 const router = useRouter()
 const store = useGameNewsStore()
+
+const detailCoverUrl = computed(() =>
+  store.detail?.coverUrl ? toAbsoluteUrl(store.detail.coverUrl) : ''
+)
 
 function load() {
   const id = route.params.id
@@ -58,7 +63,15 @@ onMounted(load)
 watch(() => route.params.id, load)
 
 function goBack() {
-  router.back()
+  const fromPage = route.query.fromPage
+  const kw = route.query.keyword
+  router.push({
+    name: 'GameNewsHome',
+    query: {
+      ...(fromPage != null && { page: fromPage }),
+      ...(kw != null && kw !== '' && { keyword: kw }),
+    },
+  })
 }
 
 function formatTime(t) {

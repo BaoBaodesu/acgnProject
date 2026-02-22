@@ -29,6 +29,8 @@ import org.springframework.web.bind.annotation.RequestParam;
 import org.springframework.web.bind.annotation.RestController;
 import org.springframework.web.bind.annotation.RequestPart;
 import org.springframework.web.multipart.MultipartFile;
+import org.springframework.http.CacheControl;
+import org.springframework.http.ResponseEntity;
 
 import java.io.IOException;
 import java.util.List;
@@ -54,34 +56,41 @@ public class MusicController {
         return CustomResponse.success(musicService.getLibrary(userId));
     }
 
-    @GetMapping("/playlists/{id:\\d+}")
-    public CustomResponse<PlaylistDetailDto> playlistDetail(@PathVariable("id") Long id) {
+    @GetMapping("/library/track-ids")
+    public CustomResponse<List<Long>> libraryTrackIds() {
         Long userId = getCurrentUserIdOrNull();
-        return CustomResponse.success(musicService.getPlaylistDetail(id, userId));
+        List<Long> ids = musicService.getLibraryTrackIds(userId);
+        return CustomResponse.success(ids != null ? ids : java.util.Collections.emptyList());
+    }
+
+    @GetMapping("/playlists/{id:\\d+}")
+    public ResponseEntity<CustomResponse<PlaylistDetailDto>> playlistDetail(@PathVariable("id") Long id) {
+        Long userId = getCurrentUserIdOrNull();
+        return ResponseEntity.ok().cacheControl(CacheControl.noCache().cachePrivate()).body(CustomResponse.success(musicService.getPlaylistDetail(id, userId)));
     }
 
     @GetMapping("/tracks/{id:\\d+}")
-    public CustomResponse<TrackDetailDto> trackDetail(@PathVariable("id") Long id) {
+    public ResponseEntity<CustomResponse<TrackDetailDto>> trackDetail(@PathVariable("id") Long id) {
         Long userId = getCurrentUserIdOrNull();
-        return CustomResponse.success(musicService.getTrackDetail(id, userId));
+        return ResponseEntity.ok().cacheControl(CacheControl.noCache().cachePrivate()).body(CustomResponse.success(musicService.getTrackDetail(id, userId)));
     }
 
     @GetMapping("/albums/{id:\\d+}")
-    public CustomResponse<AlbumDetailDto> albumDetail(@PathVariable("id") Long id) {
+    public ResponseEntity<CustomResponse<AlbumDetailDto>> albumDetail(@PathVariable("id") Long id) {
         Long userId = getCurrentUserIdOrNull();
-        return CustomResponse.success(musicService.getAlbumDetail(id, userId));
+        return ResponseEntity.ok().cacheControl(CacheControl.noCache().cachePrivate()).body(CustomResponse.success(musicService.getAlbumDetail(id, userId)));
     }
 
     @GetMapping("/artists/{id:\\d+}")
-    public CustomResponse<ArtistDetailDto> artistDetail(@PathVariable("id") Long id) {
+    public ResponseEntity<CustomResponse<ArtistDetailDto>> artistDetail(@PathVariable("id") Long id) {
         Long userId = getCurrentUserIdOrNull();
-        return CustomResponse.success(musicService.getArtistDetail(id, userId));
+        return ResponseEntity.ok().cacheControl(CacheControl.noCache().cachePrivate()).body(CustomResponse.success(musicService.getArtistDetail(id, userId)));
     }
 
     @GetMapping("/artists/{id:\\d+}/albums")
-    public CustomResponse<List<AlbumCardDto>> artistAlbums(@PathVariable("id") Long id) {
+    public ResponseEntity<CustomResponse<List<AlbumCardDto>>> artistAlbums(@PathVariable("id") Long id) {
         Long userId = getCurrentUserIdOrNull();
-        return CustomResponse.success(musicService.getArtistAlbums(id, userId));
+        return ResponseEntity.ok().cacheControl(CacheControl.noCache().cachePrivate()).body(CustomResponse.success(musicService.getArtistAlbums(id, userId)));
     }
 
     @GetMapping("/artists/{id:\\d+}/tracks")
@@ -158,7 +167,7 @@ public class MusicController {
         if (userId == null) {
             return CustomResponse.success(0);
         }
-        List<Long> ids = request == null ? null : request.getIds();
+        List<Long> ids = parseIdsToLong(request);
         return CustomResponse.success(musicService.addTracksToPlaylist(userId, id, ids));
     }
 
@@ -168,7 +177,7 @@ public class MusicController {
         if (userId == null) {
             return CustomResponse.success(0);
         }
-        List<Long> ids = request == null ? null : request.getIds();
+        List<Long> ids = parseIdsToLong(request);
         return CustomResponse.success(musicService.removeTracksFromPlaylist(userId, id, ids));
     }
 
@@ -178,8 +187,18 @@ public class MusicController {
         if (userId == null) {
             return CustomResponse.success(false);
         }
-        List<Long> ids = request == null ? null : request.getIds();
+        List<Long> ids = parseIdsToLong(request);
         return CustomResponse.success(musicService.addTracksToLibrary(userId, ids));
+    }
+
+    @DeleteMapping("/library/tracks")
+    public CustomResponse<Boolean> removeTracksFromLibrary(@RequestBody IdsRequest request) {
+        Long userId = getCurrentUserIdOrNull();
+        if (userId == null) {
+            return CustomResponse.success(false);
+        }
+        List<Long> ids = parseIdsToLong(request);
+        return CustomResponse.success(musicService.removeTracksFromLibrary(userId, ids));
     }
 
     @PostMapping("/tracks/favorite")
@@ -188,8 +207,18 @@ public class MusicController {
         if (userId == null) {
             return CustomResponse.success(false);
         }
-        List<Long> ids = request == null ? null : request.getIds();
+        List<Long> ids = parseIdsToLong(request);
         return CustomResponse.success(musicService.favoriteTracks(userId, ids));
+    }
+
+    @DeleteMapping("/tracks/favorite")
+    public CustomResponse<Boolean> unfavoriteTracks(@RequestBody IdsRequest request) {
+        Long userId = getCurrentUserIdOrNull();
+        if (userId == null) {
+            return CustomResponse.success(false);
+        }
+        List<Long> ids = parseIdsToLong(request);
+        return CustomResponse.success(musicService.unfavoriteTracks(userId, ids));
     }
 
     @PostMapping(value = {"/playlists/cover", "/playlist/cover"}, consumes = MediaType.MULTIPART_FORM_DATA_VALUE)
@@ -238,10 +267,23 @@ public class MusicController {
         public void setIsPublic(Boolean isPublic) { this.isPublic = isPublic; }
     }
 
+    /** 支持 ids 为 Number 或 String，避免前端大 contentId 精度丢失 */
     private static class IdsRequest {
-        private List<Long> ids;
-        public List<Long> getIds() { return ids; }
-        public void setIds(List<Long> ids) { this.ids = ids; }
+        private List<?> ids;
+        public List<?> getIds() { return ids; }
+        public void setIds(List<?> ids) { this.ids = ids; }
+    }
+
+    private static java.util.List<Long> parseIdsToLong(IdsRequest request) {
+        if (request == null || request.getIds() == null) return java.util.Collections.emptyList();
+        java.util.List<Long> out = new java.util.ArrayList<>();
+        for (Object o : request.getIds()) {
+            if (o instanceof Number) out.add(((Number) o).longValue());
+            else if (o != null && !o.toString().trim().isEmpty()) {
+                try { out.add(Long.parseLong(o.toString().trim())); } catch (NumberFormatException ignored) { }
+            }
+        }
+        return out;
     }
 
     private static class FavoriteRequest {

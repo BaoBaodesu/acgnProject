@@ -440,7 +440,7 @@
             <ul class="space-y-3">
               <li
                   v-for="news in gameNews.slice(0, 5)"
-                  :key="news.contentId || news.id"
+                  :key="news.id ?? news.contentId"
                   class="flex justify-between items-center text-sm group cursor-pointer"
                   @click="goToNewsDetail(news)"
               >
@@ -692,7 +692,7 @@ const goToContent = (item) => {
       break
     case 6:
     case 7: {
-      const musicAlbumId = albumId ?? contentId
+      const musicAlbumId = contentId ?? albumId
       if (musicAlbumId) {
         router.push({ name: 'musicAlbumDetail', params: { id: String(musicAlbumId) } })
       } else {
@@ -701,8 +701,8 @@ const goToContent = (item) => {
       break
     }
     default:
-      if (albumId) {
-        router.push({ name: 'musicAlbumDetail', params: { id: String(albumId) } })
+      if (contentId ?? albumId) {
+        router.push({ name: 'musicAlbumDetail', params: { id: String(contentId ?? albumId) } })
       }
   }
 }
@@ -720,7 +720,7 @@ const goToNovels = () => router.push('/novel')
 const goToGames = () => router.push(gameCenterEntryRoute.value || '/game/news')
 const goToNews = () => router.push('/game/news')
 const goToNewsDetail = (news) => {
-  const newsId = news?.contentId ?? news?.id
+  const newsId = news?.id ?? news?.contentId
   if (!newsId) return
   router.push(`/game/news/${newsId}`)
 }

@@ -3,7 +3,6 @@
     <template #header>
       <div class="dialog-header">
         <h3>音源管理</h3>
-        <el-button type="text" @click="visible = false">关闭</el-button>
       </div>
     </template>
 
@@ -35,14 +34,38 @@
           :http-request="doUpload"
           :on-change="onFileChange"
           :on-remove="onFileRemove"
+          :disabled="uploading"
           accept="audio/*"
       >
         <div class="el-upload__text">拖拽或点击上传音源</div>
       </el-upload>
 
+      <div v-if="uploadProgress > 0 || uploading || uploadDone" class="progress-section">
+        <div class="progress-row">
+          <span class="progress-label">上传进度</span>
+          <el-progress
+            :percentage="uploadProgress"
+            :status="uploadProgress >= 100 ? 'success' : undefined"
+            :stroke-width="12"
+          />
+        </div>
+        <div class="progress-status">{{ uploadStatusText || '上传中...' }}</div>
+        <div v-if="(uploadProgress >= 100 && uploading) || transcodeProgress > 0" class="progress-row transcode-row">
+          <span class="progress-label">后台处理</span>
+          <el-progress
+            :percentage="transcodeProgress"
+            :status="transcodeProgress >= 100 ? 'success' : undefined"
+            :stroke-width="12"
+          />
+        </div>
+        <div v-if="(uploadProgress >= 100 && uploading) || transcodeProgress > 0" class="progress-status">
+          {{ transcodeProgress >= 100 ? '处理完成' : '转码处理中...' }}
+        </div>
+      </div>
+
       <div class="upload-actions">
-        <el-button @click="clearFile">清空</el-button>
-        <el-button type="primary" :loading="uploading" @click="submitUpload">开始上传</el-button>
+        <el-button @click="clearFile" :disabled="uploading">清空</el-button>
+        <el-button type="primary" :loading="uploading" :disabled="uploading" @click="submitUpload">开始上传</el-button>
       </div>
     </div>
   </el-dialog>
@@ -53,7 +76,7 @@ import { computed, ref } from 'vue'
 import { ElMessage, ElMessageBox } from 'element-plus'
 import {
   fetchAdminTrackSources,
-  uploadTrackSource,
+  startTrackSourceUploadTask,
   deleteAdminTrackSource,
   setAdminTrackPrimarySource,
 } from '@/api/adminMusicApi'
@@ -83,6 +106,18 @@ const sourceList = ref([])
 const uploadRef = ref(null)
 const fileList = ref([])
 const uploading = ref(false)
+const uploadProgress = ref(0)
+const uploadStatusText = ref('')
+const uploadDone = ref(false)
+const transcodeProgress = ref(0)
+let transcodeProgressTimer = null
+
+function stopTranscodeProgressTimer() {
+  if (transcodeProgressTimer) {
+    clearInterval(transcodeProgressTimer)
+    transcodeProgressTimer = null
+  }
+}
 
 async function loadSources() {
   if (!props.trackId) return
@@ -110,22 +145,63 @@ function onFileChange(file, files) {
 }
 function onFileRemove() {
   fileList.value = []
+  uploadProgress.value = 0
+  uploadStatusText.value = ''
+  uploadDone.value = false
+  transcodeProgress.value = 0
+  stopTranscodeProgressTimer()
 }
 function clearFile() {
+  if (uploading.value) return
   fileList.value = []
+  uploadProgress.value = 0
+  uploadStatusText.value = ''
+  uploadDone.value = false
+  transcodeProgress.value = 0
+  stopTranscodeProgressTimer()
 }
 
 async function doUpload(options) {
   if (!props.trackId) return
   uploading.value = true
+  uploadProgress.value = 0
+  uploadStatusText.value = '上传中...'
+  uploadDone.value = false
+  transcodeProgress.value = 0
+  stopTranscodeProgressTimer()
   try {
-    await uploadTrackSource(props.trackId, options.file)
+    await startTrackSourceUploadTask(
+      props.trackId,
+      options.file,
+      undefined,
+      (p) => {
+        uploadProgress.value = p
+        if (p >= 100) {
+          uploadStatusText.value = '上传完成，后台处理中...'
+          transcodeProgress.value = 0
+          if (!transcodeProgressTimer) {
+            let n = 0
+            transcodeProgressTimer = setInterval(() => {
+              n += 1
+              if (transcodeProgress.value < 90) {
+                transcodeProgress.value = Math.min(90, 10 + n * 8)
+              }
+            }, 400)
+          }
+        }
+      }
+    )
+    stopTranscodeProgressTimer()
+    transcodeProgress.value = 100
+    uploadStatusText.value = '上传完成'
+    uploadDone.value = true
     ElMessage.success('上传成功')
     await loadSources()
     emit('changed')
-    visible.value = false
   } catch (e) {
-    ElMessage.error('上传失败')
+    stopTranscodeProgressTimer()
+    transcodeProgress.value = 0
+    ElMessage.error(e?.message || '上传失败')
   } finally {
     uploading.value = false
   }
@@ -182,5 +258,11 @@ function formatSize(bytes) {
 .dialog-header { display: flex; justify-content: space-between; align-items: center; padding: 0 8px; }
 .info { margin: 8px 0 12px; color: #606266; }
 .upload-block { margin-top: 14px; }
+.progress-section { margin-top: 14px; padding: 12px; background: #f5f7fa; border-radius: 8px; }
+.progress-row { display: flex; align-items: center; gap: 12px; }
+.progress-row .progress-label { width: 80px; font-size: 13px; color: #606266; }
+.progress-row :deep(.el-progress) { flex: 1; }
+.progress-status { font-size: 12px; color: #909399; margin-top: 4px; margin-bottom: 8px; }
+.progress-row.transcode-row { margin-top: 10px; }
 .upload-actions { display: flex; justify-content: flex-end; gap: 10px; margin-top: 10px; }
 </style>

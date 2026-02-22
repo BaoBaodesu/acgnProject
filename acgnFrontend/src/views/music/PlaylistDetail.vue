@@ -111,12 +111,10 @@
                   v-if="!isLikedSongsPlaylist"
                   @click="handleAddPage"
                   class="p-2.5 bg-white/60 hover:bg-white backdrop-blur-md border border-gray-200 text-gray-900 rounded-full shadow-sm hover:shadow-md transition-all active:scale-95 ml-2"
-                  :title="isAlbumPage ? '加入资料库' : '收藏歌单'"
+                  :title="(isAddedToLibrary || isFavorite) ? (isAlbumPage ? '从资料库移除' : '已收藏') : (isAlbumPage ? '加入资料库' : '收藏歌单')"
               >
-                <span v-if="isAddedToLibrary || isFavorite" class="text-xs font-bold px-2">已添加</span>
-                <svg v-else xmlns="http://www.w3.org/2000/svg" fill="none" viewBox="0 0 24 24" stroke-width="2" stroke="currentColor" class="w-5 h-5 text-red-600">
-                  <path stroke-linecap="round" stroke-linejoin="round" d="M12 4.5v15m7.5-7.5h-15" />
-                </svg>
+                <CheckSolidIcon v-if="isAddedToLibrary || isFavorite" class="w-5 h-5 text-red-600" />
+                <PlusIcon v-else class="w-5 h-5 text-red-600" />
               </button>
 
               <button
@@ -125,10 +123,8 @@
                   class="p-2.5 bg-white/60 hover:bg-white backdrop-blur-md border border-gray-200 rounded-full shadow-sm hover:shadow-md transition-all active:scale-95 group"
                   :class="{ 'border-red-200 bg-red-50': isFavorite }"
               >
-                <Heart
-                    class="w-5 h-5 transition-colors"
-                    :class="isFavorite ? 'fill-red-500 text-red-500' : 'text-gray-500 group-hover:text-red-500'"
-                />
+                <HeartSolidIcon v-if="isFavorite" class="w-5 h-5 text-red-500" />
+                <HeartIcon v-else class="w-5 h-5 text-gray-500 group-hover:text-red-500 transition-colors" />
               </button>
 
               <button
@@ -136,12 +132,10 @@
                   @click="handleStarPage"
                   class="p-2.5 bg-white/60 hover:bg-white backdrop-blur-md border border-gray-200 rounded-full shadow-sm hover:shadow-md transition-all active:scale-95 group"
                   :class="{ 'border-red-200 bg-red-50': isStarred }"
-                  title="添加所有到喜爱"
+                  :title="isStarred ? '从喜爱中移除' : '添加所有到喜爱'"
               >
-                <StarIcon
-                    class="w-5 h-5 transition-colors"
-                    :class="isStarred ? 'fill-red-500 text-red-600' : 'text-red-600'"
-                />
+                <HeartSolidIcon v-if="isStarred" class="w-5 h-5 text-red-500" />
+                <HeartIcon v-else class="w-5 h-5 text-gray-500 group-hover:text-red-500 transition-colors" />
               </button>
 
               <button
@@ -173,6 +167,7 @@
             :sortable="false"
             :current-track-id="playerStore.currentTrack?.id"
             :is-playing="playerStore.isPlaying"
+            :liked-track-ids="Array.from(likedTrackIdSet)"
             @play-track="handlePlayTrack"
             @pause-track="handlePauseTrack"
             @dblclick-track="handleDblClickTrack"
@@ -194,8 +189,11 @@
             :style="{ left: menuState.x + 'px', top: menuState.y + 'px' }"
             @click.stop
         >
+          <button class="w-full px-4 py-2 text-left text-sm hover:bg-gray-100" @click="onMenuAddToNext">
+            添加到下一曲播放
+          </button>
           <button class="w-full px-4 py-2 text-left text-sm hover:bg-gray-100" @click="onMenuAddToLibrary">
-            加入资料库
+            {{ libraryMenuLabel }}
           </button>
           <button class="w-full px-4 py-2 text-left text-sm hover:bg-gray-100" @click="onMenuFavorite">
             {{ favoriteMenuLabel }}
@@ -293,13 +291,12 @@ import { getToken } from '@/js/auth.js';
 import {
   Play,
   Shuffle,
-  Heart,
   MoreHorizontal,
   Clock,
   Music2
 } from 'lucide-vue-next';
-import { StarIcon, ArrowDownTrayIcon } from '@heroicons/vue/24/outline';
-import { StarIcon as StarSolidIcon } from '@heroicons/vue/24/solid';
+import { StarIcon, ArrowDownTrayIcon, PlusIcon, CheckIcon, HeartIcon } from '@heroicons/vue/24/outline';
+import { StarIcon as StarSolidIcon, HeartIcon as HeartSolidIcon, CheckIcon as CheckSolidIcon } from '@heroicons/vue/24/solid';
 import { ElMessage } from 'element-plus';
 import {
   fetchAlbumDetail,
@@ -311,7 +308,9 @@ import {
   addTracksToPlaylist,
   removeTracksFromPlaylist,
   addTracksToLibrary,
+  removeTracksFromLibrary,
   favoriteTracks,
+  unfavoriteTracks,
   togglePlaylistFavorite
 } from '@/api/musicApi';
 
@@ -347,6 +346,7 @@ const myPlaylists = ref([]);
 const newPlaylistTitle = ref('');
 const pendingTrackIds = ref([]);
 const likedTrackIdSet = ref(new Set());
+const libraryTrackIdSet = ref(new Set());
 
 // “下载音质”弹窗
 const qualityPickerOpen = ref(false);
@@ -370,18 +370,28 @@ const formatDurationText = (seconds) => {
   return `${minutes} 分钟`;
 };
 
-const mapTrack = (track) => ({
+const mapTrack = (track) => {
+  const hasSource = track.hasSource !== false;
+  const artistName = track.primaryArtistName ?? track.artistName;
+  const primaryArtistId = track.primaryArtistId ?? track.artistId;
+  const artists = Array.isArray(track.artists) && track.artists.length > 0
+    ? track.artists.map((a) => ({ id: a.id, name: a.name ?? '' }))
+    : (primaryArtistId || artistName ? [{ id: primaryArtistId, name: artistName ?? '' }] : []);
+  return {
   id: track.contentId ?? track.id,
   contentId: track.contentId ?? track.id,
   albumId: track.albumId,
   albumContentId: track.albumContentId,
   title: track.title,
-  artistName: track.primaryArtistName ?? track.artistName,
-  primaryArtistId: track.primaryArtistId ?? track.artistId,
+  artistName,
+  primaryArtistId,
+  artists,
   albumName: track.albumTitle ?? track.albumName,
   duration: track.durationSeconds ?? track.duration,
-  coverUrl: toAbsoluteUrl(track.coverUrl)
-});
+  coverUrl: toAbsoluteUrl(track.coverUrl),
+  hasSource,
+};
+};
 
 const isAlbumPage = computed(() => route.name === 'musicAlbumDetail');
 const pageTypeLabel = computed(() => (isAlbumPage.value ? '专辑' : '歌单'));
@@ -396,14 +406,17 @@ const addButtonText = computed(() => {
   return isFavorite.value ? '已收藏' : '收藏';
 });
 
-const activeMenuTrackId = computed(() => Number(menuState.value.track?.contentId ?? menuState.value.track?.id));
-const activeMenuTrackLiked = computed(() => likedTrackIdSet.value.has(activeMenuTrackId.value));
+const activeMenuTrackId = computed(() => menuState.value.track?.contentId ?? menuState.value.track?.id);
+const activeMenuTrackLiked = computed(() => activeMenuTrackId.value != null && likedTrackIdSet.value.has(String(activeMenuTrackId.value)));
 const favoriteMenuLabel = computed(() => {
   if (isLikedSongsPlaylist.value) {
     return activeMenuTrackLiked.value ? '移除喜爱' : '添加喜爱';
   }
   return activeMenuTrackLiked.value ? '已喜爱' : '添加喜爱';
 });
+
+const activeMenuTrackInLibrary = computed(() => activeMenuTrackId.value != null && libraryTrackIdSet.value.has(String(activeMenuTrackId.value)));
+const libraryMenuLabel = computed(() => activeMenuTrackInLibrary.value ? '从资料库中移除' : '加入资料库');
 
 const resolvePayload = (response) => response?.data?.data ?? response?.data ?? response;
 const resolveSuccess = (response, fallbackMessage) => {
@@ -435,6 +448,17 @@ const normalizePlaylistList = (list = []) => (
 const extractTrackIds = (tracks = []) => normalizeIds(
     tracks.map(item => item?.contentId ?? item?.id)
 );
+/** 提取曲目 id 为字符串数组，用于 API 请求，避免大 contentId 在 JS 中精度丢失 */
+const extractTrackIdStrings = (tracks = []) => [
+  ...new Set(
+    (tracks || [])
+      .map((item) => {
+        const id = item?.contentId ?? item?.id;
+        return id != null ? String(id) : null;
+      })
+      .filter(Boolean)
+  )
+];
 
 const getPlaylistDetail = async (id) => {
   loading.value = true;
@@ -463,17 +487,22 @@ const getPlaylistDetail = async (id) => {
         trackCount: data?.trackCount ?? (data?.tracks || []).length,
         totalDurationText: formatDurationText(data?.totalDurationSeconds),
         updatedAt: data?.updatedAt,
-        publishYear: data?.publishYear // 假设后端有这个字段，没有则为空
+        publishYear: data?.publishYear
       },
       tracks: (data?.tracks || []).map(mapTrack)
     };
-    likedTrackIdSet.value = new Set(
-        (playlistData.value.tracks || [])
-            .map(item => Number(item?.contentId ?? item?.id))
-            .filter(Number.isFinite)
-    );
+    likedTrackIdSet.value = new Set((data?.likedTrackIds || []).map((id) => String(id)));
+    libraryTrackIdSet.value = new Set((data?.libraryTrackIds || []).map((id) => String(id)));
     isFavorite.value = Boolean(data?.favorite ?? data?.favorited ?? data?.isFavorite);
-    isAddedToLibrary.value = false;
+    const trackIdsStr = extractTrackIdStrings(playlistData.value.tracks);
+    if (isAlbumPage.value && trackIdsStr.length > 0) {
+      isAddedToLibrary.value = trackIdsStr.every((id) => libraryTrackIdSet.value.has(id));
+    } else if (!isAlbumPage.value) {
+      isAddedToLibrary.value = isFavorite.value;
+    } else {
+      isAddedToLibrary.value = false;
+    }
+    isStarred.value = isAlbumPage.value && trackIdsStr.length > 0 && trackIdsStr.every((id) => likedTrackIdSet.value.has(id));
     if (!playlistData.value?.playlist?.id) {
       playlistData.value = null;
       errorMessage.value = emptyLabel;
@@ -501,34 +530,53 @@ watch(
 // ----------------------------------------------------------------
 // 交互逻辑
 
-// +添加：专辑 = 批量加入资料库；歌单 = 收藏歌单（加入资料库）
+// +添加/√移除：专辑 = 资料库切换；歌单 = 收藏歌单切换
 const handleAddPage = async () => {
   if (!playlistData.value?.tracks?.length) return;
 
   if (isAlbumPage.value) {
-    const ids = extractTrackIds(playlistData.value.tracks);
-    if (!ids.length) {
-      ElMessage.warning('没有可添加的歌曲');
+    const idsStr = extractTrackIdStrings(playlistData.value.tracks);
+    if (!idsStr.length) {
+      ElMessage.warning('没有可操作的歌曲');
       return;
     }
-    const ok = await resolveSuccess(await addTracksToLibrary(ids), '添加失败');
-    if (ok === false) {
-      ElMessage.warning('请先登录');
-      return;
+    if (isAddedToLibrary.value) {
+      const ok = await resolveSuccess(await removeTracksFromLibrary(idsStr), '移除失败');
+      if (ok === false) {
+        ElMessage.warning('请先登录');
+        return;
+      }
+      idsStr.forEach((id) => libraryTrackIdSet.value.delete(id));
+      isAddedToLibrary.value = false;
+      ElMessage.success('已从资料库移除');
+    } else {
+      const ok = await resolveSuccess(await addTracksToLibrary(idsStr), '添加失败');
+      if (ok === false) {
+        ElMessage.warning('请先登录');
+        return;
+      }
+      idsStr.forEach((id) => libraryTrackIdSet.value.add(id));
+      isAddedToLibrary.value = true;
+      ElMessage.success('已加入资料库');
     }
-    isAddedToLibrary.value = true;
-    ElMessage.success('已加入资料库');
   } else {
-    // 歌单加入资料库（后端是 favorite_item 逻辑）
-    const res = await togglePlaylistFavorite(playlistData.value.playlist.id, true);
-    const nextValue = resolveSuccess(res, '收藏失败');
-    if (nextValue === false) {
-      ElMessage.warning('请先登录');
-      return;
+    if (isFavorite.value) {
+      const res = await togglePlaylistFavorite(playlistData.value.playlist.id, false);
+      resolveSuccess(res, '取消收藏失败');
+      isFavorite.value = false;
+      isAddedToLibrary.value = false;
+      ElMessage.success('已取消收藏');
+    } else {
+      const res = await togglePlaylistFavorite(playlistData.value.playlist.id, true);
+      const nextValue = resolveSuccess(res, '收藏失败');
+      if (nextValue === false) {
+        ElMessage.warning('请先登录');
+        return;
+      }
+      isFavorite.value = Boolean(nextValue ?? true);
+      isAddedToLibrary.value = true;
+      ElMessage.success('已加入资料库');
     }
-    isFavorite.value = Boolean(nextValue ?? true);
-    isAddedToLibrary.value = true;
-    ElMessage.success('已加入资料库');
   }
 };
 
@@ -539,23 +587,33 @@ const handleArtistClick = () => {
   }
 };
 
-// 星标喜爱：在“添加”基础上，把全部歌曲按顺序加入“喜爱歌曲”歌单
+// 心形喜爱：全部歌曲加入/移出“喜爱歌曲”歌单
 const handleStarPage = async () => {
   if (!playlistData.value?.tracks?.length) return;
-  const ids = extractTrackIds(playlistData.value.tracks);
-  if (!ids.length) {
-    ElMessage.warning('没有可喜爱的歌曲');
+  const idsStr = extractTrackIdStrings(playlistData.value.tracks);
+  if (!idsStr.length) {
+    ElMessage.warning('没有可操作的歌曲');
     return;
   }
-
-  const ok = await resolveSuccess(await favoriteTracks(ids), '添加失败');
-  if (ok === false) {
-    ElMessage.warning('请先登录');
-    return;
+  if (isStarred.value) {
+    const ok = await resolveSuccess(await unfavoriteTracks(idsStr), '移除失败');
+    if (ok === false) {
+      ElMessage.warning('请先登录');
+      return;
+    }
+    idsStr.forEach((id) => likedTrackIdSet.value.delete(id));
+    isStarred.value = false;
+    ElMessage.success('已从喜爱中移除');
+  } else {
+    const ok = await resolveSuccess(await favoriteTracks(idsStr), '添加失败');
+    if (ok === false) {
+      ElMessage.warning('请先登录');
+      return;
+    }
+    idsStr.forEach((id) => likedTrackIdSet.value.add(id));
+    isStarred.value = true;
+    ElMessage.success('已添加到喜爱');
   }
-  ids.forEach((id) => likedTrackIdSet.value.add(Number(id)));
-  isStarred.value = true;
-  ElMessage.success('已添加到喜爱');
   await playerStore.loadPlaylists();
 };
 
@@ -566,41 +624,80 @@ const handleDownloadPage = () => {
   qualityPickerOpen.value = true;
 };
 
+const onMenuAddToNext = () => {
+  const t = menuState.value.track;
+  if (!t) return;
+  const track = {
+    id: t.contentId ?? t.id,
+    contentId: t.contentId ?? t.id,
+    title: t.title,
+    artistName: t.artistName,
+    albumName: t.albumName,
+    duration: t.duration,
+    coverUrl: t.coverUrl
+  };
+  playerStore.addToNext(track);
+  ElMessage.success('已添加到下一曲播放');
+  closeMenu();
+};
+
 const onMenuAddToLibrary = async () => {
   const t = menuState.value.track;
   if (!t) return;
-  const ids = normalizeIds([t.contentId ?? t.id]);
-  if (!ids.length) {
-    ElMessage.warning('没有可添加的歌曲');
+  const idsStr = extractTrackIdStrings([t]);
+  if (!idsStr.length) {
+    ElMessage.warning('没有可操作的歌曲');
     return;
   }
-  const ok = await resolveSuccess(await addTracksToLibrary(ids), '添加失败');
-  if (ok === false) {
-    ElMessage.warning('请先登录');
-    closeMenu();
-    return;
+  const tidStr = idsStr[0];
+  const inLib = libraryTrackIdSet.value.has(tidStr);
+  if (inLib) {
+    const ok = await resolveSuccess(await removeTracksFromLibrary(idsStr), '移除失败');
+    if (ok === false) {
+      ElMessage.warning('请先登录');
+      closeMenu();
+      return;
+    }
+    libraryTrackIdSet.value.delete(tidStr);
+    if (isAlbumPage.value && playlistData.value?.tracks?.length) {
+      const trackIdsStr = extractTrackIdStrings(playlistData.value.tracks);
+      isAddedToLibrary.value = trackIdsStr.every((id) => libraryTrackIdSet.value.has(id));
+    }
+    ElMessage.success('已从资料库移除');
+  } else {
+    const ok = await resolveSuccess(await addTracksToLibrary(idsStr), '添加失败');
+    if (ok === false) {
+      ElMessage.warning('请先登录');
+      closeMenu();
+      return;
+    }
+    libraryTrackIdSet.value.add(tidStr);
+    if (isAlbumPage.value && playlistData.value?.tracks?.length) {
+      const trackIdsStr = extractTrackIdStrings(playlistData.value.tracks);
+      isAddedToLibrary.value = trackIdsStr.every((id) => libraryTrackIdSet.value.has(id));
+    }
+    ElMessage.success('已加入资料库');
   }
-  ElMessage.success('已加入资料库');
   closeMenu();
 };
 
 const onMenuFavorite = async () => {
   const t = menuState.value.track;
   if (!t) return;
-  const ids = normalizeIds([t.contentId ?? t.id]);
-  if (!ids.length) {
+  const idsStr = extractTrackIdStrings([t]);
+  if (!idsStr.length) {
     ElMessage.warning('没有可操作的歌曲');
     return;
   }
   if (isLikedSongsPlaylist.value && playlistData.value?.playlist?.id && activeMenuTrackLiked.value) {
     await resolveSuccess(
-        await removeTracksFromPlaylist(playlistData.value.playlist.id, ids),
+        await removeTracksFromPlaylist(playlistData.value.playlist.id, idsStr),
         '移除失败'
     );
-    const removingId = Number(ids[0]);
+    const removingId = idsStr[0];
     likedTrackIdSet.value.delete(removingId);
     playlistData.value.tracks = (playlistData.value.tracks || []).filter(
-        item => Number(item?.contentId ?? item?.id) !== removingId
+        (item) => String(item?.contentId ?? item?.id) !== removingId
     );
     if (playlistData.value?.playlist) {
       playlistData.value.playlist.trackCount = Math.max(0, Number(playlistData.value.playlist.trackCount || 0) - 1);
@@ -609,14 +706,33 @@ const onMenuFavorite = async () => {
     closeMenu();
     return;
   }
-  const ok = await resolveSuccess(await favoriteTracks(ids), '添加失败');
-  if (ok === false) {
-    ElMessage.warning('请先登录');
-    closeMenu();
-    return;
+  if (activeMenuTrackLiked.value) {
+    const ok = await resolveSuccess(await unfavoriteTracks(idsStr), '移除失败');
+    if (ok === false) {
+      ElMessage.warning('请先登录');
+      closeMenu();
+      return;
+    }
+    idsStr.forEach((id) => likedTrackIdSet.value.delete(id));
+    if (isAlbumPage.value && playlistData.value?.tracks?.length) {
+      const trackIdsStr = extractTrackIdStrings(playlistData.value.tracks);
+      isStarred.value = trackIdsStr.every((id) => likedTrackIdSet.value.has(id));
+    }
+    ElMessage.success('已从喜爱中移除');
+  } else {
+    const ok = await resolveSuccess(await favoriteTracks(idsStr), '添加失败');
+    if (ok === false) {
+      ElMessage.warning('请先登录');
+      closeMenu();
+      return;
+    }
+    idsStr.forEach((id) => likedTrackIdSet.value.add(id));
+    ElMessage.success('已添加到喜爱');
   }
-  ids.forEach((id) => likedTrackIdSet.value.add(Number(id)));
-  ElMessage.success('已添加到喜爱');
+  if (isAlbumPage.value && playlistData.value?.tracks?.length) {
+    const trackIdsStr = extractTrackIdStrings(playlistData.value.tracks);
+    isStarred.value = trackIdsStr.every((id) => likedTrackIdSet.value.has(id));
+  }
   await playerStore.loadPlaylists();
   closeMenu();
 };
@@ -636,7 +752,7 @@ const ensureMyPlaylistsLoaded = async () => {
 };
 
 const openPlaylistPicker = async (ids) => {
-  pendingTrackIds.value = normalizeIds(ids);
+  pendingTrackIds.value = [...new Set((ids || []).map((id) => String(id)).filter(Boolean))];
   if (!pendingTrackIds.value.length) {
     ElMessage.warning('未选择歌曲');
     return;
@@ -675,7 +791,7 @@ const handleCreatePlaylist = async () => {
 
 const handlePickPlaylist = async (playlistId) => {
   if (!playlistId) return;
-  const ids = normalizeIds(pendingTrackIds.value);
+  const ids = pendingTrackIds.value || [];
   if (!ids.length) {
     ElMessage.warning('未选择歌曲');
     return;
@@ -776,13 +892,25 @@ const handleShufflePlay = () => {
   playerStore.play(shuffledTracks[0], shuffledTracks);
 };
 
-// 单击歌曲行（不播放，仅用于显示或选中，逻辑可根据需求调整）
+// 单击歌曲行：同曲则切换播放/暂停，异曲则切到该曲并播放
 const handlePlayTrack = ({ track }) => {
   const { tracks } = playlistData.value;
   if (!tracks || !tracks.length) return;
   if (!checkLoginAndPlay()) return;
+  const tid = track?.id ?? track?.contentId;
+  const current = playerStore.currentTrack;
+  const currentId = current?.id ?? current?.contentId;
+  const isSameTrack = tid != null && currentId != null && String(tid) === String(currentId);
+  if (isSameTrack) {
+    if (playerStore.isPlaying) {
+      playerStore.pause();
+    } else {
+      playerStore.togglePlay();
+    }
+    return;
+  }
   if (isAlbumPage.value) {
-    const idx = tracks.findIndex((item) => item.id === track?.id);
+    const idx = tracks.findIndex((item) => String(item?.id ?? item?.contentId) === String(tid));
     if (idx < 0) return;
     playerStore.playQueue(tracks, idx, {
       sourceType: 'album',
