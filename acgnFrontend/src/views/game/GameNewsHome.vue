@@ -47,10 +47,17 @@
           </div>
         </div>
       </button>
+
+      <div
+        v-if="!store.loading && store.records.length === 0"
+        class="col-span-2 py-12 text-center text-sm text-gray-400"
+      >
+        暂无资讯
+      </div>
     </div>
 
     <div class="mt-6 flex items-center justify-between">
-      <div class="text-xs text-gray-600">Total: {{ store.total }}</div>
+      <div class="text-xs text-gray-600">共 {{ store.total }} 条</div>
       <div class="flex items-center gap-2">
         <button class="rounded-md border px-3 py-2 text-sm" :disabled="store.page <= 1" @click="changePage(store.page - 1)">
           上一页
@@ -151,6 +158,6 @@ function goDetail(id) {
 }
 
 function formatTime(t) {
-  return t ? new Date(t).toLocaleString() : ''
+  return t ? new Date(t).toLocaleString('zh-CN') : ''
 }
 </script>
