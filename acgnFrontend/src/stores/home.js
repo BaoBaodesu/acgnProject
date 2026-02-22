@@ -1,6 +1,7 @@
-﻿import { defineStore } from 'pinia'
+import { defineStore } from 'pinia'
 import { getHomeData } from '@/api/homeAdminApi'
 import { toAbsoluteUrl } from '@/api/animeApi'
+import { fetchGameNewsTopN } from '@/api/gameNewsApi'
 
 const fortunePool = [
   '大吉：今日欧气爆棚！',
@@ -107,6 +108,7 @@ export const useHomeStore = defineStore('home', {
             : (sections.news?.items || []).map(item => this.normalizeItem(item))
           this.rankingList = (sections.ranking?.items || []).map(item => this.normalizeItem(item))
 
+          await this.loadGameNewsTopN()
           this.loaded = true
         } else {
           throw new Error(res.message || '加载首页数据失败')
@@ -134,6 +136,27 @@ export const useHomeStore = defineStore('home', {
 
     loadFallbackData() {
       this.loaded = true
+    },
+
+
+    /**
+     * 调用 TopN 接口，对首页 gameNews 列表做兜底补充
+     * 如果 home config sections 已经提供了 news 数据则跳过
+     */
+    async loadGameNewsTopN(limit = 5) {
+      // gameNews 已有数据时不覆盖（来自 home config 下发）
+      if (Array.isArray(this.gameNews) && this.gameNews.length > 0) {
+        return
+      }
+      try {
+        const res = await fetchGameNewsTopN(limit)
+        const list = res?.data ?? res
+        if (Array.isArray(list) && list.length > 0) {
+          this.gameNews = list
+        }
+      } catch (e) {
+        console.error('[homeStore] loadGameNewsTopN error', e)
+      }
     },
 
     async refreshHomeData() {
