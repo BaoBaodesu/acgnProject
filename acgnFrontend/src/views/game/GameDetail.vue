@@ -234,6 +234,27 @@
         </div>
       </section>
 
+
+      <section v-if="relatedList.length">
+        <div class="rounded-2xl bg-white p-6 text-slate-900 shadow dark:bg-slate-800 dark:text-white">
+          <h4 class="mb-4 text-lg font-bold">相关推荐</h4>
+          <div class="grid grid-cols-2 gap-4 sm:grid-cols-3 md:grid-cols-6">
+            <router-link
+              v-for="item in relatedList"
+              :key="item.contentId"
+              :to="`/game/${item.contentId}`"
+              class="group"
+            >
+              <div class="relative aspect-[2/3] overflow-hidden rounded-lg bg-slate-100">
+                <img :src="item.coverUrl" :alt="item.title" class="h-full w-full object-cover transition-transform duration-300 group-hover:scale-105" />
+                <span v-if="item.badgeText" class="absolute right-1 top-1 rounded bg-red-500 px-1.5 py-0.5 text-xs text-white">{{ item.badgeText }}</span>
+              </div>
+              <p class="mt-2 truncate text-sm">{{ item.title }}</p>
+            </router-link>
+          </div>
+        </div>
+      </section>
+
       <!-- 评论占位 -->
       <section
           class="rounded-2xl bg-white p-6 text-slate-900 shadow dark:bg-slate-800 dark:text-white"
@@ -249,6 +270,7 @@
 import { computed, onMounted, ref, watch } from 'vue'
 import { useRoute, useRouter } from 'vue-router'
 import gameApi from '@/api/gameApi'
+import { getRelatedGame } from '@/api/portal/recommendApi'
 import {
   fetchGameInteraction,
   toggleGameDislike,
@@ -273,6 +295,7 @@ const router = useRouter()
 const detail = ref<any>(null)
 const news = ref<GameNewsItem[]>([])
 const status = ref<GameStatus>('not-started')
+const relatedList = ref<any[]>([])
 
 const interaction = ref({
   liked: false,
@@ -312,6 +335,16 @@ const fetchNews = async () => {
     news.value = res?.data || res || []
   } catch (e) {
     console.error('Failed to fetch game news:', e)
+  }
+}
+
+const loadRelated = async () => {
+  try {
+    const id = toIdString(route.params.id)
+    const res = await getRelatedGame(id, 6)
+    relatedList.value = res?.data || res || []
+  } catch (e) {
+    relatedList.value = []
   }
 }
 
@@ -390,14 +423,14 @@ const openMedia = (item: any) => {
 // 初始化 & 路由复用
 onMounted(async () => {
   await fetchDetail()
-  await Promise.all([fetchNews(), loadInteraction()])
+  await Promise.all([fetchNews(), loadInteraction(), loadRelated()])
 })
 
 watch(
     () => route.params.id,
     async () => {
       await fetchDetail()
-      await Promise.all([fetchNews(), loadInteraction()])
+      await Promise.all([fetchNews(), loadInteraction(), loadRelated()])
     },
 )
 

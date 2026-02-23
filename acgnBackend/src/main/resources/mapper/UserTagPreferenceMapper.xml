@@ -1,0 +1,30 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<!DOCTYPE mapper PUBLIC "-//mybatis.org//DTD Mapper 3.0//EN"
+        "http://mybatis.org/dtd/mybatis-3-mapper.dtd">
+<mapper namespace="com.acgn.mapper.UserTagPreferenceMapper">
+
+    <select id="selectByUserAndType" resultType="com.acgn.entity.UserTagPreference">
+        SELECT *
+        FROM user_tag_preference
+        WHERE user_id = #{userId}
+          AND content_type = #{contentType}
+        ORDER BY score DESC
+    </select>
+
+    <insert id="batchReplace">
+        REPLACE INTO user_tag_preference
+            (user_id, content_type, tag_id, tag_name, score, updated_at)
+        VALUES
+        <foreach collection="list" item="item" separator=",">
+            (#{item.userId}, #{item.contentType}, #{item.tagId},
+             #{item.tagName}, #{item.score}, NOW())
+        </foreach>
+    </insert>
+
+    <delete id="deleteByUserAndType">
+        DELETE FROM user_tag_preference
+        WHERE user_id = #{userId}
+          AND content_type = #{contentType}
+    </delete>
+
+</mapper>

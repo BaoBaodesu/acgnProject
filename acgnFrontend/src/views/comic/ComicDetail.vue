@@ -112,7 +112,8 @@ import {
   HeartIcon as HeartOutline,
   BookmarkIcon as BookmarkOutline,
 } from '@heroicons/vue/24/outline'
-import { getComicDetail, getComicChapters, getRelatedComics } from '@/api/comicApi.js'
+import { getComicDetail, getComicChapters } from '@/api/comicApi.js'
+import { getRelatedComic } from '@/api/portal/recommendApi'
 import { useBreadcrumbTitlesStore } from '@/stores/breadcrumbTitles'
 import {
   fetchComicInteraction,
@@ -298,7 +299,7 @@ async function loadDetail() {
     const [detailData, chaptersData, relatedData] = await Promise.all([
       getComicDetail(id.value),
       getComicChapters(id.value),
-      getRelatedComics(id.value)
+      getRelatedComic(id.value)
     ])
     detail.value = detailData || null
     const titlesStore = useBreadcrumbTitlesStore()
@@ -316,7 +317,17 @@ async function loadDetail() {
       router.replace({ name: 'ComicDetail', params: { ...route.params }, query: nextQuery })
     }
     chapters.value = Array.isArray(chaptersData?.items) ? chaptersData.items : []
-    related.value = Array.isArray(relatedData) ? relatedData : []
+    related.value = Array.isArray(relatedData)
+      ? relatedData.map(item => ({
+          id: item.contentId ?? item.id,
+          cover: item.coverUrl ?? item.cover,
+          title: item.title,
+          publishDate: "",
+          summary: item.reasonText ?? item.summary,
+          tag: item.badgeText || "",
+          score: item.hotScore ?? item.score
+        }))
+      : []
   } catch (error) {
     console.error('加载漫画详情失败', error)
     loadError.value = error?.message || '加载失败，请稍后重试'

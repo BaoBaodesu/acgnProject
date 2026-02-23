@@ -5,6 +5,7 @@ import com.baomidou.mybatisplus.annotation.IdType;
 import com.baomidou.mybatisplus.annotation.TableField;
 import com.baomidou.mybatisplus.annotation.TableId;
 import com.baomidou.mybatisplus.annotation.TableName;
+import java.math.BigDecimal;
 import java.time.LocalDateTime;
 import lombok.Data;
 
@@ -33,6 +34,8 @@ public class HomeRecommendationItem {
     private String badgeText;
 
     private Integer isPinned;
+
+    private BigDecimal boostFactor;
 
     private Integer sortOrder;
 

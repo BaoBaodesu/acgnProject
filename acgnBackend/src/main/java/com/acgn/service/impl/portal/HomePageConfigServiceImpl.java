@@ -22,6 +22,7 @@ import com.acgn.service.content.ContentService;
 import com.acgn.service.game.GameNewsPortalService;
 import com.acgn.service.portal.HomeCarouselService;
 import com.acgn.service.portal.HomePageConfigService;
+import com.acgn.service.recommend.RecommendService;
 import com.acgn.vo.game.news.GameNewsPortalListItemVO;
 import com.baomidou.mybatisplus.core.conditions.query.QueryWrapper;
 import com.baomidou.mybatisplus.core.toolkit.Wrappers;
@@ -45,6 +46,8 @@ import org.springframework.jdbc.BadSqlGrammarException;
 import org.springframework.stereotype.Service;
 import org.springframework.util.CollectionUtils;
 import org.springframework.util.StringUtils;
+import org.springframework.web.context.request.RequestContextHolder;
+import org.springframework.web.context.request.ServletRequestAttributes;
 
 @Service
 @RequiredArgsConstructor
@@ -65,6 +68,7 @@ public class HomePageConfigServiceImpl implements HomePageConfigService {
     private final HomeCarouselService homeCarouselService;
     private final GameNewsPortalService gameNewsPortalService;
     private final HomeSectionConfigMapper homeSectionConfigMapper;
+    private final RecommendService recommendService;
 
     @Override
     public HomeConfigDTO getPortalConfig() {
@@ -313,6 +317,7 @@ public class HomePageConfigServiceImpl implements HomePageConfigService {
             payload.put("sections", sections);
         }
         injectCarouselSection(payload, config.getId());
+        enrichRecommendSections(payload, config.getId());
         enrichContentMeta(payload);
         enrichGameCenter(payload);
         HomeConfigDTO dto = toDto(config, defaultPayload());
@@ -358,6 +363,75 @@ public class HomePageConfigServiceImpl implements HomePageConfigService {
             log.debug("解析 game-center topGameNewsLimit 失败，使用默认值 6", e);
         }
         return 6;
+    }
+
+    private void enrichRecommendSections(Map<String, Object> payload, Long configId) {
+        if (payload == null || configId == null) {
+            return;
+        }
+        Object sectionsObj = payload.get("sections");
+        if (!(sectionsObj instanceof Map)) {
+            return;
+        }
+        Map<String, Object> sections = (Map<String, Object>) sectionsObj;
+        Long loginUserId = getCurrentUserId();
+        fillRecommendSection(sections, "recommend", loginUserId, configId, "recommend");
+        fillRecommendSection(sections, "hot-anime", loginUserId, configId, "anime");
+        fillRecommendSection(sections, "hot-comic", loginUserId, configId, "comic");
+        fillRecommendSection(sections, "hot-novel", loginUserId, configId, "novel");
+        fillRecommendSection(sections, "game-center", loginUserId, configId, "game");
+    }
+
+    private void fillRecommendSection(Map<String, Object> sections,
+                                      String sectionKey,
+                                      Long loginUserId,
+                                      Long configId,
+                                      String contentType) {
+        Object sectionObj = sections.get(sectionKey);
+        Map<String, Object> section = sectionObj instanceof Map ? (Map<String, Object>) sectionObj : createEmptySection();
+        int slots = resolveSectionSlots(configId, sectionKey, section);
+        if (slots <= 0) {
+            return;
+        }
+        if ("recommend".equals(sectionKey)) {
+            section.put("items", recommendService.getRecommendSection(loginUserId, configId, slots));
+        } else {
+            section.put("items", recommendService.getHotSection(contentType, sectionKey, configId, slots));
+        }
+        sections.put(sectionKey, section);
+    }
+
+    private int resolveSectionSlots(Long configId, String sectionKey, Map<String, Object> section) {
+        HomeSectionConfig cfg = homeSectionConfigMapper.selectOne(
+                Wrappers.<HomeSectionConfig>lambdaQuery()
+                        .eq(HomeSectionConfig::getConfigId, configId)
+                        .eq(HomeSectionConfig::getSectionKey, sectionKey)
+                        .last("LIMIT 1")
+        );
+        if (cfg != null && cfg.getMaxItems() != null && cfg.getMaxItems() > 0) {
+            return cfg.getMaxItems();
+        }
+        Object maxItemsObj = section != null ? section.get("maxItems") : null;
+        if (maxItemsObj instanceof Number) {
+            return Math.max(1, ((Number) maxItemsObj).intValue());
+        }
+        return 8;
+    }
+
+    private Long getCurrentUserId() {
+        try {
+            ServletRequestAttributes attrs = (ServletRequestAttributes) RequestContextHolder.getRequestAttributes();
+            if (attrs == null) {
+                return null;
+            }
+            Object userIdAttr = attrs.getRequest().getAttribute("loginUserId");
+            if (userIdAttr instanceof Number) {
+                return ((Number) userIdAttr).longValue();
+            }
+        } catch (Exception e) {
+            log.debug("读取当前登录用户ID失败", e);
+        }
+        return null;
     }
 
     private Map<String, Object> loadCachedSections(Long configId) {
