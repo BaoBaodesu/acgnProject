@@ -1,0 +1,347 @@
+package com.acgn.service.ranking.impl;
+
+import com.acgn.entity.RankingOverride;
+import com.acgn.entity.RankingSnapshot;
+import com.acgn.mapper.RankingOverrideMapper;
+import com.acgn.mapper.RankingSnapshotMapper;
+import com.acgn.service.ranking.RankingService;
+import java.math.BigDecimal;
+import java.math.RoundingMode;
+import java.time.LocalDate;
+import java.time.LocalDateTime;
+import java.util.ArrayList;
+import java.util.Collections;
+import java.util.Comparator;
+import java.util.HashMap;
+import java.util.HashSet;
+import java.util.LinkedHashMap;
+import java.util.List;
+import java.util.Map;
+import java.util.Set;
+import java.util.stream.Collectors;
+import lombok.extern.slf4j.Slf4j;
+import org.springframework.beans.factory.annotation.Autowired;
+import org.springframework.jdbc.core.JdbcTemplate;
+import org.springframework.stereotype.Service;
+import org.springframework.transaction.annotation.Transactional;
+
+@Slf4j
+@Service
+public class RankingServiceImpl implements RankingService {
+
+    private static final Map<String, Integer> TYPE_NUM_MAP;
+    private static final Map<String, String> TYPE_TABLE_MAP;
+
+    static {
+        TYPE_NUM_MAP = new HashMap<>();
+        TYPE_NUM_MAP.put("anime", 1);
+        TYPE_NUM_MAP.put("comic", 3);
+        TYPE_NUM_MAP.put("novel", 4);
+        TYPE_NUM_MAP.put("game", 5);
+        TYPE_NUM_MAP.put("music", 6);
+
+        TYPE_TABLE_MAP = new HashMap<>();
+        TYPE_TABLE_MAP.put("anime", "anime");
+        TYPE_TABLE_MAP.put("comic", "comic");
+        TYPE_TABLE_MAP.put("novel", "novel");
+        TYPE_TABLE_MAP.put("game", "game");
+        TYPE_TABLE_MAP.put("music", "music");
+    }
+
+    private static final int SNAPSHOT_LIMIT = 100;
+
+    @Autowired
+    private RankingSnapshotMapper snapshotMapper;
+
+    @Autowired
+    private RankingOverrideMapper overrideMapper;
+
+    @Autowired
+    private JdbcTemplate jdbcTemplate;
+
+    @Override
+    @Transactional(rollbackFor = Exception.class)
+    public void generateSnapshot(String contentType, String rankType, long version) {
+        Integer ctNum = TYPE_NUM_MAP.get(contentType);
+        String table = TYPE_TABLE_MAP.get(contentType);
+        if (ctNum == null || table == null) {
+            log.warn("[Ranking] 未知内容类型: {}", contentType);
+            return;
+        }
+
+        String sql = buildRankingSourceSql(table, ctNum, rankType);
+        List<Map<String, Object>> rows = jdbcTemplate.queryForList(sql);
+        if (rows.isEmpty()) {
+            log.info("[Ranking] generateSnapshot 无数据 type={} rankType={}", contentType, rankType);
+            return;
+        }
+
+        List<RankingSnapshot> snapshotList = new ArrayList<>();
+        int position = 1;
+        for (Map<String, Object> row : rows) {
+            RankingSnapshot snap = new RankingSnapshot();
+            snap.setContentType(contentType);
+            snap.setRankType(rankType);
+            snap.setContentId(toLong(row.get("content_id")));
+            snap.setHotScore(toBigDecimal(row.get("score")));
+            snap.setRankPosition(position++);
+            snap.setSnapshotVersion(version);
+            snap.setCalcDate(LocalDate.now());
+            snap.setScoreDetail(buildScoreDetailJson(row));
+            snapshotList.add(snap);
+        }
+        snapshotMapper.batchInsert(snapshotList);
+        log.info("[Ranking] generateSnapshot type={} rankType={} version={} count={}",
+                contentType, rankType, version, snapshotList.size());
+    }
+
+    private String buildRankingSourceSql(String table, int ctNum, String rankType) {
+        String subFilter = buildSubscribeFilter(rankType);
+        String numerator = buildNumerator(table);
+        double[] decayParams = getDecayParams(table);
+        double base = decayParams[0];
+        double decay = decayParams[1];
+
+        return "SELECT" +
+                " t.id AS content_id," +
+                " COALESCE(cs.view_count, 0) AS view_count," +
+                " COALESCE(cs.like_count, 0) AS like_count," +
+                " COALESCE(cs.collect_count, 0) AS collect_count," +
+                " COALESCE(cs.comment_count, 0) AS comment_count," +
+                " COALESCE(cs.share_count, 0) AS share_count," +
+                " COALESCE(sub.subscribe_count, 0) AS subscribe_count," +
+                " GREATEST(TIMESTAMPDIFF(HOUR, c.create_time, NOW()), 1) AS hours_since_release," +
+                " (" + numerator + ")" +
+                " / POWER(GREATEST(TIMESTAMPDIFF(HOUR, c.create_time, NOW()), 1)" +
+                " + " + base + ", " + decay + ") AS score" +
+                " FROM " + table + " t" +
+                " JOIN content c ON c.id = t.id" +
+                " LEFT JOIN content_stats cs ON cs.content_id = t.id AND cs.content_type = " + ctNum +
+                " LEFT JOIN (SELECT content_id, COUNT(*) AS subscribe_count" +
+                " FROM user_action WHERE content_type = " + ctNum + " AND action = 4" + subFilter +
+                " GROUP BY content_id) sub ON sub.content_id = t.id" +
+                " WHERE t.status = 1 AND c.is_deleted = 0" +
+                " ORDER BY score DESC LIMIT " + SNAPSHOT_LIMIT;
+    }
+
+    private String buildSubscribeFilter(String rankType) {
+        switch (rankType) {
+            case "daily":
+                return " AND DATE(created_at) = CURDATE()";
+            case "weekly":
+                return " AND created_at >= DATE_SUB(NOW(), INTERVAL 7 DAY)";
+            default:
+                return "";
+        }
+    }
+
+    private String buildNumerator(String table) {
+        switch (table) {
+            case "anime":
+                return "COALESCE(subscribe_count, 0) * 5.0 + COALESCE(collect_count, 0) * 3.0 + COALESCE(view_count, 0) * 0.8 + COALESCE(like_count, 0) * 1.5 + COALESCE(comment_count, 0) * 1.2";
+            case "comic":
+                return "COALESCE(subscribe_count, 0) * 4.5 + COALESCE(view_count, 0) * 0.5 + COALESCE(collect_count, 0) * 2.5 + COALESCE(like_count, 0) * 1.5 + COALESCE(comment_count, 0) * 1.0";
+            case "novel":
+                return "COALESCE(subscribe_count, 0) * 5.0 + COALESCE(collect_count, 0) * 2.5 + COALESCE(view_count, 0) * 0.3 + COALESCE(like_count, 0) * 1.2 + COALESCE(comment_count, 0) * 1.0";
+            case "game":
+                return "COALESCE(subscribe_count, 0) * 4.0 + COALESCE(collect_count, 0) * 2.5 + COALESCE(like_count, 0) * 1.5 + COALESCE(comment_count, 0) * 1.2 + COALESCE(view_count, 0) * 0.2";
+            case "music":
+            default:
+                return "COALESCE(collect_count, 0) * 4.0 + COALESCE(like_count, 0) * 2.0 + COALESCE(share_count, 0) * 1.5 + COALESCE(view_count, 0) * 0.8 + COALESCE(comment_count, 0) * 1.0";
+        }
+    }
+
+    private double[] getDecayParams(String table) {
+        switch (table) {
+            case "anime":
+                return new double[]{3.0, 1.4};
+            case "comic":
+                return new double[]{2.0, 1.3};
+            case "novel":
+                return new double[]{6.0, 1.2};
+            case "game":
+                return new double[]{12.0, 1.1};
+            case "music":
+            default:
+                return new double[]{4.0, 1.35};
+        }
+    }
+
+    private String buildScoreDetailJson(Map<String, Object> row) {
+        return "{" +
+                "\"viewCount\":" + num(row, "view_count") + "," +
+                "\"likeCount\":" + num(row, "like_count") + "," +
+                "\"collectCount\":" + num(row, "collect_count") + "," +
+                "\"commentCount\":" + num(row, "comment_count") + "," +
+                "\"shareCount\":" + num(row, "share_count") + "," +
+                "\"subscribeCount\":" + num(row, "subscribe_count") + "," +
+                "\"hoursSinceRelease\":" + num(row, "hours_since_release") +
+                "}";
+    }
+
+    @Override
+    public void cleanOldSnapshots(int daysAgo) {
+        int deleted = snapshotMapper.deleteOldSnapshots(daysAgo);
+        log.info("[Ranking] cleanOldSnapshots deleted={}", deleted);
+    }
+
+    @Override
+    public List<RankingSnapshot> getRanking(String contentType, String rankType, int page, int size) {
+        Long latestVersion = snapshotMapper.selectLatestVersion(contentType, rankType);
+        if (latestVersion == null) {
+            return Collections.emptyList();
+        }
+        List<RankingSnapshot> snapshot = snapshotMapper.selectByVersion(contentType, rankType, latestVersion, SNAPSHOT_LIMIT);
+        List<RankingOverride> overrides = overrideMapper.selectActive(contentType, rankType, LocalDateTime.now());
+        List<RankingSnapshot> merged = mergeWithOverrides(snapshot, overrides);
+
+        int start = (page - 1) * size;
+        if (start >= merged.size()) {
+            return Collections.emptyList();
+        }
+        return merged.subList(start, Math.min(start + size, merged.size()));
+    }
+
+    @Override
+    public Map<String, List<RankingSnapshot>> getRankingForHome() {
+        String[] types = {"anime", "comic", "novel", "game", "music"};
+        Map<String, List<RankingSnapshot>> result = new LinkedHashMap<>();
+        for (String type : types) {
+            result.put(type, getRanking(type, "weekly", 1, 10));
+        }
+        return result;
+    }
+
+    private List<RankingSnapshot> mergeWithOverrides(List<RankingSnapshot> snapshot, List<RankingOverride> overrides) {
+        if (overrides == null || overrides.isEmpty()) {
+            return new ArrayList<>(snapshot);
+        }
+
+        Map<Long, RankingSnapshot> contentMap = snapshot.stream()
+                .collect(Collectors.toMap(RankingSnapshot::getContentId, s -> s, (a, b) -> a));
+
+        Set<Long> blockedIds = new HashSet<>();
+        List<RankingOverride> pinTops = new ArrayList<>();
+        List<RankingOverride> pinPositions = new ArrayList<>();
+        for (RankingOverride o : overrides) {
+            switch (o.getOverrideType()) {
+                case "block":
+                    blockedIds.add(o.getContentId());
+                    break;
+                case "pin_top":
+                    pinTops.add(o);
+                    break;
+                case "pin_position":
+                case "insert":
+                    pinPositions.add(o);
+                    break;
+                default:
+                    break;
+            }
+        }
+
+        List<RankingSnapshot> filtered = snapshot.stream()
+                .filter(s -> !blockedIds.contains(s.getContentId()))
+                .collect(Collectors.toList());
+
+        List<Long> pinTopIds = pinTops.stream().map(RankingOverride::getContentId).collect(Collectors.toList());
+        List<RankingSnapshot> tops = new ArrayList<>();
+        for (RankingOverride o : pinTops) {
+            RankingSnapshot snap = contentMap.getOrDefault(o.getContentId(), new RankingSnapshot());
+            snap.setContentId(o.getContentId());
+            snap.setManualPinned(true);
+            snap.setOverrideType("pin_top");
+            tops.add(snap);
+        }
+        filtered.removeIf(s -> pinTopIds.contains(s.getContentId()));
+
+        List<RankingSnapshot> result = new ArrayList<>(tops);
+        result.addAll(filtered);
+
+        pinPositions.sort(Comparator.comparingInt(o -> o.getTargetPosition() == null ? 999 : o.getTargetPosition()));
+        for (RankingOverride o : pinPositions) {
+            if (o.getTargetPosition() == null) {
+                continue;
+            }
+            RankingSnapshot snap = contentMap.getOrDefault(o.getContentId(), new RankingSnapshot());
+            snap.setContentId(o.getContentId());
+            snap.setManualPinned(true);
+            snap.setOverrideType(o.getOverrideType());
+            result.removeIf(s -> s.getContentId() != null && s.getContentId().equals(o.getContentId()));
+            int idx = Math.min(o.getTargetPosition() - 1, result.size());
+            result.add(idx, snap);
+        }
+        return result;
+    }
+
+    @Override
+    public List<RankingSnapshot> adminGetRanking(String contentType, String rankType, int page, int size) {
+        return getRanking(contentType, rankType, page, size);
+    }
+
+    @Override
+    public List<Long> listHistoryVersions(String contentType, String rankType, int page, int size) {
+        return snapshotMapper.selectHistoryVersions(contentType, rankType, (page - 1) * size, size);
+    }
+
+    @Override
+    public List<RankingSnapshot> getSnapshotByVersion(String contentType, String rankType, Long version) {
+        return snapshotMapper.selectByVersion(contentType, rankType, version, SNAPSHOT_LIMIT);
+    }
+
+    @Override
+    public void addOverride(RankingOverride override) {
+        override.setCreatedAt(LocalDateTime.now());
+        override.setUpdatedAt(LocalDateTime.now());
+        overrideMapper.insert(override);
+    }
+
+    @Override
+    public void updateOverride(RankingOverride override) {
+        override.setUpdatedAt(LocalDateTime.now());
+        overrideMapper.updateById(override);
+    }
+
+    @Override
+    public void deleteOverride(Long id) {
+        overrideMapper.deleteById(id);
+    }
+
+    @Override
+    public List<RankingOverride> listActiveOverrides(String contentType, String rankType) {
+        return overrideMapper.selectActive(contentType, rankType, LocalDateTime.now());
+    }
+
+    @Override
+    public void manualRecalc(String contentType, String rankType) {
+        generateSnapshot(contentType, rankType, System.currentTimeMillis());
+    }
+
+    private Long toLong(Object val) {
+        if (val == null) {
+            return 0L;
+        }
+        if (val instanceof Long) {
+            return (Long) val;
+        }
+        return ((Number) val).longValue();
+    }
+
+    private BigDecimal toBigDecimal(Object val) {
+        if (val == null) {
+            return BigDecimal.ZERO;
+        }
+        if (val instanceof BigDecimal) {
+            return (BigDecimal) val;
+        }
+        return new BigDecimal(val.toString()).setScale(4, RoundingMode.HALF_UP);
+    }
+
+    private long num(Map<String, Object> row, String key) {
+        Object val = row.get(key);
+        if (val == null) {
+            return 0L;
+        }
+        return ((Number) val).longValue();
+    }
+}

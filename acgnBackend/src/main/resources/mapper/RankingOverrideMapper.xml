@@ -1,0 +1,16 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<!DOCTYPE mapper PUBLIC "-//mybatis.org//DTD Mapper 3.0//EN"
+        "http://mybatis.org/dtd/mybatis-3-mapper.dtd">
+<mapper namespace="com.acgn.mapper.RankingOverrideMapper">
+
+    <select id="selectActive" resultType="com.acgn.entity.RankingOverride">
+        SELECT *
+        FROM ranking_override
+        WHERE content_type = #{contentType}
+          AND rank_type = #{rankType}
+          AND effective_start &lt;= #{now}
+          AND (effective_end IS NULL OR effective_end > #{now})
+        ORDER BY created_at ASC
+    </select>
+
+</mapper>

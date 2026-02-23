@@ -1,0 +1,65 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<!DOCTYPE mapper PUBLIC "-//mybatis.org//DTD Mapper 3.0//EN"
+        "http://mybatis.org/dtd/mybatis-3-mapper.dtd">
+<mapper namespace="com.acgn.mapper.RankingSnapshotMapper">
+
+    <resultMap id="snapshotMap" type="com.acgn.entity.RankingSnapshot">
+        <id column="id" property="id"/>
+        <result column="content_type" property="contentType"/>
+        <result column="rank_type" property="rankType"/>
+        <result column="content_id" property="contentId"/>
+        <result column="rank_position" property="rankPosition"/>
+        <result column="hot_score" property="hotScore"/>
+        <result column="score_detail" property="scoreDetail"/>
+        <result column="snapshot_version" property="snapshotVersion"/>
+        <result column="calc_date" property="calcDate"/>
+        <result column="created_at" property="createdAt"/>
+        <result column="title" property="title"/>
+        <result column="cover_url" property="coverUrl"/>
+    </resultMap>
+
+    <select id="selectLatestVersion" resultType="java.lang.Long">
+        SELECT MAX(snapshot_version)
+        FROM ranking_snapshot
+        WHERE content_type = #{contentType}
+          AND rank_type = #{rankType}
+    </select>
+
+    <select id="selectByVersion" resultMap="snapshotMap">
+        SELECT rs.*, c.title, c.cover_url
+        FROM ranking_snapshot rs
+        LEFT JOIN content c ON c.id = rs.content_id
+        WHERE rs.content_type = #{contentType}
+          AND rs.rank_type = #{rankType}
+          AND rs.snapshot_version = #{version}
+        ORDER BY rs.rank_position ASC
+        LIMIT #{limit}
+    </select>
+
+    <insert id="batchInsert">
+        INSERT IGNORE INTO ranking_snapshot
+        (content_type, rank_type, content_id, rank_position,
+         hot_score, score_detail, snapshot_version, calc_date, created_at)
+        VALUES
+        <foreach collection="list" item="item" separator=",">
+            (#{item.contentType}, #{item.rankType}, #{item.contentId},
+             #{item.rankPosition}, #{item.hotScore}, #{item.scoreDetail},
+             #{item.snapshotVersion}, #{item.calcDate}, NOW())
+        </foreach>
+    </insert>
+
+    <delete id="deleteOldSnapshots">
+        DELETE FROM ranking_snapshot
+        WHERE calc_date &lt; DATE_SUB(CURDATE(), INTERVAL #{daysAgo} DAY)
+    </delete>
+
+    <select id="selectHistoryVersions" resultType="java.lang.Long">
+        SELECT DISTINCT snapshot_version
+        FROM ranking_snapshot
+        WHERE content_type = #{contentType}
+          AND rank_type = #{rankType}
+        ORDER BY snapshot_version DESC
+        LIMIT #{limit} OFFSET #{offset}
+    </select>
+
+</mapper>

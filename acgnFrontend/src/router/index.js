@@ -216,6 +216,12 @@ const routes = [
                 component: () => import("@/components/adminList/TagManage.vue"),
                 meta: { title: "标签管理", hideNavbar: true, hideFooter: true, requiresAuth: true, breadcrumb: false, hideBreadcrumb: true },
             },
+
+            {
+                path: "ranking",
+                component: () => import("@/components/adminList/RankingManage.vue"),
+                meta: { title: "榜单管理", hideNavbar: true, hideFooter: true, requiresAuth: true, breadcrumb: false, hideBreadcrumb: true },
+            },
             {
                 path: "settings",
                 component: () => import("@/components/adminList/AdminSetting.vue"),

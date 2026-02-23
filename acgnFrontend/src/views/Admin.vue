@@ -55,6 +55,14 @@
           <el-menu-item index="/admin/home/ranking">热门排行</el-menu-item>
         </el-sub-menu>
 
+        <el-sub-menu index="ranking">
+          <template #title>
+            <i class="el-icon-s-data"></i>
+            <span>榜单管理</span>
+          </template>
+          <el-menu-item index="/admin/ranking">热度榜单</el-menu-item>
+        </el-sub-menu>
+
         <el-sub-menu index="user">
           <template #title>
             <i class="el-icon-user"></i>
@@ -161,6 +169,7 @@ const activeMenu = computed(() => route.path)
 const pageTitle = computed(() => route.meta?.title || '管理后台')
 const openMenus = computed(() => {
   if (route.path.startsWith('/admin/home')) return ['home']
+  if (route.path.startsWith('/admin/ranking')) return ['ranking']
   if (route.path.startsWith('/admin/users') || route.path.startsWith('/admin/admins')) return ['user']
   if (route.path.startsWith('/admin/videos')) return ['video']
   if (route.path.startsWith('/admin/anime')) return ['anime']
