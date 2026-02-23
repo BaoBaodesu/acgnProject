@@ -16,7 +16,7 @@
             u.nickname    AS ownerName
         FROM playlist p
                  LEFT JOIN playlist_track pt ON p.id = pt.playlist_id
-                 LEFT JOIN user u ON p.owner_id = u.uid
+                 LEFT JOIN `user` u ON p.owner_id = u.uid
         WHERE p.type = 0
           AND p.is_public = 1
           AND p.status = 0
@@ -39,7 +39,7 @@
             u.nickname      AS ownerName
         FROM playlist p
                  LEFT JOIN playlist_track pt ON p.id = pt.playlist_id
-                 LEFT JOIN user u ON p.owner_id = u.uid
+                 LEFT JOIN `user` u ON p.owner_id = u.uid
         WHERE p.type = 2
           AND p.is_public = 1
           AND p.status = 0
@@ -62,7 +62,7 @@
             u.nickname    AS ownerName
         FROM playlist p
                  LEFT JOIN playlist_track pt ON p.id = pt.playlist_id
-                 LEFT JOIN user u ON p.owner_id = u.uid
+                 LEFT JOIN `user` u ON p.owner_id = u.uid
         WHERE p.is_public = 1
           AND p.status = 0
           AND p.is_deleted = 0
@@ -84,7 +84,7 @@
             u.nickname     AS ownerName
         FROM playlist p
                  LEFT JOIN playlist_track pt ON p.id = pt.playlist_id
-                 LEFT JOIN user u ON p.owner_id = u.uid
+                 LEFT JOIN `user` u ON p.owner_id = u.uid
         WHERE p.is_deleted = 0
           AND p.status = 0
           <if test="keyword != null and keyword != ''">
@@ -108,7 +108,7 @@
             u.nickname AS ownerName,
             COALESCE(ptc.track_count, 0) AS trackCount
         FROM playlist p
-        LEFT JOIN user u ON p.owner_id = u.uid
+        LEFT JOIN `user` u ON p.owner_id = u.uid
         LEFT JOIN (
             SELECT playlist_id, COUNT(1) AS track_count
             FROM playlist_track

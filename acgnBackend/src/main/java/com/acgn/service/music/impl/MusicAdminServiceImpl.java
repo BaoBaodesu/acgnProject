@@ -619,6 +619,8 @@ public class MusicAdminServiceImpl implements MusicAdminService {
         int pageNo = query.getPageNo() == null ? 1 : query.getPageNo();
         int pageSize = query.getPageSize() == null ? 10 : query.getPageSize();
         Page<PlaylistAdminDto> page = new Page<>(pageNo, pageSize);
+        // 关闭 countSql 优化，避免复杂 JOIN/子查询导致分页统计异常
+        page.setOptimizeCountSql(false);
         List<PlaylistAdminDto> records = playlistMapper.selectAdminPlaylists(page, query);
         if (records == null) {
             records = Collections.emptyList();
