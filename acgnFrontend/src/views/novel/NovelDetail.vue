@@ -89,6 +89,25 @@
           </dl>
         </aside>
       </section>
+
+
+      <section v-if="relatedList.length" class="rounded-2xl border border-gray-200 bg-white p-5 shadow-sm">
+        <h3 class="mb-4 text-base font-semibold text-gray-900">相关推荐</h3>
+        <div class="grid grid-cols-2 gap-4 sm:grid-cols-3 md:grid-cols-6">
+          <router-link
+            v-for="item in relatedList"
+            :key="item.contentId"
+            :to="`/novel/${item.contentId}`"
+            class="group"
+          >
+            <div class="relative aspect-[2/3] overflow-hidden rounded-lg bg-gray-100">
+              <img :src="item.coverUrl || '/placeholder.png'" :alt="item.title" class="h-full w-full object-cover transition-transform duration-300 group-hover:scale-105" />
+              <span v-if="item.badgeText" class="absolute right-1 top-1 rounded bg-red-500 px-1.5 py-0.5 text-xs text-white">{{ item.badgeText }}</span>
+            </div>
+            <p class="mt-2 truncate text-sm text-gray-700">{{ item.title }}</p>
+          </router-link>
+        </div>
+      </section>
     </div>
   </div>
 </template>
@@ -98,6 +117,7 @@ import { computed, onMounted, ref, watch } from 'vue'
 import { useRoute, useRouter } from 'vue-router'
 import { ChevronDownIcon, ChevronRightIcon } from '@heroicons/vue/24/solid'
 import { getNovelDetail, getNovelVolumes, resolveCoverUrl } from '@/api/novelApi'
+import { getRelatedNovel } from '@/api/portal/recommendApi'
 import { fetchNovelInteraction, toggleNovelSubscribe } from '@/api/novelInteraction'
 import { useBreadcrumbTitlesStore } from '@/stores/breadcrumbTitles'
 import { toIdString } from '@/js/id'
@@ -126,6 +146,7 @@ const collapsedVolumes = ref(new Set())
 const chaptersLoading = ref(false)
 const shelfSubscribed = ref(false)
 const shelfLoading = ref(false)
+const relatedList = ref([])
 
 const isLoggedIn = computed(() => isTokenValid())
 
@@ -220,6 +241,16 @@ const readChapter = (chapterId) => {
   router.push({ path: `/novel/${novelId.value}/read`, query: { chapterId } })
 }
 
+const loadRelated = async () => {
+  try {
+    const res = await getRelatedNovel(novelId.value, 6)
+    const list = res?.data || res || []
+    relatedList.value = Array.isArray(list) ? list : []
+  } catch (e) {
+    relatedList.value = []
+  }
+}
+
 const startReading = () => {
   const volumeSorted = [...volumes.value].sort((a, b) => (a.volumeIndex ?? 0) - (b.volumeIndex ?? 0))
   const firstVolume = volumeSorted.find(v => Array.isArray(v.chapters) && v.chapters.length > 0)
@@ -233,7 +264,7 @@ const startReading = () => {
 
 onMounted(async () => {
   await loadNovelDetail()
-  await Promise.all([loadVolumes(), loadInteraction()])
+  await Promise.all([loadVolumes(), loadInteraction(), loadRelated()])
 })
 
 watch(
@@ -241,7 +272,7 @@ watch(
   async (id) => {
     novelId.value = toIdString(id)
     await loadNovelDetail()
-    await Promise.all([loadVolumes(), loadInteraction()])
+    await Promise.all([loadVolumes(), loadInteraction(), loadRelated()])
   },
 )
 </script>

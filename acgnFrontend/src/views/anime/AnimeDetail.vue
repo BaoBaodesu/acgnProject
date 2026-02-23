@@ -105,7 +105,8 @@ import {
   HeartIcon as HeartOutline,
   BellIcon as BellOutline,
 } from '@heroicons/vue/24/outline'
-import { getAnimeDetail, getAnimeEpisodes, getRelatedAnimes } from '@/api/animeApi.js'
+import { getAnimeDetail, getAnimeEpisodes } from '@/api/animeApi.js'
+import { getRelatedAnime } from '@/api/portal/recommendApi'
 import {
   fetchAnimeInteraction,
   toggleAnimeLike,
@@ -263,7 +264,7 @@ async function loadDetail() {
     const [detailData, episodesData, relatedData] = await Promise.all([
       getAnimeDetail(id.value),
       getAnimeEpisodes(id.value),
-      getRelatedAnimes(id.value),
+      getRelatedAnime(id.value),
     ])
 
     detail.value = detailData || null
@@ -278,7 +279,17 @@ async function loadDetail() {
       router.replace({ name: 'AnimeDetail', params: { ...route.params }, query: nextQuery })
     }
     episodes.value = Array.isArray(episodesData) ? episodesData : []
-    related.value = Array.isArray(relatedData) ? relatedData : []
+    const relatedItems = Array.isArray(relatedData?.data) ? relatedData.data : []
+    related.value = relatedItems.map(item => ({
+          id: item.contentId ?? item.id,
+          cover: item.coverUrl ?? item.cover,
+          title: item.title,
+          summary: item.reasonText ?? item.summary,
+          score: item.hotScore ?? item.score,
+          seasonYear: "",
+          seasonQuarter: "",
+          tag: item.badgeText || ""
+        }))
   } catch (error) {
     console.error('加载番剧详情失败', error)
     loadError.value = error?.message || '加载失败，请稍后重试'
