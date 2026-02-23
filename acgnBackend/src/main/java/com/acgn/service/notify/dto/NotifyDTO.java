@@ -16,6 +16,8 @@ public class NotifyDTO {
     private String title;
     private String content;
     private String payload;
+    private Integer level;
+    private Integer aggregateCount;
     private Boolean read;
     private Date createTime;
 }

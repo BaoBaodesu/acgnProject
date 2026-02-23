@@ -11,6 +11,7 @@ import com.acgn.entity.ContentWeeklySchedule;
 import com.acgn.entity.Tag;
 import com.acgn.service.comic.ComicChapterService;
 import com.acgn.service.comic.ComicPageService;
+import com.acgn.service.notify.ComicUpdateNotifyService;
 import com.acgn.service.notify.ContentUpdateNotifyService;
 import com.acgn.service.comic.ComicService;
 import com.acgn.service.content.ContentService;
@@ -84,6 +85,7 @@ public class ComicController {
     private final ContentService contentService;
     private final StorageService storageService;
     private final ContentUpdateNotifyService contentUpdateNotifyService;
+    private final ComicUpdateNotifyService comicUpdateNotifyService;
     private final ContentTagService contentTagService;
     private final ContentWeeklyScheduleService scheduleService;
 
@@ -220,6 +222,7 @@ public class ComicController {
         chapter.setPageCount(request.getPageCount());
         ComicChapter created = chapterService.createChapter(chapter);
         if (created.getStatus() != null && created.getStatus() == 1) {
+            comicUpdateNotifyService.notifyChapterPublished(created.getContentId(), created.getChapterNo(), created.getTitle());
             java.util.Map<String, Object> extra = new java.util.LinkedHashMap<String, Object>();
             extra.put("chapterNo", created.getChapterNo());
             extra.put("chapterTitle", created.getTitle());
@@ -262,6 +265,7 @@ public class ComicController {
         chapterService.updateChapter(update);
         ComicChapter after = requireChapter(comicId, chapterId);
         if (after.getStatus() != null && after.getStatus() == 1) {
+            comicUpdateNotifyService.notifyChapterPublished(after.getContentId(), after.getChapterNo(), after.getTitle());
             java.util.Map<String, Object> extra = new java.util.LinkedHashMap<String, Object>();
             extra.put("chapterNo", after.getChapterNo());
             extra.put("chapterTitle", after.getTitle());

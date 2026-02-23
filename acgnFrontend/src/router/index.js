@@ -223,6 +223,11 @@ const routes = [
                 meta: { title: "榜单管理", hideNavbar: true, hideFooter: true, requiresAuth: true, breadcrumb: false, hideBreadcrumb: true },
             },
             {
+                path: "notify",
+                component: () => import("@/components/adminList/NotifyManage.vue"),
+                meta: { title: "系统公告", hideNavbar: true, hideFooter: true, requiresAuth: true, requiresAdmin: true, breadcrumb: false, hideBreadcrumb: true },
+            },
+            {
                 path: "settings",
                 component: () => import("@/components/adminList/AdminSetting.vue"),
                 meta: { title: "后台偏好设置", hideNavbar: true, hideFooter: true, requiresAuth: true, breadcrumb: false, hideBreadcrumb: true },

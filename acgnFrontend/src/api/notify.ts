@@ -11,6 +11,8 @@ export interface NotifyItem {
   title?: string;
   content?: string;
   payload?: string;
+  level?: number;
+  aggregateCount?: number;
   read: boolean;
   createTime: string;
 }
@@ -30,3 +32,13 @@ export function markNotifyRead(ids: number[]) {
 export function markAllNotifyRead(category?: number) {
   return request.post("/notify/read/all", null, { params: { category } });
 }
+
+export function adminPublishAnnounce(data: { title: string; content: string; level?: number }) {
+  return request.post("/admin/notify/announce", data);
+}
+
+export function adminGetAnnounceList(params: { pageNum?: number; pageSize?: number }) {
+  return request.get("/admin/notify/list", { params });
+}
+
+export const SSE_URL = "/notify/sse/subscribe";

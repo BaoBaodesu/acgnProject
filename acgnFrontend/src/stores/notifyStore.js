@@ -1,8 +1,6 @@
 import { defineStore } from 'pinia'
-import { fetchNotifyList, fetchUnreadCount, markAllNotifyRead, markNotifyRead } from '@/api/notify'
+import { fetchNotifyList, fetchUnreadCount, markAllNotifyRead, markNotifyRead, SSE_URL } from '@/api/notify'
 import { getToken } from '@/js/auth'
-
-let sseThrottleTimer = null
 
 export const useNotifyStore = defineStore('notify', {
   state: () => ({
@@ -48,27 +46,30 @@ export const useNotifyStore = defineStore('notify', {
       await this.fetchUnreadCount()
     },
     connectSSE() {
-      if (this.eventSource) {
-        return
-      }
+      if (this.eventSource) return
       const base = import.meta.env.VITE_API_BASE_URL || ''
       const token = getToken()
-      const url = token ? `${base}/notify/stream?token=${encodeURIComponent(token)}` : `${base}/notify/stream`
+      if (!token) {
+        this.fetchUnreadCount().catch(() => void 0)
+        return
+      }
+      const query = new URLSearchParams({ token }).toString()
+      const url = `${base}${SSE_URL}?${query}`
       this.eventSource = new EventSource(url, { withCredentials: true })
+      this.eventSource.addEventListener('unread', (e) => {
+        try {
+          const data = JSON.parse(e.data || '{}')
+          this.unreadCount = data.unreadCount ?? this.unreadCount
+        } catch (_) {
+          // ignore parse error
+        }
+      })
       this.eventSource.onopen = () => {
         this.sseConnected = true
       }
-      this.eventSource.onmessage = (e) => {
-        if (sseThrottleTimer) return
-        sseThrottleTimer = window.setTimeout(async () => {
-          await this.fetchUnreadCount().catch(() => void 0)
-          await this.fetchLatest().catch(() => void 0)
-          window.clearTimeout(sseThrottleTimer)
-          sseThrottleTimer = null
-        }, 500)
-      }
       this.eventSource.onerror = () => {
         this.sseConnected = false
+        this.fetchUnreadCount().catch(() => void 0)
       }
     },
     disconnectSSE() {

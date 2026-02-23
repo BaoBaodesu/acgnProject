@@ -21,4 +21,12 @@ public interface NotifyEventMapper {
                                              @Param("targetType") Integer targetType,
                                              @Param("targetId") Long targetId,
                                              @Param("seconds") int seconds);
+
+    int upsertByDedupKey(NotifyEvent event);
+
+    NotifyEvent selectByDedupKey(@Param("dedupKey") String dedupKey);
+
+    java.util.List<NotifyEvent> selectAnnouncePage(@Param("offset") int offset, @Param("limit") int limit);
+
+    long countAnnounce();
 }

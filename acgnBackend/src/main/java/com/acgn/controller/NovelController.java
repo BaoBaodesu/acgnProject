@@ -23,6 +23,7 @@ import com.acgn.service.schedule.ContentWeeklyScheduleService;
 import com.acgn.service.storage.StorageService;
 import com.acgn.service.storage.dto.UploadStatus;
 import com.acgn.service.notify.ContentUpdateNotifyService;
+import com.acgn.service.notify.NovelUpdateNotifyService;
 import com.acgn.service.tag.ContentTagService;
 import com.acgn.service.tag.TagService;
 import com.baomidou.mybatisplus.core.conditions.query.LambdaQueryWrapper;
@@ -73,6 +74,7 @@ public class NovelController {
     private final NovelChapterContentService chapterContentService;
     private final NovelImportService importService;
     private final ContentUpdateNotifyService contentUpdateNotifyService;
+    private final NovelUpdateNotifyService novelUpdateNotifyService;
     private final ContentWeeklyScheduleService scheduleService;
     private final ContentService contentService;
     private final StorageService storageService;
@@ -262,6 +264,10 @@ public class NovelController {
         boolean updated = chapterService.publishChapter(chapterId);
         if (!updated) {
             return CustomResponse.error("上架失败：章节不存在");
+        }
+        NovelChapter chapter = chapterService.getById(chapterId);
+        if (chapter != null) {
+            novelUpdateNotifyService.notifyChapterPublished(chapter.getNovelId(), chapter.getChapterIndex(), chapter.getTitle());
         }
         return CustomResponse.success("上架成功", updated);
     }

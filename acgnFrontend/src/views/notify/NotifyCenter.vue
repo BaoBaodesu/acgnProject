@@ -18,84 +18,101 @@
         <button class="text-sm text-blue-600" @click="markCurrentTabAllRead">本类全部已读</button>
       </div>
 
-      <div class="bg-white rounded-xl shadow-sm divide-y divide-gray-100">
+      <div class="bg-white rounded-xl shadow-sm">
         <div v-if="loading" class="p-6 text-sm text-gray-400">加载中...</div>
-        <div v-else-if="items.length === 0" class="p-6 text-sm text-gray-400">暂无消息</div>
-        <div v-else v-for="item in items" :key="item.inboxId" class="px-6 py-4 hover:bg-gray-50 cursor-pointer" @click="handleClick(item)">
-          <div class="flex">
-            <div class="mr-3 mt-1">
-              <span class="inline-block w-2 h-2 rounded-full" :class="item.read ? 'bg-gray-300' : 'bg-blue-500'" />
-            </div>
+        <template v-else>
+          <div
+            v-for="item in items"
+            :key="item.inboxId"
+            class="flex items-start gap-3 p-4 rounded-lg cursor-pointer hover:bg-gray-50 transition"
+            :class="{ 'bg-white': item.read, 'bg-blue-50': !item.read }"
+            @click="handleClick(item)">
+            <span v-if="!item.read" class="mt-2 w-2 h-2 rounded-full bg-red-500 shrink-0"></span>
+            <span v-else class="mt-2 w-2 h-2 rounded-full bg-transparent shrink-0"></span>
+
             <div class="flex-1 min-w-0">
-              <p class="text-sm font-medium text-gray-900 truncate">{{ item.title || '通知' }}</p>
-              <p class="mt-1 text-sm text-gray-600 line-clamp-2">{{ item.content }}</p>
-              <p class="mt-1 text-xs text-gray-400">{{ formatTime(item.createTime) }}</p>
+              <div class="flex items-center gap-2">
+                <span v-if="item.level === 1" class="text-xs px-1.5 py-0.5 rounded bg-red-100 text-red-600 font-medium">重要</span>
+                <p class="text-sm font-medium text-gray-800 truncate">{{ item.title || '通知' }}</p>
+              </div>
+              <p class="text-xs text-gray-500 mt-0.5 line-clamp-2">{{ item.content }}</p>
+              <p v-if="item.bizType === 'COMMENT_LIKE' && (item.aggregateCount || 1) > 1" class="text-xs text-orange-500 mt-0.5">
+                共 {{ item.aggregateCount }} 人赞了你的评论
+              </p>
+              <p class="text-xs text-gray-400 mt-1">{{ formatTime(item.createTime) }}</p>
             </div>
           </div>
-        </div>
+          <div v-if="items.length === 0" class="text-center text-gray-400 text-sm py-16">暂无消息</div>
+        </template>
       </div>
-
     </div>
   </div>
 </template>
 
 <script setup lang="ts">
-import { ref, watchEffect } from "vue";
+import { computed, ref, watchEffect } from "vue";
 import { useRoute, useRouter } from "vue-router";
 import { useNotifyStore } from "@/stores/notifyStore";
 
 const route = useRoute();
 const router = useRouter();
 const notifyStore = useNotifyStore();
-
+const loading = ref(false);
 const tabs = [
   { label: "全部", value: 0 },
   { label: "更新", value: 1 },
   { label: "互动", value: 2 },
   { label: "系统", value: 3 }
 ];
+const activeTab = ref(0);
 
-const activeTab = ref<number>(Number(route.query.category || 0));
-const items = ref<any[]>([]);
-const loading = ref(false);
+const items = computed(() => notifyStore.inboxItems);
 
-function loadData() {
-  loading.value = true;
-  const category = activeTab.value === 0 ? undefined : activeTab.value;
-  notifyStore.fetchPage({ category, page: 1, size: 30 })
-    .then((records: any) => {
-      items.value = records as any[];
-      loading.value = false;
-    })
-    .catch(() => {
-      loading.value = false;
-    });
+function toCategory(tab: number) {
+  return tab === 0 ? undefined : tab;
 }
 
-function changeTab(val: number) {
-  activeTab.value = val;
-  router.replace({ query: { category: val || undefined } });
-  loadData();
+async function load() {
+  loading.value = true;
+  await notifyStore.fetchPage({ category: toCategory(activeTab.value), page: 1, size: 20 }).finally(() => {
+    loading.value = false;
+  });
+}
+
+async function changeTab(tab: number) {
+  activeTab.value = tab;
+  await load();
 }
 
 async function markCurrentTabAllRead() {
-  const category = activeTab.value === 0 ? undefined : activeTab.value;
-  await notifyStore.markAllRead(category).catch(() => void 0);
-  await loadData();
+  await notifyStore.markAllRead(toCategory(activeTab.value));
+  await load();
 }
 
 async function handleClick(item: any) {
   if (!item.read) {
     await notifyStore.markRead([item.inboxId]).catch(() => void 0);
-    item.read = true;
   }
+  let payload: any = {};
   try {
-    const payload = item.payload ? JSON.parse(item.payload) : {};
-    if (payload.route) {
-      router.push(payload.route);
-    }
-  } catch (e) {
-    // ignore
+    payload = item.payload ? JSON.parse(item.payload) : {};
+  } catch (_) {
+    payload = {};
+  }
+  if (item.bizType === "COMMENT_REPLY" || item.bizType === "COMMENT_LIKE") {
+    const typeMap: any = { 1: "/video", 2: "/comic", 3: "/novel", 6: "/anime" };
+    const base = typeMap[payload.contentType] || "/";
+    router.push({ path: base + "/" + payload.contentId, hash: "#comment-" + (payload.commentId || payload.parentCommentId) });
+    return;
+  }
+  if (item.bizType === "CONTENT_UPDATE") {
+    const typeMap: any = { 2: "/comic", 3: "/novel", 6: "/anime" };
+    const base = typeMap[payload.contentType] || "/";
+    router.push(base + "/" + payload.contentId);
+    return;
+  }
+  if (payload.route) {
+    router.push(payload.route);
   }
 }
 
@@ -105,5 +122,12 @@ function formatTime(t?: string | number) {
   return String(t).replace("T", " ").slice(0, 16);
 }
 
-watchEffect(loadData);
+watchEffect(() => {
+  const queryTab = Number(route.query.tab || 0);
+  if (!Number.isNaN(queryTab) && queryTab >= 0 && queryTab <= 3) {
+    activeTab.value = queryTab;
+  }
+});
+
+load();
 </script>
