@@ -38,7 +38,7 @@
 
     <div class="pt-2 border-t border-gray-200 dark:border-gray-700">
       <p class="text-xs text-gray-500">
-        综合得分 = 播放×1 + 点赞×3 + 收藏×5 + 评论×2 + 分享×2
+        综合得分是基于播放、点赞、收藏、评论、分享、订阅等行为，并结合发布时间做时间衰减计算；不同内容类型采用不同权重。
       </p>
     </div>
   </div>
