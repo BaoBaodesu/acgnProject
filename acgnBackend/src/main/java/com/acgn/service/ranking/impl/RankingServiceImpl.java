@@ -138,16 +138,16 @@ public class RankingServiceImpl implements RankingService {
     private String buildNumerator(String table) {
         switch (table) {
             case "anime":
-                return "subscribe_count * 5.0 + collect_count * 3.0 + view_count * 0.8 + like_count * 1.5 + comment_count * 1.2";
+                return "COALESCE(subscribe_count, 0) * 5.0 + COALESCE(collect_count, 0) * 3.0 + COALESCE(view_count, 0) * 0.8 + COALESCE(like_count, 0) * 1.5 + COALESCE(comment_count, 0) * 1.2";
             case "comic":
-                return "subscribe_count * 4.5 + view_count * 0.5 + collect_count * 2.5 + like_count * 1.5 + comment_count * 1.0";
+                return "COALESCE(subscribe_count, 0) * 4.5 + COALESCE(view_count, 0) * 0.5 + COALESCE(collect_count, 0) * 2.5 + COALESCE(like_count, 0) * 1.5 + COALESCE(comment_count, 0) * 1.0";
             case "novel":
-                return "subscribe_count * 5.0 + collect_count * 2.5 + view_count * 0.3 + like_count * 1.2 + comment_count * 1.0";
+                return "COALESCE(subscribe_count, 0) * 5.0 + COALESCE(collect_count, 0) * 2.5 + COALESCE(view_count, 0) * 0.3 + COALESCE(like_count, 0) * 1.2 + COALESCE(comment_count, 0) * 1.0";
             case "game":
-                return "subscribe_count * 4.0 + collect_count * 2.5 + like_count * 1.5 + comment_count * 1.2 + view_count * 0.2";
+                return "COALESCE(subscribe_count, 0) * 4.0 + COALESCE(collect_count, 0) * 2.5 + COALESCE(like_count, 0) * 1.5 + COALESCE(comment_count, 0) * 1.2 + COALESCE(view_count, 0) * 0.2";
             case "music":
             default:
-                return "collect_count * 4.0 + like_count * 2.0 + share_count * 1.5 + view_count * 0.8 + comment_count * 1.0";
+                return "COALESCE(collect_count, 0) * 4.0 + COALESCE(like_count, 0) * 2.0 + COALESCE(share_count, 0) * 1.5 + COALESCE(view_count, 0) * 0.8 + COALESCE(comment_count, 0) * 1.0";
         }
     }
 
