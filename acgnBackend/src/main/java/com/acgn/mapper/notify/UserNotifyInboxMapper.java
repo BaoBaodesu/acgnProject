@@ -9,6 +9,8 @@ import java.util.List;
 @Mapper
 public interface UserNotifyInboxMapper {
 
+    int insert(UserNotifyInbox inbox);
+
     int batchInsert(@Param("list") List<UserNotifyInbox> list);
 
     List<UserNotifyInbox> selectByUidAndCategory(
@@ -25,4 +27,10 @@ public interface UserNotifyInboxMapper {
     int markRead(@Param("uid") Long uid, @Param("ids") List<Long> ids);
 
     int markAllRead(@Param("uid") Long uid, @Param("category") Integer category);
+
+    int countGlobalAnnounceNotInInbox(@Param("uid") Long uid, @Param("userCreateTime") java.util.Date userCreateTime);
+
+    java.util.List<com.acgn.entity.notify.NotifyEvent> selectGlobalAnnounceNotInInbox(@Param("uid") Long uid, @Param("userCreateTime") java.util.Date userCreateTime);
+
+    int updateInboxTitleByNotifyId(@Param("notifyId") Long notifyId, @Param("uid") Long uid);
 }

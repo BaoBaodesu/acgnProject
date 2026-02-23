@@ -33,6 +33,12 @@
             @click="handleClick(item)"
           >
             <div class="flex items-start gap-2">
+              <span class="mt-0.5">
+                <ChatBubbleLeftRightIcon v-if="item.bizType === 'COMMENT_REPLY'" class="w-4 h-4 text-blue-500" />
+                <HandThumbUpIcon v-else-if="item.bizType === 'COMMENT_LIKE'" class="w-4 h-4 text-orange-400" />
+                <BellIcon v-else-if="item.bizType === 'CONTENT_UPDATE'" class="w-4 h-4 text-green-500" />
+                <MegaphoneIcon v-else class="w-4 h-4 text-gray-400" />
+              </span>
               <span class="mt-1 w-2 h-2 rounded-full" :class="item.read ? 'bg-transparent border border-gray-300' : 'bg-blue-500'" />
               <div class="flex-1 min-w-0">
                 <p class="text-xs text-gray-500">{{ item.title || '通知' }}</p>
@@ -51,9 +57,9 @@
 </template>
 
 <script setup lang="ts">
-import { onBeforeUnmount, onMounted, ref } from "vue";
+import { onMounted, ref } from "vue";
 import { RouterLink, useRouter } from "vue-router";
-import { BellIcon } from "@heroicons/vue/24/outline";
+import { BellIcon, ChatBubbleLeftRightIcon, HandThumbUpIcon, MegaphoneIcon } from "@heroicons/vue/24/outline";
 import { useNotifyStore } from "@/stores/notifyStore";
 
 const router = useRouter();
@@ -106,11 +112,8 @@ function formatTime(t?: string | number) {
 
 onMounted(() => {
   loadData();
+  notifyStore.fetchUnreadCount();
   notifyStore.connectSSE();
-});
-
-onBeforeUnmount(() => {
-  notifyStore.disconnectSSE();
 });
 </script>
 

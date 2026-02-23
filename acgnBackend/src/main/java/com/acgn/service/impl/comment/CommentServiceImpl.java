@@ -33,12 +33,7 @@ import com.acgn.mapper.NovelMapper;
 import com.acgn.mapper.UserActionMapper;
 import com.acgn.mapper.UserMapper;
 import com.acgn.mapper.VideoEpisodeMapper;
-import com.acgn.common.enums.NotifyBizType;
-import com.acgn.common.enums.NotifyCategory;
-import com.acgn.common.enums.NotifyTargetType;
-import com.acgn.entity.notify.NotifyEvent;
 import com.acgn.service.notify.NotificationService;
-import com.acgn.mapper.notify.NotifyEventMapper;
 import com.acgn.service.comment.CommentService;
 import com.baomidou.mybatisplus.core.conditions.query.LambdaQueryWrapper;
 import com.baomidou.mybatisplus.core.conditions.update.UpdateWrapper;
@@ -85,7 +80,6 @@ public class CommentServiceImpl implements CommentService {
     private final ComicChapterMapper comicChapterMapper;
     private final NovelChapterMapper novelChapterMapper;
     private final NotificationService notificationService;
-    private final NotifyEventMapper notifyEventMapper;
 
     @Override
     public CommentVO postComment(Long userId, CommentPostRequest req) {
@@ -110,7 +104,7 @@ public class CommentServiceImpl implements CommentService {
         comment.setStatus(0);
         comment.setIsDeleted(0);
         commentMapper.insert(comment);
-        triggerReplyNotification(comment, userId);
+        triggerReplyNotification(comment);
 
         incrementContentCommentCount(targetInfo, 1);
 
@@ -247,6 +241,8 @@ public class CommentServiceImpl implements CommentService {
 
         insertAction(userId, commentId, ACTION_LIKE);
         adjustLikeCounts(commentId, 1, 0);
+        notificationService.sendCommentLike(userId, comment.getUserId(), commentId,
+                mapTargetToContentType(comment.getTargetType()), comment.getTargetId());
     }
 
     @Override
@@ -304,59 +300,23 @@ public class CommentServiceImpl implements CommentService {
         commentReportMapper.insert(report);
     }
 
-    private void triggerReplyNotification(Comment comment, Long currentUserId) {
-        if (comment == null || comment.getParentId() == null || currentUserId == null) {
+    private void triggerReplyNotification(Comment comment) {
+        if (comment == null || comment.getParentId() == null || comment.getUserId() == null) {
             return;
         }
         Comment parent = commentMapper.selectById(comment.getParentId());
-        if (parent == null || parent.getUserId() == null || Objects.equals(parent.getUserId(), currentUserId)) {
+        if (parent == null || parent.getUserId() == null || Objects.equals(parent.getUserId(), comment.getUserId())) {
             return;
         }
-
-        NotifyEvent recent = notifyEventMapper.selectRecentByBizActorTarget(
-                NotifyBizType.COMMENT_REPLY.name(),
-                currentUserId,
-                NotifyTargetType.COMMENT.getCode(),
+        notificationService.sendCommentReply(
+                comment.getUserId(),
+                parent.getUserId(),
+                comment.getId(),
                 parent.getId(),
-                60
+                mapTargetToContentType(comment.getTargetType()),
+                comment.getTargetId(),
+                comment.getContent()
         );
-        if (recent != null) {
-            return;
-        }
-
-        User fromUser = fetchUser(currentUserId);
-        String fromNickname = fromUser != null ? fromUser.getNickname() : null;
-        String fromAvatar = fromUser != null ? fromUser.getAvatar() : null;
-
-        Map<String, Object> extra = new HashMap<String, Object>();
-        extra.put("replyCommentId", comment.getId());
-        extra.put("fromUid", currentUserId);
-        extra.put("fromNickname", fromNickname);
-        extra.put("fromAvatar", fromAvatar);
-
-        Map<String, Object> payload = new HashMap<String, Object>();
-        payload.put("route", buildContentRoute(parent.getTargetType(), parent.getTargetId()));
-        payload.put("contentType", mapTargetToContentType(parent.getTargetType()));
-        payload.put("contentId", parent.getTargetId());
-        payload.put("subType", "COMMENT");
-        payload.put("subId", parent.getId());
-        payload.put("extra", extra);
-
-        NotifyEvent event = new NotifyEvent();
-        event.setBizType(NotifyBizType.COMMENT_REPLY.name());
-        event.setActorUid(currentUserId);
-        event.setTargetType(NotifyTargetType.COMMENT.getCode());
-        event.setTargetId(parent.getId());
-        event.setTitle("有人回复了你的评论");
-        event.setContent(brief(comment.getContent(), 80));
-        try {
-            event.setPayload(new com.fasterxml.jackson.databind.ObjectMapper().writeValueAsString(payload));
-        } catch (Exception ex) {
-            event.setPayload(null);
-        }
-        event.setLevel(0);
-
-        notificationService.dispatchToUsers(event, Collections.singletonList(parent.getUserId()), NotifyCategory.INTERACTION);
     }
 
     private String brief(String content, int maxLen) {

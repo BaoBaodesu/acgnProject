@@ -15,6 +15,8 @@ public class NotifyEvent {
     private String content;
     private String payload;
     private Integer level;
+    private String dedupKey;
+    private Integer aggregateCount;
     private Date createTime;
     private Date updateTime;
 }

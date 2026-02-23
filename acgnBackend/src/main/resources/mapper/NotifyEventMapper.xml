@@ -13,15 +13,17 @@
         <result column="content" property="content" />
         <result column="payload" property="payload" />
         <result column="level" property="level" />
+        <result column="dedup_key" property="dedupKey" />
+        <result column="aggregate_count" property="aggregateCount" />
         <result column="create_time" property="createTime" />
         <result column="update_time" property="updateTime" />
     </resultMap>
 
     <insert id="insert" parameterType="com.acgn.entity.notify.NotifyEvent" useGeneratedKeys="true" keyProperty="id">
         INSERT INTO notify_event(
-            biz_type, actor_uid, target_type, target_id, title, content, payload, level, create_time, update_time
+            biz_type, actor_uid, target_type, target_id, title, content, payload, level, dedup_key, aggregate_count, create_time, update_time
         ) VALUES (
-            #{bizType}, #{actorUid}, #{targetType}, #{targetId}, #{title}, #{content}, #{payload}, #{level}, NOW(), NOW()
+            #{bizType}, #{actorUid}, #{targetType}, #{targetId}, #{title}, #{content}, #{payload}, #{level}, #{dedupKey}, #{aggregateCount}, NOW(), NOW()
         )
     </insert>
 
@@ -58,6 +60,40 @@
           AND create_time &gt;= DATE_SUB(NOW(), INTERVAL #{seconds} SECOND)
         ORDER BY id DESC
         LIMIT 1
+    </select>
+
+
+    <insert id="upsertByDedupKey" parameterType="com.acgn.entity.notify.NotifyEvent">
+        INSERT INTO notify_event
+        (biz_type, actor_uid, target_type, target_id, title, content, payload, level, dedup_key, aggregate_count, create_time, update_time)
+        VALUES
+        (#{bizType}, #{actorUid}, #{targetType}, #{targetId}, #{title}, #{content}, #{payload}, #{level}, #{dedupKey}, 1, NOW(), NOW())
+        ON DUPLICATE KEY UPDATE
+            aggregate_count = aggregate_count + 1,
+            title = CONCAT(aggregate_count + 1, '人赞了你的评论'),
+            update_time = NOW()
+    </insert>
+
+    <select id="selectByDedupKey" resultMap="NotifyEventResult">
+        SELECT *
+        FROM notify_event
+        WHERE dedup_key = #{dedupKey}
+        LIMIT 1
+    </select>
+
+
+    <select id="selectAnnouncePage" resultMap="NotifyEventResult">
+        SELECT *
+        FROM notify_event
+        WHERE biz_type = 'SYSTEM_ANNOUNCE'
+        ORDER BY create_time DESC
+        LIMIT #{offset}, #{limit}
+    </select>
+
+    <select id="countAnnounce" resultType="long">
+        SELECT COUNT(1)
+        FROM notify_event
+        WHERE biz_type = 'SYSTEM_ANNOUNCE'
     </select>
 
 </mapper>

@@ -4,6 +4,7 @@ import com.acgn.common.CustomResponse;
 import com.acgn.common.LoginUserProvider;
 import com.acgn.dto.IdListRequest;
 import com.acgn.dto.PageResult;
+import com.acgn.common.notify.SseEmitterManager;
 import com.acgn.service.notify.NotificationService;
 import com.acgn.service.notify.dto.NotifyDTO;
 import lombok.RequiredArgsConstructor;
@@ -13,6 +14,7 @@ import org.springframework.web.bind.annotation.RequestBody;
 import org.springframework.web.bind.annotation.RequestMapping;
 import org.springframework.web.bind.annotation.RequestParam;
 import org.springframework.web.bind.annotation.RestController;
+import org.springframework.web.servlet.mvc.method.annotation.SseEmitter;
 
 import java.util.List;
 
@@ -23,6 +25,7 @@ public class NotificationController {
 
     private final NotificationService notificationService;
     private final LoginUserProvider loginUserProvider;
+    private final SseEmitterManager sseEmitterManager;
 
     @GetMapping("/unread/count")
     public CustomResponse<Integer> unreadCount() {
@@ -46,6 +49,14 @@ public class NotificationController {
                 .setPage(page)
                 .setPageSize(size);
         return CustomResponse.success(result);
+    }
+
+
+
+    @GetMapping(value = "/sse/subscribe", produces = "text/event-stream;charset=UTF-8")
+    public SseEmitter subscribe() {
+        Long uid = loginUserProvider.getCurrentUserId();
+        return sseEmitterManager.connect(uid);
     }
 
     @PostMapping("/read")

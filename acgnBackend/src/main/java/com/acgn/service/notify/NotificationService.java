@@ -33,4 +33,17 @@ public interface NotificationService {
     void markRead(Long uid, List<Long> inboxIds);
 
     void markAllRead(Long uid, Integer category);
+
+    void sendCommentReply(Long actorUid, Long recipientUid,
+                          Long replyCommentId, Long parentCommentId,
+                          Integer targetType, Long targetId,
+                          String replySnippet);
+
+    void sendCommentLike(Long actorUid, Long commentOwnerId,
+                         Long commentId, Integer targetType, Long targetId);
+
+    void sendContentUpdate(java.util.List<Long> recipientUids,
+                           Integer contentType, Long contentId,
+                           String contentTitle, String unitDesc,
+                           String payload);
 }

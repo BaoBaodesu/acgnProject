@@ -102,4 +102,6 @@ public interface UserActionMapper extends BaseMapper<UserAction> {
     List<Long> selectSubscriberUids(@Param("contentType") Integer contentType,
                                     @Param("contentId") Long contentId,
                                     @Param("action") Integer action);
+
+    List<Long> selectUidsBySubscribe(@Param("contentId") Long contentId, @Param("contentType") Integer contentType);
 }

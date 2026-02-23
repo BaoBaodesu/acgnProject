@@ -1,23 +1,29 @@
 package com.acgn.service.notify.impl;
 
+import com.acgn.common.enums.BizType;
 import com.acgn.common.enums.NotifyBizType;
 import com.acgn.common.enums.NotifyCategory;
 import com.acgn.common.enums.NotifyTargetType;
+import com.acgn.common.notify.SseEmitterManager;
+import com.acgn.entity.User;
 import com.acgn.entity.notify.NotifyEvent;
 import com.acgn.entity.notify.UserNotifyInbox;
+import com.acgn.mapper.UserMapper;
 import com.acgn.mapper.notify.NotifyEventMapper;
 import com.acgn.mapper.notify.UserNotifyInboxMapper;
 import com.acgn.service.notify.NotificationService;
-import com.acgn.service.notify.NotifyRealtimeHub;
 import com.acgn.service.notify.dto.NotifyDTO;
 import com.fasterxml.jackson.core.JsonProcessingException;
 import com.fasterxml.jackson.core.type.TypeReference;
 import com.fasterxml.jackson.databind.ObjectMapper;
 import lombok.RequiredArgsConstructor;
+import org.springframework.scheduling.annotation.Async;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
 import org.springframework.util.CollectionUtils;
 
+import java.time.LocalDate;
+import java.time.LocalDateTime;
 import java.util.ArrayList;
 import java.util.Collection;
 import java.util.Collections;
@@ -37,7 +43,8 @@ public class NotificationServiceImpl implements NotificationService {
 
     private final NotifyEventMapper notifyEventMapper;
     private final UserNotifyInboxMapper inboxMapper;
-    private final NotifyRealtimeHub notifyRealtimeHub;
+    private final SseEmitterManager sseEmitterManager;
+    private final UserMapper userMapper;
 
     @Transactional
     @Override
@@ -64,6 +71,7 @@ public class NotificationServiceImpl implements NotificationService {
         event.setContent(content);
         event.setPayload(writePayload(payload));
         event.setLevel(0);
+        event.setAggregateCount(1);
         event.setCreateTime(new Date());
         event.setUpdateTime(new Date());
         return dispatchToUsers(event, new ArrayList<Long>(receiverUids), category);
@@ -83,6 +91,9 @@ public class NotificationServiceImpl implements NotificationService {
             }
         }
 
+        if (event.getAggregateCount() == null) {
+            event.setAggregateCount(1);
+        }
         notifyEventMapper.insert(event);
         Set<Long> uniqueReceivers = recipientUids.stream()
                 .filter(Objects::nonNull)
@@ -106,7 +117,7 @@ public class NotificationServiceImpl implements NotificationService {
         }
         inboxMapper.batchInsert(list);
         for (Long uid : uniqueReceivers) {
-            notifyRealtimeHub.publish(uid, "NEW_NOTIFY", 1);
+            sseEmitterManager.pushUnread(uid, countUnread(uid));
         }
         return event.getId();
     }
@@ -150,6 +161,8 @@ public class NotificationServiceImpl implements NotificationService {
                 dto.setTitle(event.getTitle());
                 dto.setContent(event.getContent());
                 dto.setPayload(event.getPayload());
+                dto.setLevel(event.getLevel());
+                dto.setAggregateCount(event.getAggregateCount());
             }
             return dto;
         }).collect(Collectors.toList());
@@ -162,7 +175,11 @@ public class NotificationServiceImpl implements NotificationService {
 
     @Override
     public int countUnread(Long uid) {
-        return inboxMapper.countUnreadByUid(uid);
+        int inboxUnread = inboxMapper.countUnreadByUid(uid);
+        User user = userMapper.selectById(uid);
+        Date userCreateTime = user == null ? new Date() : user.getCreateTime();
+        int announceUnread = inboxMapper.countGlobalAnnounceNotInInbox(uid, userCreateTime);
+        return inboxUnread + announceUnread;
     }
 
     @Override
@@ -171,13 +188,135 @@ public class NotificationServiceImpl implements NotificationService {
             return;
         }
         inboxMapper.markRead(uid, inboxIds);
-        notifyRealtimeHub.publish(uid, "UNREAD_REFRESH", 0);
+        sseEmitterManager.pushUnread(uid, countUnread(uid));
     }
 
     @Override
     public void markAllRead(Long uid, Integer category) {
         inboxMapper.markAllRead(uid, category);
-        notifyRealtimeHub.publish(uid, "UNREAD_REFRESH", 0);
+        sseEmitterManager.pushUnread(uid, countUnread(uid));
+    }
+
+    @Override
+    @Async("notifyExecutor")
+    public void sendCommentReply(Long actorUid, Long recipientUid,
+                                 Long replyCommentId, Long parentCommentId,
+                                 Integer targetType, Long targetId,
+                                 String replySnippet) {
+        if (actorUid == null || recipientUid == null || Objects.equals(actorUid, recipientUid)) {
+            return;
+        }
+        String snippet = replySnippet != null && replySnippet.length() > 50
+                ? replySnippet.substring(0, 50) + "…"
+                : replySnippet;
+
+        NotifyEvent event = new NotifyEvent();
+        event.setBizType(BizType.COMMENT_REPLY);
+        event.setActorUid(actorUid);
+        event.setTargetType(2);
+        event.setTargetId(replyCommentId);
+        event.setTitle("有人回复了你的评论");
+        event.setContent(snippet == null ? "" : snippet);
+        event.setLevel(0);
+        event.setAggregateCount(1);
+        String payload = String.format("{\"replyCommentId\":%d,\"parentCommentId\":%d,\"contentType\":%d,\"contentId\":%d}",
+                replyCommentId, parentCommentId, targetType, targetId);
+        event.setPayload(payload);
+        notifyEventMapper.insert(event);
+        writeInbox(event, recipientUid, NotifyCategory.INTERACTION);
+    }
+
+    @Override
+    @Async("notifyExecutor")
+    public void sendCommentLike(Long actorUid, Long commentOwnerId,
+                                Long commentId, Integer targetType, Long targetId) {
+        if (actorUid == null || commentOwnerId == null || Objects.equals(actorUid, commentOwnerId)) {
+            return;
+        }
+
+        int hourBucket = LocalDateTime.now().getHour();
+        String dedupKey = "COMMENT_LIKE_" + commentId + "_" + LocalDate.now() + "_" + hourBucket;
+
+        NotifyEvent event = new NotifyEvent();
+        event.setBizType(BizType.COMMENT_LIKE);
+        event.setActorUid(actorUid);
+        event.setTargetType(2);
+        event.setTargetId(commentId);
+        event.setTitle("有人赞了你的评论");
+        event.setContent("");
+        event.setLevel(0);
+        event.setDedupKey(dedupKey);
+        event.setAggregateCount(1);
+        String payload = String.format("{\"commentId\":%d,\"contentType\":%d,\"contentId\":%d}",
+                commentId, targetType, targetId);
+        event.setPayload(payload);
+
+        int rows = notifyEventMapper.upsertByDedupKey(event);
+        NotifyEvent saved = notifyEventMapper.selectByDedupKey(dedupKey);
+        if (saved == null) {
+            return;
+        }
+        if (rows == 1) {
+            writeInbox(saved, commentOwnerId, NotifyCategory.INTERACTION);
+        } else {
+            inboxMapper.updateInboxTitleByNotifyId(saved.getId(), commentOwnerId);
+            sseEmitterManager.pushUnread(commentOwnerId, countUnread(commentOwnerId));
+        }
+    }
+
+    @Override
+    @Async("notifyExecutor")
+    public void sendContentUpdate(List<Long> recipientUids,
+                                  Integer contentType, Long contentId,
+                                  String contentTitle, String unitDesc,
+                                  String payload) {
+        if (recipientUids == null || recipientUids.isEmpty()) {
+            return;
+        }
+
+        NotifyEvent event = new NotifyEvent();
+        event.setBizType(BizType.CONTENT_UPDATE);
+        event.setActorUid(null);
+        event.setTargetType(1);
+        event.setTargetId(contentId);
+        event.setTitle("《" + contentTitle + "》更新了");
+        event.setContent(unitDesc);
+        event.setLevel(0);
+        event.setAggregateCount(1);
+        event.setPayload(payload);
+        notifyEventMapper.insert(event);
+
+        int batchSize = 500;
+        for (int i = 0; i < recipientUids.size(); i += batchSize) {
+            List<Long> batch = recipientUids.subList(i, Math.min(i + batchSize, recipientUids.size()));
+            List<UserNotifyInbox> inboxList = new ArrayList<UserNotifyInbox>();
+            for (Long uid : batch) {
+                UserNotifyInbox inbox = new UserNotifyInbox();
+                inbox.setNotifyId(event.getId());
+                inbox.setUid(uid);
+                inbox.setCategory(NotifyCategory.CONTENT_UPDATE.getCode());
+                inbox.setIsRead(false);
+                inbox.setIsArchived(false);
+                inbox.setIsDeleted(false);
+                inboxList.add(inbox);
+            }
+            inboxMapper.batchInsert(inboxList);
+            for (Long uid : batch) {
+                sseEmitterManager.pushUnread(uid, countUnread(uid));
+            }
+        }
+    }
+
+    private void writeInbox(NotifyEvent event, Long recipientUid, NotifyCategory category) {
+        UserNotifyInbox inbox = new UserNotifyInbox();
+        inbox.setNotifyId(event.getId());
+        inbox.setUid(recipientUid);
+        inbox.setCategory(category.getCode());
+        inbox.setIsRead(false);
+        inbox.setIsArchived(false);
+        inbox.setIsDeleted(false);
+        inboxMapper.insert(inbox);
+        sseEmitterManager.pushUnread(recipientUid, countUnread(recipientUid));
     }
 
     private String writePayload(Map<String, Object> payload) {
@@ -196,7 +335,8 @@ public class NotificationServiceImpl implements NotificationService {
             return null;
         }
         try {
-            Map<String, Object> value = OBJECT_MAPPER.readValue(payload, new TypeReference<Map<String, Object>>() {});
+            Map<String, Object> value = OBJECT_MAPPER.readValue(payload, new TypeReference<Map<String, Object>>() {
+            });
             Object dedupKey = value.get("dedupKey");
             return dedupKey == null ? null : String.valueOf(dedupKey);
         } catch (Exception ex) {

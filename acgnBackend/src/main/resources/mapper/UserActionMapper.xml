@@ -216,4 +216,13 @@
           AND action = #{action}
     </select>
 
+
+    <select id="selectUidsBySubscribe" resultType="long">
+        SELECT uid
+        FROM user_action
+        WHERE content_id = #{contentId}
+          AND content_type = #{contentType}
+          AND action = 4
+    </select>
+
 </mapper>

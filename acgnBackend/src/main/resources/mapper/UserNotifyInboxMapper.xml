@@ -16,6 +16,14 @@
         <result column="update_time" property="updateTime" />
     </resultMap>
 
+    <insert id="insert" parameterType="com.acgn.entity.notify.UserNotifyInbox" useGeneratedKeys="true" keyProperty="id">
+        INSERT INTO user_notify_inbox(
+            notify_id, uid, category, is_read, is_archived, is_deleted, create_time, update_time
+        ) VALUES (
+            #{notifyId}, #{uid}, #{category}, #{isRead}, #{isArchived}, #{isDeleted}, NOW(), NOW()
+        )
+    </insert>
+
     <insert id="batchInsert" parameterType="java.util.List" useGeneratedKeys="true" keyProperty="id">
         INSERT INTO user_notify_inbox(
             notify_id, uid, category, is_read, is_archived, is_deleted, create_time, update_time
@@ -88,4 +96,43 @@
             AND category = #{category}
         </if>
     </update>
+
+    <select id="countGlobalAnnounceNotInInbox" resultType="int">
+        SELECT COUNT(1)
+        FROM notify_event ne
+        WHERE ne.biz_type = 'SYSTEM_ANNOUNCE'
+          AND ne.target_type = 4
+          AND ne.create_time &gt;= #{userCreateTime}
+          AND NOT EXISTS (
+              SELECT 1
+              FROM user_notify_inbox uni
+              WHERE uni.notify_id = ne.id
+                AND uni.uid = #{uid}
+                AND uni.is_deleted = 0
+          )
+    </select>
+
+    <select id="selectGlobalAnnounceNotInInbox" resultType="com.acgn.entity.notify.NotifyEvent">
+        SELECT ne.*
+        FROM notify_event ne
+        WHERE ne.biz_type = 'SYSTEM_ANNOUNCE'
+          AND ne.target_type = 4
+          AND ne.create_time &gt;= #{userCreateTime}
+          AND NOT EXISTS (
+              SELECT 1 FROM user_notify_inbox uni
+              WHERE uni.notify_id = ne.id
+                AND uni.uid = #{uid}
+                AND uni.is_deleted = 0
+          )
+        ORDER BY ne.create_time DESC
+    </select>
+
+    <update id="updateInboxTitleByNotifyId">
+        UPDATE user_notify_inbox
+        SET update_time = NOW()
+        WHERE notify_id = #{notifyId}
+          AND uid = #{uid}
+          AND is_deleted = 0
+    </update>
+
 </mapper>
