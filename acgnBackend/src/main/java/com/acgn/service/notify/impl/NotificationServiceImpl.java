@@ -124,6 +124,7 @@ public class NotificationServiceImpl implements NotificationService {
 
     @Override
     public List<NotifyDTO> queryUserNotifications(Long uid, Integer category, int page, int size) {
+        materializeGlobalAnnouncements(uid);
         int pageNo = Math.max(page, 1);
         int pageSize = Math.max(size, 1);
         int offset = (pageNo - 1) * pageSize;
@@ -170,16 +171,14 @@ public class NotificationServiceImpl implements NotificationService {
 
     @Override
     public int countUserNotifications(Long uid, Integer category) {
+        materializeGlobalAnnouncements(uid);
         return inboxMapper.countByUidAndCategory(uid, category);
     }
 
     @Override
     public int countUnread(Long uid) {
-        int inboxUnread = inboxMapper.countUnreadByUid(uid);
-        User user = userMapper.selectById(uid);
-        Date userCreateTime = user == null ? new Date() : user.getCreateTime();
-        int announceUnread = inboxMapper.countGlobalAnnounceNotInInbox(uid, userCreateTime);
-        return inboxUnread + announceUnread;
+        materializeGlobalAnnouncements(uid);
+        return inboxMapper.countUnreadByUid(uid);
     }
 
     @Override
@@ -193,6 +192,7 @@ public class NotificationServiceImpl implements NotificationService {
 
     @Override
     public void markAllRead(Long uid, Integer category) {
+        materializeGlobalAnnouncements(uid);
         inboxMapper.markAllRead(uid, category);
         sseEmitterManager.pushUnread(uid, countUnread(uid));
     }
@@ -304,6 +304,35 @@ public class NotificationServiceImpl implements NotificationService {
             for (Long uid : batch) {
                 sseEmitterManager.pushUnread(uid, countUnread(uid));
             }
+        }
+    }
+
+    private void materializeGlobalAnnouncements(Long uid) {
+        if (uid == null) {
+            return;
+        }
+        User user = userMapper.selectById(uid);
+        Date userCreateTime = user == null ? new Date() : user.getCreateTime();
+        List<NotifyEvent> announceEvents = inboxMapper.selectGlobalAnnounceNotInInbox(uid, userCreateTime);
+        if (announceEvents == null || announceEvents.isEmpty()) {
+            return;
+        }
+        List<UserNotifyInbox> inboxList = new ArrayList<UserNotifyInbox>(announceEvents.size());
+        for (NotifyEvent event : announceEvents) {
+            if (event == null || event.getId() == null) {
+                continue;
+            }
+            UserNotifyInbox inbox = new UserNotifyInbox();
+            inbox.setNotifyId(event.getId());
+            inbox.setUid(uid);
+            inbox.setCategory(NotifyCategory.SYSTEM.getCode());
+            inbox.setIsRead(false);
+            inbox.setIsArchived(false);
+            inbox.setIsDeleted(false);
+            inboxList.add(inbox);
+        }
+        if (!inboxList.isEmpty()) {
+            inboxMapper.batchInsert(inboxList);
         }
     }
 

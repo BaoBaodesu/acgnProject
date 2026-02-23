@@ -55,7 +55,10 @@ public class NotificationController {
 
     @GetMapping(value = "/sse/subscribe", produces = "text/event-stream;charset=UTF-8")
     public SseEmitter subscribe() {
-        Long uid = loginUserProvider.getCurrentUserId();
+        Long uid = loginUserProvider.getCurrentUserIdOrNullFromHeaderOrQuery("token");
+        if (uid == null) {
+            throw new IllegalArgumentException("用户未登录或Token无效");
+        }
         return sseEmitterManager.connect(uid);
     }
 

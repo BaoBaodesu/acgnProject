@@ -1,5 +1,6 @@
 import { defineStore } from 'pinia'
 import { fetchNotifyList, fetchUnreadCount, markAllNotifyRead, markNotifyRead, SSE_URL } from '@/api/notify'
+import { getToken } from '@/js/auth'
 
 export const useNotifyStore = defineStore('notify', {
   state: () => ({
@@ -47,7 +48,13 @@ export const useNotifyStore = defineStore('notify', {
     connectSSE() {
       if (this.eventSource) return
       const base = import.meta.env.VITE_API_BASE_URL || ''
-      const url = `${base}${SSE_URL}`
+      const token = getToken()
+      if (!token) {
+        this.fetchUnreadCount().catch(() => void 0)
+        return
+      }
+      const query = new URLSearchParams({ token }).toString()
+      const url = `${base}${SSE_URL}?${query}`
       this.eventSource = new EventSource(url, { withCredentials: true })
       this.eventSource.addEventListener('unread', (e) => {
         try {
