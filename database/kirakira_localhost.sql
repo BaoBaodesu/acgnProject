@@ -1025,7 +1025,10 @@ CREATE TABLE `notify_event` (
   `level` tinyint unsigned DEFAULT '0' COMMENT '通知级别：0普通 1重要',
   `create_time` datetime DEFAULT CURRENT_TIMESTAMP COMMENT '创建时间',
   `update_time` datetime DEFAULT NULL ON UPDATE CURRENT_TIMESTAMP COMMENT '更新时间',
+  `dedup_key` varchar(128) COLLATE utf8mb4_unicode_ci DEFAULT NULL COMMENT '去重键，相同key在聚合窗口内不重复发送',
+  `aggregate_count` int unsigned NOT NULL DEFAULT '1' COMMENT '聚合数量，用于"X人点赞了你"',
   PRIMARY KEY (`id`),
+  UNIQUE KEY `uq_dedup_key` (`dedup_key`),
   KEY `idx_biz_type_ctime` (`biz_type`,`create_time`),
   KEY `idx_target` (`target_type`,`target_id`)
 ) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_unicode_ci COMMENT='通知事件表';
@@ -1476,6 +1479,76 @@ INSERT INTO `portal_config` VALUES ('portal_new_anime',NULL,'2025-11-19 00:23:00
 UNLOCK TABLES;
 
 --
+-- Table structure for table `ranking_override`
+--
+
+DROP TABLE IF EXISTS `ranking_override`;
+/*!40101 SET @saved_cs_client     = @@character_set_client */;
+/*!50503 SET character_set_client = utf8mb4 */;
+CREATE TABLE `ranking_override` (
+  `id` bigint NOT NULL AUTO_INCREMENT,
+  `content_type` varchar(20) NOT NULL COMMENT 'anime/comic/novel/game/music',
+  `rank_type` varchar(30) NOT NULL COMMENT 'daily/weekly/all_time',
+  `content_id` bigint unsigned NOT NULL COMMENT '对应 content.id',
+  `override_type` varchar(20) NOT NULL COMMENT 'pin_top/pin_position/block/insert',
+  `target_position` int DEFAULT NULL COMMENT 'pin_position/insert 时有效，指定名次，1 起算',
+  `reason` varchar(200) DEFAULT NULL COMMENT '干预备注',
+  `operator_id` bigint unsigned DEFAULT NULL COMMENT '操作管理员 ID，对应 user.id',
+  `effective_start` datetime NOT NULL COMMENT '规则生效开始时间',
+  `effective_end` datetime DEFAULT NULL COMMENT '规则生效结束时间，NULL 表示永久有效',
+  `created_at` datetime NOT NULL DEFAULT CURRENT_TIMESTAMP,
+  `updated_at` datetime NOT NULL DEFAULT CURRENT_TIMESTAMP ON UPDATE CURRENT_TIMESTAMP,
+  PRIMARY KEY (`id`),
+  KEY `idx_type_rank` (`content_type`,`rank_type`),
+  KEY `idx_content` (`content_id`),
+  KEY `idx_effective` (`content_type`,`rank_type`,`effective_start`,`effective_end`)
+) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_0900_ai_ci COMMENT='管理端榜单干预规则表';
+/*!40101 SET character_set_client = @saved_cs_client */;
+
+--
+-- Dumping data for table `ranking_override`
+--
+
+LOCK TABLES `ranking_override` WRITE;
+/*!40000 ALTER TABLE `ranking_override` DISABLE KEYS */;
+/*!40000 ALTER TABLE `ranking_override` ENABLE KEYS */;
+UNLOCK TABLES;
+
+--
+-- Table structure for table `ranking_snapshot`
+--
+
+DROP TABLE IF EXISTS `ranking_snapshot`;
+/*!40101 SET @saved_cs_client     = @@character_set_client */;
+/*!50503 SET character_set_client = utf8mb4 */;
+CREATE TABLE `ranking_snapshot` (
+  `id` bigint NOT NULL AUTO_INCREMENT,
+  `content_type` varchar(20) NOT NULL COMMENT 'anime/comic/novel/game/music',
+  `rank_type` varchar(30) NOT NULL COMMENT 'daily/weekly/all_time',
+  `content_id` bigint unsigned NOT NULL COMMENT '对应 content.id',
+  `rank_position` int NOT NULL COMMENT '算法原始名次（干预合并前），1 起算',
+  `hot_score` decimal(14,4) NOT NULL COMMENT '热度得分',
+  `score_detail` json DEFAULT NULL COMMENT '各分项指标明细，供管理端查看',
+  `snapshot_version` bigint NOT NULL COMMENT '批次版本号（unix 毫秒时间戳），同批次所有记录相同',
+  `calc_date` date NOT NULL COMMENT '榜单对应日期：日榜=当天，周榜=周一',
+  `created_at` datetime NOT NULL DEFAULT CURRENT_TIMESTAMP,
+  PRIMARY KEY (`id`),
+  UNIQUE KEY `uk_snapshot` (`content_type`,`rank_type`,`snapshot_version`,`content_id`),
+  KEY `idx_type_rank_ver` (`content_type`,`rank_type`,`snapshot_version`,`rank_position`),
+  KEY `idx_calc_date` (`calc_date`)
+) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_0900_ai_ci COMMENT='榜单快照表，每次定时任务生成新版本，通过 MAX(snapshot_version) 获取最新榜单';
+/*!40101 SET character_set_client = @saved_cs_client */;
+
+--
+-- Dumping data for table `ranking_snapshot`
+--
+
+LOCK TABLES `ranking_snapshot` WRITE;
+/*!40000 ALTER TABLE `ranking_snapshot` DISABLE KEYS */;
+/*!40000 ALTER TABLE `ranking_snapshot` ENABLE KEYS */;
+UNLOCK TABLES;
+
+--
 -- Table structure for table `tag`
 --
 
@@ -1610,6 +1683,36 @@ CREATE TABLE `user_notify_inbox` (
 LOCK TABLES `user_notify_inbox` WRITE;
 /*!40000 ALTER TABLE `user_notify_inbox` DISABLE KEYS */;
 /*!40000 ALTER TABLE `user_notify_inbox` ENABLE KEYS */;
+UNLOCK TABLES;
+
+--
+-- Table structure for table `user_tag_preference`
+--
+
+DROP TABLE IF EXISTS `user_tag_preference`;
+/*!40101 SET @saved_cs_client     = @@character_set_client */;
+/*!50503 SET character_set_client = utf8mb4 */;
+CREATE TABLE `user_tag_preference` (
+  `id` bigint NOT NULL AUTO_INCREMENT,
+  `user_id` bigint unsigned NOT NULL COMMENT '对应 user.id',
+  `content_type` varchar(20) NOT NULL COMMENT 'anime/comic/novel/game/music',
+  `tag_id` bigint unsigned NOT NULL COMMENT '对应 tag.id（雪花 ID，须用 BIGINT）',
+  `tag_name` varchar(100) DEFAULT NULL COMMENT '冗余存储标签名，避免每次 JOIN tag 表',
+  `score` decimal(8,4) NOT NULL DEFAULT '0.0000' COMMENT 'L1 归一化偏好权重',
+  `updated_at` datetime NOT NULL DEFAULT CURRENT_TIMESTAMP ON UPDATE CURRENT_TIMESTAMP,
+  PRIMARY KEY (`id`),
+  UNIQUE KEY `uk_user_type_tag` (`user_id`,`content_type`,`tag_id`),
+  KEY `idx_user_type` (`user_id`,`content_type`)
+) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_0900_ai_ci COMMENT='用户内容标签偏好向量表，每天凌晨由定时任务全量重建';
+/*!40101 SET character_set_client = @saved_cs_client */;
+
+--
+-- Dumping data for table `user_tag_preference`
+--
+
+LOCK TABLES `user_tag_preference` WRITE;
+/*!40000 ALTER TABLE `user_tag_preference` DISABLE KEYS */;
+/*!40000 ALTER TABLE `user_tag_preference` ENABLE KEYS */;
 UNLOCK TABLES;
 
 --
@@ -1823,4 +1926,4 @@ UNLOCK TABLES;
 /*!40101 SET COLLATION_CONNECTION=@OLD_COLLATION_CONNECTION */;
 /*!40111 SET SQL_NOTES=@OLD_SQL_NOTES */;
 
--- Dump completed on 2026-02-23 23:03:58
+-- Dump completed on 2026-02-23 23:56:29
