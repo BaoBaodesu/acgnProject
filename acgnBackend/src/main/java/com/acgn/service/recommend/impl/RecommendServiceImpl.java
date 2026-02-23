@@ -84,29 +84,31 @@ public class RecommendServiceImpl implements RecommendService {
         Set<Long> pinnedIds = pinned.stream().map(RecommendItemVO::getContentId).collect(Collectors.toSet());
         candidates.removeIf(c -> pinnedIds.contains(c.getContentId()));
 
-        if (userId != null && actionCnt >= COLD_START_THRESHOLD) {
-            double personalW = actionCnt >= LIGHT_USER_THRESHOLD ? PERSONAL_W_ACTIVE : PERSONAL_W_LIGHT;
-            double hotW = 1.0 - personalW;
-            double maxHot = candidates.stream()
-                    .mapToDouble(c -> c.getHotScore() != null ? c.getHotScore().doubleValue() : 0)
-                    .max().orElse(1.0);
-            if (maxHot == 0) {
-                maxHot = 1.0;
-            }
-
-            for (RecommendItemVO c : candidates) {
-                double hotNorm = (c.getHotScore() != null ? c.getHotScore().doubleValue() : 0) / maxHot;
-                double personalScore = calcPersonalScore(c.getContentId(), c.getContentType(), userId);
-                double finalScore = personalScore * personalW + hotNorm * hotW;
-                double boost = boostMap.getOrDefault(c.getContentId(), 1.0);
-                if (boost > 1.0) {
-                    finalScore *= boost;
-                    c.setBoosted(true);
-                }
-                c.setFinalScore(finalScore);
-            }
-            candidates.sort(Comparator.comparingDouble(RecommendItemVO::getFinalScore).reversed());
+        boolean personalized = userId != null && actionCnt >= COLD_START_THRESHOLD;
+        double personalW = actionCnt >= LIGHT_USER_THRESHOLD ? PERSONAL_W_ACTIVE : PERSONAL_W_LIGHT;
+        double hotW = 1.0 - personalW;
+        double maxHot = candidates.stream()
+                .mapToDouble(c -> c.getHotScore() != null ? c.getHotScore().doubleValue() : 0)
+                .max().orElse(1.0);
+        if (maxHot == 0) {
+            maxHot = 1.0;
         }
+
+        for (RecommendItemVO c : candidates) {
+            double hotNorm = (c.getHotScore() != null ? c.getHotScore().doubleValue() : 0) / maxHot;
+            double finalScore = hotNorm;
+            if (personalized) {
+                double personalScore = calcPersonalScore(c.getContentId(), c.getContentType(), userId);
+                finalScore = personalScore * personalW + hotNorm * hotW;
+            }
+            double boost = boostMap.getOrDefault(c.getContentId(), 1.0);
+            if (boost > 1.0) {
+                finalScore *= boost;
+                c.setBoosted(true);
+            }
+            c.setFinalScore(finalScore);
+        }
+        candidates.sort(Comparator.comparingDouble(RecommendItemVO::getFinalScore).reversed());
 
         List<RecommendItemVO> result = new ArrayList<>(pinned);
         int take = Math.min(remaining, candidates.size());

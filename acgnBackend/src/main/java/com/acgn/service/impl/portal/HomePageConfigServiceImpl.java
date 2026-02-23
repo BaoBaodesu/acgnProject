@@ -1,6 +1,7 @@
 package com.acgn.service.impl.portal;
 
 import com.acgn.common.ContentType;
+import com.acgn.common.LoginUserProvider;
 import com.acgn.common.Result;
 import com.acgn.dto.HomeConfigDTO;
 import com.acgn.dto.HomePageContentSummary;
@@ -46,8 +47,6 @@ import org.springframework.jdbc.BadSqlGrammarException;
 import org.springframework.stereotype.Service;
 import org.springframework.util.CollectionUtils;
 import org.springframework.util.StringUtils;
-import org.springframework.web.context.request.RequestContextHolder;
-import org.springframework.web.context.request.ServletRequestAttributes;
 
 @Service
 @RequiredArgsConstructor
@@ -69,6 +68,7 @@ public class HomePageConfigServiceImpl implements HomePageConfigService {
     private final GameNewsPortalService gameNewsPortalService;
     private final HomeSectionConfigMapper homeSectionConfigMapper;
     private final RecommendService recommendService;
+    private final LoginUserProvider loginUserProvider;
 
     @Override
     public HomeConfigDTO getPortalConfig() {
@@ -420,14 +420,7 @@ public class HomePageConfigServiceImpl implements HomePageConfigService {
 
     private Long getCurrentUserId() {
         try {
-            ServletRequestAttributes attrs = (ServletRequestAttributes) RequestContextHolder.getRequestAttributes();
-            if (attrs == null) {
-                return null;
-            }
-            Object userIdAttr = attrs.getRequest().getAttribute("loginUserId");
-            if (userIdAttr instanceof Number) {
-                return ((Number) userIdAttr).longValue();
-            }
+            return loginUserProvider.getCurrentUserIdOrNull();
         } catch (Exception e) {
             log.debug("读取当前登录用户ID失败", e);
         }

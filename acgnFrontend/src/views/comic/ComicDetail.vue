@@ -317,8 +317,8 @@ async function loadDetail() {
       router.replace({ name: 'ComicDetail', params: { ...route.params }, query: nextQuery })
     }
     chapters.value = Array.isArray(chaptersData?.items) ? chaptersData.items : []
-    related.value = Array.isArray(relatedData)
-      ? relatedData.map(item => ({
+    const relatedItems = Array.isArray(relatedData?.data) ? relatedData.data : []
+    related.value = relatedItems.map(item => ({
           id: item.contentId ?? item.id,
           cover: item.coverUrl ?? item.cover,
           title: item.title,
@@ -327,7 +327,6 @@ async function loadDetail() {
           tag: item.badgeText || "",
           score: item.hotScore ?? item.score
         }))
-      : []
   } catch (error) {
     console.error('加载漫画详情失败', error)
     loadError.value = error?.message || '加载失败，请稍后重试'
