@@ -75,6 +75,20 @@ export const useHomeStore = defineStore('home', {
       }
     },
 
+    isEnabledItem(item) {
+      const enabled = item?.enabled
+      if (enabled === null || enabled === undefined || enabled === '') return true
+      if (typeof enabled === 'boolean') return enabled
+      if (typeof enabled === 'number') return enabled === 1
+      const text = String(enabled).trim().toLowerCase()
+      return text === '1' || text === 'true'
+    },
+
+    filterEnabledItems(list) {
+      if (!Array.isArray(list)) return []
+      return list.filter((item) => this.isEnabledItem(item))
+    },
+
     async loadHomeData() {
       if (this.loading || this.loaded) return
 
@@ -87,16 +101,16 @@ export const useHomeStore = defineStore('home', {
           const payload = this.parsePayload(res.data?.payload)
           const sections = payload.sections || {}
 
-          this.carouselItems = (sections.carousel?.items || []).map(item => this.normalizeItem(item))
-          this.todayAlbum = this.normalizeItem(sections['today-album']?.items?.[0]) || null
-          this.recommendList = (sections.recommend?.items || []).map(item => this.normalizeItem(item))
-          this.latestList = (sections.latest?.items || []).map(item => this.normalizeItem(item))
-          this.animeList = (sections['hot-anime']?.items || []).map(item => this.normalizeItem(item))
-          this.comicsList = (sections['hot-comic']?.items || []).map(item => this.normalizeItem(item))
-          this.novelsList = (sections['hot-novel']?.items || []).map(item => this.normalizeItem(item))
+          this.carouselItems = this.filterEnabledItems(sections.carousel?.items || []).map(item => this.normalizeItem(item))
+          this.todayAlbum = this.normalizeItem(this.filterEnabledItems(sections['today-album']?.items || [])[0]) || null
+          this.recommendList = this.filterEnabledItems(sections.recommend?.items || []).map(item => this.normalizeItem(item))
+          this.latestList = this.filterEnabledItems(sections.latest?.items || []).map(item => this.normalizeItem(item))
+          this.animeList = this.filterEnabledItems(sections['hot-anime']?.items || []).map(item => this.normalizeItem(item))
+          this.comicsList = this.filterEnabledItems(sections['hot-comic']?.items || []).map(item => this.normalizeItem(item))
+          this.novelsList = this.filterEnabledItems(sections['hot-novel']?.items || []).map(item => this.normalizeItem(item))
 
           const gameCenterSection = sections['game-center'] || {}
-          const gameCenter = (gameCenterSection.items || []).map(item => this.normalizeItem(item))
+          const gameCenter = this.filterEnabledItems(gameCenterSection.items || []).map(item => this.normalizeItem(item))
           this.hotGames = gameCenter.filter(g => g.category === 'hot')
           this.upcomingGames = gameCenter.filter(g => g.category === 'upcoming')
           this.gameCenterEntryRoute = gameCenterSection.entryRoute || '/game/news'
@@ -105,8 +119,8 @@ export const useHomeStore = defineStore('home', {
 
           this.gameNews = gameCenterTopNews.length
             ? gameCenterTopNews
-            : (sections.news?.items || []).map(item => this.normalizeItem(item))
-          this.rankingList = (sections.ranking?.items || []).map(item => this.normalizeItem(item))
+            : this.filterEnabledItems(sections.news?.items || []).map(item => this.normalizeItem(item))
+          this.rankingList = this.filterEnabledItems(sections.ranking?.items || []).map(item => this.normalizeItem(item))
 
           await this.loadGameNewsTopN()
           this.loaded = true

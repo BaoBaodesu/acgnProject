@@ -634,8 +634,15 @@ const onMenuAddToNext = () => {
     artistName: t.artistName,
     albumName: t.albumName,
     duration: t.duration,
-    coverUrl: t.coverUrl
+    coverUrl: t.coverUrl,
+    hasSource: t.hasSource,
+    sources: t.sources
   };
+  if (t.hasSource === false) {
+    ElMessage.warning('该曲目暂无音源，无法加入待播');
+    closeMenu();
+    return;
+  }
   playerStore.addToNext(track);
   ElMessage.success('已添加到下一曲播放');
   closeMenu();

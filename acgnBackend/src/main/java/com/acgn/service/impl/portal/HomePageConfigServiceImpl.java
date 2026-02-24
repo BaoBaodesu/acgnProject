@@ -438,6 +438,7 @@ public class HomePageConfigServiceImpl implements HomePageConfigService {
             sections.putAll(cachedSections);
             payload.put("sections", sections);
         }
+        filterDisabledSectionItems(payload);
         injectCarouselSection(payload, config.getId());
         enrichRecommendSections(payload, config.getId());
         enrichContentMeta(payload);
@@ -860,6 +861,57 @@ public class HomePageConfigServiceImpl implements HomePageConfigService {
             }
         }
         return null;
+    }
+
+    @SuppressWarnings("unchecked")
+    private void filterDisabledSectionItems(Map<String, Object> payload) {
+        if (payload == null) {
+            return;
+        }
+        Object sectionsObj = payload.get("sections");
+        if (!(sectionsObj instanceof Map)) {
+            return;
+        }
+        Map<String, Object> sections = (Map<String, Object>) sectionsObj;
+        for (Map.Entry<String, Object> entry : sections.entrySet()) {
+            if (!(entry.getValue() instanceof Map)) {
+                continue;
+            }
+            Map<String, Object> section = (Map<String, Object>) entry.getValue();
+            Object itemsObj = section.get("items");
+            if (!(itemsObj instanceof List)) {
+                continue;
+            }
+            List<Object> filtered = new ArrayList<>();
+            for (Object itemObj : (List<?>) itemsObj) {
+                if (!(itemObj instanceof Map)) {
+                    continue;
+                }
+                Map<?, ?> item = (Map<?, ?>) itemObj;
+                Object enabled = item.get("enabled");
+                if (isEnabledValue(enabled)) {
+                    filtered.add(itemObj);
+                }
+            }
+            section.put("items", filtered);
+        }
+    }
+
+    private boolean isEnabledValue(Object enabled) {
+        if (enabled == null) {
+            return true;
+        }
+        if (enabled instanceof Boolean) {
+            return (Boolean) enabled;
+        }
+        if (enabled instanceof Number) {
+            return ((Number) enabled).intValue() == 1;
+        }
+        String text = String.valueOf(enabled).trim();
+        if (!StringUtils.hasText(text)) {
+            return true;
+        }
+        return "1".equals(text) || "true".equalsIgnoreCase(text);
     }
 
     @SuppressWarnings("unchecked")

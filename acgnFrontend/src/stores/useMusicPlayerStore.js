@@ -26,6 +26,18 @@ const pickDurationFromSources = (sources) => {
     return candidate?.durationSeconds ?? null;
 };
 
+/**
+ * 判断曲目是否有可播放媒资（无媒资的曲目不应进入待播清单或下一首播放）
+ * 后端对无媒资曲目需返回 hasSource === false；未返回或为 true 时视为有媒资或待解析
+ * @param {Track} track
+ * @returns {boolean}
+ */
+const trackHasMedia = (track) => {
+    if (!track) return false;
+    if (track.hasSource === false) return false;
+    return true;
+};
+
 let audioInstance = null;
 const ensureAudio = (store) => {
     if (audioInstance) return;
@@ -208,14 +220,21 @@ export const useMusicPlayerStore = defineStore('musicPlayer', {
                 this.isPlaying = false;
             }
 
-            // 如果传入了新队列，则替换
+            // 如果传入了新队列，则替换（仅保留有媒资的曲目）
             if (newQueue && Array.isArray(newQueue)) {
-                this.queue = newQueue.map(item => ({ ...item, id: item.id ?? item.contentId }));
+                const withMedia = newQueue
+                    .filter(trackHasMedia)
+                    .map((item) => ({ ...item, id: item.id ?? item.contentId }));
+                this.queue = withMedia;
+                // 若当前要播的曲目无媒资，改为播队列中第一首有媒资的
+                if (this.queue.length && !trackHasMedia(normalizedTrack)) {
+                    return this.play(this.queue[0], this.queue);
+                }
             } else {
-                // 如果当前队列里没有这首歌，且没传新队列，则添加到队列末尾
-                // 也可以选择添加到当前播放位置的下一首，这里简单处理为添加到末尾
+                // 如果当前队列里没有这首歌，且没传新队列，则添加到队列末尾（仅当有媒资时）
                 const exists = this.queue.some(t => t.id === resolvedTrack.id);
-                if (!exists) {
+                const hasMedia = resolvedTrack.audioUrl || (Array.isArray(resolvedTrack.sources) && resolvedTrack.sources.some((s) => s?.url));
+                if (!exists && hasMedia) {
                     this.queue.push(resolvedTrack);
                 }
             }
@@ -226,7 +245,8 @@ export const useMusicPlayerStore = defineStore('musicPlayer', {
             const normalizedQueue = Array.isArray(tracks)
                 ? tracks.map((item) => ({ ...item, id: item?.id ?? item?.contentId }))
                 : [];
-            this.queue = normalizedQueue;
+            // 仅保留有媒资的曲目进入待播清单
+            this.queue = normalizedQueue.filter(trackHasMedia);
             this.playContext = context;
 
             if (!this.queue.length) {
@@ -235,7 +255,10 @@ export const useMusicPlayerStore = defineStore('musicPlayer', {
                 return;
             }
 
-            const idx = Math.max(0, Math.min(startIndex, this.queue.length - 1));
+            const origIdx = Math.max(0, Math.min(startIndex, normalizedQueue.length - 1));
+            const origTrack = normalizedQueue[origIdx];
+            let idx = this.queue.findIndex((t) => (t.id ?? t.contentId) === (origTrack?.id ?? origTrack?.contentId));
+            if (idx < 0) idx = 0;
             const track = this.queue[idx];
 
             if (typeof this.playTrack === 'function') {
@@ -427,20 +450,20 @@ export const useMusicPlayerStore = defineStore('musicPlayer', {
         },
 
         /**
-         * 添加到队列
+         * 添加到队列（仅添加有媒资的曲目）
          * @param {Track | Track[]} trackOrList
          */
         addToQueue(trackOrList) {
             if (Array.isArray(trackOrList)) {
-                // 简单的去重添加
                 const normalizedTracks = trackOrList.map(item => ({ ...item, id: item.id ?? item.contentId }));
                 const newTracks = normalizedTracks.filter(
-                    newT => !this.queue.some(existT => existT.id === newT.id)
+                    (newT) => trackHasMedia(newT) && !this.queue.some((existT) => existT.id === newT.id)
                 );
                 this.queue.push(...newTracks);
             } else {
                 const normalizedTrack = { ...trackOrList, id: trackOrList.id ?? trackOrList.contentId };
-                if (!this.queue.some(t => t.id === normalizedTrack.id)) {
+                if (!trackHasMedia(normalizedTrack)) return;
+                if (!this.queue.some((t) => t.id === normalizedTrack.id)) {
                     this.queue.push(normalizedTrack);
                 }
             }
@@ -464,13 +487,14 @@ export const useMusicPlayerStore = defineStore('musicPlayer', {
         },
 
         /**
-         * 添加到下一曲播放（插入到当前播放的下一首，同一首歌可添加多次）
+         * 添加到下一曲播放（仅当曲目有媒资时插入到当前播放的下一首，同一首歌可添加多次）
          * @param {Track} track
          */
         addToNext(track) {
             const normalizedTrack = { ...track, id: track.id ?? track.contentId };
+            if (!trackHasMedia(normalizedTrack)) return;
             const currentIndex = this.currentTrack
-                ? this.queue.findIndex(t => (t.id != null && String(t.id) === String(this.currentTrack.id)))
+                ? this.queue.findIndex((t) => t.id != null && String(t.id) === String(this.currentTrack.id))
                 : -1;
             const insertIndex = currentIndex < 0 ? 0 : currentIndex + 1;
             this.queue.splice(insertIndex, 0, normalizedTrack);

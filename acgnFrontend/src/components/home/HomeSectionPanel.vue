@@ -22,8 +22,8 @@
       </el-table-column>
       <el-table-column label="状态" width="120">
         <template #default="scope">
-          <el-tag :type="scope.row.enabled ? 'success' : 'info'">
-            {{ scope.row.enabled ? '上架' : '下架' }}
+          <el-tag :type="isEnabled(scope.row) ? 'success' : 'info'">
+            {{ isEnabled(scope.row) ? '上架' : '下架' }}
           </el-tag>
         </template>
       </el-table-column>
@@ -56,7 +56,7 @@
       <el-table-column label="操作" width="250">
         <template #default="scope">
           <el-button size="small" type="warning" @click="toggleEnabled(scope.$index)">
-            {{ scope.row.enabled ? '下架' : '上架' }}
+            {{ isEnabled(scope.row) ? '下架' : '上架' }}
           </el-button>
           <el-button size="small" @click="moveItem(scope.$index, -1)">上移</el-button>
           <el-button size="small" @click="moveItem(scope.$index, 1)">下移</el-button>
@@ -195,7 +195,7 @@ const normalizeItems = (source) => {
       ...item,
       contentId: toIdString(item?.contentId ?? item?.id),
       sort: item.sort ?? index + 1,
-      enabled: item.enabled ?? 1
+      enabled: Number(item?.enabled ?? 1) === 1 ? 1 : 0
     }
     if (isTodayAlbum.value) {
       delete normalizedItem.albumId
@@ -325,6 +325,7 @@ const removeItem = (index) => {
 }
 
 const enabledCount = () => items.value.filter((item) => Number(item?.enabled ?? 1) === 1).length
+const isEnabled = (item) => Number(item?.enabled ?? 1) === 1
 
 const validateSectionRules = () => {
   if (isTodayAlbum.value && enabledCount() > 3) {
@@ -337,7 +338,7 @@ const validateSectionRules = () => {
 const toggleEnabled = async (index) => {
   const target = items.value[index]
   if (!target) return
-  const nextEnabled = target.enabled ? 0 : 1
+  const nextEnabled = isEnabled(target) ? 0 : 1
   if (isTodayAlbum.value && nextEnabled === 1 && enabledCount() >= 3) {
     ElMessage.warning('今日推荐专辑最多上架 3 条')
     return
