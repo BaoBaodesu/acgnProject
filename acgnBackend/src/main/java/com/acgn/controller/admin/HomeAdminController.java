@@ -75,4 +75,14 @@ public class HomeAdminController {
         homePageConfigService.refreshAllCache();
         return Result.success("全部缓存已刷新");
     }
+
+    @PostMapping("/section/{sectionKey}/item/{contentId}/toggle")
+    public Result toggleSectionItem(
+            @PathVariable String sectionKey,
+            @PathVariable Long contentId,
+            @RequestParam Long configId,
+            @RequestParam Integer enabled) {
+        homePageConfigService.toggleSectionItemEnabled(configId, sectionKey, contentId, enabled);
+        return Result.success("状态已更新");
+    }
 }

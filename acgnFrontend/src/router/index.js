@@ -348,18 +348,18 @@ const routes = [
         path: "/novel",
         name: "Novel",
         component: () => import("@/views/novel/Novel.vue"),
-        meta: { requiresAuth: true, breadcrumb: "轻小说", breadcrumbParent: "Home", breadcrumbLevel: 1 },
+        meta: { requiresAuth: false, breadcrumb: "轻小说", breadcrumbParent: "Home", breadcrumbLevel: 1 },
     },
     {
         path: "/novels",
         redirect: "/novel",
-        meta: { requiresAuth: true, breadcrumb: false, hideBreadcrumb: true },
+        meta: { requiresAuth: false, breadcrumb: false, hideBreadcrumb: true },
     },
     {
         path: "/novel/all",
         name: "NovelList",
         component: () => import("@/views/novel/NovelList.vue"),
-        meta: { requiresAuth: true, breadcrumb: "全部小说", breadcrumbParent: "Novel", breadcrumbLevel: 2 },
+        meta: { requiresAuth: false, breadcrumb: "全部小说", breadcrumbParent: "Novel", breadcrumbLevel: 2 },
     },
     {
         path: "/novels/all",
@@ -372,7 +372,7 @@ const routes = [
         component: () => import("@/views/novel/NovelDetail.vue"),
         props: true,
         meta: {
-            requiresAuth: true,
+            requiresAuth: false,
             breadcrumb: (route) => route.params?.title || `小说 ${route.params.id || ""}` || "小说详情",
             breadcrumbParent: "Novel",
             breadcrumbLevel: 2,
@@ -383,7 +383,7 @@ const routes = [
         name: "NovelReader",
         component: () => import("@/views/novel/NovelReader.vue"),
         props: true,
-        meta: { requiresAuth: true, breadcrumb: "阅读", breadcrumbParent: "NovelDetail", breadcrumbLevel: 3, hideNavbar: true, hideFooter: true, },
+        meta: { requiresAuth: true, breadcrumb: "阅读", breadcrumbParent: "NovelDetail", breadcrumbLevel: 3, hideNavbar: true, hideFooter: true, pageTransition: false },
     },
     {
         path: "/user/:uid",
@@ -440,6 +440,7 @@ const routes = [
             breadcrumb: "播放",
             breadcrumbParent: "AnimeDetail",
             breadcrumbLevel: 3,
+            pageTransition: false,
         },
     },
 
@@ -457,6 +458,7 @@ const routes = [
             requiresAuth: false, // 不需要登录
             hideNavbar: true,
             hideFooter: true,
+            pageTransition: false,
         },
     },
     {

@@ -11,11 +11,13 @@ import com.acgn.entity.Content;
 import com.acgn.entity.HomeCacheSnapshot;
 import com.acgn.entity.HomeConfigHistory;
 import com.acgn.entity.HomePageConfig;
+import com.acgn.entity.HomeRecommendationItem;
 import com.acgn.entity.HomeSectionConfig;
 import com.acgn.entity.Music;
 import com.acgn.mapper.HomeCacheSnapshotMapper;
 import com.acgn.mapper.HomeConfigHistoryMapper;
 import com.acgn.mapper.HomePageConfigMapper;
+import com.acgn.mapper.HomeRecommendationItemMapper;
 import com.acgn.mapper.HomeSectionConfigMapper;
 import com.acgn.mapper.AlbumMapper;
 import com.acgn.mapper.MusicMapper;
@@ -32,6 +34,7 @@ import com.fasterxml.jackson.core.type.TypeReference;
 import com.fasterxml.jackson.databind.ObjectMapper;
 import java.time.LocalDateTime;
 import java.util.ArrayList;
+import java.util.Arrays;
 import java.util.Collections;
 import java.util.HashMap;
 import java.util.HashSet;
@@ -56,6 +59,8 @@ public class HomePageConfigServiceImpl implements HomePageConfigService {
     private static final int STATUS_DRAFT = 0;
     private static final int STATUS_PUBLISHED = 1;
     private static final int CACHE_EXPIRE_HOURS = 24;
+    private static final List<String> RECOMMEND_SECTION_KEYS = Arrays.asList(
+            "recommend", "hot-anime", "hot-comic", "hot-novel", "game-center");
 
     private final HomePageConfigMapper configMapper;
     private final HomeConfigHistoryMapper historyMapper;
@@ -67,6 +72,7 @@ public class HomePageConfigServiceImpl implements HomePageConfigService {
     private final HomeCarouselService homeCarouselService;
     private final GameNewsPortalService gameNewsPortalService;
     private final HomeSectionConfigMapper homeSectionConfigMapper;
+    private final HomeRecommendationItemMapper recommendationItemMapper;
     private final RecommendService recommendService;
     private final LoginUserProvider loginUserProvider;
 
@@ -136,6 +142,7 @@ public class HomePageConfigServiceImpl implements HomePageConfigService {
                 configMapper.updateById(config);
             }
             saveHistory(config, "save", dto.getRemark());
+            syncRecommendationItems(config.getId(), dto.getPayload());
             return toDto(config, defaultPayload());
         } catch (BadSqlGrammarException ex) {
             log.warn("home_page_config 表不存在或SQL异常，保存草稿失败", ex);
@@ -164,11 +171,126 @@ public class HomePageConfigServiceImpl implements HomePageConfigService {
                 configMapper.updateById(config);
             }
             saveHistory(config, "publish", dto.getRemark());
+            syncRecommendationItems(config.getId(), dto.getPayload());
             refreshAllCache();
             return toDto(config, defaultPayload());
         } catch (BadSqlGrammarException ex) {
             log.warn("home_page_config 表不存在或SQL异常，发布配置失败", ex);
             return toDto(null, defaultPayload());
+        }
+    }
+
+    @Override
+    public void toggleSectionItemEnabled(Long configId, String sectionKey, Long contentId, Integer enabled) {
+        if (contentId == null || !StringUtils.hasText(sectionKey)) {
+            return;
+        }
+        int enabledVal = (enabled != null && enabled == 1) ? 1 : 0;
+        HomePageConfig config = null;
+        if (configId != null) {
+            config = configMapper.selectById(configId);
+        }
+        if (config == null) {
+            config = latestByStatus(STATUS_PUBLISHED);
+        }
+        if (config == null) {
+            config = latestByStatus(STATUS_DRAFT);
+        }
+        if (config == null) {
+            return;
+        }
+        Map<String, Object> payload = readPayload(config.getPayloadJson(), defaultPayload());
+        Object sectionsObj = payload.get("sections");
+        if (!(sectionsObj instanceof Map)) {
+            return;
+        }
+        Map<String, Object> sections = (Map<String, Object>) sectionsObj;
+        Object sectionObj = sections.get(sectionKey);
+        if (!(sectionObj instanceof Map)) {
+            return;
+        }
+        Object itemsObj = ((Map<?, ?>) sectionObj).get("items");
+        if (!(itemsObj instanceof List)) {
+            return;
+        }
+        List<Map<String, Object>> items = new ArrayList<>();
+        for (Object o : (List<?>) itemsObj) {
+            if (o instanceof Map) {
+                items.add(copyToStringKeyMap((Map<?, ?>) o));
+            }
+        }
+        boolean found = false;
+        for (Map<String, Object> item : items) {
+            Long cid = parseContentId(item.get("contentId"));
+            if (cid == null) {
+                cid = parseContentId(item.get("id"));
+            }
+            if (contentId.equals(cid)) {
+                item.put("enabled", enabledVal);
+                found = true;
+                break;
+            }
+        }
+        if (!found) {
+            return;
+        }
+        Map<String, Object> sectionMap = copyToStringKeyMap((Map<?, ?>) sectionObj);
+        sectionMap.put("items", items);
+        sections.put(sectionKey, sectionMap);
+        payload.put("sections", sections);
+        config.setPayloadJson(writePayload(payload));
+        config.setUpdatedAt(LocalDateTime.now());
+        configMapper.updateById(config);
+        syncRecommendationItems(config.getId(), payload);
+        if (config.getStatus() == STATUS_PUBLISHED) {
+            refreshAllCache();
+        } else {
+            HomePageConfig published = latestByStatus(STATUS_PUBLISHED);
+            if (published != null && !published.getId().equals(config.getId())) {
+                applySectionItemEnabled(published, sectionKey, contentId, enabledVal);
+            }
+            refreshAllCache();
+        }
+    }
+
+    private void applySectionItemEnabled(HomePageConfig config, String sectionKey, Long contentId, int enabledVal) {
+        Map<String, Object> payload = readPayload(config.getPayloadJson(), defaultPayload());
+        Object sectionsObj = payload.get("sections");
+        if (!(sectionsObj instanceof Map)) {
+            return;
+        }
+        Map<String, Object> sections = (Map<String, Object>) sectionsObj;
+        Object sectionObj = sections.get(sectionKey);
+        if (!(sectionObj instanceof Map)) {
+            return;
+        }
+        Object itemsObj = ((Map<?, ?>) sectionObj).get("items");
+        if (!(itemsObj instanceof List)) {
+            return;
+        }
+        List<Map<String, Object>> items = new ArrayList<>();
+        for (Object o : (List<?>) itemsObj) {
+            if (o instanceof Map) {
+                items.add(copyToStringKeyMap((Map<?, ?>) o));
+            }
+        }
+        for (Map<String, Object> item : items) {
+            Long cid = parseContentId(item.get("contentId"));
+            if (cid == null) {
+                cid = parseContentId(item.get("id"));
+            }
+            if (contentId.equals(cid)) {
+                item.put("enabled", enabledVal);
+                Map<String, Object> sectionMap = copyToStringKeyMap((Map<?, ?>) sectionObj);
+                sectionMap.put("items", items);
+                sections.put(sectionKey, sectionMap);
+                payload.put("sections", sections);
+                config.setPayloadJson(writePayload(payload));
+                config.setUpdatedAt(LocalDateTime.now());
+                configMapper.updateById(config);
+                syncRecommendationItems(config.getId(), payload);
+                return;
+            }
         }
     }
 
@@ -393,10 +515,21 @@ public class HomePageConfigServiceImpl implements HomePageConfigService {
         if (slots <= 0) {
             return;
         }
-        if ("recommend".equals(sectionKey)) {
-            section.put("items", recommendService.getRecommendSection(loginUserId, configId, slots));
-        } else {
-            section.put("items", recommendService.getHotSection(contentType, sectionKey, configId, slots));
+        Object originalItems = section.get("items");
+        java.util.List<?> recommendItems = java.util.Collections.emptyList();
+        try {
+            if ("recommend".equals(sectionKey)) {
+                recommendItems = recommendService.getRecommendSection(loginUserId, configId, slots);
+            } else {
+                recommendItems = recommendService.getHotSection(contentType, sectionKey, configId, slots);
+            }
+        } catch (Exception e) {
+            log.error("加载首页推荐区块失败 sectionKey={} configId={}", sectionKey, configId, e);
+        }
+        if (recommendItems != null && !recommendItems.isEmpty()) {
+            section.put("items", recommendItems);
+        } else if (!(originalItems instanceof java.util.List)) {
+            section.put("items", new java.util.ArrayList<>());
         }
         sections.put(sectionKey, section);
     }
@@ -543,6 +676,8 @@ public class HomePageConfigServiceImpl implements HomePageConfigService {
         Map<Long, Content> contentMap = contentService.listByIds(contentIds)
                 .stream()
                 .filter(Objects::nonNull)
+                // 只保留未下架且未删除的内容（status==2 为下架）
+                .filter(content -> !Objects.equals(content.getStatus(), com.acgn.common.enums.NovelStatusEnum.OFF_SHELF.getCode()))
                 .collect(Collectors.toMap(Content::getId, Function.identity(), (a, b) -> a));
         Map<Long, Album> albumByContentId = loadAlbumByContentIds(contentMap.values().stream()
                 .filter(content -> Objects.equals(content.getContentType(), ContentType.ALBUM.getCode()))
@@ -617,7 +752,8 @@ public class HomePageConfigServiceImpl implements HomePageConfigService {
                         }
                     }
                 }
-                if (content == null) {
+                if (content == null || Objects.equals(content.getStatus(), com.acgn.common.enums.NovelStatusEnum.OFF_SHELF.getCode())) {
+                    // 内容不存在或已下架时，从首页区块里剔除
                     continue;
                 }
                 if (!StringUtils.hasText(asString(item.get("coverUrl")))) {
@@ -695,6 +831,16 @@ public class HomePageConfigServiceImpl implements HomePageConfigService {
                 .collect(Collectors.toMap(Album::getContentId, Function.identity(), (a, b) -> a));
     }
 
+    private Map<String, Object> copyToStringKeyMap(Map<?, ?> map) {
+        Map<String, Object> out = new HashMap<>();
+        if (map != null) {
+            for (Map.Entry<?, ?> e : map.entrySet()) {
+                out.put(String.valueOf(e.getKey()), e.getValue());
+            }
+        }
+        return out;
+    }
+
     private Long parseContentId(Object raw) {
         if (raw == null) {
             return null;
@@ -710,6 +856,117 @@ public class HomePageConfigServiceImpl implements HomePageConfigService {
             try {
                 return Long.parseLong(text);
             } catch (NumberFormatException ex) {
+                return null;
+            }
+        }
+        return null;
+    }
+
+    @SuppressWarnings("unchecked")
+    private Map<String, Object> payloadAsMap(Object payload) {
+        if (payload instanceof Map) {
+            return (Map<String, Object>) payload;
+        }
+        if (payload instanceof String) {
+            return readPayload((String) payload, defaultPayload());
+        }
+        return defaultPayload();
+    }
+
+    /**
+     * 将 payload 中推荐区块的 items（含 enabled、sort）同步到 home_recommendation_item，
+     * 使门户首页按配置的上架/下架展示。
+     */
+    private void syncRecommendationItems(Long configId, Object payload) {
+        if (configId == null) {
+            return;
+        }
+        try {
+            Map<String, Object> payloadMap = payloadAsMap(payload);
+            Object sectionsObj = payloadMap.get("sections");
+            if (!(sectionsObj instanceof Map)) {
+                return;
+            }
+            Map<String, Object> sections = (Map<String, Object>) sectionsObj;
+            for (String sectionKey : RECOMMEND_SECTION_KEYS) {
+                Object sectionObj = sections.get(sectionKey);
+                if (!(sectionObj instanceof Map)) {
+                    continue;
+                }
+                Object itemsObj = ((Map<?, ?>) sectionObj).get("items");
+                if (!(itemsObj instanceof List)) {
+                    continue;
+                }
+                List<?> items = (List<?>) itemsObj;
+                Set<Long> keptContentIds = new HashSet<>();
+                int sortOrder = 0;
+                for (Object itemObj : items) {
+                    if (!(itemObj instanceof Map)) {
+                        continue;
+                    }
+                    Map<?, ?> item = (Map<?, ?>) itemObj;
+                    Long contentId = parseContentId(item.get("contentId"));
+                    if (contentId == null) {
+                        contentId = parseContentId(item.get("id"));
+                    }
+                    if (contentId == null) {
+                        continue;
+                    }
+                    keptContentIds.add(contentId);
+                    Integer contentType = parseInteger(item.get("contentType"));
+                    if (contentType == null) {
+                        contentType = 0;
+                    }
+                    Object enabledObj = item.get("enabled");
+                    int enabled = (enabledObj instanceof Boolean && (Boolean) enabledObj) || "1".equals(String.valueOf(enabledObj)) ? 1 : 0;
+                    sortOrder++;
+                    int sort = sortOrder;
+                    QueryWrapper<HomeRecommendationItem> q = new QueryWrapper<>();
+                    q.eq("config_id", configId).eq("section_key", sectionKey).eq("content_id", contentId);
+                    HomeRecommendationItem existing = recommendationItemMapper.selectOne(q);
+                    if (existing != null) {
+                        existing.setEnabled(enabled);
+                        existing.setSortOrder(sort);
+                        recommendationItemMapper.updateById(existing);
+                    } else {
+                        HomeRecommendationItem rec = new HomeRecommendationItem();
+                        rec.setSectionKey(sectionKey);
+                        rec.setConfigId(configId);
+                        rec.setContentId(contentId);
+                        rec.setContentType(contentType);
+                        rec.setSortOrder(sort);
+                        rec.setEnabled(enabled);
+                        rec.setIsPinned(0);
+                        recommendationItemMapper.insert(rec);
+                    }
+                }
+                QueryWrapper<HomeRecommendationItem> delQ = new QueryWrapper<>();
+                delQ.eq("config_id", configId).eq("section_key", sectionKey);
+                if (!keptContentIds.isEmpty()) {
+                    delQ.notIn("content_id", keptContentIds);
+                }
+                recommendationItemMapper.delete(delQ);
+            }
+        } catch (Exception e) {
+            log.warn("同步首页推荐项到 home_recommendation_item 失败 configId={}", configId, e);
+        }
+    }
+
+    private Integer parseInteger(Object raw) {
+        if (raw == null) {
+            return null;
+        }
+        if (raw instanceof Number) {
+            return ((Number) raw).intValue();
+        }
+        if (raw instanceof String) {
+            String s = ((String) raw).trim();
+            if (!StringUtils.hasText(s)) {
+                return null;
+            }
+            try {
+                return Integer.parseInt(s);
+            } catch (NumberFormatException e) {
                 return null;
             }
         }

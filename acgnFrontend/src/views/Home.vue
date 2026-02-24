@@ -175,7 +175,7 @@
             class="grid grid-cols-2 md:grid-cols-4 gap-6"
         >
           <div
-              v-for="item in recommendList.slice(0, 8)"
+              v-for="item in recommendList"
               :key="item.contentId || item.id"
               class="group cursor-pointer transform transition-transform duration-200 hover:scale-105"
               @click="goToContent(item)"
@@ -625,14 +625,10 @@ const normalizeContentType = (rawType) => {
   return typeAliasMap[textType] ?? null
 }
 const formatContentType = (item) => {
-  const rawType = resolveContentType(item)
-  if (rawType == null || rawType === '') {
+  const contentType = normalizeContentType(resolveContentType(item))
+  if (contentType == null) {
     return '未知'
   }
-  if (typeof rawType === 'string' && Number.isNaN(Number(rawType))) {
-    return rawType
-  }
-  const contentType = Number(rawType)
   if (contentType === 7) {
     return '音乐专辑'
   }
@@ -651,32 +647,22 @@ const goToContent = (item) => {
   const contentId = resolveContentId(item)
   const contentType = normalizeContentType(resolveContentType(item))
   const albumId = resolveAlbumId(item) ?? contentId
-  const episodeId = resolveEpisodeId(item)
   const chapterId = resolveChapterId(item)
   switch (contentType) {
     case 1:
       if (!contentId) return
-      if (episodeId) {
-        router.push({ name: 'Player', params: { id: String(contentId) }, query: { episodeId: String(episodeId) } })
-      } else {
-        router.push(`/anime/${contentId}`)
-      }
+      // 未登录也可以进入番剧详情页，实际“观看”时再由播放页做登录拦截
+      router.push(`/anime/${contentId}`)
       break
     case 2:
       if (!contentId) return
-      if (episodeId) {
-        router.push({ name: 'Player', params: { id: String(contentId) }, query: { episodeId: String(episodeId) } })
-      } else {
-        router.push(`/player/${contentId}`)
-      }
+      // 视频内容仍允许首页直接跳转到播放页
+      router.push(`/player/${contentId}`)
       break
     case 3:
       if (!contentId) return
-      if (chapterId) {
-        router.push({ name: 'ReaderModule', params: { id: String(contentId) }, query: { chapterId: String(chapterId) } })
-      } else {
-        router.push(`/comic/${contentId}`)
-      }
+      // 未登录也可以进入漫画详情页，实际“阅读”时再由阅读器页做登录拦截
+      router.push(`/comic/${contentId}`)
       break
     case 4:
       if (!contentId) return

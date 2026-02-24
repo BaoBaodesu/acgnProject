@@ -195,9 +195,14 @@ function goDetail(animeId) {
 
 async function loadInteraction() {
   if (!contentId.value) return
-  const res = await fetchAnimeInteraction(toIdString(contentId.value))
-  if (res.code === 200 && res.data) {
-    interaction.value = res.data
+  try {
+    const res = await fetchAnimeInteraction(toIdString(contentId.value))
+    if (res.code === 200 && res.data) {
+      interaction.value = res.data
+    }
+  } catch (error) {
+    // 未登录时后端会返回 401，这里忽略错误即可，让未登录用户正常浏览详情页
+    console.warn('加载番剧互动状态失败（可能未登录）', error)
   }
 }
 

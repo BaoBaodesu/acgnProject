@@ -71,7 +71,6 @@ request.interceptors.request.use(config => {
 
 // 响应拦截器
 request.interceptors.response.use(
-
     (resp) => {
         // 后端格式 { code, message, data }
         const body = resp?.data ?? resp
@@ -84,6 +83,33 @@ request.interceptors.response.use(
     },
     (error) => {
         const status = error?.response?.status;
+        const url = error?.config?.url || '';
+        const method = (error?.config?.method || '').toLowerCase();
+
+        // 对于「我的」类可选模块（未登录时允许正常浏览页面，只是没有个性化数据），不强制跳登录
+        const isOptionalUserEndpoint =
+            status === 401 &&
+            typeof url === 'string' &&
+            (url.startsWith('/novel/my/')
+                || url.startsWith('/anime/my/')
+                || url.startsWith('/comic/my/'));
+
+        // 番剧 / 漫画详情页上的互动状态（like/follow 等概览）在未登录时是可选信息：
+        // 未登录只需让请求失败即可，不能全局跳转到登录页
+        const isOptionalInteractionEndpoint =
+            status === 401 &&
+            method === 'get' &&
+            typeof url === 'string' &&
+            (
+                /\/anime\/\d+\/interaction$/.test(url.replace(/^\/backend/, '')) ||
+                /\/comic\/\d+\/interaction$/.test(url.replace(/^\/backend/, ''))
+            );
+
+        if (isOptionalUserEndpoint || isOptionalInteractionEndpoint) {
+            // 交给调用方自行处理 401（通常视为未登录用户，无个性化数据）
+            return Promise.reject(error);
+        }
+
         if (status === 401) {
             ElMessage.error('登录已过期，请重新登录');
             clearSession();

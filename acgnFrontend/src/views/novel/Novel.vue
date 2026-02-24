@@ -246,17 +246,27 @@ const buildGroupLabel = (value) => {
 }
 
 const loadFollowList = async () => {
-  const res = await fetchMyFollowNovel()
-  const data = unwrap(res)
-  const items = Array.isArray(data?.items) ? data.items : []
-  followList.value = items.map((item) => ({
-    id: item.contentId || item.novelId,
-    cover: resolveCoverUrl(item.coverUrl ?? ''),
-    title: item.title ?? '',
-    latestChapter: item.latestChapterIndex ? buildChapterLabel(item.latestChapterIndex) : '',
-    lastRead: item.lastReadChapterIndex ? buildChapterLabel(item.lastReadChapterIndex) : '',
-    updatedAt: formatDateTime(item.lastUpdateTime)
-  }))
+  try {
+    const res = await fetchMyFollowNovel()
+    const data = unwrap(res)
+    const items = Array.isArray(data?.items) ? data.items : []
+    followList.value = items.map((item) => ({
+      id: item.contentId || item.novelId,
+      cover: resolveCoverUrl(item.coverUrl ?? ''),
+      title: item.title ?? '',
+      latestChapter: item.latestChapterIndex ? buildChapterLabel(item.latestChapterIndex) : '',
+      lastRead: item.lastReadChapterIndex ? buildChapterLabel(item.lastReadChapterIndex) : '',
+      updatedAt: formatDateTime(item.lastUpdateTime)
+    }))
+  } catch (error) {
+    const status = error?.response?.status
+    // 未登录用户访问书架：视为空列表，不影响整个轻小说首页加载
+    if (status === 401) {
+      followList.value = []
+      return
+    }
+    throw error
+  }
 }
 
 const loadRecentUpdates = async (range = '7d') => {

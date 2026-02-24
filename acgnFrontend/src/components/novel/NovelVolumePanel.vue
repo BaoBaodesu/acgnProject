@@ -188,6 +188,17 @@ async function loadData() {
   }))
 }
 
+async function initVolumePanel() {
+  try {
+    await refreshChapterWordCounts(props.novelId)
+  } catch (error) {
+    // 自动刷新失败只打日志，不打断页面加载
+    console.error('自动刷新章节字数失败', error)
+  }
+  await loadData()
+  emit('change')
+}
+
 async function pollTask(taskId) {
   if (!taskId) throw new Error('缺少任务ID')
   taskDialogVisible.value = true
@@ -384,12 +395,15 @@ async function removeChapter(row) {
 }
 
 async function toggleChapterShelf(row) {
+  const wasPublished = !!row.publishTime
   try {
-    if (row.publishTime) {
+    if (wasPublished) {
       await unpublishChapter(row.id)
+      row.publishTime = null
       ElMessage.success('已下架，用户端将不可见')
     } else {
       await publishChapter(row.id)
+      row.publishTime = new Date().toISOString()
       ElMessage.success('已上架')
     }
     await loadData()
@@ -418,7 +432,7 @@ function toggleFold(id) {
   else collapsedIds.add(id)
 }
 
-onMounted(loadData)
+onMounted(initVolumePanel)
 </script>
 
 <style scoped>

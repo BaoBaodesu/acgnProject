@@ -76,6 +76,15 @@ function formatTime(value) {
     const date = new Date(year, month - 1, day, hour, minute, second)
     return dayjs(date).format('YYYY-MM-DD HH:mm')
   }
+  if (value instanceof Date) {
+    return dayjs(value).format('YYYY-MM-DD HH:mm')
+  }
+  const str = String(value)
+  const parsed = dayjs(str)
+  if (parsed.isValid()) {
+    return parsed.format('YYYY-MM-DD HH:mm')
+  }
+  return str
 }
 
 async function fetchTags() {

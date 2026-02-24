@@ -211,11 +211,13 @@ export function saveNovel(payload) {
 }
 
 export function updateNovel(novelId, payload) {
+  const normalizedStatus = payload?.status
   return adminRequest.post("/novel/update", {
     ...payload,
     novel: {
       ...(payload?.novel || {}),
       id: novelId,
+      ...(normalizedStatus === undefined || normalizedStatus === null ? {} : { status: normalizedStatus }),
     },
   })
 }
@@ -253,7 +255,8 @@ export async function getNovelChaptersAdmin(novelId) {
     volumeTitle: item.volumeTitle ?? "",
     isVip: item.isVip ?? item.vip ?? false,
     wordCount: item.wordCount ?? item.words ?? 0,
-    publishTime: item.publishTime ?? item.releaseTime ?? item.createTime ?? null,
+    // 管理端需要区分“未上架”和“已上架”，这里不要用 createTime 兜底
+    publishTime: item.publishTime ?? item.releaseTime ?? null,
     raw: item,
   }))
   return { items }
@@ -411,8 +414,10 @@ export async function getNovelVolumes(novelId) {
       id: item.id ?? item.chapterId ?? idx,
       chapterId: item.id ?? item.chapterId ?? idx,
       title: item.title ?? item.name ?? `第${idx + 1}章`,
+      // chapterIndex / chapterInVolume 保留后台原始顺序，用 displayIndex 作为用户端显示用编号
       chapterIndex: item.chapterIndex ?? item.orderNo ?? idx + 1,
       chapterInVolume: item.chapterInVolume ?? null,
+      displayIndex: idx + 1,
       isVip: item.isVip ?? false,
       wordCount: item.wordCount ?? 0,
       publishTime: item.publishTime ?? null,

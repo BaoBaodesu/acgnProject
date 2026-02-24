@@ -1,4 +1,4 @@
-﻿<template>
+<template>
   <div class="home-section-panel">
     <div class="panel-header">
       <div>
@@ -13,8 +13,8 @@
     </div>
 
     <el-table :data="items" style="width: 100%" empty-text="暂无内容">
-      <el-table-column prop="contentId" label="ID" width="120" />
-      <el-table-column prop="title" label="标题" min-width="220" />
+      <el-table-column prop="contentId" label="ID" width="200" />
+      <el-table-column prop="title" label="标题" min-width="200" />
       <el-table-column label="类型" width="120">
         <template #default="scope">
           {{ formatType(scope.row.contentType) }}
@@ -53,10 +53,10 @@
         </template>
       </el-table-column>
       <el-table-column prop="updatedAt" label="更新时间" width="180" />
-      <el-table-column label="操作" width="220">
+      <el-table-column label="操作" width="250">
         <template #default="scope">
           <el-button size="small" type="warning" @click="toggleEnabled(scope.$index)">
-            {{ scope.row.enabled ? '设为下架' : '设为上架' }}
+            {{ scope.row.enabled ? '下架' : '上架' }}
           </el-button>
           <el-button size="small" @click="moveItem(scope.$index, -1)">上移</el-button>
           <el-button size="small" @click="moveItem(scope.$index, 1)">下移</el-button>
@@ -130,7 +130,7 @@
 <script setup>
 import { computed, onMounted, reactive, ref, watch } from 'vue'
 import { ElMessage } from 'element-plus'
-import { getHomeConfig, publishHomeConfig, saveHomeConfig, searchHomeContent } from '@/api/homeAdminApi.js'
+import { getHomeConfig, publishHomeConfig, saveHomeConfig, searchHomeContent, toggleHomeSectionItem } from '@/api/homeAdminApi.js'
 import { toIdString } from '@/js/id'
 
 const props = defineProps({
@@ -147,6 +147,7 @@ const props = defineProps({
 const dialogVisible = ref(false)
 const items = ref([])
 const configPayload = ref({ sections: {} })
+const configId = ref(null)
 
 const searchForm = reactive({
   keyword: '',
@@ -252,6 +253,7 @@ const loadConfig = async () => {
   try {
     const res = await getHomeConfig()
     if (res.code === 200) {
+      configId.value = res.data?.id ?? null
       configPayload.value = parsePayload(res.data?.payload)
       normalizeItems(sectionItems.value)
     } else {
@@ -270,6 +272,7 @@ const handleSaveDraft = async () => {
     const res = await saveHomeConfig({ payload: configPayload.value })
     if (res.code === 200) {
       ElMessage.success('草稿已保存')
+      configId.value = res.data?.id ?? configId.value
       configPayload.value = parsePayload(res.data?.payload) || configPayload.value
     } else {
       ElMessage.error(res.message || '保存草稿失败')
@@ -286,6 +289,7 @@ const handlePublish = async () => {
     const res = await publishHomeConfig({ payload: configPayload.value })
     if (res.code === 200) {
       ElMessage.success('已发布')
+      configId.value = res.data?.id ?? configId.value
       configPayload.value = parsePayload(res.data?.payload) || configPayload.value
     } else {
       ElMessage.error(res.message || '发布失败')
@@ -330,7 +334,7 @@ const validateSectionRules = () => {
   return true
 }
 
-const toggleEnabled = (index) => {
+const toggleEnabled = async (index) => {
   const target = items.value[index]
   if (!target) return
   const nextEnabled = target.enabled ? 0 : 1
@@ -338,7 +342,36 @@ const toggleEnabled = (index) => {
     ElMessage.warning('今日推荐专辑最多上架 3 条')
     return
   }
-  target.enabled = nextEnabled
+  let cid = configId.value
+  if (cid == null) {
+    await loadConfig()
+    cid = configId.value
+  }
+  if (cid == null) {
+    ElMessage.warning('请先初始化首页配置')
+    return
+  }
+  const contentId = target.contentId != null ? String(target.contentId).trim() : ''
+  if (!contentId) {
+    ElMessage.error('内容 ID 无效')
+    return
+  }
+  try {
+    const res = await toggleHomeSectionItem({
+      configId: cid,
+      sectionKey: props.sectionKey,
+      contentId,
+      enabled: nextEnabled
+    })
+    if (res.code === 200) {
+      target.enabled = nextEnabled
+      ElMessage.success(nextEnabled ? '已上架' : '已下架')
+    } else {
+      ElMessage.error(res.message || '操作失败')
+    }
+  } catch (error) {
+    ElMessage.error('操作失败')
+  }
 }
 
 const openDialog = async () => {

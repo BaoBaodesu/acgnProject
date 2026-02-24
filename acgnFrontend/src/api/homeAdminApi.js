@@ -68,6 +68,15 @@ export function refreshAllCache() {
   })
 }
 
+export function toggleHomeSectionItem(data) {
+  const { sectionKey, contentId, configId, enabled } = data
+  return adminRequest({
+    url: `/home/section/${sectionKey}/item/${contentId}/toggle`,
+    method: 'post',
+    params: { configId, enabled }
+  })
+}
+
 export function getHomeData() {
   return request({
     url: '/portal/home',

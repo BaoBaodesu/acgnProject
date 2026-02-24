@@ -9,6 +9,31 @@
       "name": "file.upload",
       "type": "com.acgn.config.FileUploadProperties",
       "sourceType": "com.acgn.config.FileUploadProperties"
+    },
+    {
+      "name": "search.ranking",
+      "type": "com.acgn.config.SearchRankingProperties",
+      "sourceType": "com.acgn.config.SearchRankingProperties"
+    },
+    {
+      "name": "search.ranking.bm25",
+      "type": "com.acgn.config.SearchRankingProperties$Bm25",
+      "sourceType": "com.acgn.config.SearchRankingProperties"
+    },
+    {
+      "name": "search.ranking.mix",
+      "type": "com.acgn.config.SearchRankingProperties$Mix",
+      "sourceType": "com.acgn.config.SearchRankingProperties"
+    },
+    {
+      "name": "search.ranking.recall",
+      "type": "com.acgn.config.SearchRankingProperties$Recall",
+      "sourceType": "com.acgn.config.SearchRankingProperties"
+    },
+    {
+      "name": "search.ranking.weights",
+      "type": "com.acgn.config.SearchRankingProperties$Weights",
+      "sourceType": "com.acgn.config.SearchRankingProperties"
     }
   ],
   "properties": [

@@ -202,6 +202,19 @@ const buildSeasonCards = (items) =>
       desc: i.summary || "暂无简介",
     }))
 
+// 首屏快速渲染用的简化更新表：只依赖列表本身，不额外发章节请求
+function buildQuickSchedule(items) {
+  return items.slice(0, 14).map(item => ({
+    id: item.id,
+    title: item.title,
+    cover: item.cover,
+    day: inferScheduleDay(item),
+    latestChapter: null,
+    chapters: [],
+  }))
+}
+
+// 细化更新表：异步补充每部漫画的章节信息，用于展示 “第X话” 等详情
 async function buildSchedule(items) {
   const tasks = items.map(async (item) => {
     let chapters = []
@@ -212,11 +225,13 @@ async function buildSchedule(items) {
       console.warn(`获取漫画 ${item.id} 章节失败`, error)
     }
     const sorted = chapters.slice().sort((a, b) => (b.chapterNo ?? 0) - (a.chapterNo ?? 0))
+    const latest = sorted[0] ?? null
     return {
       id: item.id,
       title: item.title,
       cover: item.cover,
       day: inferScheduleDay(item),
+      latestChapter: latest,
       chapters: sorted.slice(0, 6).map(ch => ({
         id: ch.id,
         chapterNo: ch.chapterNo,
@@ -232,10 +247,21 @@ async function loadData() {
   try {
     const { items } = await getComicList({ page: 1, pageSize: 40 })
     comicList.value = buildSeasonCards(items)
-    scheduleList.value = await buildSchedule(items.slice(0, 14))
+
+    // 1）先用列表数据快速生成一版更新表，让封面和标题尽快渲染出来
+    scheduleList.value = buildQuickSchedule(items)
     myFollowList.value = buildFollowList(items)
     newRank.value = buildRankList(items.slice(0, 10))
     hotRank.value = buildRankList([...items].reverse().slice(0, 10))
+
+    // 2）在后台异步补全章节信息，更新 latestChapter / chapters
+    buildSchedule(items.slice(0, 14))
+        .then(full => {
+          scheduleList.value = full
+        })
+        .catch(error => {
+          console.warn("构建漫画更新表章节信息失败", error)
+        })
   } catch (error) {
     console.error("加载漫画数据失败", error)
     loadError.value = error?.message || "加载失败，请稍后重试"

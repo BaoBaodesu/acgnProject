@@ -2,17 +2,20 @@ package com.acgn.service.recommend.impl;
 
 import com.acgn.entity.RankingSnapshot;
 import com.acgn.mapper.RankingSnapshotMapper;
+import com.acgn.service.recommend.BanditStrategyService;
 import com.acgn.service.recommend.RecommendItemVO;
 import com.acgn.service.recommend.RecommendService;
 import com.acgn.service.recommend.UserPreferenceService;
 import java.math.BigDecimal;
 import java.util.ArrayList;
+import java.util.Arrays;
 import java.util.Collections;
 import java.util.Comparator;
 import java.util.HashMap;
 import java.util.HashSet;
 import java.util.List;
 import java.util.Map;
+import java.util.Random;
 import java.util.Set;
 import java.util.stream.Collectors;
 import lombok.extern.slf4j.Slf4j;
@@ -48,6 +51,11 @@ public class RecommendServiceImpl implements RecommendService {
     @Autowired
     private JdbcTemplate jdbcTemplate;
 
+    @Autowired
+    private BanditStrategyService banditStrategyService;
+
+    private final Random random = new Random();
+
     @Override
     public List<RecommendItemVO> getRecommendSection(Long userId, Long configId, int slots) {
         List<Map<String, Object>> adminItems = queryAdminItems("recommend", configId);
@@ -63,6 +71,8 @@ public class RecommendServiceImpl implements RecommendService {
             if (isPinned == 1) {
                 RecommendItemVO vo = buildAdminVO(item, ctNumToStr(ctNum));
                 vo.setManualPinned(true);
+                vo.setSlotType("main");
+                vo.setStrategyId("admin_pinned");
                 pinned.add(vo);
             } else if (boost > 1.0) {
                 boostMap.put(cid, boost);
@@ -107,13 +117,16 @@ public class RecommendServiceImpl implements RecommendService {
                 c.setBoosted(true);
             }
             c.setFinalScore(finalScore);
+            c.setSlotType("main");
+            c.setStrategyId(personalized ? "hot_personalized" : "hot");
         }
         candidates.sort(Comparator.comparingDouble(RecommendItemVO::getFinalScore).reversed());
 
-        List<RecommendItemVO> result = new ArrayList<>(pinned);
+        List<RecommendItemVO> base = new ArrayList<>(pinned);
         int take = Math.min(remaining, candidates.size());
-        result.addAll(candidates.subList(0, take));
-        return result;
+        base.addAll(candidates.subList(0, take));
+
+        return injectExploreSlots(base, slots);
     }
 
     @Override
@@ -124,6 +137,8 @@ public class RecommendServiceImpl implements RecommendService {
             if (toInt(item.get("is_pinned")) == 1) {
                 RecommendItemVO vo = buildAdminVO(item, contentType);
                 vo.setManualPinned(true);
+                vo.setSlotType("main");
+                vo.setStrategyId("admin_pinned");
                 pinned.add(vo);
             }
         }
@@ -136,10 +151,14 @@ public class RecommendServiceImpl implements RecommendService {
         Set<Long> pinnedIds = pinned.stream().map(RecommendItemVO::getContentId).collect(Collectors.toSet());
         List<RecommendItemVO> hotItems = getSnapshotCandidates(contentType, remaining * 2);
         hotItems.removeIf(c -> pinnedIds.contains(c.getContentId()));
+        for (RecommendItemVO item : hotItems) {
+            item.setSlotType("main");
+            item.setStrategyId("hot");
+        }
 
-        List<RecommendItemVO> result = new ArrayList<>(pinned);
-        result.addAll(hotItems.subList(0, Math.min(remaining, hotItems.size())));
-        return result;
+        List<RecommendItemVO> base = new ArrayList<>(pinned);
+        base.addAll(hotItems.subList(0, Math.min(remaining, hotItems.size())));
+        return injectExploreSlots(base, slots);
     }
 
     @Override
@@ -470,6 +489,49 @@ public class RecommendServiceImpl implements RecommendService {
         return jdbcTemplate.queryForList(sql, Long.class, contentId, ctNum);
     }
 
+    private List<RecommendItemVO> fallbackRandomRecommend(int limit, Set<Long> excludeIds) {
+        if (limit <= 0) {
+            return Collections.emptyList();
+        }
+        try {
+            StringBuilder sql = new StringBuilder(
+                    "SELECT id, content_type, title, cover_url FROM content " +
+                            "WHERE status = 1 AND is_deleted = 0 " +
+                            "AND content_type IN (1,3,4,5)");
+            List<Object> params = new ArrayList<>();
+            if (excludeIds != null && !excludeIds.isEmpty()) {
+                String placeholders = excludeIds.stream().map(id -> "?").collect(Collectors.joining(","));
+                sql.append(" AND id NOT IN (").append(placeholders).append(")");
+                params.addAll(excludeIds);
+            }
+            sql.append(" ORDER BY RAND() LIMIT ?");
+            params.add(limit);
+
+            List<Map<String, Object>> rows = jdbcTemplate.queryForList(sql.toString(), params.toArray());
+            if (rows.isEmpty()) {
+                return Collections.emptyList();
+            }
+            List<RecommendItemVO> list = new ArrayList<>();
+            for (Map<String, Object> row : rows) {
+                Long cid = toLong(row.get("id"));
+                int ctNum = toInt(row.get("content_type"));
+                String typeStr = ctNumToStr(ctNum);
+                RecommendItemVO vo = new RecommendItemVO();
+                vo.setContentId(cid);
+                vo.setContentType(typeStr);
+                vo.setTitle((String) row.get("title"));
+                vo.setCoverUrl((String) row.get("cover_url"));
+                vo.setHotScore(BigDecimal.ZERO);
+                vo.setFinalScore(0.0);
+                list.add(vo);
+            }
+            return list;
+        } catch (Exception e) {
+            log.error("随机兜底推荐失败", e);
+            return Collections.emptyList();
+        }
+    }
+
     private List<RecommendItemVO> getSnapshotCandidates(String contentType, int limit) {
         Long latestVersion = snapshotMapper.selectLatestVersion(contentType, "weekly");
         if (latestVersion == null) {
@@ -513,7 +575,7 @@ public class RecommendServiceImpl implements RecommendService {
 
     private List<Map<String, Object>> queryAdminItems(String sectionKey, Long configId) {
         String sql = "SELECT content_id, content_type, is_pinned, sort_order, enabled,"
-                + " boost_factor, reason_text, badge_text, custom_title, custom_cover_url"
+                + " reason_text, badge_text, custom_title, custom_cover_url"
                 + " FROM home_recommendation_item"
                 + " WHERE section_key = ? AND config_id = ? AND enabled = 1"
                 + " AND (start_time IS NULL OR start_time <= NOW())"
@@ -538,6 +600,8 @@ public class RecommendServiceImpl implements RecommendService {
         vo.setBadgeText((String) item.get("badge_text"));
         vo.setHotScore(BigDecimal.ZERO);
         vo.setFinalScore(9999.0);
+        vo.setSlotType("main");
+        vo.setStrategyId("admin_pinned");
         return vo;
     }
 
@@ -602,5 +666,100 @@ public class RecommendServiceImpl implements RecommendService {
             return ((BigDecimal) v).doubleValue();
         }
         return ((Number) v).doubleValue();
+    }
+
+    /**
+     * 在基础推荐结果上注入少量“探索位”条目（Epsilon-Greedy 简化版）。
+     */
+    private List<RecommendItemVO> injectExploreSlots(List<RecommendItemVO> base, int slots) {
+        if (slots <= 0) {
+            return Collections.emptyList();
+        }
+        if (base == null) {
+            base = Collections.emptyList();
+        }
+        int exploreSlots = Math.min(2, Math.max(1, slots / 10));
+        if (exploreSlots <= 0 || base.size() <= exploreSlots) {
+            // 不足以插入探索位时，直接按基础结果截断
+            return new ArrayList<>(base.subList(0, Math.min(slots, base.size())));
+        }
+
+        int mainSlots = Math.max(slots - exploreSlots, 1);
+        List<RecommendItemVO> main = new ArrayList<>(base.subList(0, Math.min(mainSlots, base.size())));
+
+        Set<Long> existedIds = main.stream()
+                .map(RecommendItemVO::getContentId)
+                .collect(Collectors.toSet());
+
+        // 通过多臂老虎机（UCB）在不同探索策略之间进行选择
+        String armId = banditStrategyService.chooseArm(
+                "home_explore",
+                Arrays.asList("explore_random", "explore_hot")
+        );
+        List<RecommendItemVO> explorePool = buildExplorePoolByArm(armId, exploreSlots * 3, existedIds);
+        if (explorePool.isEmpty()) {
+            return new ArrayList<>(base.subList(0, Math.min(slots, base.size())));
+        }
+        int actualExplore = Math.min(exploreSlots, explorePool.size());
+        for (int i = 0; i < actualExplore; i++) {
+            RecommendItemVO explore = explorePool.get(i);
+            int insertPos = random.nextInt(Math.max(1, Math.min(main.size(), 5)));
+            main.add(insertPos, explore);
+        }
+
+        if (main.size() > slots) {
+            return new ArrayList<>(main.subList(0, slots));
+        }
+        return main;
+    }
+
+    /**
+     * 根据指定策略臂构造探索池，并为条目标记 slotType / strategyId 便于后续埋点分析。
+     */
+    private List<RecommendItemVO> buildExplorePoolByArm(String armId, int limit, Set<Long> existedIds) {
+        if (limit <= 0) {
+            return Collections.emptyList();
+        }
+        String resolvedArm = (armId == null || armId.isEmpty()) ? "explore_random" : armId;
+        List<RecommendItemVO> pool;
+        switch (resolvedArm) {
+            case "explore_hot":
+                pool = fallbackHotExplore(limit, existedIds);
+                for (RecommendItemVO item : pool) {
+                    item.setSlotType("explore");
+                    item.setStrategyId("bandit_explore_hot");
+                }
+                return pool;
+            case "explore_random":
+            default:
+                pool = fallbackRandomRecommend(limit, existedIds);
+                for (RecommendItemVO item : pool) {
+                    item.setSlotType("explore");
+                    item.setStrategyId("bandit_explore_random");
+                }
+                return pool;
+        }
+    }
+
+    /**
+     * 从热度榜快照中构造一个“偏热但非 Top 的探索池”，用于与随机策略对比。
+     */
+    private List<RecommendItemVO> fallbackHotExplore(int limit, Set<Long> excludeIds) {
+        if (limit <= 0) {
+            return Collections.emptyList();
+        }
+        List<RecommendItemVO> all = new ArrayList<>();
+        for (String type : new String[]{"anime", "comic", "novel", "game"}) {
+            all.addAll(getSnapshotCandidates(type, limit * 2));
+        }
+        if (all.isEmpty()) {
+            return Collections.emptyList();
+        }
+        if (excludeIds != null && !excludeIds.isEmpty()) {
+            all.removeIf(c -> excludeIds.contains(c.getContentId()));
+        }
+        // 这里不过度打乱顺序，仅简单截断，保证与主池存在一定差异即可
+        int size = Math.min(limit, all.size());
+        return new ArrayList<>(all.subList(0, size));
     }
 }

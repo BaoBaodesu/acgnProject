@@ -111,6 +111,19 @@ public class NovelController {
         long pageIndex = resolvePage(page, pageNum);
         Page<Novel> pageResult = novelService.pageQuery(new Page<>(pageIndex, pageSize),
                 keyword, title, author, category, status, sort);
+        agentDebugLog835301(
+                "H1",
+                "NovelController#page",
+                "admin novel page query",
+                "{\"pageIndex\":" + pageIndex
+                        + ",\"pageSize\":" + pageSize
+                        + ",\"keyword\":\"" + (keyword == null ? "" : keyword.replace("\"", "\\\"")) + "\""
+                        + ",\"status\":" + (status == null ? "null" : status)
+                        + ",\"category\":\"" + (category == null ? "" : category.replace("\"", "\\\"")) + "\""
+                        + ",\"total\":" + (pageResult == null ? 0 : pageResult.getTotal())
+                        + ",\"records\":" + (pageResult == null || pageResult.getRecords() == null ? 0 : pageResult.getRecords().size())
+                        + "}"
+        );
         return CustomResponse.success(pageResult);
     }
 
@@ -122,6 +135,15 @@ public class NovelController {
         Novel novel = buildNovelFromPayload(payload);
         Long id = novelService.createWithContent(novel, payload.getTitle(), payload.getCoverUrl(), toStatusCode(payload));
         replaceTags(id, payload);
+        agentDebugLog835301(
+                "H2",
+                "NovelController#save",
+                "admin novel create",
+                "{\"id\":" + id
+                        + ",\"title\":\"" + payload.getTitle().replace("\"", "\\\"") + "\""
+                        + ",\"status\":" + (payload.getStatus() == null ? "null" : payload.getStatus().getCode())
+                        + "}"
+        );
         return CustomResponse.success("创建成功", id);
     }
 
@@ -141,6 +163,16 @@ public class NovelController {
         novel.setId(novelId);
         boolean updated = novelService.updateWithContent(novel, payload.getTitle(), payload.getCoverUrl(), toStatusCode(payload));
         replaceTags(novelId, payload);
+        agentDebugLog835301(
+                "H3",
+                "NovelController#update",
+                "admin novel update",
+                "{\"id\":" + novelId
+                        + ",\"updated\":" + updated
+                        + ",\"title\":\"" + (payload.getTitle() == null ? "" : payload.getTitle().replace("\"", "\\\"")) + "\""
+                        + ",\"status\":" + (payload.getStatus() == null ? "null" : payload.getStatus().getCode())
+                        + "}"
+        );
         return CustomResponse.success("更新成功", updated);
     }
 
@@ -148,8 +180,20 @@ public class NovelController {
     public CustomResponse<Boolean> delete(@PathVariable Long id) {
         boolean removed = novelService.removeAll(id);
         if (!removed) {
+            agentDebugLog835301(
+                    "H5",
+                    "NovelController#delete",
+                    "admin novel delete failed",
+                    "{\"id\":" + id + ",\"removed\":false}"
+            );
             throw new IllegalArgumentException("删除失败：记录不存在或已删除（可能是前端ID精度丢失）");
         }
+        agentDebugLog835301(
+                "H5",
+                "NovelController#delete",
+                "admin novel delete success",
+                "{\"id\":" + id + ",\"removed\":true}"
+        );
         return CustomResponse.success("删除成功", removed);
     }
 
@@ -863,6 +907,28 @@ public class NovelController {
                     + "}";
             java.nio.file.Files.write(
                     java.nio.file.Paths.get("debug-d8611c.log"),
+                    (json + System.lineSeparator()).getBytes(java.nio.charset.StandardCharsets.UTF_8),
+                    java.nio.file.StandardOpenOption.CREATE,
+                    java.nio.file.StandardOpenOption.APPEND
+            );
+        } catch (Exception ignored) {
+        }
+    }
+    // #endregion
+
+    // #region agent log 835301
+    private void agentDebugLog835301(String hypothesisId, String location, String message, String dataJson) {
+        try {
+            String json = "{\"sessionId\":\"835301\""
+                    + ",\"runId\":\"pre-fix\""
+                    + ",\"hypothesisId\":\"" + hypothesisId + "\""
+                    + ",\"location\":\"" + location + "\""
+                    + ",\"message\":\"" + message + "\""
+                    + ",\"data\":" + dataJson
+                    + ",\"timestamp\":" + System.currentTimeMillis()
+                    + "}";
+            java.nio.file.Files.write(
+                    java.nio.file.Paths.get("e:\\\\springBootProject\\\\acgnProject\\\\debug-835301.log"),
                     (json + System.lineSeparator()).getBytes(java.nio.charset.StandardCharsets.UTF_8),
                     java.nio.file.StandardOpenOption.CREATE,
                     java.nio.file.StandardOpenOption.APPEND

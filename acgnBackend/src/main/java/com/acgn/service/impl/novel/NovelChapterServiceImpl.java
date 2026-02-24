@@ -5,6 +5,7 @@ import com.acgn.mapper.NovelChapterMapper;
 import com.acgn.service.novel.NovelChapterContentService;
 import com.acgn.service.novel.NovelChapterService;
 import com.baomidou.mybatisplus.core.conditions.query.LambdaQueryWrapper;
+import com.baomidou.mybatisplus.core.conditions.update.LambdaUpdateWrapper;
 import com.baomidou.mybatisplus.extension.service.impl.ServiceImpl;
 import com.baomidou.mybatisplus.extension.toolkit.SqlHelper;
 import lombok.RequiredArgsConstructor;
@@ -182,8 +183,10 @@ public class NovelChapterServiceImpl extends ServiceImpl<NovelChapterMapper, Nov
         if (chapter == null) {
             return false;
         }
-        chapter.setPublishTime(null);
-        return this.updateById(chapter);
+        LambdaUpdateWrapper<NovelChapter> updateWrapper = new LambdaUpdateWrapper<NovelChapter>()
+                .eq(NovelChapter::getId, chapterId)
+                .set(NovelChapter::getPublishTime, null);
+        return this.update(updateWrapper);
     }
 
     @Override

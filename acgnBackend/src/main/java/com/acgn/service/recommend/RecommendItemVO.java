@@ -28,4 +28,14 @@ public class RecommendItemVO {
     private Boolean manualPinned;
 
     private Boolean boosted;
+
+    /**
+     * 槽位类型：main / explore
+     */
+    private String slotType;
+
+    /**
+     * 推荐策略标识：如 hot、personalized、explore_random 等
+     */
+    private String strategyId;
 }

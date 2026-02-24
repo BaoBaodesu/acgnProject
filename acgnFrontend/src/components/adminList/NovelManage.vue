@@ -256,6 +256,34 @@ async function fetchNovelList() {
       cover: toAbsoluteUrl(item.coverUrl || item.cover),
     }))
     total.value = t || 0
+    // #region agent log
+    fetch('http://127.0.0.1:7453/ingest/8f0bc176-cf04-4f80-a8fa-8c6115be3b69', {
+      method: 'POST',
+      headers: {
+        'Content-Type': 'application/json',
+        'X-Debug-Session-Id': '835301',
+      },
+      body: JSON.stringify({
+        sessionId: '835301',
+        runId: 'pre-fix',
+        hypothesisId: 'H1',
+        location: 'NovelManage.vue:244',
+        message: 'fetchNovelList success',
+        data: {
+          params: {
+            page: currentPage.value,
+            pageSize: pageSize.value,
+            keyword: keyword.value,
+            status: statusFilter.value,
+            category: categoryFilter.value,
+          },
+          total: total.value,
+          itemsLength: (items || []).length,
+        },
+        timestamp: Date.now(),
+      }),
+    }).catch(() => {})
+    // #endregion
   } catch (error) {
     console.error('获取小说列表失败', error)
     ElMessage.error(error?.message || '获取小说列表失败')
@@ -334,10 +362,52 @@ async function saveNovelInfo() {
       targetId = res?.data?.id ?? res?.data ?? res
       if (!targetId) throw new Error('创建小说失败：未返回小说ID')
       ElMessage.success('添加成功')
+      // #region agent log
+      fetch('http://127.0.0.1:7453/ingest/8f0bc176-cf04-4f80-a8fa-8c6115be3b69', {
+        method: 'POST',
+        headers: {
+          'Content-Type': 'application/json',
+          'X-Debug-Session-Id': '835301',
+        },
+        body: JSON.stringify({
+          sessionId: '835301',
+          runId: 'pre-fix',
+          hypothesisId: 'H2',
+          location: 'NovelManage.vue:332',
+          message: 'saveNovel create success',
+          data: {
+            payload,
+            targetId,
+          },
+          timestamp: Date.now(),
+        }),
+      }).catch(() => {})
+      // #endregion
     } else {
       const res = await updateNovel(novelForm.id, payload)
       if (res?.data === false) throw new Error('更新失败：未写入数据')
       ElMessage.success('更新成功')
+      // #region agent log
+      fetch('http://127.0.0.1:7453/ingest/8f0bc176-cf04-4f80-a8fa-8c6115be3b69', {
+        method: 'POST',
+        headers: {
+          'Content-Type': 'application/json',
+          'X-Debug-Session-Id': '835301',
+        },
+        body: JSON.stringify({
+          sessionId: '835301',
+          runId: 'pre-fix',
+          hypothesisId: 'H3',
+          location: 'NovelManage.vue:338',
+          message: 'saveNovel update success',
+          data: {
+            id: novelForm.id,
+            payload,
+          },
+          timestamp: Date.now(),
+        }),
+      }).catch(() => {})
+      // #endregion
     }
 
     if (coverFile.value && targetId) {
@@ -352,6 +422,28 @@ async function saveNovelInfo() {
     fetchNovelList()
   } catch (error) {
     console.error('保存小说失败', error)
+    // #region agent log
+    fetch('http://127.0.0.1:7453/ingest/8f0bc176-cf04-4f80-a8fa-8c6115be3b69', {
+      method: 'POST',
+      headers: {
+        'Content-Type': 'application/json',
+        'X-Debug-Session-Id': '835301',
+      },
+      body: JSON.stringify({
+        sessionId: '835301',
+        runId: 'pre-fix',
+        hypothesisId: 'H4',
+        location: 'NovelManage.vue:353',
+        message: 'saveNovel error',
+        data: {
+          dialogMode: dialogMode.value,
+          formId: novelForm.id,
+          errorMessage: error?.message || String(error),
+        },
+        timestamp: Date.now(),
+      }),
+    }).catch(() => {})
+    // #endregion
     ElMessage.error(error?.message || '保存失败')
   }
 }
@@ -363,6 +455,27 @@ async function handleDelete(row) {
     if (res?.code === 200) {
       ElMessage.success('删除成功')
       fetchNovelList()
+      // #region agent log
+      fetch('http://127.0.0.1:7453/ingest/8f0bc176-cf04-4f80-a8fa-8c6115be3b69', {
+        method: 'POST',
+        headers: {
+          'Content-Type': 'application/json',
+          'X-Debug-Session-Id': '835301',
+        },
+        body: JSON.stringify({
+          sessionId: '835301',
+          runId: 'pre-fix',
+          hypothesisId: 'H5',
+          location: 'NovelManage.vue:363',
+          message: 'deleteNovel success',
+          data: {
+            id: row.id,
+            code: res?.code,
+          },
+          timestamp: Date.now(),
+        }),
+      }).catch(() => {})
+      // #endregion
       return
     }
     ElMessage.error(res?.message || '删除失败')

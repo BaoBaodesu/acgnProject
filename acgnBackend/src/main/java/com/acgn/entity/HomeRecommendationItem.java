@@ -35,6 +35,7 @@ public class HomeRecommendationItem {
 
     private Integer isPinned;
 
+    @TableField(exist = false)
     private BigDecimal boostFactor;
 
     private Integer sortOrder;

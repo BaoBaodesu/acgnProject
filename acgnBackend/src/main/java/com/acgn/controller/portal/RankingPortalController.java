@@ -4,8 +4,11 @@ import com.acgn.common.Result;
 import com.acgn.entity.RankingSnapshot;
 import com.acgn.service.ranking.RankingService;
 import java.math.BigDecimal;
+import java.util.ArrayList;
+import java.util.Collections;
 import java.util.List;
 import java.util.Map;
+import java.util.Random;
 import java.util.stream.Collectors;
 import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.web.bind.annotation.GetMapping;
@@ -20,6 +23,8 @@ public class RankingPortalController {
 
     @Autowired
     private RankingService rankingService;
+
+    private final Random random = new Random();
 
     @GetMapping("/{contentType}")
     public Result<List<RankingSnapshot>> getRanking(
@@ -49,30 +54,76 @@ public class RankingPortalController {
 
         List<RankingSnapshot> snapshots;
         if ("all".equalsIgnoreCase(type)) {
-            snapshots = new java.util.ArrayList<>();
+            List<RankingSnapshot> all = new ArrayList<>();
             String[] types = {"anime", "comic", "novel", "game", "music"};
+            int perTypeLimit = Math.min(100, safeLimit * 3);
             for (String ct : types) {
-                snapshots.addAll(rankingService.getRanking(ct, rankType, 1, safeLimit));
+                all.addAll(rankingService.getRanking(ct, rankType, 1, perTypeLimit));
             }
-            snapshots = snapshots.stream()
+            all = all.stream()
                     .sorted((a, b) -> {
                         BigDecimal av = a.getHotScore() == null ? BigDecimal.ZERO : a.getHotScore();
                         BigDecimal bv = b.getHotScore() == null ? BigDecimal.ZERO : b.getHotScore();
                         return bv.compareTo(av);
                     })
-                    .limit(safeLimit)
                     .collect(Collectors.toList());
-            for (int i = 0; i < snapshots.size(); i++) {
-                snapshots.get(i).setRankPosition(i + 1);
-            }
+            snapshots = applyExploreSlots(all, safeLimit);
         } else {
-            snapshots = rankingService.getRanking(type, rankType, 1, safeLimit);
+            int limitForType = Math.min(100, safeLimit * 3);
+            List<RankingSnapshot> all = rankingService.getRanking(type, rankType, 1, limitForType);
+            snapshots = applyExploreSlots(all, safeLimit);
         }
 
         List<LegacyRankingItem> items = snapshots.stream()
                 .map(this::toLegacyItem)
                 .collect(Collectors.toList());
         return Result.success(new LegacyRankingResponse(metric, items));
+    }
+
+    /**
+     * 在榜单结果中注入少量“探索位”（来自较低名次的条目），提升中长尾曝光。
+     */
+    private List<RankingSnapshot> applyExploreSlots(List<RankingSnapshot> all, int limit) {
+        if (all == null || all.isEmpty() || limit <= 0) {
+            return Collections.emptyList();
+        }
+        int total = all.size();
+        int safeLimit = Math.min(limit, total);
+        int exploreSlots = Math.min(2, Math.max(1, safeLimit / 10));
+        if (exploreSlots <= 0 || total <= safeLimit) {
+            // 数据量不足或无需探索时，直接截断
+            List<RankingSnapshot> trimmed = new ArrayList<>(all.subList(0, safeLimit));
+            for (int i = 0; i < trimmed.size(); i++) {
+                trimmed.get(i).setRankPosition(i + 1);
+            }
+            return trimmed;
+        }
+
+        int mainSlots = Math.max(safeLimit - exploreSlots, 1);
+        List<RankingSnapshot> main = new ArrayList<>(all.subList(0, Math.min(mainSlots, total)));
+        List<RankingSnapshot> explorePool = new ArrayList<>(all.subList(main.size(), total));
+        if (explorePool.isEmpty()) {
+            List<RankingSnapshot> trimmed = new ArrayList<>(all.subList(0, safeLimit));
+            for (int i = 0; i < trimmed.size(); i++) {
+                trimmed.get(i).setRankPosition(i + 1);
+            }
+            return trimmed;
+        }
+
+        int actualExplore = Math.min(exploreSlots, explorePool.size());
+        for (int i = 0; i < actualExplore; i++) {
+            RankingSnapshot explore = explorePool.get(i);
+            int insertPos = random.nextInt(Math.max(1, Math.min(main.size(), 5)));
+            main.add(insertPos, explore);
+        }
+
+        if (main.size() > safeLimit) {
+            main = new ArrayList<>(main.subList(0, safeLimit));
+        }
+        for (int i = 0; i < main.size(); i++) {
+            main.get(i).setRankPosition(i + 1);
+        }
+        return main;
     }
 
     private LegacyRankingItem toLegacyItem(RankingSnapshot snapshot) {

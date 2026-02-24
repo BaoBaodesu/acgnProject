@@ -33,8 +33,55 @@ adminRequest.interceptors.response.use(
   (resp) => {
     const body = resp?.data ?? resp
     if (body && body.code !== undefined && body.code !== 200) {
+      // #region agent log
+      fetch('http://127.0.0.1:7453/ingest/8f0bc176-cf04-4f80-a8fa-8c6115be3b69', {
+        method: 'POST',
+        headers: {
+          'Content-Type': 'application/json',
+          'X-Debug-Session-Id': '835301',
+        },
+        body: JSON.stringify({
+          sessionId: '835301',
+          runId: 'pre-fix',
+          hypothesisId: 'H6',
+          location: 'adminRequest.js:response',
+          message: 'adminRequest business error',
+          data: {
+            url: resp?.config?.url,
+            method: resp?.config?.method,
+            status: resp?.status,
+            code: body.code,
+            message: body.message,
+          },
+          timestamp: Date.now(),
+        }),
+      }).catch(() => {})
+      // #endregion
       return Promise.reject(body)
     }
+    // #region agent log
+    fetch('http://127.0.0.1:7453/ingest/8f0bc176-cf04-4f80-a8fa-8c6115be3b69', {
+      method: 'POST',
+      headers: {
+        'Content-Type': 'application/json',
+        'X-Debug-Session-Id': '835301',
+      },
+      body: JSON.stringify({
+        sessionId: '835301',
+        runId: 'pre-fix',
+        hypothesisId: 'H6',
+        location: 'adminRequest.js:response',
+        message: 'adminRequest success',
+        data: {
+          url: resp?.config?.url,
+          method: resp?.config?.method,
+          status: resp?.status,
+          code: body?.code,
+        },
+        timestamp: Date.now(),
+      }),
+    }).catch(() => {})
+    // #endregion
     return body
   },
   (error) => Promise.reject(error)

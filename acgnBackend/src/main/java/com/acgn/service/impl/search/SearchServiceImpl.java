@@ -1,6 +1,8 @@
 package com.acgn.service.impl.search;
 
 import com.acgn.common.ContentType;
+import com.acgn.common.ContentTypeMappings;
+import com.acgn.config.SearchRankingProperties;
 import com.acgn.dto.PageResult;
 import com.acgn.dto.search.ContentCardVO;
 import com.acgn.dto.search.SearchRequest;
@@ -11,6 +13,7 @@ import com.acgn.mapper.SearchMapper;
 import com.acgn.service.search.SearchService;
 import java.math.BigDecimal;
 import java.util.ArrayList;
+import java.util.Arrays;
 import java.util.Collections;
 import java.util.Comparator;
 import java.util.HashMap;
@@ -35,43 +38,9 @@ import org.springframework.util.StringUtils;
 @RequiredArgsConstructor
 public class SearchServiceImpl implements SearchService {
 
-    private static final Map<Integer, Integer> TYPE_TO_CONTENT = new HashMap<>();
-    private static final Map<String, Integer> TYPE_NUM_MAP = new HashMap<>();
-
-    private static final double K1 = 1.5;
-    private static final double B = 0.75;
-    private static final double W_MAIN_TITLE = 4.0;
-    private static final double W_TITLE_CN = 3.5;
-    private static final double W_DESC = 1.0;
-    private static final double W_TAG = 3.0;
-    private static final double W_CREATOR = 2.5;
-    private static final double W_CATEGORY = 1.5;
-    private static final double BONUS_EXACT = 10.0;
-    private static final double BONUS_PREFIX = 5.0;
-    private static final double BONUS_CONTAINS = 2.0;
-    private static final double BONUS_TAG_HIT = 3.0;
-    private static final double MIX_RELEVANCE = 0.65;
-    private static final double MIX_HOT = 0.25;
-    private static final double MIX_FRESH = 0.10;
-    private static final int RECALL_LIMIT = 50;
-    private static final int FUZZY_TRIGGER_THRESHOLD = 3;
-    private static final int MAX_EDIT_DISTANCE = 2;
-
     private static final HanyuPinyinOutputFormat PINYIN_FORMAT;
 
     static {
-        TYPE_TO_CONTENT.put(1, ContentType.ANIME.getCode());
-        TYPE_TO_CONTENT.put(2, ContentType.COMIC.getCode());
-        TYPE_TO_CONTENT.put(3, ContentType.NOVEL.getCode());
-        TYPE_TO_CONTENT.put(4, ContentType.GAME.getCode());
-        TYPE_TO_CONTENT.put(5, ContentType.MUSIC.getCode());
-
-        TYPE_NUM_MAP.put("anime", 1);
-        TYPE_NUM_MAP.put("comic", 3);
-        TYPE_NUM_MAP.put("novel", 4);
-        TYPE_NUM_MAP.put("game", 5);
-        TYPE_NUM_MAP.put("music", 6);
-
         PINYIN_FORMAT = new HanyuPinyinOutputFormat();
         PINYIN_FORMAT.setCaseType(HanyuPinyinCaseType.LOWERCASE);
         PINYIN_FORMAT.setToneType(HanyuPinyinToneType.WITHOUT_TONE);
@@ -80,6 +49,7 @@ public class SearchServiceImpl implements SearchService {
     private final SearchMapper searchMapper;
     private final JdbcTemplate jdbcTemplate;
     private final RankingSnapshotMapper snapshotMapper;
+    private final SearchRankingProperties rankingProperties;
 
     @Override
     public com.acgn.dto.search.SearchResultVO searchAll(SearchRequest req) {
@@ -183,12 +153,12 @@ public class SearchServiceImpl implements SearchService {
             }
         }
 
-        if (candidates.size() < FUZZY_TRIGGER_THRESHOLD && isAllLatin(kw)) {
+        if (candidates.size() < rankingProperties.getRecall().getFuzzyTriggerThreshold() && isAllLatin(kw)) {
             mergeIntoCandidates(candidates, recallByPinyin(kw, types));
         }
 
         String suggestKeyword = null;
-        if (candidates.size() < FUZZY_TRIGGER_THRESHOLD) {
+        if (candidates.size() < rankingProperties.getRecall().getFuzzyTriggerThreshold()) {
             FuzzyResult fuzzy = recallByEditDistance(kw, types);
             suggestKeyword = fuzzy.suggestKeyword;
             mergeIntoCandidates(candidates, fuzzy.items);
@@ -205,11 +175,15 @@ public class SearchServiceImpl implements SearchService {
         }
 
         String suggest = suggestKeyword;
+        Map<Long, Double> freshnessMap = batchCalcFreshness(candidates);
         for (com.acgn.service.search.SearchResultVO vo : candidates) {
             double hotNorm = (vo.getHotScore() == null ? 0D : vo.getHotScore().doubleValue()) / maxHot;
-            double freshness = calcFreshness(vo.getContentId());
+            double freshness = freshnessMap.getOrDefault(vo.getContentId(), 0.0);
             double relevance = vo.getRelevanceScore() == null ? 0D : vo.getRelevanceScore();
-            vo.setFinalScore(relevance * MIX_RELEVANCE + hotNorm * MIX_HOT + freshness * MIX_FRESH);
+            double mixRelevance = rankingProperties.getMix().getRelevance();
+            double mixHot = rankingProperties.getMix().getHot();
+            double mixFresh = rankingProperties.getMix().getFresh();
+            vo.setFinalScore(relevance * mixRelevance + hotNorm * mixHot + freshness * mixFresh);
             if (Boolean.TRUE.equals(vo.getFuzzyMatched()) && StringUtils.hasText(suggest)) {
                 vo.setSuggestKeyword(suggest);
             }
@@ -265,7 +239,8 @@ public class SearchServiceImpl implements SearchService {
             + "MATCH(a.title_cn,a.title_jp,a.title_en) AGAINST (? IN NATURAL LANGUAGE MODE) AS s_anime "
             + "FROM anime a JOIN content c ON c.id = a.id WHERE c.status = 1 AND c.is_deleted = 0 "
             + "AND (MATCH(c.title) AGAINST (? IN BOOLEAN MODE) OR MATCH(a.title_cn,a.title_jp,a.title_en) AGAINST (? IN BOOLEAN MODE) OR c.title LIKE ? OR a.title_cn LIKE ?) "
-            + "ORDER BY (s_main*" + W_MAIN_TITLE + "+s_anime*" + W_TITLE_CN + ") DESC LIMIT " + RECALL_LIMIT;
+            + "ORDER BY (s_main*" + rankingProperties.getWeights().getMainTitle() + "+s_anime*" + rankingProperties.getWeights().getTitleCn() + ") DESC LIMIT "
+            + rankingProperties.getRecall().getRecallLimit();
         List<Map<String, Object>> rows = jdbcTemplate.queryForList(sql, kw, kw, kw, kw, likeKw, likeKw);
         double avgLen = avgLen(rows, "title_cn");
         List<com.acgn.service.search.SearchResultVO> result = new ArrayList<>();
@@ -273,18 +248,17 @@ public class SearchServiceImpl implements SearchService {
             com.acgn.service.search.SearchResultVO vo = baseVo(row, "anime");
             vo.setSubTitle((String) row.get("title_jp"));
             vo.setStatusLabel(animeStatusLabel(toInt(row.get("biz_status"))));
-            vo.setTags(getTagNames(vo.getContentId(), 1));
-            double relevance = W_MAIN_TITLE * bm25Tf(toDouble(row.get("s_main")), strLen(row.get("title")), avgLen)
-                + W_TITLE_CN * bm25Tf(toDouble(row.get("s_anime")), strLen(row.get("title_cn")), avgLen)
+            double relevance = rankingProperties.getWeights().getMainTitle() * bm25Tf(toDouble(row.get("s_main")), strLen(row.get("title")), avgLen)
+                + rankingProperties.getWeights().getTitleCn() * bm25Tf(toDouble(row.get("s_anime")), strLen(row.get("title_cn")), avgLen)
                 + titleBonus(kw, (String) row.get("title"))
                 + titleBonus(kw, (String) row.get("title_cn"))
                 + titleBonus(kw, (String) row.get("title_jp"))
-                + titleBonus(kw, (String) row.get("title_en"))
-                + tagMatchScore(vo.getContentId(), 1, kw);
+                + titleBonus(kw, (String) row.get("title_en"));
             vo.setRelevanceScore(relevance);
             vo.setMatchedFields(matchedFields(kw, row, "title", "title_cn", "title_jp", "title_en"));
             result.add(vo);
         }
+        enrichTagsAndScores(result, ContentType.ANIME.getCode(), kw);
         return result;
     }
 
@@ -292,21 +266,22 @@ public class SearchServiceImpl implements SearchService {
         String likeKw = "%" + kw + "%";
         String sql = "SELECT co.id AS content_id, c.title, c.cover_url, co.status AS biz_status, MATCH(c.title) AGAINST (? IN NATURAL LANGUAGE MODE) AS s_main "
             + "FROM comic co JOIN content c ON c.id = co.id WHERE c.status = 1 AND c.is_deleted = 0 "
-            + "AND (MATCH(c.title) AGAINST (? IN BOOLEAN MODE) OR c.title LIKE ?) ORDER BY s_main DESC LIMIT " + RECALL_LIMIT;
+            + "AND (MATCH(c.title) AGAINST (? IN BOOLEAN MODE) OR c.title LIKE ?) ORDER BY s_main DESC LIMIT "
+            + rankingProperties.getRecall().getRecallLimit();
         List<Map<String, Object>> rows = jdbcTemplate.queryForList(sql, kw, kw, likeKw);
         double avgLen = avgLen(rows, "title");
         List<com.acgn.service.search.SearchResultVO> result = new ArrayList<>();
         for (Map<String, Object> row : rows) {
             com.acgn.service.search.SearchResultVO vo = baseVo(row, "comic");
             vo.setStatusLabel(commonStatusLabel(toInt(row.get("biz_status"))));
-            vo.setTags(getTagNames(vo.getContentId(), 3));
-            double relevance = W_MAIN_TITLE * bm25Tf(toDouble(row.get("s_main")), strLen(row.get("title")), avgLen)
-                + titleBonus(kw, (String) row.get("title"))
-                + tagMatchScore(vo.getContentId(), 3, kw);
+            double relevance = rankingProperties.getWeights().getMainTitle()
+                * bm25Tf(toDouble(row.get("s_main")), strLen(row.get("title")), avgLen)
+                + titleBonus(kw, (String) row.get("title"));
             vo.setRelevanceScore(relevance);
             vo.setMatchedFields(matchedFields(kw, row, "title"));
             result.add(vo);
         }
+        enrichTagsAndScores(result, ContentType.COMIC.getCode(), kw);
         return result;
     }
 
@@ -316,7 +291,8 @@ public class SearchServiceImpl implements SearchService {
             + "MATCH(c.title) AGAINST (? IN NATURAL LANGUAGE MODE) AS s_title, MATCH(n.title,n.description) AGAINST (? IN NATURAL LANGUAGE MODE) AS s_desc "
             + "FROM novel n JOIN content c ON c.id = n.id WHERE c.status = 1 AND n.is_deleted = 0 "
             + "AND (MATCH(c.title) AGAINST (? IN BOOLEAN MODE) OR MATCH(n.title,n.description) AGAINST (? IN BOOLEAN MODE) OR n.author LIKE ? OR c.title LIKE ?) "
-            + "ORDER BY (s_title*" + W_MAIN_TITLE + "+s_desc*" + W_DESC + ") DESC LIMIT " + RECALL_LIMIT;
+            + "ORDER BY (s_title*" + rankingProperties.getWeights().getMainTitle() + "+s_desc*" + rankingProperties.getWeights().getDesc() + ") DESC LIMIT "
+            + rankingProperties.getRecall().getRecallLimit();
         List<Map<String, Object>> rows = jdbcTemplate.queryForList(sql, kw, kw, kw, kw, likeKw, likeKw);
         double avgTitleLen = avgLen(rows, "title");
         double avgDescLen = avgLen(rows, "description");
@@ -326,17 +302,18 @@ public class SearchServiceImpl implements SearchService {
             vo.setSubTitle((String) row.get("author"));
             vo.setSummary(truncate((String) row.get("description"), 100));
             vo.setStatusLabel(commonStatusLabel(toInt(row.get("biz_status"))));
-            vo.setTags(getTagNames(vo.getContentId(), 4));
-            double relevance = W_MAIN_TITLE * bm25Tf(toDouble(row.get("s_title")), strLen(row.get("title")), avgTitleLen)
-                + W_DESC * bm25Tf(toDouble(row.get("s_desc")), strLen(row.get("description")), avgDescLen)
+            double relevance = rankingProperties.getWeights().getMainTitle()
+                * bm25Tf(toDouble(row.get("s_title")), strLen(row.get("title")), avgTitleLen)
+                + rankingProperties.getWeights().getDesc()
+                * bm25Tf(toDouble(row.get("s_desc")), strLen(row.get("description")), avgDescLen)
                 + titleBonus(kw, (String) row.get("title"))
                 + creatorBonus(kw, (String) row.get("author"))
-                + categoryBonus(kw, (String) row.get("category"))
-                + tagMatchScore(vo.getContentId(), 4, kw);
+                + categoryBonus(kw, (String) row.get("category"));
             vo.setRelevanceScore(relevance);
             vo.setMatchedFields(matchedFields(kw, row, "title", "author", "category", "description"));
             result.add(vo);
         }
+        enrichTagsAndScores(result, ContentType.NOVEL.getCode(), kw);
         return result;
     }
 
@@ -346,7 +323,8 @@ public class SearchServiceImpl implements SearchService {
             + "MATCH(c.title) AGAINST (? IN NATURAL LANGUAGE MODE) AS s_title, MATCH(g.descr_brief) AGAINST (? IN NATURAL LANGUAGE MODE) AS s_desc "
             + "FROM game g JOIN content c ON c.id = g.id WHERE c.status = 1 AND g.is_deleted = 0 "
             + "AND (MATCH(c.title) AGAINST (? IN BOOLEAN MODE) OR MATCH(g.descr_brief) AGAINST (? IN BOOLEAN MODE) OR g.developer LIKE ? OR c.title LIKE ?) "
-            + "ORDER BY (s_title*" + W_MAIN_TITLE + "+s_desc*" + W_DESC + ") DESC LIMIT " + RECALL_LIMIT;
+            + "ORDER BY (s_title*" + rankingProperties.getWeights().getMainTitle() + "+s_desc*" + rankingProperties.getWeights().getDesc() + ") DESC LIMIT "
+            + rankingProperties.getRecall().getRecallLimit();
         List<Map<String, Object>> rows = jdbcTemplate.queryForList(sql, kw, kw, kw, kw, likeKw, likeKw);
         double avgTitleLen = avgLen(rows, "title");
         double avgDescLen = avgLen(rows, "descr_brief");
@@ -356,16 +334,17 @@ public class SearchServiceImpl implements SearchService {
             vo.setSubTitle((String) row.get("developer"));
             vo.setSummary(truncate((String) row.get("descr_brief"), 100));
             vo.setStatusLabel(gameStatusLabel(toInt(row.get("biz_status"))));
-            vo.setTags(getTagNames(vo.getContentId(), 5));
-            double relevance = W_MAIN_TITLE * bm25Tf(toDouble(row.get("s_title")), strLen(row.get("title")), avgTitleLen)
-                + W_DESC * bm25Tf(toDouble(row.get("s_desc")), strLen(row.get("descr_brief")), avgDescLen)
+            double relevance = rankingProperties.getWeights().getMainTitle()
+                * bm25Tf(toDouble(row.get("s_title")), strLen(row.get("title")), avgTitleLen)
+                + rankingProperties.getWeights().getDesc()
+                * bm25Tf(toDouble(row.get("s_desc")), strLen(row.get("descr_brief")), avgDescLen)
                 + titleBonus(kw, (String) row.get("title"))
-                + creatorBonus(kw, (String) row.get("developer"))
-                + tagMatchScore(vo.getContentId(), 5, kw);
+                + creatorBonus(kw, (String) row.get("developer"));
             vo.setRelevanceScore(relevance);
             vo.setMatchedFields(matchedFields(kw, row, "title", "developer", "descr_brief"));
             result.add(vo);
         }
+        enrichTagsAndScores(result, ContentType.GAME.getCode(), kw);
         return result;
     }
 
@@ -375,7 +354,8 @@ public class SearchServiceImpl implements SearchService {
             + "MATCH(c.title) AGAINST (? IN NATURAL LANGUAGE MODE) AS s_title, MATCH(m.artist,m.composer,m.lyricist,m.album) AGAINST (? IN NATURAL LANGUAGE MODE) AS s_meta "
             + "FROM music m JOIN content c ON c.id = m.id WHERE c.status = 1 AND m.is_deleted = 0 "
             + "AND (MATCH(c.title) AGAINST (? IN BOOLEAN MODE) OR MATCH(m.artist,m.composer,m.lyricist,m.album) AGAINST (? IN BOOLEAN MODE) OR c.title LIKE ? OR m.artist LIKE ?) "
-            + "ORDER BY (s_title*" + W_MAIN_TITLE + "+s_meta*" + W_CREATOR + ") DESC LIMIT " + RECALL_LIMIT;
+            + "ORDER BY (s_title*" + rankingProperties.getWeights().getMainTitle() + "+s_meta*" + rankingProperties.getWeights().getCreator() + ") DESC LIMIT "
+            + rankingProperties.getRecall().getRecallLimit();
         List<Map<String, Object>> rows = jdbcTemplate.queryForList(sql, kw, kw, kw, kw, likeKw, likeKw);
         double avgLen = avgLen(rows, "title");
         List<com.acgn.service.search.SearchResultVO> result = new ArrayList<>();
@@ -383,22 +363,29 @@ public class SearchServiceImpl implements SearchService {
             com.acgn.service.search.SearchResultVO vo = baseVo(row, "music");
             vo.setSubTitle((String) row.get("artist"));
             vo.setStatusLabel(commonStatusLabel(toInt(row.get("biz_status"))));
-            vo.setTags(getTagNames(vo.getContentId(), 6));
-            double relevance = W_MAIN_TITLE * bm25Tf(toDouble(row.get("s_title")), strLen(row.get("title")), avgLen)
-                + W_CREATOR * bm25Tf(toDouble(row.get("s_meta")), strLen(row.get("artist")), avgLen)
+            double relevance = rankingProperties.getWeights().getMainTitle()
+                * bm25Tf(toDouble(row.get("s_title")), strLen(row.get("title")), avgLen)
+                + rankingProperties.getWeights().getCreator()
+                * bm25Tf(toDouble(row.get("s_meta")), strLen(row.get("artist")), avgLen)
                 + titleBonus(kw, (String) row.get("title"))
-                + creatorBonus(kw, (String) row.get("artist"))
-                + tagMatchScore(vo.getContentId(), 6, kw);
+                + creatorBonus(kw, (String) row.get("artist"));
             vo.setRelevanceScore(relevance);
             vo.setMatchedFields(matchedFields(kw, row, "title", "artist", "album"));
             result.add(vo);
         }
+        enrichTagsAndScores(result, ContentType.MUSIC.getCode(), kw);
         return result;
     }
 
     private List<com.acgn.service.search.SearchResultVO> recallByPinyin(String kw, String[] types) {
+        int maxLen = rankingProperties.getRecall().getMaxEditKeywordLength();
+        if (kw.length() > maxLen) {
+            return Collections.emptyList();
+        }
+        int maxCandidates = rankingProperties.getRecall().getFuzzyMaxCandidates();
         String sql = "SELECT id, title, cover_url, content_type FROM content WHERE status = 1 AND is_deleted = 0"
-            + buildTypeFilterSql(types);
+            + buildTypeFilterSql(types)
+            + " ORDER BY update_time DESC LIMIT " + maxCandidates;
         List<Map<String, Object>> allTitles = jdbcTemplate.queryForList(sql);
         List<com.acgn.service.search.SearchResultVO> matched = new ArrayList<>();
         String kwLower = kw.toLowerCase();
@@ -409,7 +396,9 @@ public class SearchServiceImpl implements SearchService {
             }
             String full = toFullPinyin(title);
             String initials = toInitials(title);
-            boolean hit = full.contains(kwLower) || initials.equals(kwLower);
+            boolean hit = full.contains(kwLower)
+                || initials.equals(kwLower)
+                || initials.startsWith(kwLower);
             if (!hit) {
                 continue;
             }
@@ -427,22 +416,35 @@ public class SearchServiceImpl implements SearchService {
             matched.add(vo);
         }
         matched.sort(Comparator.comparingDouble(com.acgn.service.search.SearchResultVO::getRelevanceScore).reversed());
-        return matched.subList(0, Math.min(RECALL_LIMIT, matched.size()));
+        int limit = rankingProperties.getRecall().getRecallLimit();
+        return matched.subList(0, Math.min(limit, matched.size()));
     }
 
     private FuzzyResult recallByEditDistance(String kw, String[] types) {
+        int maxLen = rankingProperties.getRecall().getMaxEditKeywordLength();
+        if (kw.length() > maxLen) {
+            return new FuzzyResult();
+        }
+        int maxCandidates = rankingProperties.getRecall().getFuzzyMaxCandidates();
+        int maxEditDistance = rankingProperties.getRecall().getMaxEditDistance();
+        int keywordLen = kw.length();
+        int minTitleLen = Math.max(1, keywordLen - maxEditDistance);
+        int maxTitleLen = keywordLen + maxEditDistance;
         String sql = "SELECT id, title, cover_url, content_type FROM content WHERE status = 1 AND is_deleted = 0"
-            + buildTypeFilterSql(types);
-        List<Map<String, Object>> allTitles = jdbcTemplate.queryForList(sql);
+            + buildTypeFilterSql(types)
+            + " AND CHAR_LENGTH(title) BETWEEN ? AND ?"
+            + " ORDER BY update_time DESC LIMIT " + maxCandidates;
+        List<Map<String, Object>> allTitles = jdbcTemplate.queryForList(sql, minTitleLen, maxTitleLen);
         FuzzyResult result = new FuzzyResult();
         int bestDist = Integer.MAX_VALUE;
+        String kwLower = kw.toLowerCase();
         for (Map<String, Object> row : allTitles) {
             String title = (String) row.get("title");
             if (!StringUtils.hasText(title)) {
                 continue;
             }
-            int dist = levenshtein(kw, title);
-            if (dist > MAX_EDIT_DISTANCE) {
+            int dist = levenshtein(kwLower, title.toLowerCase());
+            if (dist > rankingProperties.getRecall().getMaxEditDistance()) {
                 continue;
             }
             com.acgn.service.search.SearchResultVO vo = new com.acgn.service.search.SearchResultVO();
@@ -454,7 +456,7 @@ public class SearchServiceImpl implements SearchService {
             vo.setCoverUrl((String) row.get("cover_url"));
             vo.setFuzzyMatched(true);
             vo.setTags(getTagNames(cid, ctNum));
-            vo.setRelevanceScore((MAX_EDIT_DISTANCE + 1 - dist) * 3.0);
+            vo.setRelevanceScore((rankingProperties.getRecall().getMaxEditDistance() + 1 - dist) * 3.0);
             result.items.add(vo);
             if (dist < bestDist) {
                 bestDist = dist;
@@ -472,9 +474,9 @@ public class SearchServiceImpl implements SearchService {
                 if (!StringUtils.hasText(type)) {
                     continue;
                 }
-                Integer typeNum = TYPE_NUM_MAP.get(type.trim().toLowerCase());
-                if (typeNum != null) {
-                    allowedTypes.add(typeNum);
+                Integer typeCode = ContentTypeMappings.keyToContentCode(type);
+                if (typeCode != null) {
+                    allowedTypes.add(typeCode);
                 }
             }
         }
@@ -517,6 +519,128 @@ public class SearchServiceImpl implements SearchService {
         }
     }
 
+    /**
+     * 批量计算候选内容的新鲜度，避免在排序阶段对每条记录单独查询。
+     */
+    private Map<Long, Double> batchCalcFreshness(List<com.acgn.service.search.SearchResultVO> candidates) {
+        Map<Long, Double> result = new HashMap<>();
+        if (candidates == null || candidates.isEmpty()) {
+            return result;
+        }
+        List<Long> ids = candidates.stream()
+            .map(com.acgn.service.search.SearchResultVO::getContentId)
+            .filter(id -> id != null && id > 0)
+            .distinct()
+            .collect(Collectors.toList());
+        if (ids.isEmpty()) {
+            return result;
+        }
+        try {
+            String placeholders = String.join(",", Collections.nCopies(ids.size(), "?"));
+            String sql = "SELECT id, DATEDIFF(NOW(), update_time) AS days FROM content WHERE id IN (" + placeholders + ")";
+            List<Map<String, Object>> rows = jdbcTemplate.queryForList(sql, ids.toArray());
+            for (Map<String, Object> row : rows) {
+                Long id = toLong(row.get("id"));
+                Object daysVal = row.get("days");
+                int days = daysVal == null ? 0 : ((Number) daysVal).intValue();
+                if (days < 0) {
+                    days = 0;
+                }
+                double freshness = 1.0 / Math.pow(days + 1, 0.3);
+                result.put(id, freshness);
+            }
+        } catch (Exception e) {
+            log.warn("[Search] batchCalcFreshness failed, fallback to default freshness. size={}", candidates.size(), e);
+        }
+        // 对未命中的内容使用一个温和的默认值，保持排序稳定
+        for (com.acgn.service.search.SearchResultVO vo : candidates) {
+            Long id = vo.getContentId();
+            if (id != null && !result.containsKey(id)) {
+                result.put(id, 0.5);
+            }
+        }
+        return result;
+    }
+
+    /**
+     * 批量加载标签名称并按关键词命中次数计算标签相关加分，避免对每条记录重复查询。
+     */
+    private void enrichTagsAndScores(List<com.acgn.service.search.SearchResultVO> items, int ctNum, String kw) {
+        if (items == null || items.isEmpty()) {
+            return;
+        }
+        List<Long> ids = items.stream()
+            .map(com.acgn.service.search.SearchResultVO::getContentId)
+            .filter(id -> id != null && id > 0)
+            .distinct()
+            .collect(Collectors.toList());
+        if (ids.isEmpty()) {
+            return;
+        }
+        String placeholders = String.join(",", Collections.nCopies(ids.size(), "?"));
+
+        // 查询所有标签名称，使用 GROUP_CONCAT 减少往返次数
+        String tagSql = "SELECT ct.content_id, GROUP_CONCAT(t.name ORDER BY t.name SEPARATOR ',') AS names "
+            + "FROM content_tag ct JOIN tag t ON t.id = ct.tag_id "
+            + "WHERE ct.content_type = ? AND ct.content_id IN (" + placeholders + ") "
+            + "GROUP BY ct.content_id";
+        List<Object> tagParams = new ArrayList<>();
+        tagParams.add(ctNum);
+        tagParams.addAll(ids);
+        List<Map<String, Object>> tagRows = jdbcTemplate.queryForList(tagSql, tagParams.toArray());
+        Map<Long, List<String>> tagNameMap = new HashMap<>();
+        for (Map<String, Object> row : tagRows) {
+            Long id = toLong(row.get("content_id"));
+            Object namesObj = row.get("names");
+            if (namesObj instanceof String) {
+                String names = (String) namesObj;
+                if (StringUtils.hasText(names)) {
+                    tagNameMap.put(id, Arrays.asList(names.split(",")));
+                }
+            }
+        }
+
+        // 如果有关键词，则再查一次命中次数用于加分
+        Map<Long, Integer> hitCountMap = new HashMap<>();
+        if (StringUtils.hasText(kw)) {
+            String hitSql = "SELECT ct.content_id, COUNT(*) AS hits "
+                + "FROM content_tag ct JOIN tag t ON t.id = ct.tag_id "
+                + "WHERE ct.content_type = ? AND ct.content_id IN (" + placeholders + ") AND t.name LIKE ? "
+                + "GROUP BY ct.content_id";
+            List<Object> hitParams = new ArrayList<>();
+            hitParams.add(ctNum);
+            hitParams.addAll(ids);
+            hitParams.add("%" + kw + "%");
+            List<Map<String, Object>> hitRows = jdbcTemplate.queryForList(hitSql, hitParams.toArray());
+            for (Map<String, Object> row : hitRows) {
+                Long id = toLong(row.get("content_id"));
+                Object hitsVal = row.get("hits");
+                int hits = hitsVal == null ? 0 : ((Number) hitsVal).intValue();
+                hitCountMap.put(id, hits);
+            }
+        }
+
+        double bonusTagHit = rankingProperties.getWeights().getBonusTagHit();
+        double wTag = rankingProperties.getWeights().getTag();
+        for (com.acgn.service.search.SearchResultVO vo : items) {
+            Long id = vo.getContentId();
+            if (id == null || id <= 0) {
+                continue;
+            }
+            List<String> tags = tagNameMap.get(id);
+            if (tags != null) {
+                vo.setTags(tags);
+            }
+            if (!hitCountMap.isEmpty()) {
+                int hits = hitCountMap.getOrDefault(id, 0);
+                if (hits > 0) {
+                    double base = vo.getRelevanceScore() == null ? 0D : vo.getRelevanceScore();
+                    vo.setRelevanceScore(base + hits * bonusTagHit * wTag);
+                }
+            }
+        }
+    }
+
     private com.acgn.service.search.SearchResultVO baseVo(Map<String, Object> row, String type) {
         com.acgn.service.search.SearchResultVO vo = new com.acgn.service.search.SearchResultVO();
         vo.setContentId(toLong(row.get("content_id")));
@@ -530,8 +654,10 @@ public class SearchServiceImpl implements SearchService {
         if (matchScore <= 0) {
             return 0;
         }
-        double norm = 1 - B + B * (docLen / Math.max(avgDocLen, 1.0));
-        return matchScore * (K1 + 1) / (matchScore + K1 * norm);
+        double k1 = rankingProperties.getBm25().getK1();
+        double b = rankingProperties.getBm25().getB();
+        double norm = 1 - b + b * (docLen / Math.max(avgDocLen, 1.0));
+        return matchScore * (k1 + 1) / (matchScore + k1 * norm);
     }
 
     private double titleBonus(String kw, String title) {
@@ -541,12 +667,12 @@ public class SearchServiceImpl implements SearchService {
         String k = kw.toLowerCase();
         String t = title.toLowerCase();
         if (t.equals(k)) {
-            return BONUS_EXACT;
+            return rankingProperties.getWeights().getBonusExact();
         }
         if (t.startsWith(k)) {
-            return BONUS_PREFIX;
+            return rankingProperties.getWeights().getBonusPrefix();
         }
-        return t.contains(k) ? BONUS_CONTAINS : 0;
+        return t.contains(k) ? rankingProperties.getWeights().getBonusContains() : 0;
     }
 
     private double creatorBonus(String kw, String creator) {
@@ -556,22 +682,26 @@ public class SearchServiceImpl implements SearchService {
         String k = kw.toLowerCase();
         String c = creator.toLowerCase();
         if (c.equals(k)) {
-            return W_CREATOR * BONUS_EXACT;
+            return rankingProperties.getWeights().getCreator() * rankingProperties.getWeights().getBonusExact();
         }
-        return c.contains(k) ? W_CREATOR * BONUS_CONTAINS : 0;
+        return c.contains(k) ? rankingProperties.getWeights().getCreator() * rankingProperties.getWeights().getBonusContains() : 0;
     }
 
     private double categoryBonus(String kw, String category) {
         if (!StringUtils.hasText(kw) || !StringUtils.hasText(category)) {
             return 0;
         }
-        return category.toLowerCase().contains(kw.toLowerCase()) ? W_CATEGORY * BONUS_CONTAINS : 0;
+        return category.toLowerCase().contains(kw.toLowerCase())
+            ? rankingProperties.getWeights().getCategory() * rankingProperties.getWeights().getBonusContains()
+            : 0;
     }
 
     private double tagMatchScore(Long contentId, int ctNum, String kw) {
         String sql = "SELECT COUNT(*) FROM content_tag ct JOIN tag t ON t.id = ct.tag_id WHERE ct.content_id = ? AND ct.content_type = ? AND t.name LIKE ?";
         Integer count = jdbcTemplate.queryForObject(sql, Integer.class, contentId, ctNum, "%" + kw + "%");
-        return (count == null ? 0 : count) * BONUS_TAG_HIT * W_TAG;
+        double bonusTagHit = rankingProperties.getWeights().getBonusTagHit();
+        double wTag = rankingProperties.getWeights().getTag();
+        return (count == null ? 0 : count) * bonusTagHit * wTag;
     }
 
     private String toFullPinyin(String text) {
@@ -615,10 +745,14 @@ public class SearchServiceImpl implements SearchService {
     }
 
     private int levenshtein(String a, String b) {
+        if (a == null || b == null) {
+            return Integer.MAX_VALUE;
+        }
         int m = a.length();
         int n = b.length();
-        if (Math.abs(m - n) > MAX_EDIT_DISTANCE) {
-            return MAX_EDIT_DISTANCE + 1;
+        int maxEditDistance = rankingProperties.getRecall().getMaxEditDistance();
+        if (Math.abs(m - n) > maxEditDistance) {
+            return maxEditDistance + 1;
         }
         int[][] dp = new int[m + 1][n + 1];
         for (int i = 0; i <= m; i++) {
@@ -684,20 +818,8 @@ public class SearchServiceImpl implements SearchService {
     }
 
     private String ctNumToStr(int ctNum) {
-        switch (ctNum) {
-            case 1:
-                return "anime";
-            case 3:
-                return "comic";
-            case 4:
-                return "novel";
-            case 5:
-                return "game";
-            case 6:
-                return "music";
-            default:
-                return "anime";
-        }
+        String key = ContentTypeMappings.codeToKey(ctNum);
+        return key != null ? key : "anime";
     }
 
     private String animeStatusLabel(int s) {
@@ -765,14 +887,21 @@ public class SearchServiceImpl implements SearchService {
     }
 
     private Integer mapContentType(Integer type) {
-        if (type == null || type == 0) {
-            return null;
-        }
-        return TYPE_TO_CONTENT.get(type);
+        return ContentTypeMappings.uiTypeToContentCode(type);
     }
 
     private String defaultSort(String sort) {
-        return StringUtils.hasText(sort) ? sort : "relevance";
+        if (!StringUtils.hasText(sort)) {
+            return "relevance";
+        }
+        String v = sort.trim().toLowerCase();
+        if ("latest".equals(v) || "newest".equals(v)) {
+            return "newest";
+        }
+        if ("hot".equals(v) || "popular".equals(v)) {
+            return "popular";
+        }
+        return "relevance";
     }
 
     private String defaultTimeRange(String timeRange) {
