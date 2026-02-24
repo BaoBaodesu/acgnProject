@@ -85,10 +85,11 @@ public class NotificationServiceImpl implements NotificationService {
         }
         String dedupKey = parseDedupKey(event.getPayload());
         if (dedupKey != null) {
-            NotifyEvent existing = notifyEventMapper.selectLatestByDedupKey(dedupKey);
+            NotifyEvent existing = notifyEventMapper.selectByDedupKey(dedupKey);
             if (existing != null && existing.getId() != null) {
                 return existing.getId();
             }
+            event.setDedupKey(dedupKey);
         }
 
         if (event.getAggregateCount() == null) {

@@ -2,6 +2,7 @@ package com.acgn.controller;
 
 import com.acgn.common.CustomResponse;
 import com.acgn.common.LoginUserProvider;
+import com.acgn.common.UnauthorizedException;
 import com.acgn.dto.IdListRequest;
 import com.acgn.dto.PageResult;
 import com.acgn.common.notify.SseEmitterManager;
@@ -57,7 +58,7 @@ public class NotificationController {
     public SseEmitter subscribe() {
         Long uid = loginUserProvider.getCurrentUserIdOrNullFromHeaderOrQuery("token");
         if (uid == null) {
-            throw new IllegalArgumentException("用户未登录或Token无效");
+            throw new UnauthorizedException("用户未登录或Token无效");
         }
         return sseEmitterManager.connect(uid);
     }

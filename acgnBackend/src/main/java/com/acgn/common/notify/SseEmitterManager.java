@@ -7,38 +7,55 @@ import org.springframework.web.servlet.mvc.method.annotation.SseEmitter;
 
 import java.io.IOException;
 import java.util.Map;
+import java.util.Set;
 import java.util.concurrent.ConcurrentHashMap;
+import java.util.concurrent.CopyOnWriteArraySet;
 
 @Component
 public class SseEmitterManager {
 
     private static final Logger log = LoggerFactory.getLogger(SseEmitterManager.class);
 
-    private final Map<Long, SseEmitter> emitters = new ConcurrentHashMap<Long, SseEmitter>();
+    private final Map<Long, Set<SseEmitter>> emitters = new ConcurrentHashMap<Long, Set<SseEmitter>>();
 
     public SseEmitter connect(Long uid) {
         SseEmitter emitter = new SseEmitter(30 * 60 * 1000L);
-        emitters.put(uid, emitter);
-        emitter.onCompletion(() -> emitters.remove(uid));
-        emitter.onTimeout(() -> emitters.remove(uid));
-        emitter.onError(e -> emitters.remove(uid));
+        emitters.compute(uid, (k, set) -> {
+            Set<SseEmitter> s = set != null ? set : new CopyOnWriteArraySet<SseEmitter>();
+            s.add(emitter);
+            return s;
+        });
+        emitter.onCompletion(() -> removeEmitter(uid, emitter));
+        emitter.onTimeout(() -> removeEmitter(uid, emitter));
+        emitter.onError(e -> removeEmitter(uid, emitter));
         return emitter;
     }
 
+    private void removeEmitter(Long uid, SseEmitter emitter) {
+        emitters.computeIfPresent(uid, (k, set) -> {
+            set.remove(emitter);
+            return set.isEmpty() ? null : set;
+        });
+    }
+
     public void pushUnread(Long uid, int unreadCount) {
-        SseEmitter emitter = emitters.get(uid);
-        if (emitter == null) {
+        Set<SseEmitter> set = emitters.get(uid);
+        if (set == null || set.isEmpty()) {
             return;
         }
-        try {
-            emitter.send(SseEmitter.event().name("unread").data("{\"unreadCount\":" + unreadCount + "}"));
-        } catch (IOException e) {
-            log.warn("SSE push failed uid={}, removing emitter", uid);
-            emitters.remove(uid);
+        String data = "{\"unreadCount\":" + unreadCount + "}";
+        for (SseEmitter emitter : set) {
+            try {
+                emitter.send(SseEmitter.event().name("unread").data(data));
+            } catch (IOException e) {
+                log.warn("SSE push failed uid={}, removing emitter", uid);
+                removeEmitter(uid, emitter);
+            }
         }
     }
 
     public boolean isOnline(Long uid) {
-        return emitters.containsKey(uid);
+        Set<SseEmitter> set = emitters.get(uid);
+        return set != null && !set.isEmpty();
     }
 }

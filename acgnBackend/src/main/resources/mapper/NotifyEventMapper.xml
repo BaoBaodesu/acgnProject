@@ -42,14 +42,6 @@
         </foreach>
     </select>
 
-    <select id="selectLatestByDedupKey" resultMap="NotifyEventResult">
-        SELECT *
-        FROM notify_event
-        WHERE payload LIKE CONCAT('%"dedupKey":"', #{dedupKey}, '"%')
-        ORDER BY id DESC
-        LIMIT 1
-    </select>
-
     <select id="selectRecentByBizActorTarget" resultMap="NotifyEventResult">
         SELECT *
         FROM notify_event
@@ -78,6 +70,7 @@
         SELECT *
         FROM notify_event
         WHERE dedup_key = #{dedupKey}
+        ORDER BY id DESC
         LIMIT 1
     </select>
 

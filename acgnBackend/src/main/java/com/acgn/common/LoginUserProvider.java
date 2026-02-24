@@ -21,14 +21,14 @@ public class LoginUserProvider {
         String header = request.getHeader("Authorization");
         String token = extractToken(header);
         if (!StringUtils.hasText(token) || !tokenStore.isTokenValid(token)) {
-            throw new IllegalArgumentException("用户未登录或Token无效");
+            throw new UnauthorizedException("用户未登录或Token无效");
         }
         try {
             Claims claims = jwtUtil.parseToken(token);
             return Long.valueOf(claims.getSubject());
         } catch (Exception ex) {
             tokenStore.removeToken(token);
-            throw new IllegalArgumentException("用户未登录或Token无效");
+            throw new UnauthorizedException("用户未登录或Token无效");
         }
     }
 

@@ -1,6 +1,7 @@
 package com.acgn.controller;
 
 import com.acgn.common.CustomResponse;
+import com.acgn.common.UnauthorizedException;
 import lombok.extern.slf4j.Slf4j;
 import org.springframework.http.HttpStatus;
 import org.springframework.http.ResponseEntity;
@@ -50,6 +51,12 @@ public class GlobalExceptionHandler {
                 .filter(StringUtils::hasText)
                 .collect(Collectors.joining("; "));
         return CustomResponse.error(StringUtils.hasText(message) ? message : "请求参数不合法");
+    }
+
+    @ExceptionHandler(UnauthorizedException.class)
+    public ResponseEntity<CustomResponse<Void>> handleUnauthorized(UnauthorizedException ex) {
+        return ResponseEntity.status(HttpStatus.UNAUTHORIZED)
+                .body(CustomResponse.error(401, ex.getMessage()));
     }
 
     @ExceptionHandler({IllegalArgumentException.class, MultipartException.class})
