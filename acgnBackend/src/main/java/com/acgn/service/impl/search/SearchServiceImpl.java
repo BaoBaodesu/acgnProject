@@ -397,10 +397,8 @@ public class SearchServiceImpl implements SearchService {
     }
 
     private List<com.acgn.service.search.SearchResultVO> recallByPinyin(String kw, String[] types) {
-        String sql = "SELECT id, title, cover_url, content_type FROM content WHERE status = 1 AND is_deleted = 0";
-        if (types.length == 1 && TYPE_NUM_MAP.get(types[0]) != null) {
-            sql += " AND content_type = " + TYPE_NUM_MAP.get(types[0]);
-        }
+        String sql = "SELECT id, title, cover_url, content_type FROM content WHERE status = 1 AND is_deleted = 0"
+            + buildTypeFilterSql(types);
         List<Map<String, Object>> allTitles = jdbcTemplate.queryForList(sql);
         List<com.acgn.service.search.SearchResultVO> matched = new ArrayList<>();
         String kwLower = kw.toLowerCase();
@@ -433,8 +431,8 @@ public class SearchServiceImpl implements SearchService {
     }
 
     private FuzzyResult recallByEditDistance(String kw, String[] types) {
-        String typeSql = (types.length == 1 && TYPE_NUM_MAP.get(types[0]) != null) ? " AND content_type = " + TYPE_NUM_MAP.get(types[0]) : "";
-        String sql = "SELECT id, title, cover_url, content_type FROM content WHERE status = 1 AND is_deleted = 0" + typeSql;
+        String sql = "SELECT id, title, cover_url, content_type FROM content WHERE status = 1 AND is_deleted = 0"
+            + buildTypeFilterSql(types);
         List<Map<String, Object>> allTitles = jdbcTemplate.queryForList(sql);
         FuzzyResult result = new FuzzyResult();
         int bestDist = Integer.MAX_VALUE;
@@ -465,6 +463,28 @@ public class SearchServiceImpl implements SearchService {
         }
         result.items.sort(Comparator.comparingDouble(com.acgn.service.search.SearchResultVO::getRelevanceScore).reversed());
         return result;
+    }
+
+    private String buildTypeFilterSql(String[] types) {
+        Set<Integer> allowedTypes = new LinkedHashSet<>();
+        if (types != null) {
+            for (String type : types) {
+                if (!StringUtils.hasText(type)) {
+                    continue;
+                }
+                Integer typeNum = TYPE_NUM_MAP.get(type.trim().toLowerCase());
+                if (typeNum != null) {
+                    allowedTypes.add(typeNum);
+                }
+            }
+        }
+        if (allowedTypes.isEmpty()) {
+            return " AND 1 = 0";
+        }
+        if (allowedTypes.size() == 1) {
+            return " AND content_type = " + allowedTypes.iterator().next();
+        }
+        return " AND content_type IN (" + allowedTypes.stream().map(String::valueOf).collect(Collectors.joining(",")) + ")";
     }
 
     private void enrichHotScore(List<com.acgn.service.search.SearchResultVO> candidates) {
