@@ -94,9 +94,22 @@
           </el-select>
         </el-form-item>
         <el-form-item label="标签">
-          <el-select v-model="novelForm.tags" multiple filterable allow-create default-first-option placeholder="输入或选择标签">
-            <el-option v-for="tag in tagOptions" :key="tag" :label="tag" :value="tag" />
-          </el-select>
+          <div class="tag-selector">
+            <div class="selected-tags" v-if="selectedTagNames.length">
+              <el-tag
+                  v-for="name in selectedTagNames"
+                  :key="name"
+                  closable
+                  @close="removeNovelTag(name)"
+              >
+                {{ name }}
+              </el-tag>
+            </div>
+            <div class="selected-tags empty" v-else>
+              <span class="placeholder">未选择标签</span>
+            </div>
+            <el-button size="small" @click="openTagSelectorDialog">选择标签</el-button>
+          </div>
         </el-form-item>
         <el-form-item label="状态">
           <el-select v-model="novelForm.status">
@@ -136,6 +149,46 @@
         @change="fetchNovelList"
       />
     </el-drawer>
+
+    <el-dialog
+        v-model="tagSelectorVisible"
+        title="选择标签"
+        width="480px"
+        :close-on-click-modal="false"
+    >
+      <div class="tag-dialog-body">
+        <el-input
+            v-model="tagSearchKeyword"
+            placeholder="搜索标签名称"
+            size="small"
+            clearable
+            class="tag-search-input"
+            style="margin-bottom: 8px;"
+        />
+        <el-checkbox-group
+            v-model="tempSelectedTagNames"
+            :max="3"
+            class="tag-checkbox-group"
+        >
+          <el-checkbox
+              v-for="name in filteredTagOptions"
+              :key="name"
+              :label="name"
+          >
+            {{ name }}
+          </el-checkbox>
+        </el-checkbox-group>
+      </div>
+      <template #footer>
+        <div class="tag-dialog-footer">
+          <span class="hint">最多选择 3 个标签</span>
+          <div class="actions">
+            <el-button @click="tagSelectorVisible = false">取消</el-button>
+            <el-button type="primary" @click="confirmNovelTagSelection">确定</el-button>
+          </div>
+        </div>
+      </template>
+    </el-dialog>
 
   </div>
 </template>
@@ -185,6 +238,10 @@ const categoryOptions = [
 ]
 
 const tagOptions = ref([])
+const selectedTagNames = ref([])
+const tempSelectedTagNames = ref([])
+const tagSelectorVisible = ref(false)
+const tagSearchKeyword = ref('')
 
 const dialogVisible = ref(false)
 const dialogMode = ref('create')
@@ -235,11 +292,28 @@ function formatDate(val) {
 async function fetchTagOptions() {
   try {
     const tags = await listTags('novel')
-    tagOptions.value = Array.from(new Set((Array.isArray(tags) ? tags : []).map(x => String(x || '').trim()).filter(Boolean)))
+    tagOptions.value = Array.from(
+        new Set(
+            (Array.isArray(tags) ? tags : [])
+                .map((x) => {
+                  if (!x) return ''
+                  if (typeof x === 'string') return x.trim()
+                  if (typeof x === 'object') return String(x.name || x.tagName || '').trim()
+                  return String(x || '').trim()
+                })
+                .filter(Boolean)
+        )
+    )
   } catch (error) {
     console.error('获取标签失败', error)
   }
 }
+
+const filteredTagOptions = computed(() => {
+  const kw = tagSearchKeyword.value.trim().toLowerCase()
+  if (!kw) return tagOptions.value
+  return tagOptions.value.filter(name => String(name).toLowerCase().includes(kw))
+})
 
 async function fetchNovelList() {
   isLoading.value = true
@@ -334,6 +408,7 @@ function openEditDialog(row) {
     })
   }
   dialogVisible.value = true
+  selectedTagNames.value = Array.isArray(novelForm.tags) ? novelForm.tags.slice(0, 3) : []
 }
 
 function onCoverFileChange(file) {
@@ -351,7 +426,7 @@ async function saveNovelInfo() {
       title: novelForm.title,
       author: novelForm.author,
       categories: novelForm.categories,
-      tags: novelForm.tags,
+      tags: selectedTagNames.value.slice(0, 3),
       status: normalizeStatusValue(novelForm.status),
       description: novelForm.description,
       coverUrl: novelForm.coverUrl,
@@ -446,6 +521,22 @@ async function saveNovelInfo() {
     // #endregion
     ElMessage.error(error?.message || '保存失败')
   }
+}
+
+function openTagSelectorDialog() {
+  tempSelectedTagNames.value = [...selectedTagNames.value]
+  tagSelectorVisible.value = true
+}
+
+function confirmNovelTagSelection() {
+  selectedTagNames.value = tempSelectedTagNames.value.slice(0, 3)
+  novelForm.tags = [...selectedTagNames.value]
+  tagSelectorVisible.value = false
+}
+
+function removeNovelTag(name) {
+  selectedTagNames.value = selectedTagNames.value.filter(t => t !== name)
+  novelForm.tags = [...selectedTagNames.value]
 }
 
 async function handleDelete(row) {
@@ -548,4 +639,11 @@ onMounted(() => {
 .upload-icon { font-size: 32px; color: #409eff; }
 .pg { margin-top: 8px; }
 .upload-status-text { margin-top: 6px; font-size: 12px; color: #909399; }
+.tag-selector { display: flex; flex-wrap: wrap; gap: 8px; align-items: center; min-height: 32px; border: 1px solid #dcdfe6; border-radius: 4px; padding: 4px 11px; width: 100%; }
+.selected-tags { display: flex; flex-wrap: wrap; gap: 6px; }
+.selected-tags.empty .placeholder { color: #909399; font-size: 13px; }
+.tag-dialog-body { min-height: 120px; }
+.tag-checkbox-group { display: flex; flex-wrap: wrap; gap: 8px 12px; }
+.tag-dialog-footer { display: flex; justify-content: space-between; align-items: center; }
+.tag-dialog-footer .hint { font-size: 12px; color: #909399; }
 </style>

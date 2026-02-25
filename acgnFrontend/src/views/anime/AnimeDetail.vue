@@ -105,7 +105,7 @@ import {
   HeartIcon as HeartOutline,
   BellIcon as BellOutline,
 } from '@heroicons/vue/24/outline'
-import { getAnimeDetail, getAnimeEpisodes } from '@/api/animeApi.js'
+import { getAnimeDetail, getAnimeEpisodes, toAbsoluteUrl } from '@/api/animeApi.js'
 import { getRelatedAnime } from '@/api/portal/recommendApi'
 import {
   fetchAnimeInteraction,
@@ -286,15 +286,15 @@ async function loadDetail() {
     episodes.value = Array.isArray(episodesData) ? episodesData : []
     const relatedItems = Array.isArray(relatedData?.data) ? relatedData.data : []
     related.value = relatedItems.map(item => ({
-          id: item.contentId ?? item.id,
-          cover: item.coverUrl ?? item.cover,
-          title: item.title,
-          summary: item.reasonText ?? item.summary,
-          score: item.hotScore ?? item.score,
-          seasonYear: "",
-          seasonQuarter: "",
-          tag: item.badgeText || ""
-        }))
+      id: item.contentId ?? item.id,
+      cover: toAbsoluteUrl(item.coverUrl || item.cover || item.image || item.pic || ''),
+      title: item.title || item.name || '',
+      summary: item.reasonText ?? item.summary ?? '',
+      score: item.hotScore ?? item.score ?? '',
+      seasonYear: '',
+      seasonQuarter: '',
+      tag: item.badgeText || item.tag || ''
+    }))
   } catch (error) {
     console.error('加载番剧详情失败', error)
     loadError.value = error?.message || '加载失败，请稍后重试'

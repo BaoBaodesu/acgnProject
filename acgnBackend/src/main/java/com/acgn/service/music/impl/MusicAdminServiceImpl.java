@@ -1017,7 +1017,14 @@ public class MusicAdminServiceImpl implements MusicAdminService {
     }
 
     @Override
-    public String uploadArtistAvatar(MultipartFile file) {
+    public String uploadArtistAvatar(Long artistId, MultipartFile file) {
+        if (artistId == null) {
+            throw new IllegalArgumentException("艺人ID不能为空");
+        }
+        Person person = personMapper.selectById(artistId);
+        if (person == null || (person.getIsDeleted() != null && person.getIsDeleted() == 1)) {
+            throw new IllegalArgumentException("艺人不存在");
+        }
         if (file == null || file.isEmpty()) {
             throw new IllegalArgumentException("文件为空");
         }
@@ -1029,7 +1036,9 @@ public class MusicAdminServiceImpl implements MusicAdminService {
         if (!StringUtils.hasText(ext) || !ALLOWED_IMAGE_EXT.contains(ext)) {
             throw new IllegalArgumentException("仅支持 jpg/jpeg/png/webp 格式图片");
         }
-        String fileName = UUID.randomUUID().toString().replace("-", "") + "." + ext;
+        String safeName = StorageFileUtils.sanitizeForFileName(person.getName(), "artist");
+        String safeType = StorageFileUtils.sanitizeForFileName(person.getType(), "unknown");
+        String fileName = artistId + "_" + safeName + "_" + safeType + "." + ext;
         try {
             String relativePath = localStorageService.saveWithoutDate(file, "avatar/artist", fileName);
             return StoragePathUtils.normalizeUrl(storageProperties.getPublicPrefix(), relativePath);

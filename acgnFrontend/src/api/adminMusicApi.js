@@ -282,9 +282,10 @@ export function uploadMusicCover(file) {
     }).then(unwrap)
 }
 
-export function uploadArtistAvatar(file) {
+export function uploadArtistAvatar(file, artistId) {
     const form = new FormData()
     form.append('file', file)
+    form.append('artistId', String(artistId))
     return adminRequest({
         url: '/music/artists/avatar/upload',
         method: 'POST',

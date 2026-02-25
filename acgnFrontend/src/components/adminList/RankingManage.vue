@@ -6,6 +6,7 @@ import {
   getOverrideList, triggerRecalc
 } from '@/api/admin/rankingAdminApi'
 import { ElMessage, ElMessageBox } from 'element-plus'
+import { BASE_URL } from '@/api/request.js'
 
 const contentType = ref('anime')
 const rankType = ref('weekly')
@@ -58,6 +59,13 @@ function tagType(type) {
 }
 function tagLabel(type) {
   return { pin_top: '运营置顶', pin_position: '锁定位置', block: '已屏蔽', insert: '强制插入' }[type] || '算法'
+}
+
+function resolveCoverUrl(row) {
+  const url = row?.coverUrl
+  if (!url) return ''
+  if (/^https?:\/\//i.test(url)) return url
+  return `${BASE_URL}${url}`
 }
 
 async function loadRanking() {
@@ -219,7 +227,12 @@ function fmtVersion(ver) {
       </el-table-column>
       <el-table-column label="封面" width="70" align="center">
         <template #default="{ row }">
-          <el-image v-if="row.coverUrl" :src="row.coverUrl" style="width:44px;height:60px;object-fit:cover;border-radius:4px;" fit="cover"/>
+          <el-image
+            v-if="row.coverUrl"
+            :src="resolveCoverUrl(row)"
+            style="width:44px;height:60px;object-fit:cover;border-radius:4px;"
+            fit="cover"
+          />
           <span v-else style="color:#ccc;">-</span>
         </template>
       </el-table-column>

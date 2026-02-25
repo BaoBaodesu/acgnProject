@@ -527,11 +527,7 @@ public class HomePageConfigServiceImpl implements HomePageConfigService {
         } catch (Exception e) {
             log.error("加载首页推荐区块失败 sectionKey={} configId={}", sectionKey, configId, e);
         }
-        if (recommendItems != null && !recommendItems.isEmpty()) {
-            section.put("items", recommendItems);
-        } else if (!(originalItems instanceof java.util.List)) {
-            section.put("items", new java.util.ArrayList<>());
-        }
+        section.put("items", recommendItems != null ? recommendItems : new java.util.ArrayList<>());
         sections.put(sectionKey, section);
     }
 

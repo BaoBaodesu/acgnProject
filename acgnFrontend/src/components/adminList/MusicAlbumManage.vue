@@ -209,8 +209,16 @@
 
     <el-dialog v-model="tagSelectorVisible" title="选择标签" width="480px">
       <div class="tag-dialog-body">
+        <el-input
+            v-model="tagSearchKeyword"
+            placeholder="搜索标签名称"
+            size="small"
+            clearable
+            class="tag-search-input"
+            style="margin-bottom: 8px;"
+        />
         <el-checkbox-group v-model="tempTagSelection" :max="3" class="tag-checkbox-group">
-          <el-checkbox v-for="tag in tagOptions" :key="tag.id" :label="tag.name">
+          <el-checkbox v-for="tag in filteredTagOptions" :key="tag.id" :label="tag.name">
             {{ tag.name }}
           </el-checkbox>
         </el-checkbox-group>
@@ -297,6 +305,7 @@ const tagOptions = ref([])
 const tagSelectorVisible = ref(false)
 const tagSelection = ref([])
 const tempTagSelection = ref([])
+const tagSearchKeyword = ref('')
 const trackOptions = ref([])
 
 const albumStatusOptions = [
@@ -305,6 +314,12 @@ const albumStatusOptions = [
   { label: '下架', value: 2 },
 ]
 const albumStatusLabelMap = { 0: '草稿', 1: '上架', 2: '下架' }
+
+const filteredTagOptions = computed(() => {
+  const kw = tagSearchKeyword.value.trim().toLowerCase()
+  if (!kw) return tagOptions.value
+  return tagOptions.value.filter(tag => (tag.name || '').toLowerCase().includes(kw))
+})
 
 const albumCoverModel = computed({
   get: () => {
@@ -439,6 +454,11 @@ function openAlbumDialog(row) {
       status: 1,
     })
     tagSelection.value = []
+    const defaultMusicTag = tagOptions.value.find(tag => tag.name === '音乐')
+    if (defaultMusicTag) {
+      tagSelection.value = [defaultMusicTag.name]
+      albumForm.tags = [defaultMusicTag.name]
+    }
   }
   albumDialogVisible.value = true
 }

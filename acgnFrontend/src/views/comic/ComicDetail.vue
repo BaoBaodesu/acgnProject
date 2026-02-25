@@ -112,7 +112,7 @@ import {
   HeartIcon as HeartOutline,
   BookmarkIcon as BookmarkOutline,
 } from '@heroicons/vue/24/outline'
-import { getComicDetail, getComicChapters } from '@/api/comicApi.js'
+import { getComicDetail, getComicChapters, toAbsoluteUrl } from '@/api/comicApi.js'
 import { getRelatedComic } from '@/api/portal/recommendApi'
 import { useBreadcrumbTitlesStore } from '@/stores/breadcrumbTitles'
 import {
@@ -324,14 +324,14 @@ async function loadDetail() {
     chapters.value = Array.isArray(chaptersData?.items) ? chaptersData.items : []
     const relatedItems = Array.isArray(relatedData?.data) ? relatedData.data : []
     related.value = relatedItems.map(item => ({
-          id: item.contentId ?? item.id,
-          cover: item.coverUrl ?? item.cover,
-          title: item.title,
-          publishDate: "",
-          summary: item.reasonText ?? item.summary,
-          tag: item.badgeText || "",
-          score: item.hotScore ?? item.score
-        }))
+      id: item.contentId ?? item.id,
+      cover: toAbsoluteUrl(item.coverUrl || item.cover || ''),
+      title: item.title || '',
+      publishDate: '',
+      summary: item.reasonText ?? item.summary ?? '',
+      tag: item.badgeText || item.tag || '',
+      score: item.hotScore ?? item.score ?? ''
+    }))
   } catch (error) {
     console.error('加载漫画详情失败', error)
     loadError.value = error?.message || '加载失败，请稍后重试'

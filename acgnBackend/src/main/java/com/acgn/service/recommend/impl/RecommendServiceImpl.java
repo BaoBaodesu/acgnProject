@@ -20,6 +20,7 @@ import java.util.Set;
 import java.util.stream.Collectors;
 import lombok.extern.slf4j.Slf4j;
 import org.springframework.beans.factory.annotation.Autowired;
+import org.springframework.beans.factory.annotation.Value;
 import org.springframework.jdbc.core.JdbcTemplate;
 import org.springframework.stereotype.Service;
 
@@ -37,10 +38,19 @@ public class RecommendServiceImpl implements RecommendService {
         TYPE_NUM_MAP.put("music", 6);
     }
 
-    private static final int COLD_START_THRESHOLD = 5;
-    private static final int LIGHT_USER_THRESHOLD = 20;
-    private static final double PERSONAL_W_ACTIVE = 0.6;
-    private static final double PERSONAL_W_LIGHT = 0.35;
+    private static final double ADMIN_BOOST_FACTOR = 2.0;
+
+    @Value("${recommend.cold-start-threshold:5}")
+    private int coldStartThreshold;
+
+    @Value("${recommend.light-user-threshold:20}")
+    private int lightUserThreshold;
+
+    @Value("${recommend.personal-weight.active:0.6}")
+    private double personalWeightActive;
+
+    @Value("${recommend.personal-weight.light:0.35}")
+    private double personalWeightLight;
 
     @Autowired
     private UserPreferenceService preferenceService;
@@ -59,43 +69,36 @@ public class RecommendServiceImpl implements RecommendService {
     @Override
     public List<RecommendItemVO> getRecommendSection(Long userId, Long configId, int slots) {
         List<Map<String, Object>> adminItems = queryAdminItems("recommend", configId);
-        List<RecommendItemVO> pinned = new ArrayList<>();
-        Map<Long, Double> boostMap = new HashMap<>();
+        List<RecommendItemVO> adminCandidates = new ArrayList<>();
+        Set<Long> adminIds = new HashSet<>();
 
         for (Map<String, Object> item : adminItems) {
             long cid = toLong(item.get("content_id"));
             int ctNum = toInt(item.get("content_type"));
-            int isPinned = toInt(item.get("is_pinned"));
-            double boost = toDouble(item.get("boost_factor"), 1.0);
+            RecommendItemVO vo = buildAdminVO(item, ctNumToStr(ctNum));
+            vo.setSlotType("main");
+            vo.setStrategyId("admin_selected");
+            vo.setBoosted(true);
+            vo.setFinalScore(ADMIN_BOOST_FACTOR);
+            adminCandidates.add(vo);
+            adminIds.add(cid);
+        }
 
-            if (isPinned == 1) {
-                RecommendItemVO vo = buildAdminVO(item, ctNumToStr(ctNum));
-                vo.setManualPinned(true);
-                vo.setSlotType("main");
-                vo.setStrategyId("admin_pinned");
-                pinned.add(vo);
-            } else if (boost > 1.0) {
-                boostMap.put(cid, boost);
+        int actionCnt = 0;
+        if (userId != null) {
+            for (String type : new String[]{"anime", "comic", "novel", "game"}) {
+                actionCnt += preferenceService.countDistinctActions(userId, type);
             }
         }
 
-        int remaining = slots - pinned.size();
-        if (remaining <= 0) {
-            return pinned.subList(0, Math.min(pinned.size(), slots));
-        }
-
-        int actionCnt = userId != null ? preferenceService.countDistinctActions(userId, "anime") : 0;
-
         List<RecommendItemVO> candidates = new ArrayList<>();
         for (String type : new String[]{"anime", "comic", "novel", "game"}) {
-            candidates.addAll(getSnapshotCandidates(type, remaining * 3));
+            candidates.addAll(getSnapshotCandidates(type, slots * 3));
         }
+        candidates.removeIf(c -> adminIds.contains(c.getContentId()));
 
-        Set<Long> pinnedIds = pinned.stream().map(RecommendItemVO::getContentId).collect(Collectors.toSet());
-        candidates.removeIf(c -> pinnedIds.contains(c.getContentId()));
-
-        boolean personalized = userId != null && actionCnt >= COLD_START_THRESHOLD;
-        double personalW = actionCnt >= LIGHT_USER_THRESHOLD ? PERSONAL_W_ACTIVE : PERSONAL_W_LIGHT;
+        boolean personalized = userId != null && actionCnt >= coldStartThreshold;
+        double personalW = actionCnt >= lightUserThreshold ? personalWeightActive : personalWeightLight;
         double hotW = 1.0 - personalW;
         double maxHot = candidates.stream()
                 .mapToDouble(c -> c.getHotScore() != null ? c.getHotScore().doubleValue() : 0)
@@ -111,54 +114,59 @@ public class RecommendServiceImpl implements RecommendService {
                 double personalScore = calcPersonalScore(c.getContentId(), c.getContentType(), userId);
                 finalScore = personalScore * personalW + hotNorm * hotW;
             }
-            double boost = boostMap.getOrDefault(c.getContentId(), 1.0);
-            if (boost > 1.0) {
-                finalScore *= boost;
-                c.setBoosted(true);
-            }
             c.setFinalScore(finalScore);
             c.setSlotType("main");
             c.setStrategyId(personalized ? "hot_personalized" : "hot");
         }
-        candidates.sort(Comparator.comparingDouble(RecommendItemVO::getFinalScore).reversed());
 
-        List<RecommendItemVO> base = new ArrayList<>(pinned);
-        int take = Math.min(remaining, candidates.size());
-        base.addAll(candidates.subList(0, take));
+        List<RecommendItemVO> allCandidates = new ArrayList<>(adminCandidates);
+        allCandidates.addAll(candidates);
+        allCandidates.sort(Comparator.comparingDouble(RecommendItemVO::getFinalScore).reversed());
 
-        return injectExploreSlots(base, slots);
+        List<RecommendItemVO> base = new ArrayList<>(
+                allCandidates.subList(0, Math.min(slots, allCandidates.size())));
+
+        return injectExploreSlots(null, base, slots);
     }
 
     @Override
     public List<RecommendItemVO> getHotSection(String contentType, String sectionKey, Long configId, int slots) {
         List<Map<String, Object>> adminItems = queryAdminItems(sectionKey, configId);
-        List<RecommendItemVO> pinned = new ArrayList<>();
+        List<RecommendItemVO> adminCandidates = new ArrayList<>();
+        Set<Long> adminIds = new HashSet<>();
+
         for (Map<String, Object> item : adminItems) {
-            if (toInt(item.get("is_pinned")) == 1) {
-                RecommendItemVO vo = buildAdminVO(item, contentType);
-                vo.setManualPinned(true);
-                vo.setSlotType("main");
-                vo.setStrategyId("admin_pinned");
-                pinned.add(vo);
-            }
+            RecommendItemVO vo = buildAdminVO(item, contentType);
+            vo.setSlotType("main");
+            vo.setStrategyId("admin_selected");
+            vo.setBoosted(true);
+            vo.setFinalScore(ADMIN_BOOST_FACTOR);
+            adminCandidates.add(vo);
+            adminIds.add(toLong(item.get("content_id")));
         }
 
-        int remaining = slots - pinned.size();
-        if (remaining <= 0) {
-            return pinned.subList(0, Math.min(pinned.size(), slots));
+        List<RecommendItemVO> hotItems = getSnapshotCandidates(contentType, slots * 2);
+        hotItems.removeIf(c -> adminIds.contains(c.getContentId()));
+        double maxHot = hotItems.stream()
+                .mapToDouble(c -> c.getHotScore() != null ? c.getHotScore().doubleValue() : 0)
+                .max().orElse(1.0);
+        if (maxHot == 0) {
+            maxHot = 1.0;
         }
-
-        Set<Long> pinnedIds = pinned.stream().map(RecommendItemVO::getContentId).collect(Collectors.toSet());
-        List<RecommendItemVO> hotItems = getSnapshotCandidates(contentType, remaining * 2);
-        hotItems.removeIf(c -> pinnedIds.contains(c.getContentId()));
         for (RecommendItemVO item : hotItems) {
+            double hotNorm = (item.getHotScore() != null ? item.getHotScore().doubleValue() : 0) / maxHot;
+            item.setFinalScore(hotNorm);
             item.setSlotType("main");
             item.setStrategyId("hot");
         }
 
-        List<RecommendItemVO> base = new ArrayList<>(pinned);
-        base.addAll(hotItems.subList(0, Math.min(remaining, hotItems.size())));
-        return injectExploreSlots(base, slots);
+        List<RecommendItemVO> allCandidates = new ArrayList<>(adminCandidates);
+        allCandidates.addAll(hotItems);
+        allCandidates.sort(Comparator.comparingDouble(RecommendItemVO::getFinalScore).reversed());
+
+        List<RecommendItemVO> base = new ArrayList<>(
+                allCandidates.subList(0, Math.min(slots, allCandidates.size())));
+        return injectExploreSlots(contentType, base, slots);
     }
 
     @Override
@@ -175,7 +183,7 @@ public class RecommendServiceImpl implements RecommendService {
                 + " WHERE ct.content_type = " + ctNum
                 + " AND ct.tag_id IN (" + joinIds(currentTags) + ")"
                 + " AND ct.content_id != " + animeId
-                + " AND c.status = 1 AND c.is_deleted = 0"
+                + " AND c.is_deleted = 0"
                 + " GROUP BY ct.content_id"
                 + " ORDER BY overlap DESC"
                 + " LIMIT " + (limit * 5);
@@ -193,7 +201,7 @@ public class RecommendServiceImpl implements RecommendService {
 
         Map<Long, Double> prefMap = Collections.emptyMap();
         boolean hasPersonal = false;
-        if (userId != null && preferenceService.countDistinctActions(userId, "anime") >= COLD_START_THRESHOLD) {
+        if (userId != null && preferenceService.countDistinctActions(userId, "anime") >= coldStartThreshold) {
             prefMap = preferenceService.getPreferenceMap(userId, "anime");
             hasPersonal = !prefMap.isEmpty();
         }
@@ -227,6 +235,16 @@ public class RecommendServiceImpl implements RecommendService {
                 }
             }
         }
+        if (result.isEmpty()) {
+            // 极端冷启动：没有相似内容且快照兜底无数据时，从内容表按更新时间补充
+            return fallbackFromContentByType("anime", limit, Collections.singleton(animeId));
+        }
+        if (result.size() < limit) {
+            Set<Long> exclude = result.stream().map(RecommendItemVO::getContentId).collect(Collectors.toSet());
+            exclude.add(animeId);
+            List<RecommendItemVO> more = fallbackFromContentByType("anime", limit - result.size(), exclude);
+            result.addAll(more);
+        }
         return result.subList(0, Math.min(limit, result.size()));
     }
 
@@ -244,7 +262,7 @@ public class RecommendServiceImpl implements RecommendService {
                 + " WHERE ct.content_type = " + ctNum
                 + " AND ct.tag_id IN (" + joinIds(currentTags) + ")"
                 + " AND ct.content_id != " + comicId
-                + " AND c.status = 1 AND c.is_deleted = 0"
+                + " AND c.is_deleted = 0"
                 + " GROUP BY ct.content_id"
                 + " ORDER BY overlap DESC"
                 + " LIMIT " + (limit * 5);
@@ -262,7 +280,7 @@ public class RecommendServiceImpl implements RecommendService {
 
         Map<Long, Double> prefMap = Collections.emptyMap();
         boolean hasPersonal = false;
-        if (userId != null && preferenceService.countDistinctActions(userId, "comic") >= COLD_START_THRESHOLD) {
+        if (userId != null && preferenceService.countDistinctActions(userId, "comic") >= coldStartThreshold) {
             prefMap = preferenceService.getPreferenceMap(userId, "comic");
             hasPersonal = !prefMap.isEmpty();
         }
@@ -294,6 +312,15 @@ public class RecommendServiceImpl implements RecommendService {
                 }
             }
         }
+        if (result.isEmpty()) {
+            return fallbackFromContentByType("comic", limit, Collections.singleton(comicId));
+        }
+        if (result.size() < limit) {
+            Set<Long> exclude = result.stream().map(RecommendItemVO::getContentId).collect(Collectors.toSet());
+            exclude.add(comicId);
+            List<RecommendItemVO> more = fallbackFromContentByType("comic", limit - result.size(), exclude);
+            result.addAll(more);
+        }
         return result.subList(0, Math.min(limit, result.size()));
     }
 
@@ -315,7 +342,7 @@ public class RecommendServiceImpl implements RecommendService {
         if (author != null && !author.isEmpty()) {
             String authorSql = "SELECT n.id FROM novel n"
                     + " JOIN content c ON c.id = n.id"
-                    + " WHERE n.author = ? AND n.id != ? AND n.is_deleted = 0 AND c.status = 1"
+                    + " WHERE n.author = ? AND n.id != ? AND n.is_deleted = 0 AND c.is_deleted = 0"
                     + " ORDER BY c.update_time DESC LIMIT 2";
             List<Map<String, Object>> authorRows = jdbcTemplate.queryForList(authorSql, author, novelId);
             for (Map<String, Object> row : authorRows) {
@@ -338,7 +365,7 @@ public class RecommendServiceImpl implements RecommendService {
         if (category != null && !category.isEmpty()) {
             String catSql = "SELECT n.id, c.update_time FROM novel n"
                     + " JOIN content c ON c.id = n.id"
-                    + " WHERE n.category = ? AND n.id != ? AND n.is_deleted = 0 AND c.status = 1"
+                    + " WHERE n.category = ? AND n.id != ? AND n.is_deleted = 0 AND c.is_deleted = 0"
                     + " ORDER BY c.update_time DESC LIMIT " + (remaining * 5);
             sameCatRows = jdbcTemplate.queryForList(catSql, category, novelId);
         }
@@ -383,6 +410,15 @@ public class RecommendServiceImpl implements RecommendService {
                 }
             }
         }
+        if (result.isEmpty()) {
+            return fallbackFromContentByType("novel", limit, Collections.singleton(novelId));
+        }
+        if (result.size() < limit) {
+            Set<Long> exclude = result.stream().map(RecommendItemVO::getContentId).collect(Collectors.toSet());
+            exclude.add(novelId);
+            List<RecommendItemVO> more = fallbackFromContentByType("novel", limit - result.size(), exclude);
+            result.addAll(more);
+        }
         return result.subList(0, Math.min(limit, result.size()));
     }
 
@@ -413,7 +449,7 @@ public class RecommendServiceImpl implements RecommendService {
                         + " WHERE ct.content_type = " + ctNum
                         + " AND ct.tag_id IN (" + joinIds(currentTags) + ")"
                         + " AND ct.content_id != " + gameId
-                        + " AND c.status = 1 AND c.is_deleted = 0"
+                        + " AND c.is_deleted = 0"
                         + " GROUP BY ct.content_id"
                         + " ORDER BY platform_overlap DESC LIMIT " + (limit * 5);
                 recalled = jdbcTemplate.queryForList(tagRecallSql);
@@ -461,6 +497,15 @@ public class RecommendServiceImpl implements RecommendService {
                 }
             }
         }
+        if (result.isEmpty()) {
+            return fallbackFromContentByType("game", limit, Collections.singleton(gameId));
+        }
+        if (result.size() < limit) {
+            Set<Long> exclude = result.stream().map(RecommendItemVO::getContentId).collect(Collectors.toSet());
+            exclude.add(gameId);
+            List<RecommendItemVO> more = fallbackFromContentByType("game", limit - result.size(), exclude);
+            result.addAll(more);
+        }
         return result.subList(0, Math.min(limit, result.size()));
     }
 
@@ -489,16 +534,21 @@ public class RecommendServiceImpl implements RecommendService {
         return jdbcTemplate.queryForList(sql, Long.class, contentId, ctNum);
     }
 
-    private List<RecommendItemVO> fallbackRandomRecommend(int limit, Set<Long> excludeIds) {
+    private List<RecommendItemVO> fallbackRandomRecommend(String contentType, int limit, Set<Long> excludeIds) {
         if (limit <= 0) {
             return Collections.emptyList();
         }
         try {
             StringBuilder sql = new StringBuilder(
                     "SELECT id, content_type, title, cover_url FROM content " +
-                            "WHERE status = 1 AND is_deleted = 0 " +
-                            "AND content_type IN (1,3,4,5)");
+                            "WHERE is_deleted = 0");
             List<Object> params = new ArrayList<>();
+            if (contentType != null && TYPE_NUM_MAP.containsKey(contentType)) {
+                sql.append(" AND content_type = ?");
+                params.add(TYPE_NUM_MAP.get(contentType));
+            } else {
+                sql.append(" AND content_type IN (1,3,4,5)");
+            }
             if (excludeIds != null && !excludeIds.isEmpty()) {
                 String placeholders = excludeIds.stream().map(id -> "?").collect(Collectors.joining(","));
                 sql.append(" AND id NOT IN (").append(placeholders).append(")");
@@ -527,7 +577,7 @@ public class RecommendServiceImpl implements RecommendService {
             }
             return list;
         } catch (Exception e) {
-            log.error("随机兜底推荐失败", e);
+            log.error("随机兜底推荐失败 contentType={}", contentType, e);
             return Collections.emptyList();
         }
     }
@@ -535,10 +585,15 @@ public class RecommendServiceImpl implements RecommendService {
     private List<RecommendItemVO> getSnapshotCandidates(String contentType, int limit) {
         Long latestVersion = snapshotMapper.selectLatestVersion(contentType, "weekly");
         if (latestVersion == null) {
-            return Collections.emptyList();
+            // 冷启动或尚未生成周榜快照时，按内容表的更新时间做兜底推荐
+            return fallbackFromContentByType(contentType, limit, Collections.emptySet());
         }
 
         List<RankingSnapshot> snapshots = snapshotMapper.selectByVersion(contentType, "weekly", latestVersion, limit);
+        if (snapshots == null || snapshots.isEmpty()) {
+            return fallbackFromContentByType(contentType, limit, Collections.emptySet());
+        }
+
         List<RecommendItemVO> list = new ArrayList<>();
         for (RankingSnapshot s : snapshots) {
             RecommendItemVO vo = new RecommendItemVO();
@@ -574,13 +629,15 @@ public class RecommendServiceImpl implements RecommendService {
     }
 
     private List<Map<String, Object>> queryAdminItems(String sectionKey, Long configId) {
-        String sql = "SELECT content_id, content_type, is_pinned, sort_order, enabled,"
-                + " reason_text, badge_text, custom_title, custom_cover_url"
-                + " FROM home_recommendation_item"
-                + " WHERE section_key = ? AND config_id = ? AND enabled = 1"
-                + " AND (start_time IS NULL OR start_time <= NOW())"
-                + " AND (end_time IS NULL OR end_time > NOW())"
-                + " ORDER BY is_pinned DESC, sort_order ASC";
+        String sql = "SELECT hri.content_id, hri.content_type, hri.is_pinned, hri.sort_order, hri.enabled,"
+                + " hri.reason_text, hri.badge_text, hri.custom_title, hri.custom_cover_url"
+                + " FROM home_recommendation_item hri"
+                + " JOIN content c ON c.id = hri.content_id"
+                + " WHERE hri.section_key = ? AND hri.config_id = ? AND hri.enabled = 1"
+                + " AND c.is_deleted = 0"
+                + " AND (hri.start_time IS NULL OR hri.start_time <= NOW())"
+                + " AND (hri.end_time IS NULL OR hri.end_time > NOW())"
+                + " ORDER BY hri.is_pinned DESC, hri.sort_order ASC";
         return jdbcTemplate.queryForList(sql, sectionKey, configId);
     }
 
@@ -599,9 +656,6 @@ public class RecommendServiceImpl implements RecommendService {
         vo.setReasonText((String) item.get("reason_text"));
         vo.setBadgeText((String) item.get("badge_text"));
         vo.setHotScore(BigDecimal.ZERO);
-        vo.setFinalScore(9999.0);
-        vo.setSlotType("main");
-        vo.setStrategyId("admin_pinned");
         return vo;
     }
 
@@ -669,18 +723,32 @@ public class RecommendServiceImpl implements RecommendService {
     }
 
     /**
-     * 在基础推荐结果上注入少量“探索位”条目（Epsilon-Greedy 简化版）。
+     * 在基础推荐结果上注入少量"探索位"条目（Epsilon-Greedy 简化版）。
+     *
+     * @param contentType 限定探索内容的类型，null 表示不限（跨类型，如"今日推荐"）
      */
-    private List<RecommendItemVO> injectExploreSlots(List<RecommendItemVO> base, int slots) {
+    private List<RecommendItemVO> injectExploreSlots(String contentType, List<RecommendItemVO> base, int slots) {
         if (slots <= 0) {
             return Collections.emptyList();
         }
         if (base == null) {
             base = Collections.emptyList();
         }
+        if (base.isEmpty()) {
+            Set<Long> existedIds = Collections.emptySet();
+            String armId = banditStrategyService.chooseArm(
+                    "home_explore",
+                    Arrays.asList("explore_random", "explore_hot")
+            );
+            List<RecommendItemVO> explorePool = buildExplorePoolByArm(contentType, armId, slots, existedIds);
+            if (explorePool.isEmpty()) {
+                return Collections.emptyList();
+            }
+            return new ArrayList<>(explorePool.subList(0, Math.min(slots, explorePool.size())));
+        }
+
         int exploreSlots = Math.min(2, Math.max(1, slots / 10));
-        if (exploreSlots <= 0 || base.size() <= exploreSlots) {
-            // 不足以插入探索位时，直接按基础结果截断
+        if (exploreSlots <= 0) {
             return new ArrayList<>(base.subList(0, Math.min(slots, base.size())));
         }
 
@@ -691,14 +759,13 @@ public class RecommendServiceImpl implements RecommendService {
                 .map(RecommendItemVO::getContentId)
                 .collect(Collectors.toSet());
 
-        // 通过多臂老虎机（UCB）在不同探索策略之间进行选择
         String armId = banditStrategyService.chooseArm(
                 "home_explore",
                 Arrays.asList("explore_random", "explore_hot")
         );
-        List<RecommendItemVO> explorePool = buildExplorePoolByArm(armId, exploreSlots * 3, existedIds);
+        List<RecommendItemVO> explorePool = buildExplorePoolByArm(contentType, armId, exploreSlots * 3, existedIds);
         if (explorePool.isEmpty()) {
-            return new ArrayList<>(base.subList(0, Math.min(slots, base.size())));
+            return new ArrayList<>(main.subList(0, Math.min(slots, main.size())));
         }
         int actualExplore = Math.min(exploreSlots, explorePool.size());
         for (int i = 0; i < actualExplore; i++) {
@@ -715,8 +782,9 @@ public class RecommendServiceImpl implements RecommendService {
 
     /**
      * 根据指定策略臂构造探索池，并为条目标记 slotType / strategyId 便于后续埋点分析。
+     * 若当前臂无数据，则自动回退到另一种策略（优先保证有内容可用）。
      */
-    private List<RecommendItemVO> buildExplorePoolByArm(String armId, int limit, Set<Long> existedIds) {
+    private List<RecommendItemVO> buildExplorePoolByArm(String contentType, String armId, int limit, Set<Long> existedIds) {
         if (limit <= 0) {
             return Collections.emptyList();
         }
@@ -724,18 +792,34 @@ public class RecommendServiceImpl implements RecommendService {
         List<RecommendItemVO> pool;
         switch (resolvedArm) {
             case "explore_hot":
-                pool = fallbackHotExplore(limit, existedIds);
-                for (RecommendItemVO item : pool) {
-                    item.setSlotType("explore");
-                    item.setStrategyId("bandit_explore_hot");
+                pool = fallbackHotExplore(contentType, limit, existedIds);
+                if (pool.isEmpty()) {
+                    pool = fallbackRandomRecommend(contentType, limit, existedIds);
+                    for (RecommendItemVO item : pool) {
+                        item.setSlotType("explore");
+                        item.setStrategyId("bandit_explore_random");
+                    }
+                } else {
+                    for (RecommendItemVO item : pool) {
+                        item.setSlotType("explore");
+                        item.setStrategyId("bandit_explore_hot");
+                    }
                 }
                 return pool;
             case "explore_random":
             default:
-                pool = fallbackRandomRecommend(limit, existedIds);
-                for (RecommendItemVO item : pool) {
-                    item.setSlotType("explore");
-                    item.setStrategyId("bandit_explore_random");
+                pool = fallbackRandomRecommend(contentType, limit, existedIds);
+                if (pool.isEmpty()) {
+                    pool = fallbackHotExplore(contentType, limit, existedIds);
+                    for (RecommendItemVO item : pool) {
+                        item.setSlotType("explore");
+                        item.setStrategyId("bandit_explore_hot");
+                    }
+                } else {
+                    for (RecommendItemVO item : pool) {
+                        item.setSlotType("explore");
+                        item.setStrategyId("bandit_explore_random");
+                    }
                 }
                 return pool;
         }
@@ -744,13 +828,17 @@ public class RecommendServiceImpl implements RecommendService {
     /**
      * 从热度榜快照中构造一个“偏热但非 Top 的探索池”，用于与随机策略对比。
      */
-    private List<RecommendItemVO> fallbackHotExplore(int limit, Set<Long> excludeIds) {
+    private List<RecommendItemVO> fallbackHotExplore(String contentType, int limit, Set<Long> excludeIds) {
         if (limit <= 0) {
             return Collections.emptyList();
         }
         List<RecommendItemVO> all = new ArrayList<>();
-        for (String type : new String[]{"anime", "comic", "novel", "game"}) {
-            all.addAll(getSnapshotCandidates(type, limit * 2));
+        if (contentType != null && TYPE_NUM_MAP.containsKey(contentType)) {
+            all.addAll(getSnapshotCandidates(contentType, limit * 2));
+        } else {
+            for (String type : new String[]{"anime", "comic", "novel", "game"}) {
+                all.addAll(getSnapshotCandidates(type, limit * 2));
+            }
         }
         if (all.isEmpty()) {
             return Collections.emptyList();
@@ -758,8 +846,54 @@ public class RecommendServiceImpl implements RecommendService {
         if (excludeIds != null && !excludeIds.isEmpty()) {
             all.removeIf(c -> excludeIds.contains(c.getContentId()));
         }
-        // 这里不过度打乱顺序，仅简单截断，保证与主池存在一定差异即可
         int size = Math.min(limit, all.size());
         return new ArrayList<>(all.subList(0, size));
+    }
+
+    /**
+     * 按内容类型从内容表中按更新时间兜底召回一批推荐条目，在缺少热度快照时用于冷启动。
+     */
+    private List<RecommendItemVO> fallbackFromContentByType(String contentType, int limit, Set<Long> excludeIds) {
+        if (limit <= 0) {
+            return Collections.emptyList();
+        }
+        Integer ctNum = TYPE_NUM_MAP.get(contentType);
+        if (ctNum == null) {
+            return Collections.emptyList();
+        }
+        try {
+            StringBuilder sql = new StringBuilder(
+                    "SELECT id, title, cover_url FROM content " +
+                            "WHERE is_deleted = 0 AND content_type = ?");
+            List<Object> params = new ArrayList<>();
+            params.add(ctNum);
+            if (excludeIds != null && !excludeIds.isEmpty()) {
+                String placeholders = excludeIds.stream().map(id -> "?").collect(Collectors.joining(","));
+                sql.append(" AND id NOT IN (").append(placeholders).append(")");
+                params.addAll(excludeIds);
+            }
+            sql.append(" ORDER BY update_time DESC, id DESC LIMIT ?");
+            params.add(limit);
+
+            List<Map<String, Object>> rows = jdbcTemplate.queryForList(sql.toString(), params.toArray());
+            if (rows.isEmpty()) {
+                return Collections.emptyList();
+            }
+            List<RecommendItemVO> list = new ArrayList<>();
+            for (Map<String, Object> row : rows) {
+                RecommendItemVO vo = new RecommendItemVO();
+                vo.setContentId(toLong(row.get("id")));
+                vo.setContentType(contentType);
+                vo.setTitle((String) row.get("title"));
+                vo.setCoverUrl((String) row.get("cover_url"));
+                vo.setHotScore(BigDecimal.ZERO);
+                vo.setFinalScore(0.0);
+                list.add(vo);
+            }
+            return list;
+        } catch (Exception e) {
+            log.error("按类型兜底推荐失败 contentType={}", contentType, e);
+            return Collections.emptyList();
+        }
     }
 }

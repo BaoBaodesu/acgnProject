@@ -30,25 +30,29 @@
           <span class="text-gray-400">模块：</span>
           <button
               type="button"
-              class="rounded-full bg-gray-900 text-white px-3 py-1"
+              class="rounded-full bg-gray-900 text-white px-3 py-1 cursor-pointer transition
+                     hover:bg-gray-800 hover:shadow-sm"
           >
             我的书架
           </button>
           <button
               type="button"
-              class="rounded-full bg-gray-100 px-3 py-1 text-gray-700"
+              class="rounded-full bg-gray-100 px-3 py-1 text-gray-700 cursor-pointer transition
+                     hover:bg-gray-900 hover:text-white hover:shadow-sm"
           >
             最近更新
           </button>
           <button
               type="button"
-              class="rounded-full bg-gray-100 px-3 py-1 text-gray-700"
+              class="rounded-full bg-gray-100 px-3 py-1 text-gray-700 cursor-pointer transition
+                     hover:bg-gray-900 hover:text-white hover:shadow-sm"
           >
             新作小说
           </button>
           <button
               type="button"
-              class="rounded-full bg-gray-100 px-3 py-1 text-gray-700"
+              class="rounded-full bg-gray-100 px-3 py-1 text-gray-700 cursor-pointer transition
+                     hover:bg-gray-900 hover:text-white hover:shadow-sm"
               @click="goAllNovel"
           >
             全部小说

@@ -192,8 +192,16 @@
 
     <el-dialog v-model="tagSelectorVisible" title="选择标签" width="480px">
       <div class="tag-dialog-body">
+        <el-input
+            v-model="tagSearchKeyword"
+            placeholder="搜索标签名称"
+            size="small"
+            clearable
+            class="tag-search-input"
+            style="margin-bottom: 8px;"
+        />
         <el-checkbox-group v-model="tempTagSelectionIds" :max="3" class="tag-checkbox-group">
-          <el-checkbox v-for="tag in tagOptions" :key="tag.id" :label="tag.id">
+          <el-checkbox v-for="tag in filteredTagOptions" :key="tag.id" :label="tag.id">
             {{ tag.name }}
           </el-checkbox>
         </el-checkbox-group>
@@ -256,6 +264,7 @@ const tagOptions = ref([])
 const tagSelectorVisible = ref(false)
 const tagSelectionIds = ref([]) // 当前表单选中的ID列表
 const tempTagSelectionIds = ref([]) // 弹窗中临时的ID列表
+const tagSearchKeyword = ref('')
 
 const trackOptions = ref([])
 
@@ -280,6 +289,12 @@ const playlistTypeLabelMap = {
   2: '专题精选',
 }
 const isUserScope = computed(() => activeScope.value === 'user')
+
+const filteredTagOptions = computed(() => {
+  const kw = tagSearchKeyword.value.trim().toLowerCase()
+  if (!kw) return tagOptions.value
+  return tagOptions.value.filter(tag => (tag.name || '').toLowerCase().includes(kw))
+})
 
 const playlistCoverModel = computed({
   get: () => {

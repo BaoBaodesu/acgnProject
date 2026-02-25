@@ -209,13 +209,25 @@ const handleMetricChange = (value: string) => {
 }
 
 const handleItemClick = (item: RankingItem) => {
+  const id = toIdString(item.contentId)
+  if (!id) return
+
+  // 音乐：统一跳转到专辑详情页
+  if (item.contentType === 'music') {
+    router.push({
+      name: 'musicAlbumDetail',
+      params: { id },
+      query: item.title ? { title: item.title } : undefined,
+    })
+    return
+  }
+
   const typeMap: Record<string, string> = {
     anime: '/player',
     comic: '/comic',
     novel: '/novel',
-    music: '/music',
   }
   const basePath = typeMap[item.contentType] || '/player'
-  router.push(`${basePath}/${toIdString(item.contentId)}`)
+  router.push(`${basePath}/${id}`)
 }
 </script>

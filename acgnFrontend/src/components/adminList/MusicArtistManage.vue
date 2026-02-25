@@ -284,8 +284,8 @@ const saveArtist = async () => {
   artistSaving.value = true
   try {
     let avatarValue = artistForm.avatar
-    if (artistAvatarPending.value) {
-      const resp = await uploadArtistAvatar(artistAvatarPending.value)
+    if (artistAvatarPending.value && artistForm.id) {
+      const resp = await uploadArtistAvatar(artistAvatarPending.value, artistForm.id)
       avatarValue = typeof resp === 'string' ? resp : (resp?.url || resp?.data?.url || resp?.data || '')
       if (!avatarValue) {
         throw new Error('上传头像失败：未返回头像地址')
@@ -308,7 +308,17 @@ const saveArtist = async () => {
       if (!avatarValue) {
         delete payload.avatar
       }
-      await createAdminArtist(payload)
+      const createdId = await createAdminArtist(payload)
+      if (artistAvatarPending.value) {
+        const resp = await uploadArtistAvatar(artistAvatarPending.value, createdId)
+        const uploadedAvatar = typeof resp === 'string' ? resp : (resp?.url || resp?.data?.url || resp?.data || '')
+        if (!uploadedAvatar) {
+          throw new Error('Avatar upload failed: empty url')
+        }
+        await updateAdminArtist(createdId, { avatar: uploadedAvatar })
+        artistForm.avatar = uploadedAvatar
+        artistAvatarPending.value = null
+      }
       ElMessage.success('新增艺人成功')
     } else if (artistForm.id) {
       await updateAdminArtist(artistForm.id, payload)

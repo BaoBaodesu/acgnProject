@@ -195,8 +195,9 @@ public class AdminMusicController {
     }
 
     @PostMapping(value = "/artists/avatar/upload", consumes = MediaType.MULTIPART_FORM_DATA_VALUE)
-    public CustomResponse<String> uploadArtistAvatar(@RequestPart("file") MultipartFile file) {
-        return CustomResponse.success(musicAdminService.uploadArtistAvatar(file));
+    public CustomResponse<String> uploadArtistAvatar(@RequestParam("artistId") Long artistId,
+                                                     @RequestPart("file") MultipartFile file) {
+        return CustomResponse.success(musicAdminService.uploadArtistAvatar(artistId, file));
     }
 
     @GetMapping("/albums/{id:\\d+}/tracks")

@@ -137,6 +137,8 @@ import { ref, computed, onMounted, onBeforeUnmount, watch } from 'vue'
 import { useRouter } from 'vue-router'
 import ComicCard from '@/components/comic/ComicCard.vue'
 import { getComicList } from '@/api/comicApi.js'
+import { listTags } from '@/api/tag'
+import { toIdString } from '@/js/id'
 
 const router = useRouter()
 
@@ -164,7 +166,7 @@ const sortBy = ref('default')
 const sortOrder = ref('desc')
 
 /* 筛选选项 */
-const tags = ['冒险', '恋爱', '校园', '奇幻', '搞笑', '日常', '热血', '治愈']
+const tags = ref([])
 const types = ['连载', '短篇', '单行本', '完结']
 
 const selectedTags = ref([])
@@ -325,6 +327,27 @@ async function fetchAll() {
   }
 }
 
+async function fetchTags() {
+  try {
+    const res = await listTags()
+    const list = Array.isArray(res) ? res : Array.isArray(res?.data) ? res.data : []
+    const names = []
+    const seen = new Set()
+    list.forEach((item) => {
+      const name = (item && (item.name || item.tagName || item.label || item.code || item.id)) ? String(item.name || item.tagName || item.label || item.code || item.id).trim() : ''
+      if (!name || seen.has(name)) return
+      seen.add(name)
+      names.push(name)
+    })
+    tags.value = names
+  } catch (error) {
+    console.warn('加载标签失败，使用默认标签', error)
+    if (!tags.value.length) {
+      tags.value = ['冒险', '恋爱', '校园', '奇幻', '搞笑', '日常', '热血', '治愈']
+    }
+  }
+}
+
 /* 搜索与重置 */
 const handleSearch = () => {
   currentPage.value = 1
@@ -353,7 +376,10 @@ const goDetail = (comic) => {
 }
 
 watch([currentPage, pageSize], fetchAll)
-onMounted(fetchAll)
+onMounted(() => {
+  fetchAll()
+  fetchTags()
+})
 </script>
 
 <style scoped>

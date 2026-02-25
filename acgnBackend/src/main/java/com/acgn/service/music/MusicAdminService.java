@@ -59,7 +59,7 @@ public interface MusicAdminService {
 
     String uploadCover(MultipartFile file);
 
-    String uploadArtistAvatar(MultipartFile file);
+    String uploadArtistAvatar(Long artistId, MultipartFile file);
 
     List<TrackDto> getAlbumTracks(Long contentId);
 

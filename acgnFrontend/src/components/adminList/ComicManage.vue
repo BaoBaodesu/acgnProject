@@ -264,9 +264,17 @@
         :close-on-click-modal="false"
     >
       <div class="tag-dialog-body">
+        <el-input
+            v-model="tagSearchKeyword"
+            placeholder="搜索标签名称"
+            size="small"
+            clearable
+            class="tag-search-input"
+            style="margin-bottom: 8px;"
+        />
         <el-skeleton :loading="tagLoading" animated :rows="4">
           <template #default>
-            <el-empty description="暂无标签" v-if="!tagOptions.length && !tagLoading" />
+            <el-empty description="暂无标签" v-if="!filteredTagOptions.length && !tagLoading" />
             <el-checkbox-group
                 v-else
                 v-model="tagSelection"
@@ -274,7 +282,7 @@
                 class="tag-checkbox-group"
             >
               <el-checkbox
-                  v-for="tag in tagOptions"
+                  v-for="tag in filteredTagOptions"
                   :key="tag.id"
                   :label="tag.id"
               >
@@ -1013,10 +1021,17 @@ async function saveComic() {
 
 const tagOptions = ref([])
 const tagLoading = ref(false)
+const tagSearchKeyword = ref('')
 let tagLoaded = false
 let tagPromise = null
 const tagSelectorVisible = ref(false)
 const tagSelection = ref([])
+
+const filteredTagOptions = computed(() => {
+  const kw = tagSearchKeyword.value.trim().toLowerCase()
+  if (!kw) return tagOptions.value
+  return tagOptions.value.filter(tag => (tag.name || '').toLowerCase().includes(kw))
+})
 
 const tagMap = computed(() => {
   const map = new Map()

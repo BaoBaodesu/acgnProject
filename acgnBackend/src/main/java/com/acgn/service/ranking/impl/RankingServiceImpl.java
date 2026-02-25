@@ -120,7 +120,7 @@ public class RankingServiceImpl implements RankingService {
                 " LEFT JOIN (SELECT content_id, COUNT(*) AS subscribe_count" +
                 " FROM user_action WHERE content_type = " + ctNum + " AND action = 4" + subFilter +
                 " GROUP BY content_id) sub ON sub.content_id = t.id" +
-                " WHERE t.status = 1 AND c.is_deleted = 0" +
+                " WHERE c.is_deleted = 0" +
                 " ORDER BY score DESC LIMIT " + SNAPSHOT_LIMIT;
     }
 
@@ -188,12 +188,19 @@ public class RankingServiceImpl implements RankingService {
     @Override
     public List<RankingSnapshot> getRanking(String contentType, String rankType, int page, int size) {
         Long latestVersion = snapshotMapper.selectLatestVersion(contentType, rankType);
+        List<RankingSnapshot> snapshot;
         if (latestVersion == null) {
+            // 冷启动或尚未生成快照时，直接基于内容与统计数据构造临时榜单兜底
+            snapshot = buildFallbackRanking(contentType, rankType);
+        } else {
+            snapshot = snapshotMapper.selectByVersion(contentType, rankType, latestVersion, SNAPSHOT_LIMIT);
+        }
+        if (snapshot == null || snapshot.isEmpty()) {
             return Collections.emptyList();
         }
-        List<RankingSnapshot> snapshot = snapshotMapper.selectByVersion(contentType, rankType, latestVersion, SNAPSHOT_LIMIT);
         List<RankingOverride> overrides = overrideMapper.selectActive(contentType, rankType, LocalDateTime.now());
         List<RankingSnapshot> merged = mergeWithOverrides(snapshot, overrides);
+        enrichSnapshotWithContent(merged);
 
         int start = (page - 1) * size;
         if (start >= merged.size()) {
@@ -210,6 +217,59 @@ public class RankingServiceImpl implements RankingService {
             result.put(type, getRanking(type, "weekly", 1, 10));
         }
         return result;
+    }
+
+    /**
+     * 为榜单快照补充标题与封面信息，避免前端再次按 contentId 逐条查询。
+     */
+    private void enrichSnapshotWithContent(List<RankingSnapshot> list) {
+        if (list == null || list.isEmpty()) {
+            return;
+        }
+        List<Long> ids = list.stream()
+                .map(RankingSnapshot::getContentId)
+                .filter(id -> id != null && id > 0)
+                .distinct()
+                .collect(Collectors.toList());
+        if (ids.isEmpty()) {
+            return;
+        }
+        String placeholders = ids.stream().map(id -> "?").collect(Collectors.joining(","));
+        String sql = "SELECT id, title, cover_url FROM content WHERE id IN (" + placeholders + ")";
+        List<Map<String, Object>> rows;
+        try {
+            rows = jdbcTemplate.queryForList(sql, ids.toArray());
+        } catch (Exception e) {
+            log.warn("[Ranking] enrichSnapshotWithContent 查询 content 失败", e);
+            return;
+        }
+        if (rows.isEmpty()) {
+            return;
+        }
+        Map<Long, Map<String, Object>> contentMap = rows.stream()
+                .collect(Collectors.toMap(
+                        r -> ((Number) r.get("id")).longValue(),
+                        r -> r,
+                        (a, b) -> a
+                ));
+        for (RankingSnapshot snap : list) {
+            Long cid = snap.getContentId();
+            if (cid == null) {
+                continue;
+            }
+            Map<String, Object> row = contentMap.get(cid);
+            if (row == null) {
+                continue;
+            }
+            Object title = row.get("title");
+            Object cover = row.get("cover_url");
+            if (title instanceof String) {
+                snap.setTitle((String) title);
+            }
+            if (cover instanceof String) {
+                snap.setCoverUrl((String) cover);
+            }
+        }
     }
 
     private List<RankingSnapshot> mergeWithOverrides(List<RankingSnapshot> snapshot, List<RankingOverride> overrides) {
@@ -315,6 +375,43 @@ public class RankingServiceImpl implements RankingService {
     @Override
     public void manualRecalc(String contentType, String rankType) {
         generateSnapshot(contentType, rankType, System.currentTimeMillis());
+    }
+
+    /**
+     * 当排名快照尚未生成时的兜底逻辑：直接基于内容与统计表按当前热度公式临时计算一批榜单数据。
+     */
+    private List<RankingSnapshot> buildFallbackRanking(String contentType, String rankType) {
+        Integer ctNum = TYPE_NUM_MAP.get(contentType);
+        String table = TYPE_TABLE_MAP.get(contentType);
+        if (ctNum == null || table == null) {
+            log.warn("[Ranking] fallback 未知内容类型: {}", contentType);
+            return Collections.emptyList();
+        }
+
+        String sql = buildRankingSourceSql(table, ctNum, rankType);
+        List<Map<String, Object>> rows;
+        try {
+            rows = jdbcTemplate.queryForList(sql);
+        } catch (Exception e) {
+            log.error("[Ranking] fallback 查询失败 type={} rankType={}", contentType, rankType, e);
+            return Collections.emptyList();
+        }
+        if (rows.isEmpty()) {
+            return Collections.emptyList();
+        }
+
+        List<RankingSnapshot> snapshotList = new ArrayList<>();
+        int position = 1;
+        for (Map<String, Object> row : rows) {
+            RankingSnapshot snap = new RankingSnapshot();
+            snap.setContentType(contentType);
+            snap.setRankType(rankType);
+            snap.setContentId(toLong(row.get("content_id")));
+            snap.setHotScore(toBigDecimal(row.get("score")));
+            snap.setRankPosition(position++);
+            snapshotList.add(snap);
+        }
+        return snapshotList;
     }
 
     private Long toLong(Object val) {
