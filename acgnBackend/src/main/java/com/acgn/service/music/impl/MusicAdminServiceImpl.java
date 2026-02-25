@@ -34,6 +34,7 @@ import com.acgn.service.storage.support.StorageFileUtils;
 import com.acgn.service.storage.support.StoragePathUtils;
 import com.acgn.service.tag.ContentTagService;
 import com.baomidou.mybatisplus.core.conditions.query.QueryWrapper;
+import com.baomidou.mybatisplus.core.conditions.update.UpdateWrapper;
 import com.baomidou.mybatisplus.core.toolkit.IdWorker;
 import com.baomidou.mybatisplus.extension.plugins.pagination.Page;
 import lombok.RequiredArgsConstructor;
@@ -198,7 +199,7 @@ public class MusicAdminServiceImpl implements MusicAdminService {
         stats.setViewCount(0L);
         contentStatsMapper.insert(stats);
 
-        bindTrackTags(content.getId(), request.getTagIds());
+        bindTrackTags(content.getId(), request.getTagIdsAsLong());
         if (artistIds != null) {
             setTrackArtists(content.getId(), artistIds);
         }
@@ -259,10 +260,10 @@ public class MusicAdminServiceImpl implements MusicAdminService {
         musicMapper.updateById(music);
 
         if (request.getTagIds() != null) {
-            bindTrackTags(id, request.getTagIds());
+            bindTrackTags(id, request.getTagIdsAsLong());
         }
         if (request.getArtistIds() != null) {
-            setTrackArtists(id, request.getArtistIds());
+            setTrackArtists(id, request.getArtistIdsAsLong());
         }
         if (request.getStatus() != null) {
             syncTrackSourceStatus(id, request.getStatus());
@@ -749,12 +750,34 @@ public class MusicAdminServiceImpl implements MusicAdminService {
         Map<Long, Album> albumMap = contentIds.isEmpty() ? Collections.emptyMap() : albumMapper.selectList(new QueryWrapper<Album>()
                 .in("content_id", contentIds)
                 .eq("is_deleted", 0)).stream().collect(Collectors.toMap(Album::getContentId, Function.identity(), (a,b)->a));
+        Map<Long, Integer> trackCountByAlbumId = buildAlbumTrackCountMap(albumMap.values());
         Page<AlbumAdminDto> dtoPage = new Page<>(page.getCurrent(), page.getSize(), page.getTotal());
         dtoPage.setRecords(result.getRecords().stream().map(content -> {
             Album album = albumMap.get(content.getId());
-            return toAlbumAdmin(content, album);
+            AlbumAdminDto dto = toAlbumAdmin(content, album);
+            if (dto.getAlbumId() != null && trackCountByAlbumId.containsKey(dto.getAlbumId())) {
+                dto.setTrackCount(trackCountByAlbumId.get(dto.getAlbumId()));
+            }
+            return dto;
         }).collect(Collectors.toList()));
         return dtoPage;
+    }
+
+    private Map<Long, Integer> buildAlbumTrackCountMap(java.util.Collection<Album> albums) {
+        if (albums == null || albums.isEmpty()) {
+            return Collections.emptyMap();
+        }
+        List<Long> albumIds = albums.stream().map(Album::getId).filter(Objects::nonNull).distinct().collect(Collectors.toList());
+        if (albumIds.isEmpty()) {
+            return Collections.emptyMap();
+        }
+        List<Music> list = musicMapper.selectList(new QueryWrapper<Music>()
+                .select("album_id")
+                .in("album_id", albumIds)
+                .eq("is_deleted", 0));
+        return list.stream()
+                .filter(m -> m.getAlbumId() != null)
+                .collect(Collectors.groupingBy(Music::getAlbumId, Collectors.collectingAndThen(Collectors.counting(), Long::intValue)));
     }
 
     @Override
@@ -945,6 +968,8 @@ public class MusicAdminServiceImpl implements MusicAdminService {
                 syncAlbumCoverForTracksIfMissing(album, trackIds);
             }
             if (updatedCoverUrl != null) {
+                content.setCoverUrl(updatedCoverUrl);
+                contentMapper.updateById(content);
                 syncAlbumCoverToTracks(previousTitle, album.getTitle(), previousCoverUrl, updatedCoverUrl,
                         request.getTrackIds());
             }
@@ -961,13 +986,45 @@ public class MusicAdminServiceImpl implements MusicAdminService {
         if (album == null) {
             return false;
         }
-        // 物理删除专辑
-        int affected = albumMapper.deleteById(album.getId());
-        // 物理删除关联的曲目
-        musicMapper.delete(new QueryWrapper<Music>().eq("album_id", album.getId()));
-        // 物理删除 content
+        Content content = contentMapper.selectById(contentId);
+        String albumCoverUrl = album.getCoverUrl();
+        String contentCoverUrl = content != null ? content.getCoverUrl() : null;
+        List<Long> trackContentIds = musicMapper.selectList(new QueryWrapper<Music>().eq("album_id", album.getId()))
+                .stream()
+                .map(Music::getId)
+                .filter(Objects::nonNull)
+                .collect(Collectors.toList());
+        Set<String> coverUrlsToDelete = new HashSet<>();
+        if (StringUtils.hasText(albumCoverUrl)) {
+            coverUrlsToDelete.add(albumCoverUrl);
+        }
+        if (StringUtils.hasText(contentCoverUrl)) {
+            coverUrlsToDelete.add(contentCoverUrl);
+        }
+
+        // 仅解除关联：将属于该专辑的歌曲的 album_id/album 置空，不删除歌曲（用 UpdateWrapper 显式 set null，避免 null 被忽略导致无 SET 子句）
+        musicMapper.update(null, new UpdateWrapper<Music>()
+                .eq("album_id", album.getId())
+                .set("album_id", null)
+                .set("album", null));
+
+        // 解除 content 与 tag 的关联（不删除 tag 实体）
+        contentTagMapper.delete(new QueryWrapper<ContentTag>()
+                .eq("content_id", contentId)
+                .eq("content_type", ContentType.ALBUM.getCode()));
+        if (contentStatsMapper.selectById(contentId) != null) {
+            contentStatsMapper.deleteById(contentId);
+        }
+
+        albumMapper.deleteById(album.getId());
         contentMapper.deletePhysicalById(contentId);
-        return affected > 0;
+        clearTrackCoverRefs(trackContentIds, coverUrlsToDelete);
+
+        Set<Long> deletingContentIds = Collections.singleton(contentId);
+        for (String url : coverUrlsToDelete) {
+            deleteCoverIfUnreferenced(url, deletingContentIds);
+        }
+        return true;
     }
 
     @Override
@@ -985,13 +1042,76 @@ public class MusicAdminServiceImpl implements MusicAdminService {
             return false;
         }
         List<Long> albumIds = albums.stream().map(Album::getId).collect(Collectors.toList());
-        // 物理删除关联的曲目
-        musicMapper.delete(new QueryWrapper<Music>().in("album_id", albumIds));
-        // 物理删除专辑
+        Map<Long, Album> albumByContentId = albums.stream().collect(Collectors.toMap(Album::getContentId, Function.identity(), (a, b) -> a));
+        List<Long> trackContentIds = musicMapper.selectList(new QueryWrapper<Music>().in("album_id", albumIds))
+                .stream()
+                .map(Music::getId)
+                .filter(Objects::nonNull)
+                .collect(Collectors.toList());
+        Set<String> coverUrlsToDelete = new HashSet<>();
+
+        for (Long cid : ids) {
+            Album a = albumByContentId.get(cid);
+            if (a != null && StringUtils.hasText(a.getCoverUrl())) {
+                coverUrlsToDelete.add(a.getCoverUrl());
+            }
+            Content c = contentMapper.selectById(cid);
+            if (c != null && StringUtils.hasText(c.getCoverUrl())) {
+                coverUrlsToDelete.add(c.getCoverUrl());
+            }
+        }
+
+        musicMapper.update(null, new UpdateWrapper<Music>()
+                .in("album_id", albumIds)
+                .set("album_id", null)
+                .set("album", null));
+
+        for (Long cid : ids) {
+            contentTagMapper.delete(new QueryWrapper<ContentTag>()
+                    .eq("content_id", cid)
+                    .eq("content_type", ContentType.ALBUM.getCode()));
+            if (contentStatsMapper.selectById(cid) != null) {
+                contentStatsMapper.deleteById(cid);
+            }
+        }
+
         albumMapper.deleteBatchIds(albumIds);
-        // 物理删除 content
-        contentMapper.deleteBatchIds(ids);
+        for (Long cid : ids) {
+            contentMapper.deletePhysicalById(cid);
+        }
+        clearTrackCoverRefs(trackContentIds, coverUrlsToDelete);
+        Set<Long> deletingContentIds = new HashSet<>(ids);
+        for (String url : coverUrlsToDelete) {
+            deleteCoverIfUnreferenced(url, deletingContentIds);
+        }
         return true;
+    }
+
+    private void clearTrackCoverRefs(List<Long> trackContentIds, Set<String> coverUrls) {
+        if (CollectionUtils.isEmpty(trackContentIds) || CollectionUtils.isEmpty(coverUrls)) {
+            return;
+        }
+        contentMapper.update(null, new UpdateWrapper<Content>()
+                .in("id", trackContentIds)
+                .in("cover_url", coverUrls)
+                .set("cover_url", null));
+    }
+
+    private void deleteCoverIfUnreferenced(String coverUrl, Set<Long> deletingContentIds) {
+        if (!StringUtils.hasText(coverUrl)) {
+            return;
+        }
+        QueryWrapper<Content> wrapper = new QueryWrapper<Content>()
+                .eq("cover_url", coverUrl)
+                .eq("is_deleted", 0);
+        if (!CollectionUtils.isEmpty(deletingContentIds)) {
+            wrapper.notIn("id", deletingContentIds);
+        }
+        Integer refCount = contentMapper.selectCount(wrapper);
+        if (refCount != null && refCount > 0) {
+            return;
+        }
+        storageService.deleteCoverByUrl(coverUrl);
     }
 
     @Override
@@ -1200,7 +1320,8 @@ public class MusicAdminServiceImpl implements MusicAdminService {
         dto.setAlbumId(album == null ? null : album.getId());
         dto.setTitle(content.getTitle());
         dto.setName(content.getTitle());
-        dto.setCoverUrl(content.getCoverUrl());
+        dto.setCoverUrl(StringUtils.hasText(content.getCoverUrl()) ? content.getCoverUrl()
+                : (album != null && StringUtils.hasText(album.getCoverUrl()) ? album.getCoverUrl() : content.getCoverUrl()));
         dto.setStatus(content.getStatus());
         if (album != null) {
             dto.setArtistName(album.getArtistName());
@@ -1342,8 +1463,8 @@ public class MusicAdminServiceImpl implements MusicAdminService {
     }
 
     private Long resolvePrimaryArtistId(TrackAdminSaveRequest request, Album album) {
-        if (!CollectionUtils.isEmpty(request.getArtistIds())) {
-            return request.getArtistIds().stream().filter(Objects::nonNull).findFirst().orElse(null);
+        if (!CollectionUtils.isEmpty(request.getArtistIdsAsLong())) {
+            return request.getArtistIdsAsLong().stream().filter(Objects::nonNull).findFirst().orElse(null);
         }
         if (album != null && album.getPrimaryArtistId() != null) {
             return album.getPrimaryArtistId();
@@ -1353,7 +1474,7 @@ public class MusicAdminServiceImpl implements MusicAdminService {
 
     private List<Long> resolveArtistIds(TrackAdminSaveRequest request, Long primaryArtistId) {
         if (request.getArtistIds() != null) {
-            return request.getArtistIds().stream()
+            return request.getArtistIdsAsLong().stream()
                     .filter(Objects::nonNull)
                     .distinct()
                     .collect(Collectors.toList());

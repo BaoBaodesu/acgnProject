@@ -38,6 +38,7 @@ import org.springframework.web.bind.annotation.RequestPart;
 import org.springframework.web.bind.annotation.RestController;
 import org.springframework.web.multipart.MultipartFile;
 
+import java.util.Collections;
 import java.util.List;
 
 @RestController
@@ -65,7 +66,8 @@ public class AdminMusicController {
     }
 
     @PutMapping("/tracks/{id:\\d+}/artists")
-    public CustomResponse<Void> setTrackArtists(@PathVariable Long id, @RequestBody List<Long> artistIds) {
+    public CustomResponse<Void> setTrackArtists(@PathVariable Long id, @RequestBody List<String> artistIdStrs) {
+        List<Long> artistIds = IdParseUtils.toLongList(artistIdStrs != null ? artistIdStrs : Collections.emptyList());
         musicAdminService.setTrackArtists(id, artistIds);
         return CustomResponse.success();
     }
@@ -213,7 +215,8 @@ public class AdminMusicController {
     }
 
     @PutMapping("/albums/{id:\\d+}/tracks/order")
-    public CustomResponse<Void> updateAlbumTrackOrder(@PathVariable Long id, @RequestBody List<Long> trackIds) {
+    public CustomResponse<Void> updateAlbumTrackOrder(@PathVariable Long id, @RequestBody List<String> trackIdStrs) {
+        List<Long> trackIds = IdParseUtils.toLongList(trackIdStrs != null ? trackIdStrs : Collections.emptyList());
         musicAdminService.updateAlbumTrackOrder(id, trackIds);
         return CustomResponse.success();
     }

@@ -222,10 +222,14 @@ async function loadAvailableTracks() {
       pageSize: 50,
     })
     const existingIds = new Set(trackList.value.map(t => t.id))
+    const toTrackId = (t) => (t.id != null && t.id !== '' ? String(t.id) : (t.contentId != null ? String(t.contentId) : ''))
     addTrackOptions.value = (items || [])
-      .filter(t => !existingIds.has(String(t.id)))
+      .filter(t => {
+        const id = toTrackId(t)
+        return id && !existingIds.has(id)
+      })
       .map(t => ({
-        id: String(t.id),
+        id: toTrackId(t),
         label: `${t.title || '未命名歌曲'}${t.artistName ? ` - ${t.artistName}` : ''}`,
       }))
   } catch (e) {

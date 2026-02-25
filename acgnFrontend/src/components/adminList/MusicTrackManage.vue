@@ -1,4 +1,4 @@
-﻿<template>
+<template>
   <div class="music-manage">
     <h3 class="music-title">歌曲管理</h3>
 
@@ -388,6 +388,7 @@ async function fetchTracks() {
   trackLoading.value = true
   try {
     const { items, total } = await fetchAdminTracks({
+      pageNo: trackPage.value,
       page: trackPage.value,
       pageSize: trackPageSize.value,
       keyword: trackKeyword.value || undefined,

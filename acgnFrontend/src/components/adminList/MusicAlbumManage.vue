@@ -388,6 +388,7 @@ async function fetchAlbums() {
   albumLoading.value = true
   try {
     const { items, total } = await fetchAdminAlbums({
+      pageNo: albumPage.value,
       page: albumPage.value,
       pageSize: albumPageSize.value,
       keyword: albumKeyword.value || undefined,

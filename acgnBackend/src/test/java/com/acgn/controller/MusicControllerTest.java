@@ -267,7 +267,7 @@ class MusicControllerTest {
         TrackAdminSaveRequest request = new TrackAdminSaveRequest();
         request.setTitle("New Track");
         request.setAlbumId(9L);
-        request.setArtistIds(Arrays.asList(1L, 2L));
+        request.setArtistIds(Arrays.asList("1", "2"));
         request.setDurationSeconds(200);
 
         when(musicAdminService.createTrack(any(TrackAdminSaveRequest.class))).thenReturn(909L);
