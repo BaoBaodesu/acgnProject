@@ -1,11 +1,11 @@
-﻿<template>
+<template>
   <Transition name="fullscreen-fade">
     <div
         v-if="visible"
         class="fixed inset-0 z-50 bg-gradient-to-br from-slate-900 via-gray-900 to-black flex items-center justify-center text-white overflow-hidden"
         @click.self="handleClose"
     >
-      <!-- 鑳屾櫙妯＄硦灏侀潰 -->
+      <!-- 背景模糊封面 -->
       <div class="absolute inset-0 overflow-hidden opacity-20">
         <img
             v-if="trackCoverUrl"
@@ -15,7 +15,7 @@
         />
       </div>
 
-      <!-- 鍏抽棴鎸夐挳 -->
+      <!-- 关闭按钮 -->
       <button
           @click="handleClose"
           class="absolute top-6 right-6 z-10 p-2 text-white/70 hover:text-white hover:bg-white/10 rounded-full transition-all"
@@ -24,13 +24,16 @@
         <X class="w-7 h-7" />
       </button>
 
-      <!-- 涓诲唴瀹瑰尯 -->
-      <div class="relative z-10 w-full h-full max-w-7xl mx-auto px-8 py-12 flex flex-col md:flex-row items-center justify-center gap-12">
+      <!-- 主内容区 -->
+      <div
+        class="relative z-10 w-full h-full max-w-7xl mx-auto px-8 py-12 flex flex-col items-center justify-center gap-12"
+        :class="showLyrics ? 'md:flex-row' : 'md:flex-col'"
+      >
 
-        <!-- 宸︿晶锛氬皝闈?+ 鎾斁鍣?-->
+        <!-- 左侧：封面 + 播放器 -->
         <div class="flex flex-col items-center space-y-8 md:w-1/2 max-w-lg">
 
-          <!-- 灏侀潰 -->
+          <!-- 封面 -->
           <div class="relative w-full aspect-square max-w-md rounded-2xl overflow-hidden shadow-2xl bg-gray-800 group">
             <img
                 v-if="trackCoverUrl"
@@ -43,17 +46,17 @@
             </div>
           </div>
 
-          <!-- 姝屾洸淇℃伅 -->
+          <!-- 歌曲信息 -->
           <div class="text-center space-y-2 w-full px-4">
-            <h2 class="text-3xl font-bold truncate">{{ track?.title || '鏈煡姝屾洸' }}</h2>
-            <p class="text-lg text-gray-400 truncate">{{ track?.artistName || '鏈煡鑹轰汉' }}</p>
+            <h2 class="text-3xl font-bold truncate">{{ track?.title || '未知歌曲' }}</h2>
+            <p class="text-lg text-gray-400 truncate">{{ track?.artistName || '未知艺人' }}</p>
             <p class="text-sm text-gray-500 truncate">{{ track?.albumName || '' }}</p>
           </div>
 
-          <!-- 鎾斁鍣ㄦ帶鍒?-->
+          <!-- 播放器控制 -->
           <div class="w-full px-4 space-y-6">
 
-            <!-- 杩涘害鏉?-->
+            <!-- 进度条 -->
             <div class="flex items-center space-x-3">
               <span class="text-xs text-gray-400 font-mono w-12 text-right">{{ formatTime(currentTime) }}</span>
               <div class="relative flex-1 h-2">
@@ -70,7 +73,7 @@
               <span class="text-xs text-gray-400 font-mono w-12">{{ formatTime(duration) }}</span>
             </div>
 
-            <!-- 鎺у埗鎸夐挳 -->
+            <!-- 控制按钮 -->
             <div class="flex items-center justify-center space-x-6">
               <button @click="emit('prev')" class="p-2 text-gray-300 hover:text-white transition-colors" title="上一首">
                 <SkipBack class="w-7 h-7 fill-current" />
@@ -79,7 +82,7 @@
               <button
                   @click="emit('toggle-play')"
                   class="p-4 bg-white text-gray-900 rounded-full hover:scale-105 transition-transform shadow-xl"
-                  title="鎾斁/鏆傚仠"
+                  title="播放/暂停"
               >
                 <component :is="isPlaying ? Pause : Play" class="w-8 h-8 fill-current" />
               </button>
@@ -89,7 +92,7 @@
               </button>
             </div>
 
-            <!-- 搴曢儴杈呭姪鎺у埗 -->
+            <!-- 底部辅助控制：左播放模式，中间音量，右歌词开关 -->
             <div class="flex items-center justify-between pt-4">
               <button @click="handleToggleMode" class="p-2 rounded-full hover:bg-white/10 transition-colors" :title="playMode">
                 <Repeat1 v-if="playMode === 'repeat-one'" class="w-5 h-5 text-red-500" />
@@ -98,7 +101,7 @@
                 <Repeat v-else class="w-5 h-5 text-gray-400" />
               </button>
 
-              <div class="flex items-center space-x-2">
+              <div class="flex-1 flex items-center justify-center space-x-2">
                 <button @click="emit('change-volume', volume === 0 ? 0.5 : 0)">
                   <component :is="volumeIcon" class="w-5 h-5 text-gray-400 hover:text-white transition-colors" />
                 </button>
@@ -111,26 +114,39 @@
                     :style="`background: linear-gradient(to right, #9ca3af ${volumePercent}%, #374151 ${volumePercent}%)`"
                 />
               </div>
+
+              <button
+                class="p-2 rounded-full transition-all hover:bg-white/10 flex items-center justify-center ml-4"
+                :class="showLyrics ? 'text-white bg-white/15' : 'text-white/70'"
+                @click.stop="toggleLyricsLayout"
+                title="切换歌词视图"
+              >
+                <ChatBubbleLeftRightIcon class="w-5 h-5" />
+              </button>
             </div>
           </div>
         </div>
 
-        <!-- 鍙充晶锛氭瓕璇嶅尯鍩?-->
-        <div class="flex-1 md:w-1/2 h-full max-h-[600px] overflow-hidden">
+        <!-- 右侧：歌词区域（可切换显示） -->
+        <div
+          v-if="showLyrics"
+          class="flex-1 md:w-1/2 h-full max-h-[600px] overflow-hidden"
+        >
           <div class="h-full flex flex-col items-center justify-center overflow-y-auto custom-scrollbar px-6 py-8">
             <div class="text-gray-500 text-center space-y-4">
               <Music class="w-16 h-16 mx-auto opacity-30" />
-              <p class="text-lg">暂未开发此功能</p>
+              <p class="text-lg">歌词功能暂未开发完善</p>
             </div>
           </div>
         </div>
+
       </div>
     </div>
   </Transition>
 </template>
 
 <script setup>
-import { computed, onMounted, onBeforeUnmount } from 'vue';
+import { computed, onMounted, onBeforeUnmount, ref } from 'vue';
 import {
   X,
   Music,
@@ -145,6 +161,7 @@ import {
   Volume1,
   VolumeX
 } from 'lucide-vue-next';
+import { ChatBubbleLeftRightIcon } from '@heroicons/vue/24/outline';
 import { toAbsoluteUrl } from '@/api/animeApi.js';
 
 const props = defineProps({
@@ -167,7 +184,9 @@ const emit = defineEmits([
   'change-play-mode'
 ]);
 
-// 灏嗙浉瀵硅矾寰勮浆鎹负瀹屾暣璁块棶璺緞
+const showLyrics = ref(false);
+
+// 将相对路径转换为完整访问路径
 const trackCoverUrl = computed(() => toAbsoluteUrl(props.track?.coverUrl));
 
 const progressPercent = computed({
@@ -201,6 +220,10 @@ const handleToggleMode = () => {
 
 const handleClose = () => {
   emit('close');
+};
+
+const toggleLyricsLayout = () => {
+  showLyrics.value = !showLyrics.value;
 };
 
 

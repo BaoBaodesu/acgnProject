@@ -7,12 +7,9 @@
 
     <div class="space-y-2">
 
-      <MusicSectionRow
-          title="专属精选推荐"
-          subtitle="根据你的口味量身定制"
-          :items="recommendedPlaylists"
-          @card-click="handleCardClick"
-          @play-item="handlePlayItem"
+      <MusicPersonalizedCards
+          :cards="personalizedCards"
+          @card-click="handlePersonalizedCardClick"
       />
 
       <MusicSectionRow
@@ -34,9 +31,10 @@
       />
 
       <MusicSectionRow
-          title="推荐歌单"
-          subtitle="编辑精选歌单"
-          :items="hotPlaylists"
+          title="最新发行"
+          subtitle="按发行时间排序的最新专辑"
+          :items="latestReleases"
+          :more-to="{ name: 'music-discover' }"
           @card-click="handleCardClick"
           @play-item="handlePlayItem"
       />
@@ -49,17 +47,19 @@
 import { computed, onBeforeUnmount, onMounted, ref } from 'vue';
 import { useRouter } from 'vue-router';
 import MusicSectionRow from '@/components/music/MusicSectionRow.vue';
+import MusicPersonalizedCards from '@/components/music/MusicPersonalizedCards.vue';
 import { useMusicPlayerStore } from '@/stores/useMusicPlayerStore';
-import { fetchAlbumDetail, fetchMusicHome, fetchMusicLibrary, fetchPlaylistDetail } from '@/api/musicApi';
+import { fetchAlbumDetail, fetchMusicHome, fetchMusicLibrary, fetchPersonalizedRecommend, fetchPlaylistDetail } from '@/api/musicApi';
 import { toAbsoluteUrl } from '@/api/animeApi.js';
 import { isTokenValid } from '@/js/auth';
 
 const router = useRouter();
 const playerStore = useMusicPlayerStore();
 
+const personalizedCards = ref([]);
 const recommendedPlaylists = ref([]);
 const hotAlbums = ref([]);
-const hotPlaylists = ref([]);
+const latestReleases = ref([]);
 const recentPlayedFallback = ref([]);
 const isLoggedIn = ref(isTokenValid());
 const showRecentPlayed = computed(() => isLoggedIn.value);
@@ -133,32 +133,34 @@ const recentPlayedItems = computed(() => {
 
 const loadHome = async () => {
   try {
-    // 同时拉首页推荐 + 资料库（获取专辑列表）
-    const [homeRes, libRes] = await Promise.all([
+    const [personalizedRes, homeRes, libRes] = await Promise.all([
+      fetchPersonalizedRecommend().catch(() => ({ data: [] })),
       fetchMusicHome().catch(() => ({})),
       fetchMusicLibrary().catch(() => ({})),
     ]);
 
+    personalizedCards.value = (personalizedRes?.data ?? personalizedRes ?? []) || [];
+
     const homeData = homeRes?.data ?? homeRes ?? {};
     const libData = libRes?.data ?? libRes ?? {};
 
-    // 推荐歌单
+    // 推荐歌单（供其他处使用）
     recommendedPlaylists.value = (homeData.recommendPlaylists || []).map(mapPlaylistCard);
 
     // 热门专辑（优先从 home 拿 hotAlbums，兜底取 library 的 albums/recentAlbums）
     const albums = homeData.hotAlbums || libData.albums || libData.recentAlbums || [];
     hotAlbums.value = albums.map(mapAlbumCard);
 
-    // 推荐歌单（第二行，可以和首页推荐去重或用不同源）
-    const playlists = libData.recentPlaylists || homeData.recommendPlaylists || [];
-    hotPlaylists.value = playlists.map(mapPlaylistCard);
+    // 最新发行：与后端一致按 release_date DESC 已排序，直接使用（最新从左到右）
+    latestReleases.value = (homeData.hotAlbums || []).map(mapAlbumCard);
 
     // 兜底最近播放
     recentPlayedFallback.value = albums.slice(0, 6).map(mapAlbumCard);
   } catch (error) {
+    personalizedCards.value = [];
     recommendedPlaylists.value = [];
     hotAlbums.value = [];
-    hotPlaylists.value = [];
+    latestReleases.value = [];
     recentPlayedFallback.value = [];
   }
 };
@@ -174,6 +176,22 @@ onBeforeUnmount(() => {
 });
 
 // ---------- 交互 ----------
+
+const handlePersonalizedCardClick = (card) => {
+  const t = card.targetType;
+  if (t === 'playlist' && card.targetId != null) {
+    router.push({ name: 'playlist-detail', params: { id: card.targetId } });
+  } else if (t === 'album' && card.targetId != null) {
+    router.push({ name: 'musicAlbumDetail', params: { id: card.targetId } });
+  } else if (t === 'artist' && card.targetId != null) {
+    router.push({ name: 'artist-detail', params: { id: card.targetId } });
+  } else if (t === 'mix' && Array.isArray(card.trackIds) && card.trackIds.length) {
+    router.push({
+      name: 'music-mix',
+      query: { ids: card.trackIds.join(','), title: card.title || '精选' },
+    });
+  }
+};
 
 const handleCardClick = (item) => {
   if (item.type === 'playlist') {

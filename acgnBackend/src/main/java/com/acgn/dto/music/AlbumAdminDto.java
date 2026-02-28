@@ -20,4 +20,5 @@ public class AlbumAdminDto {
     private List<Long> trackIds;
     private List<String> tags;
     private Integer status;
+    private Boolean isFeatured;
 }

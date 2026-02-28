@@ -1,4 +1,4 @@
-<template>
+﻿<template>
   <component
     :is="detailPath ? 'RouterLink' : 'div'"
     :to="detailPath || undefined"
@@ -19,6 +19,7 @@
     </div>
     <div class="flex-1 flex flex-col gap-2">
       <div class="text-base font-semibold text-gray-900 line-clamp-2">{{ item?.title }}</div>
+      <div v-if="item?.subTitle" class="text-sm text-gray-600 line-clamp-1">{{ item.subTitle }}</div>
       <div class="text-xs text-gray-600 flex flex-wrap items-center gap-3">
         <span>类型: {{ formatType(item?.contentType) }}</span>
         <span v-if="item?.viewCount !== null && item?.viewCount !== undefined">播放 {{ item.viewCount }}</span>
@@ -43,13 +44,18 @@ const detailPath = computed(() => {
   const id = props.item?.id;
   if (!id) return "";
   const type = Number(props.item?.contentType);
+
+  if (type === 6) {
+    const albumId = props.item?.albumContentId ?? props.item?.albumId ?? id;
+    return { name: "musicAlbumDetail", params: { id: String(albumId) } };
+  }
+
   const map: Record<number, string> = {
     1: `/anime/${id}`,
     2: `/player/${id}`,
     3: `/comic/${id}`,
     4: `/novel/${id}`,
     5: `/game/${id}`,
-    6: `/music/playlist/${id}`,
   };
   return map[type] || "";
 });

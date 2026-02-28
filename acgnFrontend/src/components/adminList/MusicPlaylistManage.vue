@@ -92,6 +92,15 @@
           </el-tag>
         </template>
       </el-table-column>
+      <el-table-column label="新发现" width="90" align="center">
+        <template #default="{ row }">
+          <el-switch
+              :model-value="!!row.isFeatured"
+              @change="val => toggleFeatured(row, val)"
+              size="small"
+          />
+        </template>
+      </el-table-column>
       <el-table-column label="操作" width="240" fixed="right">
         <template #default="{ row }">
           <el-button v-if="!isUserScope" type="primary" size="small" @click="openPlaylistDialog(row)">编辑</el-button>
@@ -141,6 +150,9 @@
                   :value="option.value"
               />
             </el-select>
+          </el-form-item>
+          <el-form-item label="推荐到新发现">
+            <el-switch v-model="playlistForm.isFeatured" />
           </el-form-item>
           <el-form-item label="标签" class="full">
             <div class="tag-selector">
@@ -254,9 +266,10 @@ const playlistForm = reactive({
   description: '',
   coverUrl: '',
   pendingCoverFile: null,
-  tags: [], // 存储标签名称字符串
+  tags: [],
   trackIds: [],
   status: 0,
+  isFeatured: false,
 })
 
 // 标签逻辑（ID与名称转换）
@@ -410,6 +423,7 @@ function openPlaylistDialog(row) {
       tags: parseTags(row.tags),
       trackIds: Array.isArray(row.trackIds) ? row.trackIds.map(id => String(id)) : [],
       status: row.status ?? 0,
+      isFeatured: !!row.isFeatured,
     })
     syncTagsToIds(row.tags)
   } else {
@@ -423,6 +437,7 @@ function openPlaylistDialog(row) {
       tags: [],
       trackIds: [],
       status: 0,
+      isFeatured: false,
     })
     tagSelectionIds.value = []
   }
@@ -457,9 +472,10 @@ async function savePlaylist() {
     name: playlistForm.name,
     description: playlistForm.description,
     coverUrl: coverUrl,
-    tags: playlistForm.tags, // Array of strings
+    tags: playlistForm.tags,
     trackIds: playlistForm.trackIds,
     status: playlistForm.status,
+    isFeatured: playlistForm.isFeatured,
   }
   const tracksPayload = (playlistForm.trackIds || []).map((id, i) => ({ contentId: id, sortOrder: i + 1 }))
 
@@ -491,6 +507,13 @@ async function togglePlaylistStatus(row) {
   await updateAdminPlaylist(row.id, { status: next })
   ElMessage.success('状态已更新')
   fetchPlaylists()
+}
+async function toggleFeatured(row, val) {
+  try {
+    await updateAdminPlaylist(row.id, { isFeatured: val })
+    ElMessage.success(val ? '已推荐到新发现' : '已取消推荐')
+    fetchPlaylists()
+  } catch (e) { ElMessage.error('操作失败') }
 }
 </script>
 

@@ -57,4 +57,7 @@ public class Album {
     @TableLogic(value = "0", delval = "1")
     @TableField("is_deleted")
     private Integer isDeleted;
+
+    @TableField("is_featured")
+    private Integer isFeatured;
 }

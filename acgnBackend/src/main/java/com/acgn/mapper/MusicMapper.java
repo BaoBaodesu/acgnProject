@@ -42,4 +42,10 @@ public interface MusicMapper extends BaseMapper<Music> {
     int deleteSourcesByContentId(@Param("id") Long id);
 
     int deleteSourcesByContentIds(@Param("ids") List<Long> ids);
+
+    /** 解除指定专辑与歌曲的关联（将 album_id、album 置空），用于删除专辑时保留歌曲 */
+    int clearAlbumRefByAlbumId(@Param("albumId") Long albumId);
+
+    /** 批量解除专辑与歌曲的关联 */
+    int clearAlbumRefByAlbumIds(@Param("albumIds") List<Long> albumIds);
 }

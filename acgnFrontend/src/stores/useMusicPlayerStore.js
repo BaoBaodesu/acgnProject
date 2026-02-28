@@ -1,5 +1,6 @@
 import { defineStore } from 'pinia';
 import { fetchMyPlaylists, fetchTrackDetail, fetchMusicLibrary } from '@/api/musicApi';
+import { isTokenValid } from '@/js/auth';
 
 const resolveAudioUrl = (url) => {
     if (!url) return '';
@@ -123,6 +124,15 @@ export const useMusicPlayerStore = defineStore('musicPlayer', {
     }),
 
     actions: {
+        ensureLoginForPlayback() {
+            const loggedIn = isTokenValid();
+            if (loggedIn) return true;
+            this.isPlaying = false;
+            if (audioInstance && !audioInstance.paused) {
+                audioInstance.pause();
+            }
+            return false;
+        },
         async loadPlaylists() {
             try {
                 const response = await fetchMyPlaylists();
@@ -164,6 +174,7 @@ export const useMusicPlayerStore = defineStore('musicPlayer', {
          */
         async play(track, newQueue = null) {
             if (!track) return;
+            if (!this.ensureLoginForPlayback()) return;
             ensureAudio(this);
 
             const normalizedTrack = { ...track, id: track.id ?? track.contentId };
@@ -242,6 +253,7 @@ export const useMusicPlayerStore = defineStore('musicPlayer', {
 
 
         async playQueue(tracks, startIndex = 0, context = null) {
+            if (!this.ensureLoginForPlayback()) return;
             const normalizedQueue = Array.isArray(tracks)
                 ? tracks.map((item) => ({ ...item, id: item?.id ?? item?.contentId }))
                 : [];
@@ -321,6 +333,7 @@ export const useMusicPlayerStore = defineStore('musicPlayer', {
          * 播放下一首
          */
         playNext() {
+            if (!this.ensureLoginForPlayback()) return;
             if (!this.queue.length) return;
             if (!this.currentTrack) {
                 this.play(this.queue[0]);
@@ -355,6 +368,7 @@ export const useMusicPlayerStore = defineStore('musicPlayer', {
          * 播放上一首
          */
         playPrev() {
+            if (!this.ensureLoginForPlayback()) return;
             if (!this.queue.length) return;
             if (!this.currentTrack) {
                 this.play(this.queue[0]);
@@ -394,6 +408,7 @@ export const useMusicPlayerStore = defineStore('musicPlayer', {
          * 切换播放/暂停状态
          */
         togglePlay() {
+            if (!this.ensureLoginForPlayback()) return;
             ensureAudio(this);
             if (!this.currentTrack && this.queue.length > 0) {
                 this.play(this.queue[0]);
@@ -545,6 +560,7 @@ export const useMusicPlayerStore = defineStore('musicPlayer', {
         },
 
         handleTrackEnded() {
+            if (!this.ensureLoginForPlayback()) return;
             if (this.playMode === 'repeat-one') {
                 // 单曲循环：重播当前歌曲
                 if (audioInstance) {

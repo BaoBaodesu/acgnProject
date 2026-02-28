@@ -310,6 +310,7 @@ com\acgn\service\recommend\RecommendItemVO.class
 com\acgn\service\impl\anime\TxCallbacks$1.class
 com\acgn\common\LoginUserProvider.class
 com\acgn\config\SecurityConfig.class
+com\acgn\dto\music\PersonalizedCardDto.class
 com\acgn\entity\Playlist.class
 com\acgn\controller\UserCommentController.class
 com\acgn\dto\music\TrackDetailDto$TrackDetailDtoBuilder.class
@@ -533,6 +534,7 @@ com\acgn\service\impl\game\GameNewsPortalServiceImpl.class
 com\acgn\controller\AdminContentStatsController$SubItemTrendVO.class
 com\acgn\mapper\HomeBlacklistMapper.class
 com\acgn\dto\history\HistoryPageDTO.class
+com\acgn\dto\music\PersonalizedCardDto$PersonalizedCardDtoBuilder.class
 com\acgn\service\storage\StorageService.class
 com\acgn\service\notify\impl\AnimeUpdateNotifyServiceImpl.class
 com\acgn\service\impl\novel\NovelImportServiceImpl.class

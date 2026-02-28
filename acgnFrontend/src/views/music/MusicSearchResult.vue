@@ -214,7 +214,7 @@ const searchMusic = async (kw) => {
         id: artist.id,
         name: artist.name,
         description: artist.description,
-        avatarUrl: artist.avatarUrl
+        avatarUrl: artist.avatarUrl ? toAbsoluteUrl(artist.avatarUrl) : null
       }))
     };
   } catch (error) {

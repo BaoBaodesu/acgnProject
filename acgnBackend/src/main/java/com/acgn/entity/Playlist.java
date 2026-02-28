@@ -57,4 +57,7 @@ public class Playlist {
 
     @TableField("short_name")
     private String shortName;
+
+    @TableField("is_featured")
+    private Integer isFeatured;
 }

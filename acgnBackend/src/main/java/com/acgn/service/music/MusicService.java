@@ -4,12 +4,14 @@ import com.acgn.dto.music.AlbumCardDto;
 import com.acgn.dto.music.AlbumDetailDto;
 import com.acgn.dto.music.ArtistDetailDto;
 import com.acgn.dto.music.ArtistDto;
+import com.acgn.dto.music.MusicDiscoverDto;
 import com.acgn.dto.music.MusicHomeDto;
 import com.acgn.dto.music.MusicLibraryDto;
 import com.acgn.dto.music.MusicSearchQuery;
 import com.acgn.dto.music.MusicSearchResultDto;
 import com.acgn.dto.PageResult;
 import com.acgn.dto.music.PlaylistCardDto;
+import com.acgn.dto.music.PersonalizedCardDto;
 import com.acgn.dto.music.PlaylistDetailDto;
 import com.acgn.dto.music.TrackDetailDto;
 import com.acgn.dto.music.TrackDto;
@@ -25,6 +27,9 @@ public interface MusicService {
     PlaylistDetailDto getPlaylistDetail(Long playlistId, Long currentUserId);
 
     TrackDetailDto getTrackDetail(Long contentId, Long currentUserId);
+
+    /** 按 ID 顺序返回曲目列表（用于 mix 页等） */
+    List<TrackDto> getTracksByIds(List<Long> contentIds);
 
     AlbumDetailDto getAlbumDetail(Long contentId, Long currentUserId);
 
@@ -58,4 +63,10 @@ public interface MusicService {
     PageResult<AlbumCardDto> pageAllAlbums(int pageNo, int pageSize);
 
     PageResult<ArtistDto> pageAllArtists(int pageNo, int pageSize);
+
+    /** 专属精选推荐 4 张卡片（每日推荐、心仪艺人、相似音源、新碟） */
+    List<PersonalizedCardDto> getPersonalizedRecommend(Long currentUserId);
+
+    /** 新发现页数据（顶部大卡 + 最新发行 + 最新歌曲） */
+    MusicDiscoverDto getDiscover();
 }

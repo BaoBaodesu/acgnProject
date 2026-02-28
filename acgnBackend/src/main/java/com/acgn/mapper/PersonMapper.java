@@ -16,4 +16,10 @@ public interface PersonMapper extends BaseMapper<Person> {
     List<ArtistDto> search(@Param("keyword") String keyword, @Param("limit") Integer limit);
 
     List<ArtistDto> getByIds(@Param("list") List<Long> ids);
+
+    /** 按用户播放次数取常听艺人 Top-N（action=1 播放） */
+    List<ArtistDto> selectTopArtistsByPlayCount(@Param("uid") Long uid, @Param("limit") int limit);
+
+    /** 全站近期播放最多的艺人 Top-N（冷启动用） */
+    List<ArtistDto> selectTopArtistsGlobal(@Param("limit") int limit);
 }

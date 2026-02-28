@@ -13,4 +13,5 @@ public class PlaylistAdminSaveRequest {
     private Integer status;
     private Integer type;
     private Boolean isPublic;
+    private Boolean isFeatured;
 }

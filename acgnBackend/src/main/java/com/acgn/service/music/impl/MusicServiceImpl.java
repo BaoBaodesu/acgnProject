@@ -5,8 +5,10 @@ import com.acgn.dto.PageResult;
 import com.acgn.dto.music.AlbumCardDto;
 import com.acgn.dto.music.AlbumDetailDto;
 import com.acgn.dto.music.ArtistDetailDto;
+import com.acgn.dto.music.MusicDiscoverDto;
 import com.acgn.dto.music.MusicHomeDto;
 import com.acgn.dto.music.MusicLibraryDto;
+import com.acgn.dto.music.PersonalizedCardDto;
 import com.acgn.dto.music.MusicSearchQuery;
 import com.acgn.dto.music.MusicSearchResultDto;
 import com.acgn.dto.music.MusicSourceDto;
@@ -52,7 +54,9 @@ import org.springframework.util.CollectionUtils;
 import java.time.LocalDateTime;
 import java.util.ArrayList;
 import java.util.Collections;
+import java.util.LinkedHashMap;
 import java.util.List;
+import java.util.Map;
 import java.util.NoSuchElementException;
 import java.util.Objects;
 import java.util.stream.Collectors;
@@ -759,6 +763,9 @@ public class MusicServiceImpl implements MusicService {
     @Override
     public MusicSearchResultDto search(MusicSearchQuery query, Long currentUserId) {
         String keyword = query == null ? null : query.getKeyword();
+        int pageNo = query == null || query.getPageNo() == null || query.getPageNo() <= 0 ? 1 : query.getPageNo();
+        int pageSize = query == null || query.getPageSize() == null || query.getPageSize() <= 0 ? 20 : query.getPageSize();
+        int offset = (pageNo - 1) * pageSize;
         List<TrackDto> tracks = Collections.emptyList();
         List<PlaylistCardDto> playlists = Collections.emptyList();
         List<AlbumCardDto> albums = Collections.emptyList();
@@ -769,7 +776,8 @@ public class MusicServiceImpl implements MusicService {
                             .eq("is_deleted", 0)
                             .ne("status", STATUS_OFFLINE)
                             .like("title", keyword)
-                            .last("limit 20"))
+                            .orderByDesc("update_time")
+                            .last("limit " + offset + "," + pageSize))
                     .stream().map(Content::getId).collect(Collectors.toList());
             tracks = buildTracksByContentIds(ids);
             playlists = playlistMapper.selectPlaylistsByKeyword(keyword);
@@ -1140,5 +1148,269 @@ public class MusicServiceImpl implements MusicService {
 
     private <T> List<T> defaultList(List<T> list) {
         return list == null ? Collections.emptyList() : list;
+    }
+
+    private static final int DISCOVER_ALBUM_LIMIT = 12;
+    private static final int DISCOVER_TRACK_LIMIT = 12;
+    private static final int DAILY_TRACK_LIMIT = 10;
+    private static final int SIMILAR_MIX_TRACK_LIMIT = 25;
+    private static final int NEW_RELEASES_ALBUM_LIMIT = 4;
+
+    @Override
+    public MusicDiscoverDto getDiscover() {
+        PlaylistCardDto featuredPlaylist = null;
+        Playlist fp = playlistMapper.selectOne(new QueryWrapper<Playlist>()
+                .eq("is_featured", 1)
+                .eq("is_deleted", 0)
+                .eq("status", 0)
+                .eq("is_public", 1)
+                .orderByDesc("update_time")
+                .last("limit 1"));
+        if (fp != null) {
+            featuredPlaylist = toPlaylistCard(fp);
+        }
+
+        AlbumCardDto featuredAlbum = null;
+        Album fa = albumMapper.selectOne(new QueryWrapper<Album>()
+                .eq("is_featured", 1)
+                .eq("is_deleted", 0)
+                .eq("status", 1)
+                .orderByDesc("release_date")
+                .last("limit 1"));
+        if (fa != null) {
+            featuredAlbum = AlbumCardDto.builder()
+                    .id(fa.getContentId())
+                    .title(fa.getTitle())
+                    .coverUrl(fa.getCoverUrl())
+                    .artistName(fa.getArtistName())
+                    .trackCount(fa.getTotalTracks())
+                    .totalDurationSeconds(fa.getTotalDuration())
+                    .region(fa.getRegion())
+                    .releaseDate(fa.getReleaseDate() != null ? fa.getReleaseDate().toString() : null)
+                    .build();
+        }
+
+        List<AlbumCardDto> newAlbums = defaultList(albumMapper.selectNewAlbums(DISCOVER_ALBUM_LIMIT));
+        List<TrackDto> newTracks = buildTracksByContentIds(fetchContentIdsOrdered("create_time desc", DISCOVER_TRACK_LIMIT));
+
+        return MusicDiscoverDto.builder()
+                .featuredPlaylist(featuredPlaylist)
+                .featuredAlbum(featuredAlbum)
+                .newAlbums(newAlbums)
+                .newTracks(defaultList(newTracks))
+                .build();
+    }
+
+    @Override
+    public List<TrackDto> getTracksByIds(List<Long> contentIds) {
+        if (CollectionUtils.isEmpty(contentIds)) {
+            return Collections.emptyList();
+        }
+        return buildTracksByContentIds(contentIds);
+    }
+
+    @Override
+    public List<PersonalizedCardDto> getPersonalizedRecommend(Long currentUserId) {
+        List<PersonalizedCardDto> cards = new ArrayList<>(4);
+        LocalDateTime now = LocalDateTime.now();
+
+        // 1. 每日推荐
+        cards.add(buildDailyCard(currentUserId, now));
+
+        // 2. 心仪艺人作品集
+        cards.add(buildArtistCollectionCard(currentUserId, now));
+
+        // 3. 与你常听相似的音源
+        cards.add(buildSimilarMixCard(currentUserId, now));
+
+        // 4. 新专辑/新单曲
+        cards.add(buildNewReleasesCard(now));
+
+        return cards;
+    }
+
+    private PersonalizedCardDto buildDailyCard(Long userId, LocalDateTime updatedAt) {
+        List<Long> trackIds = null;
+        String coverUrl = null;
+        if (userId != null) {
+            List<ArtistDto> topArtists = personMapper.selectTopArtistsByPlayCount(userId, 5);
+            if (!CollectionUtils.isEmpty(topArtists)) {
+                List<Long> fromArtists = new ArrayList<>();
+                for (ArtistDto a : topArtists) {
+                    if (a.getId() == null) continue;
+                    List<TrackDto> artistTracks = buildArtistTracks(a.getId(), a.getName(), 4);
+                    for (TrackDto t : artistTracks) {
+                        if (t.getContentId() != null) fromArtists.add(t.getContentId());
+                    }
+                }
+                List<Long> newIds = fetchContentIdsOrdered("create_time desc", 20);
+                fromArtists = fromArtists.stream().distinct().collect(Collectors.toList());
+                trackIds = new ArrayList<>(fromArtists);
+                for (Long id : newIds) {
+                    if (!trackIds.contains(id) && trackIds.size() < DAILY_TRACK_LIMIT) trackIds.add(id);
+                }
+                if (trackIds.size() > DAILY_TRACK_LIMIT) trackIds = trackIds.subList(0, DAILY_TRACK_LIMIT);
+                if (!trackIds.isEmpty() && contentMapper.selectById(trackIds.get(0)) != null) {
+                    coverUrl = contentMapper.selectById(trackIds.get(0)).getCoverUrl();
+                }
+            } else {
+                trackIds = fetchContentIdsOrdered("create_time desc", DAILY_TRACK_LIMIT);
+                if (!trackIds.isEmpty() && contentMapper.selectById(trackIds.get(0)) != null) {
+                    coverUrl = contentMapper.selectById(trackIds.get(0)).getCoverUrl();
+                }
+            }
+        }
+        if (trackIds == null || trackIds.isEmpty()) {
+            trackIds = contentStatsMapper.selectList(new QueryWrapper<ContentStats>()
+                            .eq("content_type", 6)
+                            .orderByDesc("view_count")
+                            .last("limit " + DAILY_TRACK_LIMIT))
+                    .stream().map(ContentStats::getContentId).collect(Collectors.toList());
+            if (!trackIds.isEmpty() && contentMapper.selectById(trackIds.get(0)) != null) {
+                coverUrl = contentMapper.selectById(trackIds.get(0)).getCoverUrl();
+            }
+        }
+        return PersonalizedCardDto.builder()
+                .id("daily_mix")
+                .type("daily")
+                .title("每日推荐")
+                .subtitle("为你选出的 10 首新歌")
+                .description("基于最近常听艺人与风格，每天更新")
+                .coverUrl(coverUrl)
+                .targetType("mix")
+                .trackIds(trackIds != null ? trackIds : Collections.emptyList())
+                .badge("每日更新")
+                .updatedAt(updatedAt)
+                .build();
+    }
+
+    private PersonalizedCardDto buildArtistCollectionCard(Long userId, LocalDateTime updatedAt) {
+        List<ArtistDto> artists = userId != null
+                ? personMapper.selectTopArtistsByPlayCount(userId, 1)
+                : personMapper.selectTopArtistsGlobal(1);
+        if (CollectionUtils.isEmpty(artists)) {
+            artists = personMapper.selectTopArtistsGlobal(1);
+        }
+        ArtistDto artist = artists.isEmpty() ? null : artists.get(0);
+        if (artist == null || artist.getId() == null) {
+            return PersonalizedCardDto.builder()
+                    .id("artist_collection")
+                    .type("artist_collection")
+                    .title("心仪艺人作品集")
+                    .subtitle("根据你的常听艺人")
+                    .description("暂无数据，多听听歌再来看")
+                    .coverUrl(null)
+                    .targetType("artist")
+                    .badge("为你推荐")
+                    .updatedAt(updatedAt)
+                    .build();
+        }
+        return PersonalizedCardDto.builder()
+                .id("artist_collection")
+                .type("artist_collection")
+                .title(artist.getName() + " 精选集")
+                .subtitle("根据你的常听艺人")
+                .description("收录代表作与最新单曲")
+                .coverUrl(artist.getAvatarUrl())
+                .targetType("artist")
+                .targetId(artist.getId())
+                .badge("为你推荐")
+                .updatedAt(updatedAt)
+                .build();
+    }
+
+    private PersonalizedCardDto buildSimilarMixCard(Long userId, LocalDateTime updatedAt) {
+        List<Long> trackIds = new ArrayList<>();
+        String subtitle = "与你常听相似的音源";
+        String coverUrl = null;
+        if (userId != null) {
+            List<ArtistDto> topArtists = personMapper.selectTopArtistsByPlayCount(userId, 3);
+            if (!CollectionUtils.isEmpty(topArtists)) {
+                Map<Long, TrackDto> dedup = new LinkedHashMap<>();
+                for (ArtistDto a : topArtists) {
+                    if (a.getId() == null) continue;
+                    List<TrackDto> list = buildArtistTracks(a.getId(), a.getName(), 10);
+                    for (TrackDto t : list) {
+                        if (t.getContentId() != null) dedup.put(t.getContentId(), t);
+                    }
+                }
+                trackIds = new ArrayList<>(dedup.keySet());
+                if (trackIds.size() > SIMILAR_MIX_TRACK_LIMIT) {
+                    trackIds = trackIds.subList(0, SIMILAR_MIX_TRACK_LIMIT);
+                }
+                if (!topArtists.isEmpty() && topArtists.get(0).getName() != null) {
+                    subtitle = "因为你常听 " + topArtists.get(0).getName() + " 等";
+                }
+                if (!trackIds.isEmpty()) {
+                    Content c = contentMapper.selectById(trackIds.get(0));
+                    if (c != null) coverUrl = c.getCoverUrl();
+                }
+            }
+        }
+        if (trackIds.isEmpty()) {
+            List<Playlist> publicList = playlistMapper.selectList(new QueryWrapper<Playlist>()
+                    .eq("type", 0)
+                    .eq("is_public", 1)
+                    .last("limit 1"));
+            if (!CollectionUtils.isEmpty(publicList)) {
+                Playlist pl = publicList.get(0);
+                List<PlaylistTrack> pts = playlistTrackMapper.selectList(new QueryWrapper<PlaylistTrack>()
+                        .eq("playlist_id", pl.getId())
+                        .orderByAsc("sort_order")
+                        .last("limit " + SIMILAR_MIX_TRACK_LIMIT));
+                trackIds = pts.stream().map(PlaylistTrack::getContentId).filter(Objects::nonNull).distinct().collect(Collectors.toList());
+                return PersonalizedCardDto.builder()
+                        .id("similar_mix")
+                        .type("similar_mix")
+                        .title("与你常听相似的音源")
+                        .subtitle("ACGN 人气歌单")
+                        .description("试试这些风格相近的创作者")
+                        .coverUrl(pl.getCoverUrl())
+                        .targetType("playlist")
+                        .targetId(pl.getId())
+                        .badge("发现")
+                        .updatedAt(updatedAt)
+                        .build();
+            }
+        }
+        return PersonalizedCardDto.builder()
+                .id("similar_mix")
+                .type("similar_mix")
+                .title("与你常听相似的音源")
+                .subtitle(subtitle)
+                .description("试试这些风格相近的创作者")
+                .coverUrl(coverUrl)
+                .targetType("mix")
+                .trackIds(trackIds)
+                .badge("发现")
+                .updatedAt(updatedAt)
+                .build();
+    }
+
+    private PersonalizedCardDto buildNewReleasesCard(LocalDateTime updatedAt) {
+        List<AlbumCardDto> albums = defaultList(albumMapper.selectNewAlbums(NEW_RELEASES_ALBUM_LIMIT));
+        Long firstId = null;
+        String coverUrl = null;
+        List<Long> targetIds = new ArrayList<>();
+        for (AlbumCardDto a : albums) {
+            if (a.getId() != null) targetIds.add(a.getId());
+            if (firstId == null && a.getId() != null) {
+                firstId = a.getId();
+                coverUrl = a.getCoverUrl();
+            }
+        }
+        return PersonalizedCardDto.builder()
+                .id("new_releases")
+                .type("new_releases")
+                .title("新鲜上架")
+                .subtitle("为你挑选最近发布的专辑与单曲")
+                .description("根据常听风格与全站热度推荐")
+                .coverUrl(coverUrl)
+                .targetType("album")
+                .targetId(firstId)
+                .targetIds(targetIds.isEmpty() ? null : targetIds)
+                .badge("新碟")
+                .updatedAt(updatedAt)
+                .build();
     }
 }

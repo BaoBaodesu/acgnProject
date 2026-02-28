@@ -19,4 +19,5 @@ public class PlaylistAdminDto {
     private String tagText;
     private Integer status;
     private Boolean isPublic;
+    private Boolean isFeatured;
 }

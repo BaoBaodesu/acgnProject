@@ -62,6 +62,14 @@
                 <span>艺人：{{ formatArtistNames(row.artistName || row.artist) || '-' }}</span>
                 <span>歌曲数：{{ resolveTrackCount(row) }}</span>
                 <span v-if="resolveTagText(row)">标签：{{ resolveTagText(row) }}</span>
+                <span>
+                  新发现：<el-switch
+                    :model-value="!!row.isFeatured"
+                    @change="val => toggleAlbumFeatured(row, val)"
+                    size="small"
+                    style="vertical-align: middle;"
+                  />
+                </span>
               </div>
 
               <!-- 操作按钮：同 ComicManage 的 hover 显示方式 -->
@@ -150,6 +158,9 @@
                   :value="option.value"
               />
             </el-select>
+          </el-form-item>
+          <el-form-item label="推荐到新发现">
+            <el-switch v-model="albumForm.isFeatured" />
           </el-form-item>
           <el-form-item label="封面链接" class="full">
             <CoverUploadCropper
@@ -296,9 +307,10 @@ const albumForm = reactive({
   description: '',
   coverUrl: '',
   pendingCoverFile: null,
-  tags: [], // 存储字符串数组
+  tags: [],
   trackIds: [],
   status: 1,
+  isFeatured: false,
 })
 
 const tagOptions = ref([])
@@ -438,6 +450,7 @@ function openAlbumDialog(row) {
       tags: parseTags(row.tags || row.tagNames || row.label),
       trackIds: Array.isArray(row.trackIds) ? row.trackIds.map(id => String(id)) : [],
       status: row.status ?? 1,
+      isFeatured: !!row.isFeatured,
     })
     syncTagsToSelection(row.tags || row.label)
   } else {
@@ -453,6 +466,7 @@ function openAlbumDialog(row) {
       tags: [],
       trackIds: [],
       status: 1,
+      isFeatured: false,
     })
     tagSelection.value = []
     const defaultMusicTag = tagOptions.value.find(tag => tag.name === '音乐')
@@ -505,6 +519,7 @@ async function saveAlbum() {
     label: albumForm.tags?.length ? albumForm.tags.join(',') : '',
     trackIds: albumForm.trackIds,
     status: albumForm.status,
+    isFeatured: albumForm.isFeatured,
   }
 
   try {
@@ -527,6 +542,13 @@ async function handleAlbumDelete(row) {
     ElMessage.success('已删除')
     fetchAlbums()
   } catch (e) {}
+}
+async function toggleAlbumFeatured(row, val) {
+  try {
+    await updateAdminAlbum(row.id, { isFeatured: val })
+    ElMessage.success(val ? '已推荐到新发现' : '已取消推荐')
+    fetchAlbums()
+  } catch (e) { ElMessage.error('操作失败') }
 }
 async function toggleAlbumStatus(row) {
   const next = row.status === 1 ? 2 : 1

@@ -105,6 +105,7 @@
             p.tag_text AS tagText,
             p.status,
             p.is_public AS isPublic,
+            p.is_featured AS isFeatured,
             u.nickname AS ownerName,
             COALESCE(ptc.track_count, 0) AS trackCount
         FROM playlist p

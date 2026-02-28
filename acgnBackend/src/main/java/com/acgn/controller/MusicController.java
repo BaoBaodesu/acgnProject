@@ -7,10 +7,12 @@ import com.acgn.dto.music.AlbumCardDto;
 import com.acgn.dto.music.AlbumDetailDto;
 import com.acgn.dto.music.ArtistDetailDto;
 import com.acgn.dto.music.ArtistDto;
+import com.acgn.dto.music.MusicDiscoverDto;
 import com.acgn.dto.music.MusicHomeDto;
 import com.acgn.dto.music.MusicLibraryDto;
 import com.acgn.dto.music.MusicSearchQuery;
 import com.acgn.dto.music.MusicSearchResultDto;
+import com.acgn.dto.music.PersonalizedCardDto;
 import com.acgn.dto.music.PlaylistCardDto;
 import com.acgn.dto.music.PlaylistDetailDto;
 import com.acgn.dto.music.TrackDetailDto;
@@ -56,6 +58,17 @@ public class MusicController {
         return CustomResponse.success(musicService.getLibrary(userId));
     }
 
+    @GetMapping("/recommend/personalized")
+    public CustomResponse<List<PersonalizedCardDto>> personalizedRecommend() {
+        Long userId = getCurrentUserIdOrNull();
+        return CustomResponse.success(musicService.getPersonalizedRecommend(userId));
+    }
+
+    @GetMapping("/discover")
+    public CustomResponse<MusicDiscoverDto> discover() {
+        return CustomResponse.success(musicService.getDiscover());
+    }
+
     @GetMapping("/library/track-ids")
     public CustomResponse<List<Long>> libraryTrackIds() {
         Long userId = getCurrentUserIdOrNull();
@@ -73,6 +86,24 @@ public class MusicController {
     public ResponseEntity<CustomResponse<TrackDetailDto>> trackDetail(@PathVariable("id") Long id) {
         Long userId = getCurrentUserIdOrNull();
         return ResponseEntity.ok().cacheControl(CacheControl.noCache().cachePrivate()).body(CustomResponse.success(musicService.getTrackDetail(id, userId)));
+    }
+
+    @GetMapping("/tracks")
+    public CustomResponse<List<TrackDto>> tracksBatch(@RequestParam(value = "ids", required = false) String idsStr) {
+        if (idsStr == null || idsStr.trim().isEmpty()) {
+            return CustomResponse.success(java.util.Collections.emptyList());
+        }
+        List<Long> ids = new java.util.ArrayList<>();
+        for (String s : idsStr.split(",")) {
+            s = s.trim();
+            if (!s.isEmpty()) {
+                try {
+                    ids.add(Long.parseLong(s));
+                } catch (NumberFormatException ignored) {
+                }
+            }
+        }
+        return CustomResponse.success(musicService.getTracksByIds(ids));
     }
 
     @GetMapping("/albums/{id:\\d+}")

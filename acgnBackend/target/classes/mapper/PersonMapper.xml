@@ -78,4 +78,43 @@
         </foreach>
         AND p.is_deleted = 0
     </select>
+
+    <select id="selectTopArtistsByPlayCount" resultType="com.acgn.dto.music.ArtistDto">
+        SELECT p.id, p.name, p.avatar AS avatarUrl, p.description
+        FROM person p
+        INNER JOIN (
+            SELECT m.primary_artist_id AS aid, COUNT(*) AS cnt
+            FROM user_action ua
+            JOIN music m ON ua.content_id = m.id
+            WHERE ua.uid = #{uid}
+              AND ua.content_type = 6
+              AND ua.action IN (1, 2, 3, 4)
+              AND ua.created_at >= DATE_SUB(NOW(), INTERVAL 180 DAY)
+              AND m.is_deleted = 0
+              AND m.primary_artist_id IS NOT NULL
+            GROUP BY m.primary_artist_id
+            ORDER BY cnt DESC
+            LIMIT #{limit}
+        ) t ON p.id = t.aid
+        WHERE p.is_deleted = 0
+    </select>
+
+    <select id="selectTopArtistsGlobal" resultType="com.acgn.dto.music.ArtistDto">
+        SELECT p.id, p.name, p.avatar AS avatarUrl, p.description
+        FROM person p
+        INNER JOIN (
+            SELECT m.primary_artist_id AS aid, COUNT(*) AS cnt
+            FROM user_action ua
+            JOIN music m ON ua.content_id = m.id
+            WHERE ua.content_type = 6
+              AND ua.action IN (1, 2, 3, 4)
+              AND ua.created_at >= DATE_SUB(NOW(), INTERVAL 30 DAY)
+              AND m.is_deleted = 0
+              AND m.primary_artist_id IS NOT NULL
+            GROUP BY m.primary_artist_id
+            ORDER BY cnt DESC
+            LIMIT #{limit}
+        ) t ON p.id = t.aid
+        WHERE p.is_deleted = 0
+    </select>
 </mapper>

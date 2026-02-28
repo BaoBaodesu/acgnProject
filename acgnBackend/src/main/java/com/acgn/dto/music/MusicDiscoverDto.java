@@ -13,11 +13,15 @@ import java.util.List;
 @Builder
 public class MusicDiscoverDto {
 
-    private List<TrackDto> newTracks;
+    /** 顶部左大卡：管理员标记的推荐歌单 */
+    private PlaylistCardDto featuredPlaylist;
 
-    private List<PlaylistCardDto> topPlaylists;
+    /** 顶部右大卡：管理员标记的推荐专辑 */
+    private AlbumCardDto featuredAlbum;
 
-    private List<ArtistDto> recommendArtists;
-
+    /** 最新发行专辑（按 release_date DESC） */
     private List<AlbumCardDto> newAlbums;
+
+    /** 最新歌曲（按 create_time DESC） */
+    private List<TrackDto> newTracks;
 }

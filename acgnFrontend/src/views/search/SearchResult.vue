@@ -1,9 +1,6 @@
-<template>
+﻿<template>
   <div class="min-h-screen bg-white text-gray-900">
-    <!-- 顶部搜索栏 -->
-    <div
-      class="border-b border-gray-200 px-4 py-3 flex items-center gap-2 sticky top-0 bg-white/95 backdrop-blur z-20 shadow-sm"
-    >
+    <div class="border-b border-gray-200 px-4 py-3 flex items-center gap-2 sticky top-0 bg-white/95 backdrop-blur z-20 shadow-sm">
       <form class="flex-1 flex items-center gap-0" @submit.prevent="handleSearchSubmit">
         <input
           v-model="q"
@@ -20,7 +17,6 @@
       </form>
     </div>
 
-    <!-- Tabs -->
     <div class="border-b border-gray-200 px-4 bg-white">
       <nav class="flex gap-4 overflow-x-auto text-sm text-gray-600">
         <button
@@ -35,7 +31,6 @@
       </nav>
     </div>
 
-    <!-- Filters -->
     <div class="px-4 py-2 flex flex-wrap gap-3 text-xs text-gray-600 border-b border-gray-200 bg-gray-50">
       <div class="flex items-center gap-2">
         <span class="text-gray-500">排序:</span>
@@ -63,27 +58,26 @@
       </div>
     </div>
 
-    <!-- Content -->
     <div class="px-4 py-4 space-y-6 bg-white">
-      <!-- 综合 -->
       <div v-if="activeTab === 'all'">
         <div v-if="resultAll?.topResult" class="bg-blue-50 border border-blue-100 rounded-xl p-4 mb-6">
           <div class="text-xs text-blue-700 mb-2">最佳匹配</div>
           <SearchContentCard :item="resultAll.topResult" highlight />
         </div>
+
         <SearchSection v-for="block in allBlocks" :key="block.key" :title="block.title" :items="block.items">
           <template #default="{ item }">
             <SearchContentCard :item="item" compact />
           </template>
         </SearchSection>
-        <SearchSection title="相关用户" :items="resultAll?.userList">
+
+        <SearchSection title="相关用户" :items="allUserList">
           <template #default="{ item }">
             <SearchUserCard :item="item" />
           </template>
         </SearchSection>
       </div>
 
-      <!-- 单类型内容 -->
       <div v-else-if="activeTab !== 'user'" class="space-y-4">
         <SearchContentCard v-for="item in list" :key="item.id" :item="item" />
         <div class="text-center" v-if="hasMore || loading">
@@ -98,9 +92,9 @@
           <div v-else class="text-gray-500 text-sm">没有更多了</div>
         </div>
       </div>
-      <!-- 用户类型 -->
+
       <div v-else class="space-y-4">
-        <SearchUserCard v-for="item in userList" :key="item.uid" :item="item" />
+        <SearchUserCard v-for="item in userList" :key="item.uid || `artist-${item.artistId}`" :item="item" />
         <div class="text-center" v-if="hasMore || loading">
           <button
             v-if="hasMore && !loading"
@@ -122,9 +116,11 @@ import { computed, onMounted, ref, watch } from "vue";
 import { useRoute, useRouter } from "vue-router";
 import { MagnifyingGlassIcon } from "@heroicons/vue/24/outline";
 import { searchAll, searchContent, searchUser, type SearchRequest } from "@/api/search";
+import { searchMusic } from "@/api/musicApi";
 import SearchContentCard from "./components/SearchContentCard.vue";
 import SearchUserCard from "./components/SearchUserCard.vue";
 import SearchSection from "./components/SearchSection.vue";
+import { toAbsoluteUrl } from "@/api/animeApi.js";
 
 const route = useRoute();
 const router = useRouter();
@@ -140,6 +136,8 @@ const list = ref<any[]>([]);
 const userList = ref<any[]>([]);
 const page = ref(1);
 const hasMore = ref(true);
+
+const allMusicArtists = ref<any[]>([]);
 
 const tabOptions = [
   { key: "all", label: "综合" },
@@ -160,8 +158,8 @@ const sortOptions = [
 const timeOptions = [
   { value: "all", label: "全部" },
   { value: "day", label: "24小时" },
-  { value: "week", label: "近7天" },
-  { value: "month", label: "近30天" },
+  { value: "week", label: "7天" },
+  { value: "month", label: "30天" },
 ];
 
 const typeMap: Record<string, number> = {
@@ -182,6 +180,8 @@ const allBlocks = computed(() => [
   { key: "music", title: "音乐", items: resultAll.value?.musicList || [] },
 ]);
 
+const allUserList = computed(() => mergeUsers(resultAll.value?.userList || [], allMusicArtists.value));
+
 function buildReq(): SearchRequest {
   return {
     q: q.value.trim(),
@@ -193,12 +193,85 @@ function buildReq(): SearchRequest {
   };
 }
 
+function mapMusicTrackToSearchItem(track: any) {
+  const id = track?.contentId ?? track?.id;
+  const albumId = track?.albumContentId ?? track?.albumId;
+  return {
+    id,
+    title: track?.title,
+    contentType: 6,
+    coverUrl: toAbsoluteUrl(track?.coverUrl),
+    viewCount: track?.playCount ?? null,
+    score: null,
+    createTime: null,
+    artistName: track?.primaryArtistName ?? track?.artistName ?? "",
+    albumTitle: track?.albumTitle ?? track?.albumName ?? "",
+    albumContentId: albumId,
+    albumId: albumId,
+    subTitle: [track?.primaryArtistName ?? track?.artistName, track?.albumTitle ?? track?.albumName].filter(Boolean).join(" · "),
+  };
+}
+
+function mapMusicArtistToUserItem(artist: any) {
+  return {
+    uid: `artist-${artist?.id}`,
+    nickname: artist?.name,
+    username: "音乐艺人",
+    avatar: toAbsoluteUrl(artist?.avatarUrl),
+    intro: artist?.description,
+    userType: "music-artist",
+    artistId: artist?.id,
+  };
+}
+
+function dedupeBy<T>(arr: T[], keyGetter: (item: T) => string) {
+  const m = new Map<string, T>();
+  for (const item of arr) {
+    const key = keyGetter(item);
+    if (!key) continue;
+    if (!m.has(key)) m.set(key, item);
+  }
+  return Array.from(m.values());
+}
+
+function mergeUsers(users: any[], musicArtists: any[]) {
+  return dedupeBy([...(users || []), ...(musicArtists || [])], (item) => String(item?.uid ?? `artist-${item?.artistId ?? ""}`));
+}
+
+async function loadMusicExtra(keyword: string, musicPageNo = 1, musicPageSize = 20) {
+  try {
+    const res = await searchMusic({ keyword, pageNo: musicPageNo, pageSize: musicPageSize });
+    const data = res?.data ?? res ?? {};
+    const tracks = Array.isArray(data?.tracks) ? data.tracks : [];
+    const artists = Array.isArray(data?.artists) ? data.artists : [];
+    return {
+      tracks: tracks.map(mapMusicTrackToSearchItem),
+      artists: artists.map(mapMusicArtistToUserItem),
+    };
+  } catch (error) {
+    return { tracks: [], artists: [] };
+  }
+}
+
 async function loadAll() {
   if (!q.value.trim()) return;
   loading.value = true;
   try {
-    const res = await searchAll(buildReq());
-    resultAll.value = res.data;
+    const [allRes, musicExtra] = await Promise.all([
+      searchAll(buildReq()),
+      loadMusicExtra(q.value.trim(), 1, 20),
+    ]);
+    resultAll.value = allRes?.data ?? allRes;
+    if (!resultAll.value) resultAll.value = {};
+    resultAll.value.musicList = musicExtra.tracks.slice(0, 6);
+    if (Number(resultAll.value?.topResult?.contentType) === 6) {
+      const topId = String(resultAll.value.topResult?.id ?? "");
+      const matched = musicExtra.tracks.find((item: any) => String(item?.id ?? "") === topId);
+      if (matched) {
+        resultAll.value.topResult = { ...resultAll.value.topResult, ...matched };
+      }
+    }
+    allMusicArtists.value = musicExtra.artists.slice(0, 6);
   } finally {
     loading.value = false;
   }
@@ -211,18 +284,32 @@ async function loadList(reset = true) {
     page.value = 1;
     hasMore.value = true;
   }
+
   try {
     if (activeTab.value === "user") {
-      const res = await searchUser(buildReq());
-      const records = res.data?.items || [];
-      userList.value = reset ? records : userList.value.concat(records);
+      const [userRes, musicExtra] = await Promise.all([
+        searchUser(buildReq()),
+        loadMusicExtra(q.value.trim(), 1, 20),
+      ]);
+      const records = userRes?.data?.items || [];
+      const merged = mergeUsers(records, musicExtra.artists);
+      userList.value = reset ? merged : mergeUsers(userList.value.concat(records), musicExtra.artists);
       hasMore.value = records.length === 20;
-    } else {
-      const res = await searchContent(buildReq());
-      const records = res.data?.items || [];
+      return;
+    }
+
+    if (activeTab.value === "music") {
+      const musicExtra = await loadMusicExtra(q.value.trim(), page.value, 20);
+      const records = musicExtra.tracks;
       list.value = reset ? records : list.value.concat(records);
       hasMore.value = records.length === 20;
+      return;
     }
+
+    const res = await searchContent(buildReq());
+    const records = res?.data?.items || [];
+    list.value = reset ? records : list.value.concat(records);
+    hasMore.value = records.length === 20;
   } finally {
     loading.value = false;
   }
@@ -231,11 +318,8 @@ async function loadList(reset = true) {
 function handleTabChange(key: string) {
   activeTab.value = key;
   router.replace({ query: { ...route.query, type: key } });
-  if (key === "all") {
-    loadAll();
-  } else {
-    loadList(true);
-  }
+  if (key === "all") loadAll();
+  else loadList(true);
 }
 
 function handleSearchSubmit() {
@@ -270,13 +354,16 @@ watch(
   (val) => {
     q.value = (val.q as string) || "";
     activeTab.value = (val.type as string) || "all";
-    if (!q.value) return;
+    sort.value = (val.sort as string) || "relevance";
+    timeRange.value = (val.timeRange as string) || "all";
+    if (!q.value.trim()) return;
     if (activeTab.value === "all") loadAll();
     else loadList(true);
   }
 );
 
 onMounted(() => {
+  if (!q.value.trim()) return;
   if (activeTab.value === "all") loadAll();
   else loadList(true);
 });

@@ -24,4 +24,5 @@ public class AlbumAdminSaveRequest {
     private Integer vipOnly;
     private Integer pricePoints;
     private List<Long> trackIds;
+    private Boolean isFeatured;
 }

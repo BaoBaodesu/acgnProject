@@ -29,7 +29,7 @@
         专辑
       </div>
 
-      <div class="w-16 flex-none text-right pr-2">
+      <div class="w-16 flex-none text-right pr-10">
         <Clock class="w-4 h-4 ml-auto" />
       </div>
     </div>

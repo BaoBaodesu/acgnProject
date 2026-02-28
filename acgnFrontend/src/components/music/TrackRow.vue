@@ -91,13 +91,13 @@
       <span v-else class="text-gray-500" :title="track.albumName">{{ track.albumName || '-' }}</span>
     </div>
 
-    <div class="w-16 flex-none flex items-center justify-end text-sm text-gray-400 font-mono">
-      <span class="block group-hover:hidden">
+    <div class="w-24 flex-none flex items-center justify-end gap-2 text-sm text-gray-400 font-mono">
+      <span class="block tabular-nums">
         {{ formattedDuration }}
       </span>
 
       <button
-          class="hidden group-hover:block p-1 text-gray-400 hover:text-gray-800 rounded-full hover:bg-gray-200 transition-colors"
+          class="p-1 text-gray-400 rounded-full transition-all opacity-0 group-hover:opacity-100 hover:text-gray-800 hover:bg-gray-200"
           @click.stop="handleMore($event)"
           title="更多操作"
       >
@@ -175,9 +175,11 @@ const displayArtists = computed(() => {
 });
 
 const formattedDuration = computed(() => {
-  if (!props.track.duration) return '-:-';
-  const m = Math.floor(props.track.duration / 60);
-  const s = Math.floor(props.track.duration % 60);
+  const raw = props.track.duration ?? props.track.durationSeconds;
+  const seconds = Number(raw);
+  if (!Number.isFinite(seconds) || seconds <= 0) return '-:-';
+  const m = Math.floor(seconds / 60);
+  const s = Math.floor(seconds % 60);
   return `${m}:${s.toString().padStart(2, '0')}`;
 });
 

@@ -12,6 +12,12 @@ export function fetchTrackDetail(trackId) {
   return request.get(`/music/tracks/${trackId}`);
 }
 
+/** 批量获取曲目（用于 mix 页），ids 为 contentId 数组 */
+export function fetchTracksByIds(ids) {
+  if (!ids || ids.length === 0) return Promise.resolve({ data: [] });
+  return request.get('/music/tracks', { params: { ids: ids.join(',') } });
+}
+
 export function fetchMusicHome() {
   return request.get('/music');
 }
@@ -20,14 +26,24 @@ export function fetchMusicLibrary() {
   return request.get('/music/library');
 }
 
+/** 专属精选推荐 4 张卡片 */
+export function fetchPersonalizedRecommend() {
+  return request.get('/music/recommend/personalized');
+}
+
+/** 新发现页数据（顶部大卡 + 最新发行 + 最新歌曲） */
+export function fetchMusicDiscover() {
+  return request.get('/music/discover');
+}
+
 export function fetchPlaylistDetail(id) {
   return request.get(`/music/playlists/${id}`);
 }
 
-
 export function getAlbumDetail(id) {
   return request.get(`/music/albums/${id}`);
 }
+
 export function fetchAlbumDetail(id) {
   return request.get(`/music/albums/${id}`);
 }
@@ -62,23 +78,30 @@ export function recordPlayProgress(contentId, pos) {
  * @returns {Promise} 歌词数据
  */
 export function fetchTrackLyrics(trackId) {
-    return request.get(`/music/tracks/${trackId}/lyrics`);
+  return request.get(`/music/tracks/${trackId}/lyrics`);
 }
 
 // 新增：我的歌单（用于“添加到歌单”的选择）
-export const fetchMyPlaylists = () => request.get('/music/playlists/my')
-export const createMyPlaylist = (data) => request.post('/music/playlists/my', data)
-export const addTracksToPlaylist = (playlistId, ids) =>
-    request.post(`/music/playlists/${playlistId}/tracks`, { ids })
-export const removeTracksFromPlaylist = (playlistId, ids) =>
-  request.delete(`/music/playlists/${playlistId}/tracks`, { data: { ids } })
+export const fetchMyPlaylists = () => request.get('/music/playlists/my');
 
-// 新增：资料库/喜爱
-export const fetchLibraryTrackIds = () => request.get('/music/library/track-ids')
-export const addTracksToLibrary = (ids) => request.post('/music/library/tracks', { ids })
-export const removeTracksFromLibrary = (ids) => request.delete('/music/library/tracks', { data: { ids } })
-export const favoriteTracks = (ids) => request.post('/music/tracks/favorite', { ids })
-export const unfavoriteTracks = (ids) => request.delete('/music/tracks/favorite', { data: { ids } })
+export const createMyPlaylist = (data) => request.post('/music/playlists/my', data);
+
+export const addTracksToPlaylist = (playlistId, ids) =>
+  request.post(`/music/playlists/${playlistId}/tracks`, { ids });
+
+export const removeTracksFromPlaylist = (playlistId, ids) =>
+  request.delete(`/music/playlists/${playlistId}/tracks`, { data: { ids } });
+
+// 新增：资料库/喜欢
+export const fetchLibraryTrackIds = () => request.get('/music/library/track-ids');
+
+export const addTracksToLibrary = (ids) => request.post('/music/library/tracks', { ids });
+
+export const removeTracksFromLibrary = (ids) => request.delete('/music/library/tracks', { data: { ids } });
+
+export const favoriteTracks = (ids) => request.post('/music/tracks/favorite', { ids });
+
+export const unfavoriteTracks = (ids) => request.delete('/music/tracks/favorite', { data: { ids } });
 
 export const uploadPlaylistCover = (file) => {
   const formData = new FormData();
@@ -87,7 +110,6 @@ export const uploadPlaylistCover = (file) => {
     headers: { 'Content-Type': 'multipart/form-data' }
   });
 };
-
 
 /** 全部专辑（系统级分页） */
 export function fetchAllAlbums(pageNo = 1, pageSize = 24) {
