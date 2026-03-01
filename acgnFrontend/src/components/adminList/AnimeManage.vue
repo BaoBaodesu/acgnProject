@@ -1011,7 +1011,7 @@ fetchAnimes()
 </script>
 
 <style scoped>
-@import '@/styles/admin-action-btn.css';
+@import '@/assets/styles/admin-action-btn.css';
 .anime-manage {
   padding: 10px;
 }

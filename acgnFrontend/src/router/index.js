@@ -551,7 +551,7 @@ const routes = [
     {
         path: "/search",
         name: "SearchResult",
-        component: () => import("@/views/search/SearchResult.vue"),
+        component: () => import("@/views/SearchResult.vue"),
         meta: { hideNavbar: false, hideFooter: false, hideBreadcrumb: true },
     },
 ];

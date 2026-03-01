@@ -607,7 +607,7 @@ onMounted(() => {
 </script>
 
 <style scoped>
-@import '@/styles/admin-action-btn.css';
+@import '@/assets/styles/admin-action-btn.css';
 .novel-manage { min-height: 100vh; padding: 16px 24px; background: #fff; }
 .novel-title { font-size: 22px; font-weight: 700; margin: 0 0 14px; color: #1f2d3d; }
 .novel-toolbar { display: flex; flex-wrap: wrap; gap: 12px; align-items: center; margin-bottom: 12px; }

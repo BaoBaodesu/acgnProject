@@ -117,9 +117,9 @@ import { useRoute, useRouter } from "vue-router";
 import { MagnifyingGlassIcon } from "@heroicons/vue/24/outline";
 import { searchAll, searchContent, searchUser, type SearchRequest } from "@/api/search";
 import { searchMusic } from "@/api/musicApi";
-import SearchContentCard from "./components/SearchContentCard.vue";
-import SearchUserCard from "./components/SearchUserCard.vue";
-import SearchSection from "./components/SearchSection.vue";
+import SearchContentCard from "../components/search/SearchContentCard.vue";
+import SearchUserCard from "../components/search/SearchUserCard.vue";
+import SearchSection from "../components/search/SearchSection.vue";
 import { toAbsoluteUrl } from "@/api/animeApi.js";
 
 const route = useRoute();

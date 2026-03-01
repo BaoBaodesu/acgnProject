@@ -1468,7 +1468,7 @@ watch(() => albumDialogVisible.value, (visible) => {
 </script>
 
 <style scoped>
-@import '@/styles/admin-action-btn.css';
+@import '@/assets/styles/admin-action-btn.css';
 .music-manage {
   padding: 16px 12px;
 }

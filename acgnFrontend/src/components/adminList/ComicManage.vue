@@ -1785,7 +1785,7 @@ onBeforeUnmount(() => {
 </script>
 
 <style scoped>
-@import '@/styles/admin-action-btn.css';
+@import '@/assets/styles/admin-action-btn.css';
 .list-title{
   font-size: 20px;
   margin-bottom: 16px;
