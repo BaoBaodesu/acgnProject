@@ -153,6 +153,7 @@ export const createAdminPlaylist = (payload) =>
     status: payload?.status,
     type: payload?.type,
     isPublic: payload?.isPublic,
+    isFeatured: payload?.isFeatured,
     trackIds: Array.isArray(payload?.trackIds) ? payload.trackIds.map(id => String(id)) : undefined,
   }).then(unwrap)
 
@@ -167,6 +168,7 @@ export const updateAdminPlaylist = (id, payload) =>
       status: payload?.status,
       type: payload?.type,
       isPublic: payload?.isPublic,
+      isFeatured: payload?.isFeatured,
       trackIds: Array.isArray(payload?.trackIds) ? payload.trackIds.map(value => String(value)) : undefined,
     }).filter(([, value]) => value !== undefined))
   ).then(unwrap)
@@ -230,6 +232,7 @@ export const createAdminAlbum = (payload) =>
     artistIds: Array.isArray(payload?.artistIds) ? payload.artistIds.map(id => String(id)) : undefined,
     label: payload?.label,
     status: payload?.status,
+    isFeatured: payload?.isFeatured,
     trackIds: Array.isArray(payload?.trackIds) ? payload.trackIds.map(id => String(id)) : undefined,
   }).then(unwrap)
 
@@ -248,6 +251,9 @@ export const updateAdminAlbum = (id, payload = {}) => {
   }
   if (Object.prototype.hasOwnProperty.call(payload, 'coverUrl')) {
     data.coverUrl = normalizeCoverUrl(payload.coverUrl)
+  }
+  if (Object.prototype.hasOwnProperty.call(payload, 'isFeatured')) {
+    data.isFeatured = !!payload.isFeatured
   }
   return adminRequest.put(`/music/albums/${encodeURIComponent(String(id))}`, data).then(unwrap)
 }

@@ -4,7 +4,6 @@ import java.time.LocalDate;
 import java.util.List;
 
 import com.acgn.dto.ExternalLinkVO;
-import com.acgn.dto.SimplePlatformVO;
 import lombok.Data;
 import lombok.experimental.Accessors;
 
@@ -39,8 +38,6 @@ public class GameDetailVO {
     private List<String> tags;
 
     private String status;
-
-    private List<SimplePlatformVO> platforms;
 
     private List<ExternalLinkVO> links;
 

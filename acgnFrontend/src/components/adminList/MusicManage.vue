@@ -24,7 +24,12 @@
           row-key="id"
           v-loading="trackLoading"
         >
-          <el-table-column prop="id" label="ID" width="90" />
+          <el-table-column
+              prop="id"
+              label="ID"
+              width="180"
+              class-name="track-id-column"
+          />
           <el-table-column label="标题" min-width="180" show-overflow-tooltip>
             <template #default="{ row }">
               {{ row.title || row.name || '-' }}
@@ -1548,5 +1553,9 @@ watch(() => albumDialogVisible.value, (visible) => {
   justify-content: center;
   color: #909399;
   font-size: 12px;
+}
+
+:deep(.track-id-column .cell) {
+  white-space: nowrap;
 }
 </style>

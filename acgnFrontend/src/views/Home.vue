@@ -250,6 +250,9 @@
             >
               {{ item.title }}
             </h3>
+            <p v-if="section.title === '最新更新' && item.updateLabel" class="text-xs text-blue-600 mt-0.5 truncate">
+              {{ item.updateLabel }}
+            </p>
           </div>
 
         </div>
@@ -512,6 +515,7 @@
 import { computed, onMounted, watch } from 'vue'
 import { useRouter } from 'vue-router'
 import { storeToRefs } from 'pinia'
+import { ElMessage } from 'element-plus'
 import { useHomeStore } from '@/stores/home'
 
 // Heroicons
@@ -648,22 +652,41 @@ const goToContent = (item) => {
   const contentType = normalizeContentType(resolveContentType(item))
   const albumId = resolveAlbumId(item) ?? contentId
   const chapterId = resolveChapterId(item)
+  const episodeId = resolveEpisodeId(item)
   switch (contentType) {
-    case 1:
+    case 1: {
       if (!contentId) return
-      // 未登录也可以进入番剧详情页，实际“观看”时再由播放页做登录拦截
-      router.push(`/anime/${contentId}`)
+      // 番剧：优先跳转到指定分集播放页
+      if (episodeId) {
+        router.push({
+          name: 'Player',
+          params: { id: String(contentId) },
+          query: { episodeId: String(episodeId) }
+        })
+      } else {
+        ElMessage.warning?.('该番剧暂时没有可播放的资源')
+      }
       break
+    }
     case 2:
       if (!contentId) return
-      // 视频内容仍允许首页直接跳转到播放页
+      // 普通视频内容仍允许首页直接跳转到播放页
       router.push(`/player/${contentId}`)
       break
-    case 3:
+    case 3: {
       if (!contentId) return
-      // 未登录也可以进入漫画详情页，实际“阅读”时再由阅读器页做登录拦截
-      router.push(`/comic/${contentId}`)
+      // 漫画：有章节时直接进入阅读器
+      if (chapterId) {
+        router.push({
+          name: 'ReaderModule',
+          params: { id: String(contentId) },
+          query: { chapterId: String(chapterId) }
+        })
+      } else {
+        ElMessage.warning?.('该漫画暂时没有可阅读的章节')
+      }
       break
+    }
     case 4:
       if (!contentId) return
       if (chapterId) {

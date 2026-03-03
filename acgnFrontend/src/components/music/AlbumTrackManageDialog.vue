@@ -47,7 +47,7 @@
       拖动左侧把手调整顺序，松开后会自动保存。
     </div>
 
-    <el-dialog v-model="addDialogVisible" title="添加歌曲" width="640px" destroy-on-close>
+    <el-dialog v-model="addDialogVisible" title="添加歌曲" width="640px" destroy-on-close class="add-track-dialog">
       <div class="add-track-toolbar">
         <el-input
             v-model="addTrackKeyword"
@@ -57,23 +57,22 @@
         />
         <el-button type="primary" @click="loadAvailableTracks">查询</el-button>
       </div>
-      <el-select
-          v-model="selectedTrackIds"
-          multiple
-          filterable
-          collapse-tags
-          :max-collapse-tags="3"
-          placeholder="选择要添加的歌曲"
-          :loading="addTrackLoading"
-          style="width: 100%"
-      >
-        <el-option
-            v-for="track in addTrackOptions"
-            :key="track.id"
-            :label="track.label"
-            :value="track.id"
-        />
-      </el-select>
+      <div class="add-track-list-wrap">
+        <div v-loading="addTrackLoading" class="add-track-list">
+          <el-checkbox-group v-model="selectedTrackIds">
+            <div
+                v-for="track in addTrackOptions"
+                :key="track.id"
+                class="add-track-item"
+            >
+              <el-checkbox :label="track.id">
+                <span class="add-track-label">{{ track.label }}</span>
+              </el-checkbox>
+            </div>
+          </el-checkbox-group>
+          <div v-if="!addTrackLoading && addTrackOptions.length === 0" class="add-track-empty">暂无可选歌曲，可修改搜索条件后查询</div>
+        </div>
+      </div>
       <template #footer>
         <el-button @click="addDialogVisible = false">取消</el-button>
         <el-button type="primary" :loading="addTrackSubmitting" @click="confirmAddTracks">确认添加</el-button>
@@ -278,4 +277,10 @@ function formatDuration(seconds) {
 .drag-handle { cursor: grab; user-select: none; font-size: 18px; color: #909399; padding: 0 6px; display: inline-block; }
 .hint { margin-top: 10px; color: #909399; font-size: 12px; }
 .add-track-toolbar { display: flex; gap: 10px; margin-bottom: 12px; }
+.add-track-list-wrap { max-height: 320px; overflow: hidden; display: flex; flex-direction: column; }
+.add-track-list { overflow-y: auto; padding: 4px 0; min-height: 120px; }
+.add-track-item { padding: 8px 12px; border-bottom: 1px solid #ebeef5; }
+.add-track-item:hover { background: #f5f7fa; }
+.add-track-label { font-size: 13px; color: #303133; }
+.add-track-empty { padding: 24px; text-align: center; color: #909399; font-size: 13px; }
 </style>

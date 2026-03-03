@@ -63,17 +63,20 @@
 
           <div class="module-box">
             <CommentSection
+                ref="commentSectionRef"
                 :total="commentDisplayTotal"
                 :comments="commentList"
                 v-model:order="commentOrder"
                 :loading="commentLoading"
                 :showLoadMore="commentHasMore"
                 :userAvatar="userAvatar"
+                :placeholder="commentPlaceholder"
                 @submit="handlePostComment"
                 @like="handleCommentLike"
                 @dislike="handleCommentDislike"
                 @reply="handleCommentReply"
                 @load-more="loadMoreComments"
+                @load-replies="handleLoadReplies"
             />
           </div>
         </div>
@@ -132,7 +135,7 @@
 </template>
 
 <script setup>
-import { ref, computed, onMounted, watch } from 'vue'
+import { ref, computed, nextTick, onMounted, watch } from 'vue'
 import { useRoute, useRouter } from 'vue-router'
 import { ElMessage } from 'element-plus'
 import { useUserStore } from '@/js/user.js'
@@ -160,7 +163,8 @@ import {
   cancelDislikeComment,
   cancelLikeComment,
   dislikeComment as dislikeCommentApi,
-  fetchComments,
+  fetchCommentTree,
+  fetchReplies,
   likeComment as likeCommentApi,
   postComment
 } from '@/api/comment'
@@ -254,9 +258,10 @@ const toAbsoluteUrl = (url) => {
   if (/^https?:/i.test(url)) return url
   return url.startsWith('/') ? `${BASE_URL}${url}` : `${BASE_URL}/${url}`
 }
-const mapComment = (item = {}) => {
+function mapComment(item = {}) {
   const like = Number(item.likeCount ?? item.like ?? 0)
   const dislike = Number(item.unlikeCount ?? item.dislikeCount ?? 0)
+  const replies = Array.isArray(item.replies) ? item.replies.map(mapComment) : []
   return {
     id: toIdString(item.id),
     username: item.username || '匿名用户',
@@ -268,7 +273,11 @@ const mapComment = (item = {}) => {
     likedByCurrentUser: !!item.likedByCurrentUser,
     dislikedByCurrentUser: !!item.dislikedByCurrentUser,
     replyCount: item.replyCount ?? item.replyTotal ?? 0,
+    replyTotal: item.replyTotal ?? item.replyCount ?? 0,
+    replies,
     pinned: !!item.pinned,
+    parentId: item.parentId != null ? toIdString(item.parentId) : null,
+    replyToUsername: item.replyToUsername || '',
   }
 }
 
@@ -280,6 +289,9 @@ const userAvatar = computed(() => toAbsoluteUrl(userStore.avatarUrl) || defaultA
 const commentDisplayTotal = ref(0)
 const commentPageTotal = ref(0)
 const commentHasMore = computed(() => commentList.value.length < commentPageTotal.value)
+const replyParentId = ref(null)
+const commentPlaceholder = ref('添加评论…')
+const commentSectionRef = ref(null)
 const displayTags = computed(() => {
   const rawTags = animeDetail.value?.tags ?? animeDetail.value?.tagList ?? animeDetail.value?.tagNames ?? []
   const list = Array.isArray(rawTags) ? rawTags : rawTags ? [rawTags] : []
@@ -356,12 +368,13 @@ async function loadComments(reset = false) {
   commentLoading.value = true
   const fetchId = ++commentFetchId
   try {
-    const res = await fetchComments({
+    const res = await fetchCommentTree({
       targetType: CommentTargetType.EPISODE,
       targetId: toIdString(ep.value.id),
       page: commentPage.value,
       size: commentPageSize.value,
-      order: commentOrder.value
+      order: commentOrder.value,
+      replySize: 3
     })
     const data = res?.data ?? res
     if (fetchId !== commentFetchId) return
@@ -572,6 +585,17 @@ watch(commentOrder, () => {
   loadComments(true)
 })
 
+watch(
+  () => [route.hash, commentLoading.value],
+  ([hash, loading]) => {
+    if (loading) return
+    const h = hash && String(hash)
+    if (h && h.startsWith('#comment-')) {
+      nextTick(() => document.getElementById(h.slice(1))?.scrollIntoView({ behavior: 'smooth', block: 'center' }))
+    }
+  },
+  { immediate: true }
+)
 
 function onQualitySelect(val){
   if (!val) return
@@ -837,19 +861,38 @@ function share(){
   }
 }
 
-async function handlePostComment(text){
+async function handlePostComment(text) {
   const content = typeof text === 'string' ? text.trim() : ''
   if (!content || !ep.value?.id) return
+  const parentId = replyParentId.value ? toIdString(replyParentId.value) : null
   try {
     const res = await postComment({
       targetType: CommentTargetType.EPISODE,
       targetId: toIdString(ep.value.id),
-      content
+      content,
+      parentId: parentId || undefined
     })
     if (res?.code === 200 && res.data) {
-      commentList.value = [mapComment(res.data), ...commentList.value]
-      commentDisplayTotal.value += 1
-      commentPageTotal.value += 1
+      const vo = mapComment(res.data)
+      if (parentId) {
+        const root = findRootComment(commentList.value, parentId)
+        if (root) {
+          if (!root.replies) root.replies = []
+          root.replies.push(vo)
+          root.replyTotal = (root.replyTotal ?? root.replyCount ?? 0) + 1
+          root.replyCount = root.replyTotal
+        } else {
+          commentList.value = [vo, ...commentList.value]
+        }
+        commentDisplayTotal.value += 1
+        commentPageTotal.value += 1
+        replyParentId.value = null
+        commentPlaceholder.value = '添加评论…'
+      } else {
+        commentList.value = [vo, ...commentList.value]
+        commentDisplayTotal.value += 1
+        commentPageTotal.value += 1
+      }
       ElMessage.success('评论已发布')
     }
   } catch (error) {
@@ -858,9 +901,30 @@ async function handlePostComment(text){
   }
 }
 
+function findRootComment(list, commentId) {
+  const id = toIdString(commentId)
+  for (const item of list) {
+    if (toIdString(item.id) === id) return item
+    if (Array.isArray(item.replies) && item.replies.some(r => toIdString(r.id) === id)) return item
+  }
+  return null
+}
+
+function findCommentById(list, id) {
+  const n = toIdString(id)
+  for (const item of list) {
+    if (toIdString(item.id) === n) return item
+    if (Array.isArray(item.replies)) {
+      const r = item.replies.find(x => toIdString(x.id) === n)
+      if (r) return r
+    }
+  }
+  return null
+}
+
 async function handleCommentLike(id) {
   const normalizedId = toIdString(id)
-  const target = commentList.value.find(item => toIdString(item.id) === normalizedId)
+  const target = findCommentById(commentList.value, normalizedId)
   if (!target) return
   try {
     if (target.likedByCurrentUser) {
@@ -884,7 +948,7 @@ async function handleCommentLike(id) {
 
 async function handleCommentDislike(id) {
   const normalizedId = toIdString(id)
-  const target = commentList.value.find(item => toIdString(item.id) === normalizedId)
+  const target = findCommentById(commentList.value, normalizedId)
   if (!target) return
   try {
     if (target.dislikedByCurrentUser) {
@@ -906,8 +970,37 @@ async function handleCommentDislike(id) {
   }
 }
 
-function handleCommentReply() {
-  ElMessage.info('回复功能即将上线，敬请期待')
+function handleCommentReply(payload) {
+  const id = payload?.commentId ?? payload
+  const name = typeof payload === 'object' ? payload?.replyToUsername : ''
+  replyParentId.value = id != null ? toIdString(id) : null
+  commentPlaceholder.value = name ? `回复 @${name}` : '添加评论…'
+  nextTick(() => commentSectionRef.value?.focusInput?.())
+}
+
+async function handleLoadReplies({ parentCommentId }) {
+  if (!parentCommentId || !ep.value?.id) return
+  const pid = toIdString(parentCommentId)
+  const root = commentList.value.find(item => toIdString(item.id) === pid)
+  if (!root) return
+  const loaded = (root.replies || []).length
+  const page = Math.floor(loaded / 20) + 1
+  try {
+    const res = await fetchReplies(pid, { page, size: 20, order: commentOrder.value })
+    const data = res?.data ?? res
+    const list = Array.isArray(data?.list) ? data.list.map(mapComment) : []
+    if (!root.replies) root.replies = []
+    const existingIds = new Set(root.replies.map(r => toIdString(r.id)))
+    for (const r of list) {
+      if (!existingIds.has(toIdString(r.id))) {
+        root.replies.push(r)
+        existingIds.add(toIdString(r.id))
+      }
+    }
+  } catch (e) {
+    console.error('加载回复失败', e)
+    ElMessage.error(e?.message || '加载失败')
+  }
 }
 
 async function reloadPage() {

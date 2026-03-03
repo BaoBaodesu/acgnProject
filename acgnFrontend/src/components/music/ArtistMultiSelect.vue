@@ -67,7 +67,7 @@
 </template>
 
 <script setup>
-import { computed, ref, watch } from 'vue';
+import { computed, nextTick, ref, watch } from 'vue';
 import { toAbsoluteUrl } from '@/api/animeApi.js';
 import { searchArtists as searchArtistsApi } from '@/api/adminMusicApi';
 
@@ -110,10 +110,34 @@ watch(
   }
 );
 
+function collectBoundIds() {
+  const fromModel = selectedIds.value || [];
+  const fromInitial = (props.initialArtists || []).map(a => a.id).filter(id => id != null && id !== '');
+  const combined = [...fromModel];
+  fromInitial.forEach(id => {
+    const same = combined.some(x => x === id || String(x) === String(id));
+    if (!same) combined.push(id);
+  });
+  return combined;
+}
+
 const openDialog = async () => {
-  tempSelectedIds.value = [...selectedIds.value];
+  const ids = collectBoundIds();
+  tempSelectedIds.value = ids.length ? [...ids] : [];
   dialogVisible.value = true;
   await searchArtists();
+  if (ids.length && artistList.value.length) {
+    const list = artistList.value;
+    const useListId = (id) => {
+      const a = list.find(x => x.id === id || String(x.id) === String(id));
+      return a != null ? a.id : id;
+    };
+    const normalized = ids
+      .map(useListId)
+      .filter((id, idx, arr) => arr.findIndex(x => x === id || String(x) === String(id)) === idx);
+    await nextTick();
+    tempSelectedIds.value = normalized.length ? [...normalized] : [];
+  }
 };
 
 const searchArtists = async () => {

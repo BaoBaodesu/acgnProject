@@ -68,21 +68,24 @@
     </div>
     <div v-else class="flex flex-col items-center justify-center h-64 text-gray-400">
       <div class="text-base font-medium">暂无曲目</div>
-      <div class="mt-2 text-sm">请从音乐首页进入精选推荐</div>
+      <div class="mt-2 text-sm">请从音乐首页登录后进入专属精选推荐</div>
     </div>
   </div>
 </template>
 
 <script setup>
 import { computed, onMounted, ref, watch } from 'vue';
-import { useRoute } from 'vue-router';
+import { useRoute, useRouter } from 'vue-router';
+import { ElMessage } from 'element-plus';
 import { Play, Music } from 'lucide-vue-next';
 import TrackList from '@/components/music/TrackList.vue';
 import { useMusicPlayerStore } from '@/stores/useMusicPlayerStore';
 import { fetchTracksByIds, fetchLibraryTrackIds } from '@/api/musicApi';
 import { toAbsoluteUrl } from '@/api/animeApi.js';
+import { isTokenValid } from '@/js/auth';
 
 const route = useRoute();
+const router = useRouter();
 const playerStore = useMusicPlayerStore();
 
 const loading = ref(true);
@@ -114,13 +117,19 @@ const mapTrack = (track) => {
 };
 
 const loadTracks = async () => {
+  if (!isTokenValid()) {
+    ElMessage.warning('请登录后查看精选推荐');
+    router.replace({ name: 'LoginRegister', query: { redirect: route.fullPath } });
+    loading.value = false;
+    return;
+  }
   const idsStr = route.query?.ids;
   if (!idsStr || typeof idsStr !== 'string') {
     tracks.value = [];
     loading.value = false;
     return;
   }
-  const ids = idsStr.split(',').map((s) => Number(s.trim())).filter(Number.isFinite);
+  const ids = idsStr.split(',').map((s) => s.trim()).filter(Boolean);
   if (ids.length === 0) {
     tracks.value = [];
     loading.value = false;

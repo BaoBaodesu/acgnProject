@@ -141,7 +141,7 @@
           <el-form-item label="标题" class="full">
             <el-input v-model="albumForm.title" />
           </el-form-item>
-          <el-form-item label="艺人">
+          <el-form-item label="艺人" class="full">
             <ArtistMultiSelect
                 v-model="albumForm.artistIds"
                 :initial-artists="selectedAlbumArtists"
@@ -188,25 +188,6 @@
               <el-button size="small" @click="openTagSelectorDialog">选择标签</el-button>
             </div>
           </el-form-item>
-          <el-form-item label="绑定歌曲" class="full">
-            <el-select
-                v-model="albumForm.trackIds"
-                multiple
-                filterable
-                collapse-tags
-                :max-collapse-tags="3"
-                placeholder="选择歌曲"
-                style="width: calc(100% - 100px)"
-            >
-              <el-option
-                  v-for="track in trackOptions"
-                  :key="track.id"
-                  :label="track.label"
-                  :value="track.id"
-              />
-            </el-select>
-            <el-button class="inline-button" @click="refreshTrackOptions">刷新歌曲</el-button>
-          </el-form-item>
           <el-form-item label="描述" class="full">
             <el-input v-model="albumForm.description" type="textarea" rows="3" />
           </el-form-item>
@@ -228,7 +209,7 @@
             class="tag-search-input"
             style="margin-bottom: 8px;"
         />
-        <el-checkbox-group v-model="tempTagSelection" :max="3" class="tag-checkbox-group">
+        <el-checkbox-group v-model="tempTagSelection" :max="4" class="tag-checkbox-group">
           <el-checkbox v-for="tag in filteredTagOptions" :key="tag.id" :label="tag.name">
             {{ tag.name }}
           </el-checkbox>
@@ -236,7 +217,7 @@
       </div>
       <template #footer>
         <div class="tag-dialog-footer">
-          <span class="hint">最多选择 3 个标签</span>
+          <span class="hint">最多选择 4 个标签</span>
           <div class="actions">
             <el-button @click="tagSelectorVisible = false">取消</el-button>
             <el-button type="primary" @click="confirmTagSelection">确定</el-button>
@@ -265,7 +246,6 @@ import {
   createAdminAlbum,
   deleteAdminAlbum,
   fetchAdminAlbums,
-  fetchAdminTracks,
   fetchMusicTags,
   normalizeCoverUrl,
   updateAdminAlbum,
@@ -318,7 +298,6 @@ const tagSelectorVisible = ref(false)
 const tagSelection = ref([])
 const tempTagSelection = ref([])
 const tagSearchKeyword = ref('')
-const trackOptions = ref([])
 
 const albumStatusOptions = [
   { label: '草稿', value: 0 },
@@ -345,7 +324,6 @@ const albumCoverModel = computed({
 onMounted(() => {
   fetchAlbums()
   fetchTagOptions()
-  refreshTrackOptions()
 })
 
 function handleAlbumTracksChanged() {
@@ -417,38 +395,35 @@ function resetAlbumFilters() {
 async function fetchTagOptions() {
   try { tagOptions.value = await fetchMusicTags() || [] } catch (e) {}
 }
-async function refreshTrackOptions() {
-  try {
-    const { items } = await fetchAdminTracks({ page: 1, pageSize: 200 })
-    trackOptions.value = items.map(item => ({
-      id: String(item.id),
-      label: `${item.title || '未命名'}${item.artistName ? ' - ' + item.artistName : ''}`,
-    }))
-  } catch (e) {}
-}
 
 function openAlbumDialog(row) {
   selectedAlbumArtists.value = []
   if (row) {
     albumDialogMode.value = 'edit'
-    const artistIds = Array.isArray(row.artistIds) && row.artistIds.length
+    let artistIds = Array.isArray(row.artistIds) && row.artistIds.length
       ? row.artistIds.map(id => (id != null ? Number(id) : id)).filter(id => id != null)
       : (row.primaryArtistId != null ? [row.primaryArtistId] : [])
+    artistIds = [...new Set(artistIds)]
     const artistNames = normalizeArtistList(row.artistName || row.artist || '')
-    selectedAlbumArtists.value = artistIds.map((id, index) => ({
+    const artistListWithNames = artistIds.map((id, index) => ({
       id,
       name: artistNames[index] || artistNames[0] || '',
     })).filter(item => item.id != null)
+    const seenIds = new Set()
+    selectedAlbumArtists.value = artistListWithNames.filter(item => {
+      if (seenIds.has(item.id)) return false
+      seenIds.add(item.id)
+      return true
+    })
     Object.assign(albumForm, {
       id: String(row.id),
       title: row.title || row.name || '',
       artistName: formatArtistNames(row.artistName || row.artist || ''),
-      artistIds,
+      artistIds: selectedAlbumArtists.value.map(a => a.id),
       description: row.description || row.summary || '',
       coverUrl: row.coverUrl || row.cover || '',
       pendingCoverFile: null,
       tags: parseTags(row.tags || row.tagNames || row.label),
-      trackIds: Array.isArray(row.trackIds) ? row.trackIds.map(id => String(id)) : [],
       status: row.status ?? 1,
       isFeatured: !!row.isFeatured,
     })
@@ -464,7 +439,6 @@ function openAlbumDialog(row) {
       coverUrl: '',
       pendingCoverFile: null,
       tags: [],
-      trackIds: [],
       status: 1,
       isFeatured: false,
     })
@@ -517,7 +491,6 @@ async function saveAlbum() {
     description: albumForm.description,
     coverUrl: normalizeCoverUrl(coverUrl),
     label: albumForm.tags?.length ? albumForm.tags.join(',') : '',
-    trackIds: albumForm.trackIds,
     status: albumForm.status,
     isFeatured: albumForm.isFeatured,
   }

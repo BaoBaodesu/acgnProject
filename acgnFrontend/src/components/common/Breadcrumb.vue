@@ -101,6 +101,10 @@ const breadcrumbTitles = useBreadcrumbTitlesStore();
 const resolveLabel = (record, activeRoute, fallbackLabel) => {
   if (!record) return fallbackLabel || "";
   const id = activeRoute?.params?.id;
+  if (record.name === "AnimeDetail" && id) {
+    const title = breadcrumbTitles.getAnimeTitle(id);
+    if (title) return title;
+  }
   if (record.name === "NovelDetail" && id) {
     const title = breadcrumbTitles.getNovelTitle(id);
     if (title) return title;

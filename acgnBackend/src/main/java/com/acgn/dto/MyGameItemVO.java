@@ -2,7 +2,6 @@ package com.acgn.dto;
 
 import java.time.LocalDate;
 import java.time.LocalDateTime;
-import java.util.List;
 import lombok.Data;
 import lombok.experimental.Accessors;
 
@@ -17,8 +16,6 @@ public class MyGameItemVO {
     private String coverUrl;
 
     private LocalDate releaseDate;
-
-    private List<SimplePlatformVO> platforms;
 
     private String userStatus;
 

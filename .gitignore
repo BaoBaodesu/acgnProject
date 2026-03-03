@@ -12,3 +12,4 @@
 target/
 *.jar
 *.jar.original
+.debugLog/

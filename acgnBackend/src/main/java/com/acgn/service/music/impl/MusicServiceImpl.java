@@ -599,7 +599,7 @@ public class MusicServiceImpl implements MusicService {
         if (music != null) {
             sources = musicSourceMapper.selectList(new QueryWrapper<MusicSource>()
                             .eq("content_id", music.getId())
-                            .eq("status", 1)
+                            .ne("status", 2)
                             .orderByDesc("bitrate_kbps"))
                     .stream()
                     .map(this::toSourceDto)
@@ -1098,6 +1098,7 @@ public class MusicServiceImpl implements MusicService {
 
     private MusicSourceDto toSourceDto(MusicSource source) {
         Integer qualityLevel = source.getQualityLevel() != null ? source.getQualityLevel() : resolveQualityLevel(source);
+        Integer isPrimary = (source.getStatus() != null && source.getStatus() == 1) ? 1 : 0;
         return MusicSourceDto.builder()
                 .id(source.getId())
                 .format(source.getFormat())
@@ -1106,6 +1107,7 @@ public class MusicServiceImpl implements MusicService {
                 .sizeBytes(source.getSizeBytes())
                 .durationSeconds(source.getDurationSeconds())
                 .qualityLevel(qualityLevel)
+                .isPrimary(isPrimary)
                 .build();
     }
 
@@ -1278,7 +1280,7 @@ public class MusicServiceImpl implements MusicService {
                 .description("基于最近常听艺人与风格，每天更新")
                 .coverUrl(coverUrl)
                 .targetType("mix")
-                .trackIds(trackIds != null ? trackIds : Collections.emptyList())
+                .trackIds(trackIds != null ? trackIds.stream().map(String::valueOf).collect(Collectors.toList()) : Collections.emptyList())
                 .badge("每日更新")
                 .updatedAt(updatedAt)
                 .build();
@@ -1381,7 +1383,7 @@ public class MusicServiceImpl implements MusicService {
                 .description("试试这些风格相近的创作者")
                 .coverUrl(coverUrl)
                 .targetType("mix")
-                .trackIds(trackIds)
+                .trackIds(trackIds.stream().map(String::valueOf).collect(Collectors.toList()))
                 .badge("发现")
                 .updatedAt(updatedAt)
                 .build();

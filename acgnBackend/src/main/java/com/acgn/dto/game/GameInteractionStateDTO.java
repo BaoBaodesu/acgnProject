@@ -8,4 +8,5 @@ public class GameInteractionStateDTO {
     private boolean disliked;
     private boolean inLibrary;
     private boolean inWishlist;
+    private String userStatus;
 }

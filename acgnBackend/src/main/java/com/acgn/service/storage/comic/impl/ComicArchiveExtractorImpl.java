@@ -1,5 +1,6 @@
 package com.acgn.service.storage.comic.impl;
 
+import com.acgn.config.SevenZipInit;
 import com.acgn.config.StorageProperties;
 import com.acgn.service.storage.comic.ArchiveExtractionResult;
 import com.acgn.service.storage.comic.ComicArchiveExtractor;
@@ -13,6 +14,7 @@ import net.sf.sevenzipjbinding.IInArchive;
 import net.sf.sevenzipjbinding.ISequentialOutStream;
 import net.sf.sevenzipjbinding.SevenZip;
 import net.sf.sevenzipjbinding.SevenZipException;
+import net.sf.sevenzipjbinding.SevenZipNativeInitializationException;
 import net.sf.sevenzipjbinding.impl.RandomAccessFileInStream;
 import net.sf.sevenzipjbinding.simple.ISimpleInArchive;
 import net.sf.sevenzipjbinding.simple.ISimpleInArchiveItem;
@@ -122,6 +124,12 @@ public class ComicArchiveExtractorImpl implements ComicArchiveExtractor {
                                                       String sanitizedChapter,
                                                       String chapterSegment,
                                                       Long contentId) throws IOException {
+        try {
+            SevenZipInit.ensureInitialized();
+        } catch (SevenZipNativeInitializationException ex) {
+            throw new IOException("SevenZip 原生库初始化失败: " + archiveFile.getName(), ex);
+        }
+
         List<ComicPageInfo> pages = new ArrayList<>();
         long totalSize = 0L;
         int index = 1;

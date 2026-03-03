@@ -1,5 +1,6 @@
 import { defineStore } from 'pinia';
 import { fetchMyPlaylists, fetchTrackDetail, fetchMusicLibrary } from '@/api/musicApi';
+import { recordHistory } from '@/api/historyApi';
 import { isTokenValid } from '@/js/auth';
 
 const resolveAudioUrl = (url) => {
@@ -17,6 +18,8 @@ const pickBestSource = (sources, preferredQualityLevel = null) => {
         const preferred = sources.find((item) => item?.qualityLevel === preferredQualityLevel && item?.url);
         if (preferred?.url) return preferred.url;
     }
+    const primary = sources.find((item) => (item?.isPrimary === 1 || item?.isPrimary === true) && item?.url);
+    if (primary?.url) return primary.url;
     const sorted = [...sources].sort((a, b) => (b?.qualityLevel || 0) - (a?.qualityLevel || 0));
     return sorted.find((item) => item?.url)?.url || '';
 };
@@ -181,7 +184,7 @@ export const useMusicPlayerStore = defineStore('musicPlayer', {
 
             // 如果有正在播放的歌曲，将其加入历史记录 (去重，避免连续重复)
             if (this.currentTrack && this.currentTrack.id !== normalizedTrack.id) {
-                this.history.unshift(this.currentTrack);
+                this.history.unshift({ track: this.currentTrack, playedAt: Date.now() });
                 // 限制历史记录长度，比如保留最近50首
                 if (this.history.length > 50) this.history.pop();
             }
@@ -214,6 +217,22 @@ export const useMusicPlayerStore = defineStore('musicPlayer', {
 
             this.currentTrack = resolvedTrack;
             this.isPlaying = true;
+
+            // 记录专辑播放到历史页（仅登录且存在专辑 ID 时）
+            const albumId = resolvedTrack.albumId ?? resolvedTrack.albumContentId;
+            if (isTokenValid() && albumId != null) {
+                try {
+                    recordHistory({
+                        contentId: albumId,
+                        contentType: 6,
+                        progressValue: 0,
+                        extra: {
+                            title: resolvedTrack.albumName || resolvedTrack.title || '',
+                            coverUrl: resolvedTrack.coverUrl || ''
+                        }
+                    }).catch(() => {});
+                } catch (e) {}
+            }
 
             // 重置进度
             this.currentTime = 0;

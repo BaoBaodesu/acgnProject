@@ -7,7 +7,6 @@ public class GameAdminQuery {
 
     private String keyword;
     private Integer status;
-    private String platformCode;
     private Long tagId;
 
     private Integer pageNo = 1;

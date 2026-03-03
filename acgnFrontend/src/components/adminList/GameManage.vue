@@ -1,70 +1,58 @@
-﻿<template>
-  <div class="game-manage admin-card-page">
-    <el-card class="admin-card-panel" shadow="hover">
-      <div class="card-header">
-        <h3 class="card-title">游戏列表管理</h3>
-        <el-button type="primary" :icon="Plus" @click="openCreateDialog">新增游戏</el-button>
-      </div>
+<template>
+  <div class="game-manage">
+    <h3 class="game-title">游戏列表管理</h3>
 
-      <el-table :data="tableData" v-loading="loading" border stripe style="width: 100%">
-        <el-table-column prop="id" label="ID" width="100" />
-        <el-table-column label="封面" width="120" align="center">
-          <template #default="{ row }">
-            <el-image
-              v-if="row.coverUrl"
-              :src="row.coverUrl"
-              fit="cover"
-              style="width: 80px; height: 80px; border-radius: 8px"
-              :preview-src-list="[row.coverUrl]"
-            />
-            <div v-else class="thumb-placeholder">暂无</div>
-          </template>
-        </el-table-column>
+    <div class="toolbar">
+      <el-button type="success" @click="openCreateDialog">新增游戏</el-button>
+    </div>
 
-        <el-table-column prop="title" label="游戏名称" min-width="160" show-overflow-tooltip />
-
-        <el-table-column label="平台" min-width="180">
-          <template #default="{ row }">
-            <el-space wrap>
-              <el-tag v-for="item in row.platformNames || []" :key="item" type="info">{{ item }}</el-tag>
-            </el-space>
-          </template>
-        </el-table-column>
-
-        <el-table-column prop="releaseDate" label="发售日期" width="140" />
-
-        <el-table-column label="状态" width="100">
-          <template #default="{ row }">
-            <el-tag :type="statusTagType(row.status)">{{ statusLabelMap[row.status] || '未知' }}</el-tag>
-          </template>
-        </el-table-column>
-
-        <el-table-column prop="viewCount" label="浏览" width="100" />
-        <el-table-column prop="uploadTime" label="创建时间" min-width="170" />
-
-        <el-table-column label="操作" width="220" fixed="right">
-          <template #default="{ row }">
-            <el-button size="small" type="primary" :icon="Edit" @click="openEditDialog(row)">编辑</el-button>
-            <el-button size="small" type="warning" :icon="Switch" @click="toggleStatus(row)">
+    <el-table :data="tableData" v-loading="loading" border stripe row-key="id">
+      <el-table-column prop="id" label="ID" width="120" class-name="game-id-column" />
+      <el-table-column label="封面" width="120" align="center">
+        <template #default="{ row }">
+          <el-image
+            v-if="row.coverUrl"
+            :src="row.coverUrl"
+            fit="cover"
+            style="width: 80px; height: 80px; border-radius: 8px"
+            :preview-src-list="[row.coverUrl]"
+            :preview-teleported="true"
+          />
+          <div v-else class="thumb-placeholder">暂无</div>
+        </template>
+      </el-table-column>
+      <el-table-column prop="title" label="游戏名称" min-width="180" show-overflow-tooltip />
+      <el-table-column prop="releaseDate" label="发售日期" width="140" />
+      <el-table-column label="状态" width="100">
+        <template #default="{ row }">
+          <el-tag :type="statusTagType(row.status)">{{ statusLabelMap[row.status] || '未知' }}</el-tag>
+        </template>
+      </el-table-column>
+      <el-table-column prop="viewCount" label="浏览" width="100" />
+      <el-table-column prop="uploadTime" label="创建时间" min-width="170" />
+      <el-table-column label="操作" width="220" fixed="right">
+        <template #default="{ row }">
+          <el-space :size="8" wrap>
+            <el-button size="small" type="primary" @click="openEditDialog(row)">编辑</el-button>
+            <el-button size="small" type="warning" @click="toggleStatus(row)">
               {{ Number(row.status) === 1 ? '下架' : '上架' }}
             </el-button>
-            <el-button size="small" type="danger" :icon="Delete" @click="deleteRow(row)">删除</el-button>
-          </template>
-        </el-table-column>
-      </el-table>
+            <el-button size="small" type="danger" @click="deleteRow(row)">删除</el-button>
+          </el-space>
+        </template>
+      </el-table-column>
+    </el-table>
 
-      <div class="pagination">
-        <el-pagination
-          background
-          layout="prev, pager, next, sizes, jumper"
-          :total="pagination.total"
-          v-model:page-size="pagination.pageSize"
-          v-model:current-page="pagination.pageNum"
-          @current-change="fetchList"
-          @size-change="fetchList"
-        />
-      </div>
-    </el-card>
+    <div class="pagination">
+      <el-pagination
+        v-model:page-size="pagination.pageSize"
+        v-model:current-page="pagination.pageNum"
+        layout="prev, pager, next, sizes, jumper"
+        :total="pagination.total"
+        @current-change="fetchList"
+        @size-change="fetchList"
+      />
+    </div>
 
     <el-dialog
       v-model="dialogVisible"
@@ -73,7 +61,7 @@
       destroy-on-close
       :before-close="handleDialogBeforeClose"
     >
-      <el-form ref="formRef" :model="form" :rules="rules" label-width="110px">
+      <el-form ref="formRef" :model="form" :rules="rules" label-width="110px" class="game-form">
         <el-form-item label="游戏名称" prop="title">
           <el-input v-model="form.title" placeholder="请输入游戏名称" />
         </el-form-item>
@@ -82,8 +70,15 @@
           <el-input v-model="form.descrBrief" type="textarea" :rows="2" placeholder="游戏简介" />
         </el-form-item>
 
-        <el-form-item label="封面 URL" prop="coverUrl">
-          <el-input v-model="form.coverUrl" placeholder="粘贴封面图片链接" />
+        <el-form-item label="封面" prop="coverUrl">
+          <CoverUploadCropper
+            v-model="coverModel"
+            :pending-file="form.pendingCoverFile"
+            :uploader="uploadGameCover"
+            :aspect-ratios="coverAspectRatios"
+            defer-upload
+            @update:pending-file="val => form.pendingCoverFile = val"
+          />
         </el-form-item>
 
         <el-form-item label="横幅封面">
@@ -98,18 +93,18 @@
           <el-input v-model="form.publisher" placeholder="发行商名称" />
         </el-form-item>
 
-        <el-form-item label="所属平台" prop="platformCodes">
-          <el-select v-model="form.platformCodes" multiple placeholder="选择平台" filterable clearable>
-            <el-option v-for="item in platformOptions" :key="item.code" :label="item.name" :value="item.code" />
-          </el-select>
-        </el-form-item>
-
         <el-form-item label="发售日期">
-          <el-date-picker v-model="form.releaseDate" type="date" placeholder="选择发售日期" style="width: 100%" value-format="YYYY-MM-DD" />
+          <el-date-picker
+            v-model="form.releaseDate"
+            type="date"
+            placeholder="选择发售日期"
+            style="width: 100%"
+            value-format="YYYY-MM-DD"
+          />
         </el-form-item>
 
         <el-form-item label="标签">
-          <el-select v-model="form.tagIds" multiple placeholder="选择标签" filterable clearable>
+          <el-select v-model="form.tagIds" multiple placeholder="选择标签" filterable clearable style="width: 100%">
             <el-option v-for="item in tagOptions" :key="item.id" :label="item.name" :value="item.id" />
           </el-select>
         </el-form-item>
@@ -124,12 +119,12 @@
 </template>
 
 <script setup>
-import { onMounted, reactive, ref, watch } from 'vue'
+import { computed, onMounted, reactive, ref, watch } from 'vue'
 import { ElMessage, ElMessageBox } from 'element-plus'
-import { Delete, Edit, Plus, Switch } from '@element-plus/icons-vue'
 import { adminRequest } from '@/api/adminRequest'
 import { listTags } from '@/api/tag.js'
-import '@/assets/styles/admin-card.css'
+import CoverUploadCropper from '@/components/music/CoverUploadCropper.vue'
+import { toAbsoluteUrl, uploadCover } from '@/api/animeApi.js'
 
 const tableData = ref([])
 const loading = ref(false)
@@ -150,23 +145,38 @@ const form = reactive({
   title: '',
   descrBrief: '',
   coverUrl: '',
+  pendingCoverFile: null,
   releaseDate: '',
   coverBannerUrl: '',
   developer: '',
   publisher: '',
-  platformCodes: [],
   tagIds: [],
   status: 1,
 })
 
 const rules = {
   title: [{ required: true, message: '请输入游戏名称', trigger: 'blur' }],
-  coverUrl: [{ required: true, message: '请填写封面地址', trigger: 'blur' }],
-  platformCodes: [{ type: 'array', required: true, message: '请选择平台', trigger: 'change' }],
+  coverUrl: [{ required: true, message: '请上传封面', trigger: 'change' }],
 }
 
-const platformOptions = ref([])
+const coverAspectRatios = [
+  { label: '16:9', value: '16:9', ratio: 16 / 9, width: 1280, height: 720 },
+  { label: '1:1', value: '1:1', ratio: 1, width: 1080, height: 1080 },
+  { label: '4:3', value: '4:3', ratio: 4 / 3, width: 1200, height: 900 },
+]
+
 const tagOptions = ref([])
+
+const coverModel = computed({
+  get: () => {
+    if (!form.coverUrl) return ''
+    if (form.coverUrl.startsWith('blob:') || form.coverUrl.startsWith('data:')) return form.coverUrl
+    return toAbsoluteUrl(form.coverUrl)
+  },
+  set: (value) => {
+    form.coverUrl = value
+  },
+})
 
 const statusLabelMap = {
   0: '草稿',
@@ -186,6 +196,11 @@ function unwrapData(resp) {
     return resp.data
   }
   return resp
+}
+
+async function uploadGameCover(file) {
+  const res = await uploadCover({ file, type: 'game', title: form.title || 'game-cover' })
+  return res?.data || ''
 }
 
 const fetchList = async () => {
@@ -208,13 +223,8 @@ const fetchList = async () => {
 }
 
 const fetchPlatforms = async () => {
-  try {
-    const resp = await adminRequest.get('/game/platform/list')
-    const body = unwrapData(resp)
-    platformOptions.value = Array.isArray(body) ? body : []
-  } catch (error) {
-    console.error(error)
-  }
+  // 平台功能已下线，这里保留空实现以避免调用报错
+  return Promise.resolve()
 }
 
 const fetchTags = async () => {
@@ -240,12 +250,12 @@ const resetForm = () => {
     title: '',
     descrBrief: '',
     coverUrl: '',
+    pendingCoverFile: null,
     releaseDate: '',
     coverBannerUrl: '',
     developer: '',
-    publisher: '',
-    platformCodes: [],
-    tagIds: [],
+      publisher: '',
+      tagIds: [],
     status: 1,
   })
 }
@@ -274,10 +284,10 @@ const openEditDialog = async (row) => {
       title: detail?.title || row.title || '',
       descrBrief: detail?.descrBrief || row.descrBrief || '',
       coverUrl: detail?.coverUrl || row.coverUrl || '',
+      pendingCoverFile: null,
       coverBannerUrl: detail?.coverBannerUrl || '',
       developer: detail?.developer || '',
       publisher: detail?.publisher || '',
-      platformCodes: Array.isArray(detail?.platformCodes) ? detail.platformCodes : [],
       releaseDate: detail?.releaseDate || row.releaseDate || '',
       tagIds: Array.isArray(detail?.tagIds) ? detail.tagIds : [],
       status: detail?.status ?? row.status ?? 1,
@@ -318,11 +328,24 @@ const submitForm = () => {
   formRef.value?.validate(async (valid) => {
     if (!valid) return
     try {
+      let coverUrl = form.coverUrl
+      if (form.pendingCoverFile) {
+        coverUrl = await uploadGameCover(form.pendingCoverFile)
+        form.coverUrl = coverUrl
+        form.pendingCoverFile = null
+      }
+
+      const payload = {
+        ...form,
+        coverUrl: coverUrl || '',
+      }
+      delete payload.pendingCoverFile
+
       if (isEdit.value && currentId.value) {
-        await adminRequest.put(`/game/${currentId.value}`, form)
+        await adminRequest.put(`/game/${currentId.value}`, payload)
         ElMessage.success('更新成功')
       } else {
-        await adminRequest.post('/game', form)
+        await adminRequest.post('/game', payload)
         ElMessage.success('新增成功')
       }
       dialogVisible.value = false
@@ -361,7 +384,6 @@ const deleteRow = async (row) => {
 
 onMounted(() => {
   fetchList()
-  fetchPlatforms()
   fetchTags()
 })
 
@@ -374,27 +396,31 @@ watch(() => dialogVisible.value, (visible) => {
 
 <style scoped>
 .game-manage {
-  display: flex;
-  flex-direction: column;
-  gap: 16px;
+  padding: 16px 12px;
 }
 
-.card-header {
-  display: flex;
-  align-items: center;
-  justify-content: space-between;
+.game-title {
+  font-size: 20px;
+  font-weight: 600;
   margin-bottom: 12px;
 }
 
-.card-title {
-  font-size: 20px;
-  font-weight: 600;
+.toolbar {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 12px;
+  margin-bottom: 16px;
+  align-items: center;
 }
 
 .pagination {
+  margin-top: 16px;
   display: flex;
   justify-content: flex-end;
-  padding: 16px 0 4px;
+}
+
+.game-form {
+  padding-right: 12px;
 }
 
 .thumb-placeholder {
@@ -407,5 +433,10 @@ watch(() => dialogVisible.value, (visible) => {
   justify-content: center;
   color: #999;
   font-size: 12px;
+}
+
+.game-manage :deep(.game-id-column .cell) {
+  white-space: nowrap;
+  word-break: keep-all;
 }
 </style>

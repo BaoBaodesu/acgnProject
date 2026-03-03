@@ -4,9 +4,7 @@ import com.acgn.dto.game.GameAdminDetailVO;
 import com.acgn.dto.game.GameAdminFormDTO;
 import com.acgn.dto.game.GameAdminQuery;
 import com.acgn.dto.game.GameAdminVO;
-import com.acgn.entity.GamePlatform;
 import com.baomidou.mybatisplus.core.metadata.IPage;
-import java.util.List;
 
 public interface GameAdminService {
 
@@ -21,6 +19,4 @@ public interface GameAdminService {
     void updateStatus(Long id, Integer status);
 
     void deleteGame(Long id);
-
-    List<GamePlatform> listPlatforms();
 }

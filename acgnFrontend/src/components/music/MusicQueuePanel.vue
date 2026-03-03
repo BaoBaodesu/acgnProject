@@ -95,7 +95,7 @@
           <div class="flex items-center justify-end text-xs text-gray-400 font-mono w-12 text-right">
 
             <span class="group-hover:hidden">
-              {{ formatDuration(track.duration) }}
+              {{ formatDuration(track.duration ?? track.durationSeconds) }}
             </span>
 
             <button
@@ -174,9 +174,10 @@ const closePanel = () => {
   emit('update:visible', false);
 };
 
-// 获取当前显示的列表数据
+// 获取当前显示的列表数据（history 项可能为 { track, playedAt }，兼容为仅 track）
 const currentList = computed(() => {
-  return props.activeTab === 'queue' ? props.queue : props.history;
+  if (props.activeTab === 'queue') return props.queue;
+  return (props.history || []).map((item) => item.track ?? item);
 });
 
 // 格式化时长

@@ -129,8 +129,8 @@
       <div v-if="qualityOptions.length" class="flex items-center gap-2 text-[12px] text-[#8e8e93]">
         <span>音质</span>
         <select
-            class="text-[12px] text-[#1c1c1e] bg-white/80 border border-[#d1d1d1] rounded-md px-2 py-1 focus:outline-none"
-            :value="qualityLevel ?? qualityOptions[0]?.value"
+            class="text-[12px] text-[#1c1c1e] bg-white/80 border border-[#d1d1d1] rounded-md px-2 py-1 focus:outline-none cursor-pointer"
+            :value="effectiveQualityLevel ?? qualityOptions[0]?.value"
             @change="onQualityChange"
         >
           <option v-for="item in qualityOptions" :key="item.value" :value="item.value">
@@ -256,6 +256,14 @@ const qualityOptions = computed(() => {
   return Array.from(map.entries())
       .map(([value, label]) => ({ value, label }))
       .sort((a, b) => a.value - b.value);
+});
+
+const effectiveQualityLevel = computed(() => {
+  const level = props.qualityLevel;
+  const opts = qualityOptions.value;
+  if (!opts.length) return null;
+  const hasCurrent = opts.some((o) => o.value === level);
+  return hasCurrent ? level : (opts[0]?.value ?? null);
 });
 
 const handleCoverClick = () => {

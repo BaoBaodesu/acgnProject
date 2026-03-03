@@ -3,10 +3,13 @@ package com.acgn.service.impl.game;
 import com.acgn.common.ContentType;
 import com.acgn.dto.game.news.GameNewsAdminQueryRequest;
 import com.acgn.dto.game.news.GameNewsAdminSaveRequest;
+import com.acgn.dto.game.news.GameNewsContentUpdateRequest;
 import com.acgn.entity.Content;
 import com.acgn.entity.game.GameNews;
+import com.acgn.entity.GameNewsContent;
 import com.acgn.mapper.ContentMapper;
 import com.acgn.mapper.GameNewsMapper;
+import com.acgn.mapper.GameNewsContentMapper;
 import com.acgn.service.game.GameNewsAdminService;
 import com.acgn.vo.common.PageResponse;
 import com.acgn.vo.game.news.GameNewsAdminDetailVO;
@@ -37,6 +40,7 @@ public class GameNewsAdminServiceImpl implements GameNewsAdminService {
 
     private final ContentMapper contentMapper;
     private final GameNewsMapper gameNewsMapper;
+    private final GameNewsContentMapper gameNewsContentMapper;
 
     @Override
     public PageResponse<GameNewsAdminListItemVO> page(GameNewsAdminQueryRequest req) {
@@ -126,6 +130,7 @@ public class GameNewsAdminServiceImpl implements GameNewsAdminService {
         if (news == null || Integer.valueOf(1).equals(news.getIsDeleted())) {
             throw new IllegalArgumentException("新闻不存在");
         }
+        GameNewsContent html = gameNewsContentMapper.selectById(id);
         GameNewsAdminDetailVO vo = new GameNewsAdminDetailVO();
         vo.setId(id);
         vo.setTitle(content.getTitle());
@@ -134,6 +139,9 @@ public class GameNewsAdminServiceImpl implements GameNewsAdminService {
         vo.setGameId(news.getGameId());
         vo.setSummary(news.getSummary());
         vo.setContentText(news.getContentText());
+        if (html != null) {
+            vo.setContentHtml(html.getContentHtml());
+        }
         vo.setSourceName(news.getSourceName());
         vo.setSourceUrl(news.getSourceUrl());
         vo.setAuthor(news.getAuthor());
@@ -158,7 +166,7 @@ public class GameNewsAdminServiceImpl implements GameNewsAdminService {
         news.setId(content.getId());
         news.setGameId(req.getGameId());
         news.setSummary(req.getSummary());
-        news.setContentText(req.getContentText());
+        news.setContentText(req.getContentText() != null ? req.getContentText() : "");
         news.setSourceName(req.getSourceName());
         news.setSourceUrl(req.getSourceUrl());
         news.setAuthor(req.getAuthor());
@@ -166,6 +174,17 @@ public class GameNewsAdminServiceImpl implements GameNewsAdminService {
             news.setPublishTime(LocalDateTime.now());
         }
         gameNewsMapper.insert(news);
+        if (org.springframework.util.StringUtils.hasText(req.getContentHtml())) {
+            GameNewsContent html = new GameNewsContent();
+            html.setId(content.getId());
+            html.setContentHtml(req.getContentHtml());
+            GameNewsContent existing = gameNewsContentMapper.selectById(content.getId());
+            if (existing == null) {
+                gameNewsContentMapper.insert(html);
+            } else {
+                gameNewsContentMapper.updateById(html);
+            }
+        }
         return content.getId();
     }
 
@@ -190,7 +209,7 @@ public class GameNewsAdminServiceImpl implements GameNewsAdminService {
         news.setId(req.getId());
         news.setGameId(req.getGameId());
         news.setSummary(req.getSummary());
-        news.setContentText(req.getContentText());
+        news.setContentText(req.getContentText() != null ? req.getContentText() : "");
         news.setSourceName(req.getSourceName());
         news.setSourceUrl(req.getSourceUrl());
         news.setAuthor(req.getAuthor());
@@ -200,6 +219,48 @@ public class GameNewsAdminServiceImpl implements GameNewsAdminService {
             news.setPublishTime(LocalDateTime.now());
         }
         gameNewsMapper.updateById(news);
+
+        GameNewsContent existing = gameNewsContentMapper.selectById(req.getId());
+        if (org.springframework.util.StringUtils.hasText(req.getContentHtml())) {
+            GameNewsContent html = new GameNewsContent();
+            html.setId(req.getId());
+            html.setContentHtml(req.getContentHtml());
+            if (existing == null) {
+                gameNewsContentMapper.insert(html);
+            } else {
+                gameNewsContentMapper.updateById(html);
+            }
+        }
+    }
+
+    @Override
+    @Transactional(rollbackFor = Exception.class)
+    public void updateContent(Long id, GameNewsContentUpdateRequest req) {
+        if (id == null || req == null) {
+            throw new IllegalArgumentException("新闻ID与正文内容不能为空");
+        }
+        fetchGameNewsContent(id);
+        GameNews news = gameNewsMapper.selectById(id);
+        if (news == null || Integer.valueOf(1).equals(news.getIsDeleted())) {
+            throw new IllegalArgumentException("新闻不存在");
+        }
+        GameNews newsUpdate = new GameNews();
+        newsUpdate.setId(id);
+        newsUpdate.setContentText(req.getContentText() != null ? req.getContentText() : "");
+        gameNewsMapper.updateById(newsUpdate);
+
+        GameNewsContent existing = gameNewsContentMapper.selectById(id);
+        String html = req.getContentHtml() != null ? req.getContentHtml() : "";
+        if (StringUtils.hasText(html) || existing != null) {
+            GameNewsContent htmlEntity = new GameNewsContent();
+            htmlEntity.setId(id);
+            htmlEntity.setContentHtml(html);
+            if (existing == null) {
+                gameNewsContentMapper.insert(htmlEntity);
+            } else {
+                gameNewsContentMapper.updateById(htmlEntity);
+            }
+        }
     }
 
     @Override
@@ -260,9 +321,6 @@ public class GameNewsAdminServiceImpl implements GameNewsAdminService {
         }
         if (!StringUtils.hasText(req.getTitle())) {
             throw new IllegalArgumentException("标题不能为空");
-        }
-        if (!StringUtils.hasText(req.getContentText())) {
-            throw new IllegalArgumentException("正文不能为空");
         }
         if (req.getStatus() == null) {
             req.setStatus(STATUS_DRAFT);

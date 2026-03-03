@@ -298,6 +298,10 @@ const handleLoadMore = async () => {
 }
 
 const handleItemClick = (record: HistoryRecord) => {
+  if (record.contentType === 6) {
+    router.push({ name: 'musicAlbumDetail', params: { id: toIdString(record.contentId) } })
+    return
+  }
   const preferPlayerRoute = record.episodeId !== undefined || record.contentType === 1 || record.contentType === 2
   const basePath = preferPlayerRoute ? '/player' : CONTENT_TYPE_ROUTE[record.contentType] || '/player'
   if (!basePath) return

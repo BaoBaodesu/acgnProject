@@ -5,6 +5,7 @@ import com.acgn.common.LoginUserProvider;
 import com.acgn.common.Result;
 import com.acgn.dto.HomeConfigDTO;
 import com.acgn.dto.HomePageContentSummary;
+import com.acgn.dto.LatestUpdateItemDTO;
 import com.acgn.dto.PageResult;
 import com.acgn.entity.Album;
 import com.acgn.entity.Content;
@@ -25,6 +26,7 @@ import com.acgn.service.content.ContentService;
 import com.acgn.service.game.GameNewsPortalService;
 import com.acgn.service.portal.HomeCarouselService;
 import com.acgn.service.portal.HomePageConfigService;
+import com.acgn.service.portal.LatestUpdateService;
 import com.acgn.service.recommend.RecommendService;
 import com.acgn.vo.game.news.GameNewsPortalListItemVO;
 import com.baomidou.mybatisplus.core.conditions.query.QueryWrapper;
@@ -75,6 +77,7 @@ public class HomePageConfigServiceImpl implements HomePageConfigService {
     private final HomeRecommendationItemMapper recommendationItemMapper;
     private final RecommendService recommendService;
     private final LoginUserProvider loginUserProvider;
+    private final LatestUpdateService latestUpdateService;
 
     @Override
     public HomeConfigDTO getPortalConfig() {
@@ -441,6 +444,7 @@ public class HomePageConfigServiceImpl implements HomePageConfigService {
         filterDisabledSectionItems(payload);
         injectCarouselSection(payload, config.getId());
         enrichRecommendSections(payload, config.getId());
+        enrichLatestSection(payload);
         enrichContentMeta(payload);
         enrichGameCenter(payload);
         HomeConfigDTO dto = toDto(config, defaultPayload());
@@ -462,6 +466,37 @@ public class HomePageConfigServiceImpl implements HomePageConfigService {
         List<GameNewsPortalListItemVO> topGameNews = gameNewsPortalService.topN(topGameNewsLimit);
         gameCenter.put("topGameNews", topGameNews);
         sections.put("game-center", gameCenter);
+        payload.put("sections", sections);
+    }
+
+    private void enrichLatestSection(Map<String, Object> payload) {
+        if (payload == null) {
+            return;
+        }
+        Object sectionsObj = payload.get("sections");
+        Map<String, Object> sections = sectionsObj instanceof Map ? (Map<String, Object>) sectionsObj : new HashMap<>();
+        Map<String, Object> latestSection = createEmptySection();
+        try {
+            List<LatestUpdateItemDTO> items = latestUpdateService.listForHome(6);
+            List<Map<String, Object>> itemMaps = new ArrayList<>();
+            for (LatestUpdateItemDTO dto : items) {
+                Map<String, Object> m = new HashMap<>();
+                m.put("contentId", dto.getContentId());
+                m.put("id", dto.getContentId());
+                m.put("contentType", dto.getContentType());
+                m.put("title", dto.getTitle());
+                m.put("coverUrl", dto.getCoverUrl());
+                m.put("updateLabel", dto.getUpdateLabel());
+                m.put("updateTime", dto.getUpdateTime() != null ? dto.getUpdateTime().toString() : null);
+                m.put("episodeId", dto.getEpisodeId());
+                m.put("chapterId", dto.getChapterId());
+                itemMaps.add(m);
+            }
+            latestSection.put("items", itemMaps);
+        } catch (Exception e) {
+            log.warn("加载最近更新区块失败", e);
+        }
+        sections.put("latest", latestSection);
         payload.put("sections", sections);
     }
 

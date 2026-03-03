@@ -361,6 +361,21 @@ const filters = reactive({
 });
 const sortOrder = ref('lastPlayed');
 
+const sortGames = (items: MyGameItem[]) => {
+  const list = [...items];
+  switch (sortOrder.value) {
+    case 'title':
+      return list.sort((a, b) => (a.title || '').localeCompare(b.title || ''));
+    case 'releaseDate':
+      return list.sort((a, b) => new Date(b.releaseDate || 0).getTime() - new Date(a.releaseDate || 0).getTime());
+    case 'addedDate':
+      return list.sort((a, b) => new Date(b.addedDate || 0).getTime() - new Date(a.addedDate || 0).getTime());
+    case 'lastPlayed':
+    default:
+      return list.sort((a, b) => new Date(b.lastPlayed || 0).getTime() - new Date(a.lastPlayed || 0).getTime());
+  }
+};
+
 // 从后端拉用户平台元数据
 const fetchMetaData = async () => {
   try {
@@ -378,10 +393,9 @@ const fetchMyGames = async () => {
     const params = {
       status: filters.status,
       platformCode: filters.platform,
-      sort: sortOrder.value,
     };
     const data = await gameApi.fetchMyGames(params);
-    libraryGames.value = data;
+    libraryGames.value = sortGames(data);
   } catch (error) {
     console.error('Failed to fetch library games:', error);
     libraryGames.value = [];

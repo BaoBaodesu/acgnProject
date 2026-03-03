@@ -2,21 +2,24 @@
   <div class="w-full min-h-full pb-20">
 
     <div class="px-8 pt-8 pb-4 border-b border-gray-100/50">
-      <h1 class="text-3xl font-bold text-gray-900 tracking-tight">主页</h1>
+      <h1 class="text-3xl font-bold text-gray-900 tracking-tight">音乐主页</h1>
     </div>
 
     <div class="space-y-2">
 
-      <MusicPersonalizedCards
-          :cards="personalizedCards"
-          @card-click="handlePersonalizedCardClick"
-      />
+      <section class="flex flex-col py-6 border-b border-gray-100/50">
+        <MusicPersonalizedCards
+            :cards="personalizedCards"
+            @card-click="handlePersonalizedCardClick"
+        />
+      </section>
 
       <MusicSectionRow
           v-if="showRecentPlayed"
           title="最近播放"
           subtitle="快速回到你热爱的节奏"
           :items="recentPlayedItems"
+          :more-to="{ name: 'music-recent-play' }"
           @card-click="handleCardClick"
           @play-item="handlePlayItem"
       />
@@ -49,6 +52,7 @@ import { useRouter } from 'vue-router';
 import MusicSectionRow from '@/components/music/MusicSectionRow.vue';
 import MusicPersonalizedCards from '@/components/music/MusicPersonalizedCards.vue';
 import { useMusicPlayerStore } from '@/stores/useMusicPlayerStore';
+import { ElMessage } from 'element-plus';
 import { fetchAlbumDetail, fetchMusicHome, fetchMusicLibrary, fetchPersonalizedRecommend, fetchPlaylistDetail } from '@/api/musicApi';
 import { toAbsoluteUrl } from '@/api/animeApi.js';
 import { isTokenValid } from '@/js/auth';
@@ -116,9 +120,10 @@ const recentPlayedItems = computed(() => {
   if (!isLoggedIn.value) {
     return [];
   }
-  // 历史记录暂时保留，后续可按需转为专辑维度
-  if (playerStore.history.length) {
-    return playerStore.history.slice(0, 10).map((track) => ({
+  // history 项可能为 { track, playedAt }，兼容为 track
+  const raw = (playerStore.history || []).slice(0, 10).map((item) => item.track ?? item);
+  if (raw.length) {
+    return raw.map((track) => ({
       id: track.albumId ?? track.id ?? track.contentId,
       title: track.albumName || track.title,
       description: track.artistName || '',
@@ -133,13 +138,12 @@ const recentPlayedItems = computed(() => {
 
 const loadHome = async () => {
   try {
-    const [personalizedRes, homeRes, libRes] = await Promise.all([
-      fetchPersonalizedRecommend().catch(() => ({ data: [] })),
-      fetchMusicHome().catch(() => ({})),
-      fetchMusicLibrary().catch(() => ({})),
-    ]);
+    const homeRes = await fetchMusicHome().catch(() => ({}));
+    const libRes = isLoggedIn.value ? await fetchMusicLibrary().catch(() => ({})) : {};
+    const personalizedRes = await fetchPersonalizedRecommend().catch(() => ({ data: [] }));
 
-    personalizedCards.value = (personalizedRes?.data ?? personalizedRes ?? []) || [];
+    const raw = personalizedRes?.data ?? personalizedRes;
+    personalizedCards.value = Array.isArray(raw) ? raw : [];
 
     const homeData = homeRes?.data ?? homeRes ?? {};
     const libData = libRes?.data ?? libRes ?? {};
@@ -178,6 +182,11 @@ onBeforeUnmount(() => {
 // ---------- 交互 ----------
 
 const handlePersonalizedCardClick = (card) => {
+  if (!isTokenValid()) {
+    ElMessage.warning('请登录后查看专属精选推荐');
+    router.push({ name: 'LoginRegister', query: { redirect: router.currentRoute?.value?.fullPath || '/music' } });
+    return;
+  }
   const t = card.targetType;
   if (t === 'playlist' && card.targetId != null) {
     router.push({ name: 'playlist-detail', params: { id: card.targetId } });
@@ -185,10 +194,12 @@ const handlePersonalizedCardClick = (card) => {
     router.push({ name: 'musicAlbumDetail', params: { id: card.targetId } });
   } else if (t === 'artist' && card.targetId != null) {
     router.push({ name: 'artist-detail', params: { id: card.targetId } });
-  } else if (t === 'mix' && Array.isArray(card.trackIds) && card.trackIds.length) {
+  } else if (t === 'mix') {
+    const idList = Array.isArray(card.trackIds) ? card.trackIds : [];
+    const idsStr = idList.map((id) => String(id)).join(',');
     router.push({
       name: 'music-mix',
-      query: { ids: card.trackIds.join(','), title: card.title || '精选' },
+      query: { ids: idsStr, title: card.title || '精选' },
     });
   }
 };

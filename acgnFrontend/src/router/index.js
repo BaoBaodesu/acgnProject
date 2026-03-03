@@ -1,6 +1,7 @@
 import { createRouter, createWebHistory } from "vue-router";
 import { isAdminRole, isTokenValid } from "@/js/auth";
 import { ElMessage } from "element-plus";
+import { useMusicPlayerStore } from "@/stores/useMusicPlayerStore";
 
 // 页面组件
 import LoginRegister from "@/views/LoginRegister.vue";
@@ -35,6 +36,12 @@ const routes = [
         name: "Home",
         component: () => import("@/views/Home.vue"),
         meta: { requiresAuth: true, breadcrumb: "首页", breadcrumbRoot: true, breadcrumbLevel: 1 }, // 受保护
+    },
+    {
+        path: "/latest",
+        name: "Latest",
+        component: () => import("@/views/Latest.vue"),
+        meta: { requiresAuth: false, breadcrumb: "最近更新", breadcrumbParent: "Home", breadcrumbLevel: 1 },
     },
     {
         path: "/ranking",
@@ -167,11 +174,6 @@ const routes = [
                 meta: { title: "游戏列表", hideNavbar: true, hideFooter: true, requiresAuth: true, breadcrumb: false, hideBreadcrumb: true },
             },
             {
-                path: "games/platforms",
-                component: () => import("@/components/adminList/GamePlatformManage.vue"),
-                meta: { title: "游戏平台管理", hideNavbar: true, hideFooter: true, requiresAuth: true, breadcrumb: false, hideBreadcrumb: true },
-            },
-            {
                 path: "games/news",
                 component: () => import("@/components/adminList/GameNewsManage.vue"),
                 meta: { title: "游戏新闻管理", hideNavbar: true, hideFooter: true, requiresAuth: true, breadcrumb: false, hideBreadcrumb: true },
@@ -237,42 +239,126 @@ const routes = [
     {
         path: "/anime",
         name: "Anime",
-        component: () => import("@/views/anime/Anime.vue"),
-        meta: { requiresAuth: true, breadcrumb: "番剧", breadcrumbParent: "Home", breadcrumbLevel: 1 }, // 受保护
+        component: () => import("@/views/anime/AnimeLayout.vue"),
+        meta: { requiresAuth: true, breadcrumb: "番剧", breadcrumbParent: "Home", breadcrumbLevel: 1 },
+        children: [
+            {
+                path: "",
+                name: "AnimeHome",
+                component: () => import("@/views/anime/Anime.vue"),
+                meta: { breadcrumb: "番剧", breadcrumbParent: "Home", breadcrumbLevel: 1 },
+            },
+            {
+                path: "list",
+                name: "AnimeList",
+                component: () => import("@/views/anime/AnimeList.vue"),
+                meta: { breadcrumb: "番剧列表", breadcrumbParent: "Anime", breadcrumbLevel: 2 },
+            },
+            {
+                path: "new",
+                name: "NewAnime",
+                component: () => import("@/views/anime/NewAnime.vue"),
+                meta: { requiresAuth: true, breadcrumb: "新番速览", breadcrumbParent: "Anime", breadcrumbLevel: 2 },
+            },
+            {
+                path: "my-follow",
+                name: "MyFollowAnime",
+                component: () => import("@/views/anime/MyFollowAnime.vue"),
+                meta: { requiresAuth: true, breadcrumb: "我的追番", breadcrumbParent: "Anime", breadcrumbLevel: 2 },
+            },
+            {
+                path: ":id",
+                name: "AnimeDetail",
+                component: () => import("@/views/anime/AnimeDetail.vue"),
+                props: true,
+                meta: {
+                    breadcrumb: (route) =>
+                        route.params?.title ||
+                        route.params?.name ||
+                        route.query?.title ||
+                        route.query?.name ||
+                        "番剧详情",
+                    breadcrumbParent: "Anime",
+                    breadcrumbLevel: 2,
+                },
+            },
+        ],
+    },
+    {
+        path: "/anime-list",
+        redirect: "/anime/list",
+        meta: { hideBreadcrumb: true },
     },
     {
         path: "/new-anime",
-        name: "NewAnime",
-        component: () => import("@/views/anime/NewAnime.vue"),
-        meta: { requiresAuth: true, breadcrumb: "新番速览", breadcrumbParent: "Anime", breadcrumbLevel: 2 },
+        redirect: (to) => ({ path: "/anime/new", query: to.query }),
+        meta: { hideBreadcrumb: true },
+    },
+    {
+        path: "/comic/:id/read",
+        name: "ReaderModule",
+        component: () => import("@/views/comic/ComicReader.vue"),
+        props: true,
+        alias: "/comic-reader",
+        meta: {
+            breadcrumb: "漫画阅读器",
+            breadcrumbParent: "Comic",
+            breadcrumbLevel: 2,
+            requiresAuth: false,
+            hideNavbar: true,
+            hideFooter: true,
+            pageTransition: false,
+        },
     },
     {
         path: "/comic",
         name: "Comic",
-        component: () => import("@/views/comic/Comic.vue"),
+        component: () => import("@/views/comic/ComicLayout.vue"),
         meta: { breadcrumb: "漫画", breadcrumbParent: "Home", breadcrumbLevel: 1 },
+        children: [
+            {
+                path: "",
+                name: "ComicHome",
+                component: () => import("@/views/comic/Comic.vue"),
+                meta: { breadcrumb: "漫画", breadcrumbParent: "Home", breadcrumbLevel: 1 },
+            },
+            {
+                path: "list",
+                name: "ComicList",
+                component: () => import("@/views/comic/ComicList.vue"),
+                meta: { breadcrumb: "漫画列表", breadcrumbParent: "Comic", breadcrumbLevel: 2 },
+            },
+            {
+                path: ":id",
+                name: "ComicDetail",
+                component: () => import("@/views/comic/ComicDetail.vue"),
+                props: true,
+                meta: {
+                    breadcrumb: (route) =>
+                        route.params?.title ||
+                        route.query?.title ||
+                        `漫画 ${route.params.id || ""}` ||
+                        "漫画详情",
+                    breadcrumbParent: "Comic",
+                    breadcrumbLevel: 2,
+                },
+            },
+        ],
     },
     {
         path: "/comic-list",
-        name: "ComicList",
-        component: () => import("@/views/comic/ComicList.vue"),
-        alias: ["/comic-new-rank", "/comic-hot-rank"],
-        meta: { breadcrumb: "漫画列表", breadcrumbParent: "Comic", breadcrumbLevel: 2 },
+        redirect: "/comic/list",
+        meta: { hideBreadcrumb: true },
     },
     {
-        path: "/comic/:id",
-        name: "ComicDetail",
-        component: () => import("@/views/comic/ComicDetail.vue"),
-        props: true,
-        meta: {
-            breadcrumb: (route) =>
-                route.params?.title ||
-                route.query?.title ||
-                `漫画 ${route.params.id || ""}` ||
-                "漫画详情",
-            breadcrumbParent: "Comic",
-            breadcrumbLevel: 2,
-        },
+        path: "/comic-new-rank",
+        redirect: "/comic/list",
+        meta: { hideBreadcrumb: true },
+    },
+    {
+        path: "/comic-hot-rank",
+        redirect: "/comic/list",
+        meta: { hideBreadcrumb: true },
     },
     {
         path: "/game",
@@ -317,17 +403,6 @@ const routes = [
                 meta: {
                     breadcrumb: (route) =>
                         route.params?.title || `游戏 ${route.params.id || ""}`,
-                    breadcrumbParent: "GameHome",
-                    breadcrumbLevel: 2,
-                },
-            },
-            {
-                path: "platform/:code",
-                name: "GamePlatformView",
-                component: () => import("@/views/game/GamePlatformView.vue"),
-                props: true,
-                meta: {
-                    breadcrumb: (route) => route.params?.code || "平台",
                     breadcrumbParent: "GameHome",
                     breadcrumbLevel: 2,
                 },
@@ -398,39 +473,7 @@ const routes = [
         component: () => import("@/views/EditUser.vue"),
         meta: { requiresAuth: true, breadcrumb: "编辑资料", breadcrumbParent: "UserProfile", breadcrumbLevel: 3 }, // 受保护
     },
-    // 番剧列表
-    {
-        path: "/anime-list",
-        name: "AnimeList",
-        component: () => import("@/views/anime/AnimeList.vue"),
-        meta: { breadcrumb: "番剧列表", breadcrumbParent: "Anime", breadcrumbLevel: 2 },
-    },
-    {
-        path: "/anime/my-follow",
-        name: "MyFollowAnime",
-        component: () => import("@/views/anime/MyFollowAnime.vue"),
-        meta: { requiresAuth: true, breadcrumb: "我的追番", breadcrumbParent: "Anime", breadcrumbLevel: 2 },
-    },
-
-// 番剧详情（受保护可按需加 meta）
-    {
-        path: "/anime/:id",
-        name: "AnimeDetail",
-        component: () => import("@/views/anime/AnimeDetail.vue"),
-        props: true,
-        meta: {
-            breadcrumb: (route) =>
-                route.params?.title ||
-                route.params?.name ||
-                route.query?.title ||
-                route.query?.name ||
-                "番剧详情",
-            breadcrumbParent: "Anime",
-            breadcrumbLevel: 2,
-        },
-    },
-
-// 播放页
+    // 播放页
     {
         path: "/player/:id",
         name: "Player",
@@ -444,23 +487,6 @@ const routes = [
         },
     },
 
-// 漫画阅读器测试页
-    {
-        path: "/comic/:id/read",
-        name: "ReaderModule",
-        component: () => import("@/views/comic/ComicReader.vue"),
-        props: true,
-        alias: "/comic-reader",
-        meta: {
-            breadcrumb: "漫画阅读器",
-            breadcrumbParent: "Comic",
-            breadcrumbLevel: 2,
-            requiresAuth: false, // 不需要登录
-            hideNavbar: true,
-            hideFooter: true,
-            pageTransition: false,
-        },
-    },
     {
         path: "/music",
         component: () => import("@/components/music/MusicLayout.vue"),
@@ -484,6 +510,12 @@ const routes = [
                 name: "music-library",
                 component: () => import("@/views/music/MusicLibrary.vue"),
                 meta: { breadcrumb: "音乐资料库", breadcrumbParent: "music-home", breadcrumbLevel: 2 },
+            },
+            {
+                path: "recent",
+                name: "music-recent-play",
+                component: () => import("@/views/music/MusicRecentPlay.vue"),
+                meta: { breadcrumb: "最近播放", breadcrumbParent: "music-home", breadcrumbLevel: 2 },
             },
             {
                 path: "albums",
@@ -559,6 +591,17 @@ const routes = [
 const router = createRouter({
     history: createWebHistory(),
     routes,
+    scrollBehavior(to, from, savedPosition) {
+        if (savedPosition) return savedPosition;
+        if (to.hash) {
+            return {
+                el: to.hash,
+                top: 80,
+                behavior: "auto",
+            };
+        }
+        return { top: 0, left: 0, behavior: "auto" };
+    },
 });
 
 const contentAuthRoutes = new Set(["Player", "ReaderModule", "NovelReader"]);
@@ -622,6 +665,12 @@ const saveReferrerMap = (map) => {
 router.afterEach((to, from) => {
     if (typeof window === "undefined") return;
     if (!to.name || !from.name) return;
+    if (from.path.startsWith("/music") && to.path.startsWith("/admin")) {
+        try {
+            const playerStore = useMusicPlayerStore();
+            if (playerStore?.isPlaying) playerStore.pause();
+        } catch (_) { /* store may not be ready */ }
+    }
     const referrerMap = loadReferrerMap();
     referrerMap[to.name] = {
         name: from.name,

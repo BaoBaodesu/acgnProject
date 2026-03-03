@@ -202,7 +202,7 @@ public class NotificationServiceImpl implements NotificationService {
     @Async("notifyExecutor")
     public void sendCommentReply(Long actorUid, Long recipientUid,
                                  Long replyCommentId, Long parentCommentId,
-                                 Integer targetType, Long targetId,
+                                 Integer targetType, Long targetId, Long contentId,
                                  String replySnippet) {
         if (actorUid == null || recipientUid == null || Objects.equals(actorUid, recipientUid)) {
             return;
@@ -220,8 +220,9 @@ public class NotificationServiceImpl implements NotificationService {
         event.setContent(snippet == null ? "" : snippet);
         event.setLevel(0);
         event.setAggregateCount(1);
-        String payload = String.format("{\"replyCommentId\":%d,\"parentCommentId\":%d,\"contentType\":%d,\"contentId\":%d}",
-                replyCommentId, parentCommentId, targetType, targetId);
+        long cid = contentId != null ? contentId : targetId;
+        String payload = String.format("{\"replyCommentId\":%d,\"parentCommentId\":%d,\"targetType\":%d,\"targetId\":%d,\"contentId\":%d}",
+                replyCommentId, parentCommentId, targetType, targetId, cid);
         event.setPayload(payload);
         notifyEventMapper.insert(event);
         writeInbox(event, recipientUid, NotifyCategory.INTERACTION);
@@ -230,7 +231,7 @@ public class NotificationServiceImpl implements NotificationService {
     @Override
     @Async("notifyExecutor")
     public void sendCommentLike(Long actorUid, Long commentOwnerId,
-                                Long commentId, Integer targetType, Long targetId) {
+                                Long commentId, Integer targetType, Long targetId, Long contentId) {
         if (actorUid == null || commentOwnerId == null || Objects.equals(actorUid, commentOwnerId)) {
             return;
         }
@@ -248,8 +249,9 @@ public class NotificationServiceImpl implements NotificationService {
         event.setLevel(0);
         event.setDedupKey(dedupKey);
         event.setAggregateCount(1);
-        String payload = String.format("{\"commentId\":%d,\"contentType\":%d,\"contentId\":%d}",
-                commentId, targetType, targetId);
+        long cid = contentId != null ? contentId : targetId;
+        String payload = String.format("{\"commentId\":%d,\"targetType\":%d,\"targetId\":%d,\"contentId\":%d}",
+                commentId, targetType, targetId, cid);
         event.setPayload(payload);
 
         int rows = notifyEventMapper.upsertByDedupKey(event);

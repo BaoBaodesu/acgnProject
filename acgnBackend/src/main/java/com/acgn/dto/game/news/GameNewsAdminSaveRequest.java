@@ -12,6 +12,7 @@ public class GameNewsAdminSaveRequest {
     private Integer status;
     private String summary;
     private String contentText;
+    private String contentHtml;
     private String sourceName;
     private String sourceUrl;
     private String author;

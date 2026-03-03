@@ -50,7 +50,9 @@
                 :queue="playerStore.queue"
                 :history="playerStore.history"
                 :current-track="playerStore.currentTrack"
+                :visible="playerStore.isQueuePanelOpen"
                 :active-tab="activeQueueTab"
+                @update:visible="onQueuePanelVisibleChange"
                 @update:activeTab="activeQueueTab = $event"
                 @play-track="handlePlayQueueItem"
                 @clear-queue="playerStore.clearQueue()"
@@ -108,6 +110,9 @@ const handleVolumeChange = (vol) => playerStore.setVolume(vol);
 const handleModeChange = (mode) => playerStore.setPlayMode(mode);
 const handleQualityChange = (level) => playerStore.setQualityLevel(level);
 const handleToggleQueue = () => playerStore.toggleQueuePanel();
+const onQueuePanelVisibleChange = (v) => {
+  if (v === false) playerStore.isQueuePanelOpen = false;
+};
 // 队列/历史点击：同曲切换播放/暂停，异曲则播放该曲
 const handlePlayQueueItem = (item) => {
   const tid = item?.id ?? item?.contentId;

@@ -100,9 +100,42 @@ async function handleClick(item: any) {
     payload = {};
   }
   if (item.bizType === "COMMENT_REPLY" || item.bizType === "COMMENT_LIKE") {
-    const typeMap: any = { 1: "/video", 2: "/comic", 3: "/novel", 6: "/anime" };
-    const base = typeMap[payload.contentType] || "/";
-    router.push({ path: base + "/" + payload.contentId, hash: "#comment-" + (payload.commentId || payload.parentCommentId) });
+    const commentId = payload.replyCommentId ?? payload.commentId;
+    const hash = commentId != null ? "#comment-" + commentId : "";
+    const targetType = payload.targetType;
+    const targetId = payload.targetId;
+    const contentId = payload.contentId ?? targetId;
+    if (targetType === 1) {
+      router.push({ path: "/player/" + contentId, query: { episodeId: String(targetId) }, hash });
+      return;
+    }
+    if (targetType === 2) {
+      router.push({ path: "/anime/" + targetId, hash: hash || undefined });
+      return;
+    }
+    if (targetType === 3) {
+      router.push({ path: "/comic/" + targetId, hash: hash || undefined });
+      return;
+    }
+    if (targetType === 4) {
+      router.push({ path: "/comic/" + contentId + "/read", query: { chapterId: String(targetId) }, hash });
+      return;
+    }
+    if (targetType === 5 || targetType === 6) {
+      router.push({ path: "/novel/" + targetId, hash: hash || undefined });
+      return;
+    }
+    if (targetType === 7) {
+      router.push({ path: "/game/" + targetId, hash: hash || undefined });
+      return;
+    }
+    if (targetType == null && payload.contentType != null && contentId != null) {
+      const legacyPath: Record<number, string> = { 1: "/anime", 2: "/comic", 3: "/novel", 5: "/game", 6: "/anime" };
+      const base = legacyPath[payload.contentType as number] ?? "/";
+      router.push({ path: base + "/" + contentId, hash: hash || undefined });
+      return;
+    }
+    router.push({ path: "/", hash: hash || undefined });
     return;
   }
   if (item.bizType === "CONTENT_UPDATE") {

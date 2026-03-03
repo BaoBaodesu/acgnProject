@@ -118,24 +118,16 @@ public class GamePortalController {
 
     @PostMapping("/{id:\\d+}/favorite")
     public CustomResponse<Void> toggleFavorite(@PathVariable("id") Long id, @RequestBody FavoriteRequest request) {
-        Long userId = getCurrentUserId();
+        Long userId = loginUserProvider.getCurrentUserId();
         gameLibraryService.toggleFavorite(userId, id, Boolean.TRUE.equals(request.getFavorite()));
         return CustomResponse.success();
     }
 
     @PostMapping("/{id:\\d+}/status")
     public CustomResponse<Void> updateStatus(@PathVariable("id") Long id, @RequestBody StatusRequest request) {
-        Long userId = getCurrentUserId();
+        Long userId = loginUserProvider.getCurrentUserId();
         gameLibraryService.updateGameStatus(userId, id, request.getStatus());
         return CustomResponse.success();
-    }
-
-    private Long getCurrentUserId() {
-        try {
-            return loginUserProvider.getCurrentUserId();
-        } catch (Exception ex) {
-            return null;
-        }
     }
 
     @Data

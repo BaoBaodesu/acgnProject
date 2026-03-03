@@ -130,12 +130,6 @@ const sideNavItems: SideNavItem[] = [
   { key: 'all', label: '全部游戏', route: '/game/list', icon: Squares2X2Icon },
   { key: 'news', label: '新闻', route: '/game/news', icon: NewspaperIcon },
   {
-    key: 'platform',
-    label: '平台',
-    route: '/game/platform/all',
-    icon: RectangleGroupIcon,
-  },
-  {
     key: 'library',
     label: '我的游戏库',
     route: '/game/my-library',
@@ -171,9 +165,6 @@ const isActive = (item: SideNavItem) => {
   }
   if (item.route === '/game/news') {
     return path.startsWith('/game/news');
-  }
-  if (item.route === '/game/platform/all') {
-    return path.startsWith('/game/platform');
   }
   if (item.route === '/game/my-library') {  // 这里也要对应修改
     return path.startsWith('/game/my-library');

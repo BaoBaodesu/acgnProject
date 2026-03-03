@@ -7,8 +7,6 @@ import com.acgn.dto.game.MyGameItemDTO;
 import com.acgn.entity.Content;
 import com.acgn.entity.FavoriteItem;
 import com.acgn.entity.Game;
-import com.acgn.entity.GamePlatform;
-import com.acgn.entity.GamePlatformMap;
 import com.acgn.entity.UserAction;
 import com.acgn.entity.enums.FavoriteFolderType;
 import com.acgn.entity.enums.UserActionType;
@@ -16,15 +14,17 @@ import com.acgn.mapper.ContentMapper;
 import com.acgn.mapper.ContentStatsMapper;
 import com.acgn.mapper.FavoriteItemMapper;
 import com.acgn.mapper.GameMapper;
-import com.acgn.mapper.GamePlatformMapMapper;
-import com.acgn.mapper.GamePlatformMapper;
 import com.acgn.mapper.UserActionMapper;
 import com.acgn.service.game.GameInteractionService;
 import com.baomidou.mybatisplus.core.conditions.query.LambdaQueryWrapper;
 import com.baomidou.mybatisplus.extension.plugins.pagination.Page;
+import com.fasterxml.jackson.databind.JsonNode;
+import com.fasterxml.jackson.databind.ObjectMapper;
 import lombok.RequiredArgsConstructor;
 import org.springframework.stereotype.Service;
+import org.springframework.transaction.annotation.Transactional;
 import org.springframework.util.CollectionUtils;
+import org.springframework.util.StringUtils;
 
 import java.time.LocalDate;
 import java.time.LocalDateTime;
@@ -47,12 +47,13 @@ public class GameInteractionServiceImpl implements GameInteractionService {
     private final FavoriteItemMapper favoriteItemMapper;
     private final ContentStatsMapper contentStatsMapper;
     private final GameMapper gameMapper;
-    private final GamePlatformMapMapper gamePlatformMapMapper;
-    private final GamePlatformMapper gamePlatformMapper;
     private final ContentMapper contentMapper;
+    private final ObjectMapper objectMapper;
 
     @Override
+    @Transactional(rollbackFor = Exception.class)
     public boolean toggleLike(long uid, long contentId) {
+        ensureGameExists(contentId);
         boolean liked = toggleUserAction(uid, contentId, UserActionType.LIKE);
         if (liked) {
             removeAction(uid, contentId, UserActionType.DISLIKE);
@@ -64,7 +65,9 @@ public class GameInteractionServiceImpl implements GameInteractionService {
     }
 
     @Override
+    @Transactional(rollbackFor = Exception.class)
     public boolean toggleDislike(long uid, long contentId) {
+        ensureGameExists(contentId);
         boolean disliked = toggleUserAction(uid, contentId, UserActionType.DISLIKE);
         if (disliked) {
             UserAction likeRecord = userActionMapper.selectOneByUidAndContent(
@@ -78,21 +81,27 @@ public class GameInteractionServiceImpl implements GameInteractionService {
     }
 
     @Override
+    @Transactional(rollbackFor = Exception.class)
     public boolean toggleLibrary(long uid, long contentId) {
+        ensureGameExists(contentId);
         boolean inLibrary = toggleUserAction(uid, contentId, UserActionType.FAVORITE);
         long favoriteId = calcFavoriteId(uid, FavoriteFolderType.GAME_LIBRARY);
         if (inLibrary) {
-            addFavoriteItem(favoriteId, contentId);
-            contentStatsMapper.increaseCollectCount(contentId, 1);
+            if (addFavoriteItem(favoriteId, contentId)) {
+                contentStatsMapper.increaseCollectCount(contentId, 1);
+            }
         } else {
-            removeFavoriteItem(favoriteId, contentId);
-            contentStatsMapper.increaseCollectCount(contentId, -1);
+            if (removeFavoriteItem(favoriteId, contentId)) {
+                contentStatsMapper.increaseCollectCount(contentId, -1);
+            }
         }
         return inLibrary;
     }
 
     @Override
+    @Transactional(rollbackFor = Exception.class)
     public boolean toggleWishlist(long uid, long contentId) {
+        ensureGameExists(contentId);
         boolean inWishlist = toggleUserAction(uid, contentId, UserActionType.SUBSCRIBE);
         long favoriteId = calcFavoriteId(uid, FavoriteFolderType.GAME_WISHLIST);
         if (inWishlist) {
@@ -113,7 +122,8 @@ public class GameInteractionServiceImpl implements GameInteractionService {
                         UserActionType.LIKE.getCode(),
                         UserActionType.DISLIKE.getCode(),
                         UserActionType.FAVORITE.getCode(),
-                        UserActionType.SUBSCRIBE.getCode()
+                        UserActionType.SUBSCRIBE.getCode(),
+                        UserActionType.PROGRESS.getCode()
                 )
         );
 
@@ -131,7 +141,12 @@ public class GameInteractionServiceImpl implements GameInteractionService {
                 dto.setInLibrary(true);
             } else if (code == UserActionType.SUBSCRIBE.getCode()) {
                 dto.setInWishlist(true);
+            } else if (code == UserActionType.PROGRESS.getCode()) {
+                dto.setUserStatus(extractStatus(action));
             }
+        }
+        if (!StringUtils.hasText(dto.getUserStatus())) {
+            dto.setUserStatus("not_started");
         }
         return dto;
     }
@@ -172,7 +187,7 @@ public class GameInteractionServiceImpl implements GameInteractionService {
         Map<Long, Game> gameMap = gameMapper.selectBatchIds(contentIds).stream()
                 .collect(Collectors.toMap(Game::getId, g -> g, (a, b) -> a));
 
-        Map<Long, List<String>> platformNames = loadPlatformNames(contentIds);
+        Map<Long, List<String>> platformNames = Collections.emptyMap();
         Map<Long, Boolean> inLibraryMap = new HashMap<>();
         Map<Long, Boolean> inWishlistMap = new HashMap<>();
 
@@ -182,9 +197,11 @@ public class GameInteractionServiceImpl implements GameInteractionService {
                 .in(UserAction::getContentId, contentIds)
                 .in(UserAction::getAction, Arrays.asList(
                         UserActionType.FAVORITE.getCode(),
-                        UserActionType.SUBSCRIBE.getCode()
+                        UserActionType.SUBSCRIBE.getCode(),
+                        UserActionType.PROGRESS.getCode()
                 ))
         );
+        Map<Long, String> statusMap = new HashMap<>();
         for (UserAction action : actions) {
             if (action == null || action.getAction() == null) {
                 continue;
@@ -193,6 +210,8 @@ public class GameInteractionServiceImpl implements GameInteractionService {
                 inLibraryMap.put(action.getContentId(), true);
             } else if (action.getAction() == UserActionType.SUBSCRIBE.getCode()) {
                 inWishlistMap.put(action.getContentId(), true);
+            } else if (action.getAction() == UserActionType.PROGRESS.getCode()) {
+                statusMap.put(action.getContentId(), extractStatus(action));
             }
         }
 
@@ -221,38 +240,7 @@ public class GameInteractionServiceImpl implements GameInteractionService {
     }
 
     private Map<Long, List<String>> loadPlatformNames(List<Long> gameIds) {
-        if (CollectionUtils.isEmpty(gameIds)) {
-            return Collections.emptyMap();
-        }
-        List<GamePlatformMap> mappings = gamePlatformMapMapper.selectList(new LambdaQueryWrapper<GamePlatformMap>()
-                .in(GamePlatformMap::getGameId, gameIds)
-        );
-        if (CollectionUtils.isEmpty(mappings)) {
-            return Collections.emptyMap();
-        }
-
-        List<Long> platformIds = mappings.stream()
-                .map(GamePlatformMap::getPlatformId)
-                .filter(Objects::nonNull)
-                .distinct()
-                .collect(Collectors.toList());
-        Map<Long, String> platformNameMap = CollectionUtils.isEmpty(platformIds)
-                ? Collections.emptyMap()
-                : gamePlatformMapper.selectBatchIds(platformIds).stream()
-                .collect(Collectors.toMap(GamePlatform::getId, GamePlatform::getName, (a, b) -> a));
-
-        Map<Long, List<String>> result = new HashMap<>();
-        for (GamePlatformMap map : mappings) {
-            if (map.getGameId() == null) {
-                continue;
-            }
-            String name = platformNameMap.get(map.getPlatformId());
-            if (name == null) {
-                continue;
-            }
-            result.computeIfAbsent(map.getGameId(), k -> new ArrayList<>()).add(name);
-        }
-        return result;
+        return Collections.emptyMap();
     }
 
     private boolean toggleUserAction(long uid, long contentId, UserActionType actionType) {
@@ -280,7 +268,21 @@ public class GameInteractionServiceImpl implements GameInteractionService {
         }
     }
 
-    private void addFavoriteItem(long favoriteId, long contentId) {
+    private boolean addFavoriteItem(long favoriteId, long contentId) {
+        FavoriteItem existing = favoriteItemMapper.selectOne(new LambdaQueryWrapper<FavoriteItem>()
+                .eq(FavoriteItem::getFavoriteId, favoriteId)
+                .eq(FavoriteItem::getTargetType, gameType())
+                .eq(FavoriteItem::getTargetId, contentId)
+                .last("LIMIT 1"));
+        if (existing != null) {
+            if (Objects.equals(existing.getIsRemoved(), 1)) {
+                existing.setIsRemoved(0);
+                existing.setCreatedAt(LocalDateTime.now());
+                favoriteItemMapper.updateById(existing);
+                return true;
+            }
+            return false;
+        }
         FavoriteItem item = new FavoriteItem();
         item.setFavoriteId(favoriteId);
         item.setTargetType(gameType());
@@ -288,14 +290,21 @@ public class GameInteractionServiceImpl implements GameInteractionService {
         item.setCreatedAt(LocalDateTime.now());
         item.setIsRemoved(0);
         favoriteItemMapper.insert(item);
+        return true;
     }
 
-    private void removeFavoriteItem(long favoriteId, long contentId) {
-        favoriteItemMapper.delete(new LambdaQueryWrapper<FavoriteItem>()
+    private boolean removeFavoriteItem(long favoriteId, long contentId) {
+        FavoriteItem existing = favoriteItemMapper.selectOne(new LambdaQueryWrapper<FavoriteItem>()
                 .eq(FavoriteItem::getFavoriteId, favoriteId)
                 .eq(FavoriteItem::getTargetType, gameType())
                 .eq(FavoriteItem::getTargetId, contentId)
-        );
+                .last("LIMIT 1"));
+        if (existing == null || Objects.equals(existing.getIsRemoved(), 1)) {
+            return false;
+        }
+        existing.setIsRemoved(1);
+        favoriteItemMapper.updateById(existing);
+        return true;
     }
 
     private int gameType() {
@@ -311,5 +320,27 @@ public class GameInteractionServiceImpl implements GameInteractionService {
             return null;
         }
         return Date.from(localDate.atStartOfDay(ZoneId.systemDefault()).toInstant());
+    }
+
+    private void ensureGameExists(long contentId) {
+        Content content = contentMapper.selectById(contentId);
+        if (content == null
+                || !Objects.equals(content.getContentType(), gameType())
+                || Objects.equals(content.getIsDeleted(), 1)) {
+            throw new IllegalArgumentException("游戏不存在");
+        }
+    }
+
+    private String extractStatus(UserAction action) {
+        if (action == null || !StringUtils.hasText(action.getExtra())) {
+            return "not_started";
+        }
+        try {
+            JsonNode node = objectMapper.readTree(action.getExtra());
+            String status = node.path("gameStatus").asText();
+            return StringUtils.hasText(status) ? status : "not_started";
+        } catch (Exception ex) {
+            return "not_started";
+        }
     }
 }

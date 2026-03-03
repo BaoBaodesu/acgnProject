@@ -106,9 +106,9 @@ const goDetail = (idOrItem) => {
     router.push({ name: 'ComicDetail', params: { id: normalizedId }, query: { title } })
   }
 }
-const goMore = () => router.push("/comic-list")
-const goNewRank = () => router.push("/comic-new-rank")
-const goHotRank = () => router.push("/comic-hot-rank")
+const goMore = () => router.push("/comic/list")
+const goNewRank = () => router.push("/comic/list")
+const goHotRank = () => router.push("/comic/list")
 const goChapter = (comicId, chapter) => {
   if (!comicId) return
   const chapterId = chapter?.id

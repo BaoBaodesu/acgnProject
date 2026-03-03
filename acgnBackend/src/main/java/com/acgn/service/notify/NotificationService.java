@@ -36,11 +36,11 @@ public interface NotificationService {
 
     void sendCommentReply(Long actorUid, Long recipientUid,
                           Long replyCommentId, Long parentCommentId,
-                          Integer targetType, Long targetId,
+                          Integer targetType, Long targetId, Long contentId,
                           String replySnippet);
 
     void sendCommentLike(Long actorUid, Long commentOwnerId,
-                         Long commentId, Integer targetType, Long targetId);
+                         Long commentId, Integer targetType, Long targetId, Long contentId);
 
     void sendContentUpdate(java.util.List<Long> recipientUids,
                            Integer contentType, Long contentId,

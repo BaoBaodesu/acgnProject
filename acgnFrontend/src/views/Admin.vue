@@ -104,7 +104,6 @@
             <span>游戏管理</span>
           </template>
           <el-menu-item index="/admin/games">游戏列表</el-menu-item>
-          <el-menu-item index="/admin/games/platforms">游戏平台</el-menu-item>
           <el-menu-item index="/admin/games/news">游戏新闻</el-menu-item>
           <el-menu-item index="/admin/games/home-config">首页游戏配置</el-menu-item>
         </el-sub-menu>

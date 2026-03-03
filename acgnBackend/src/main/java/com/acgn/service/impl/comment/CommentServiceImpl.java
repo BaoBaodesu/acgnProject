@@ -104,12 +104,20 @@ public class CommentServiceImpl implements CommentService {
         comment.setStatus(0);
         comment.setIsDeleted(0);
         commentMapper.insert(comment);
-        triggerReplyNotification(comment);
+        triggerReplyNotification(comment, targetInfo);
 
         incrementContentCommentCount(targetInfo, 1);
 
-        return buildCommentVO(comment, Collections.singletonMap(userId, fetchUser(userId)),
-                Collections.emptySet(), Collections.emptySet(), 0);
+        Comment parent = null;
+        Map<Long, User> userMap = new HashMap<>();
+        userMap.put(userId, fetchUser(userId));
+        if (comment.getParentId() != null) {
+            parent = commentMapper.selectById(comment.getParentId());
+            if (parent != null && parent.getUserId() != null) {
+                userMap.put(parent.getUserId(), fetchUser(parent.getUserId()));
+            }
+        }
+        return buildCommentVO(comment, userMap, Collections.emptySet(), Collections.emptySet(), 0, parent);
     }
 
     @Override
@@ -241,8 +249,10 @@ public class CommentServiceImpl implements CommentService {
 
         insertAction(userId, commentId, ACTION_LIKE);
         adjustLikeCounts(commentId, 1, 0);
+        TargetInfo likeTargetInfo = resolveTargetInfo(comment.getTargetType(), comment.getTargetId());
+        Long contentId = likeTargetInfo != null ? likeTargetInfo.getContentId() : comment.getTargetId();
         notificationService.sendCommentLike(userId, comment.getUserId(), commentId,
-                mapTargetToContentType(comment.getTargetType()), comment.getTargetId());
+                comment.getTargetType(), comment.getTargetId(), contentId);
     }
 
     @Override
@@ -300,7 +310,7 @@ public class CommentServiceImpl implements CommentService {
         commentReportMapper.insert(report);
     }
 
-    private void triggerReplyNotification(Comment comment) {
+    private void triggerReplyNotification(Comment comment, TargetInfo targetInfo) {
         if (comment == null || comment.getParentId() == null || comment.getUserId() == null) {
             return;
         }
@@ -308,13 +318,15 @@ public class CommentServiceImpl implements CommentService {
         if (parent == null || parent.getUserId() == null || Objects.equals(parent.getUserId(), comment.getUserId())) {
             return;
         }
+        Long contentId = targetInfo != null ? targetInfo.getContentId() : comment.getTargetId();
         notificationService.sendCommentReply(
                 comment.getUserId(),
                 parent.getUserId(),
                 comment.getId(),
                 parent.getId(),
-                mapTargetToContentType(comment.getTargetType()),
+                comment.getTargetType(),
                 comment.getTargetId(),
+                contentId,
                 comment.getContent()
         );
     }
@@ -383,6 +395,15 @@ public class CommentServiceImpl implements CommentService {
         if (!StringUtils.hasText(req.getContent())) {
             throw new IllegalArgumentException("评论内容不能为空");
         }
+        if (req.getParentId() != null) {
+            Comment parent = commentMapper.selectById(req.getParentId());
+            if (parent == null || Objects.equals(parent.getIsDeleted(), 1) || !Objects.equals(parent.getStatus(), 0)) {
+                throw new IllegalArgumentException("父评论不存在或不可用");
+            }
+            if (!Objects.equals(parent.getTargetType(), req.getTargetType()) || !Objects.equals(parent.getTargetId(), req.getTargetId())) {
+                throw new IllegalArgumentException("回复目标与当前内容不一致");
+            }
+        }
     }
 
     private void applyOrder(LambdaQueryWrapper<Comment> query, String order) {
@@ -427,12 +448,25 @@ public class CommentServiceImpl implements CommentService {
                 }
             }
 
+            Set<Long> parentIds = records.stream().map(Comment::getParentId).filter(Objects::nonNull).collect(Collectors.toSet());
+            Map<Long, Comment> parentMap = Collections.emptyMap();
+            if (!parentIds.isEmpty()) {
+                List<Comment> parents = commentMapper.selectBatchIds(parentIds);
+                parentMap = parents.stream().collect(Collectors.toMap(Comment::getId, Function.identity()));
+                Set<Long> parentUserIds = parents.stream().map(Comment::getUserId).filter(Objects::nonNull).collect(Collectors.toSet());
+                if (!parentUserIds.isEmpty()) {
+                    Map<Long, User> parentUsers = fetchUsers(parentUserIds);
+                    userMap = new HashMap<>(userMap);
+                    userMap.putAll(parentUsers);
+                }
+            }
             for (Comment comment : records) {
                 int replyCount = Math.toIntExact(commentMapper.selectCount(new LambdaQueryWrapper<Comment>()
                         .eq(Comment::getParentId, comment.getId())
                         .eq(Comment::getStatus, 0)
                         .eq(Comment::getIsDeleted, 0)));
-                list.add(buildCommentVO(comment, userMap, likedIds, dislikedIds, replyCount));
+                Comment parent = comment.getParentId() != null ? parentMap.get(comment.getParentId()) : null;
+                list.add(buildCommentVO(comment, userMap, likedIds, dislikedIds, replyCount, parent));
             }
         }
 
@@ -445,7 +479,7 @@ public class CommentServiceImpl implements CommentService {
     }
 
     private CommentVO buildCommentVO(Comment comment, Map<Long, User> userMap, Set<Long> likedIds,
-                                     Set<Long> dislikedIds, int replyCount) {
+                                     Set<Long> dislikedIds, int replyCount, Comment parent) {
         CommentVO vo = new CommentVO();
         vo.setId(comment.getId());
         vo.setUserId(comment.getUserId());
@@ -463,6 +497,16 @@ public class CommentServiceImpl implements CommentService {
         vo.setReplyCount(replyCount);
         vo.setLikedByCurrentUser(likedIds.contains(comment.getId()));
         vo.setDislikedByCurrentUser(dislikedIds.contains(comment.getId()));
+        if (comment.getParentId() != null) {
+            vo.setParentId(comment.getParentId());
+            if (parent != null && parent.getUserId() != null) {
+                vo.setReplyToUserId(parent.getUserId());
+                User replyToUser = userMap.get(parent.getUserId());
+                if (replyToUser != null) {
+                    vo.setReplyToUsername(StringUtils.hasText(replyToUser.getNickname()) ? replyToUser.getNickname() : replyToUser.getUsername());
+                }
+            }
+        }
         return vo;
     }
 

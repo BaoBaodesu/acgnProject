@@ -53,11 +53,11 @@ const syncHistoryPreference = (paused) => {
 
 const CONTENT_TYPE_MAP = {
     video: 1,
+    anime: 1,
     comic: 2,
     novel: 3,
     game: 4,
-    music: 5,
-    anime: 6,
+    music: 6,
 }
 
 const normalizeContentType = (v) => {

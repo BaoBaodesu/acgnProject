@@ -31,7 +31,15 @@
       </div>
 
       <div class="mt-4 rounded-lg border p-4">
-        <pre class="whitespace-pre-wrap text-sm leading-6 text-gray-800">{{ store.detail.contentText }}</pre>
+        <div
+          v-if="sanitizedHtml"
+          class="prose prose-sm max-w-none text-gray-800"
+          v-html="sanitizedHtml"
+        ></div>
+        <pre
+          v-else
+          class="whitespace-pre-wrap text-sm leading-6 text-gray-800"
+        >{{ store.detail.contentText }}</pre>
       </div>
     </div>
 
@@ -52,6 +60,16 @@ const store = useGameNewsStore()
 const detailCoverUrl = computed(() =>
   store.detail?.coverUrl ? toAbsoluteUrl(store.detail.coverUrl) : ''
 )
+
+const sanitizedHtml = computed(() => {
+  const html = store.detail?.contentHtml
+  if (!html) return ''
+  const withoutScripts = String(html)
+    .replace(/<script[\s\S]*?>[\s\S]*?<\/script>/gi, '')
+    .replace(/<style[\s\S]*?>[\s\S]*?<\/style>/gi, '')
+  const withoutOnEvents = withoutScripts.replace(/\son\w+="[^"]*"/gi, '')
+  return withoutOnEvents
+})
 
 function load() {
   const id = route.params.id

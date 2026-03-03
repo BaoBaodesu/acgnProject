@@ -23,22 +23,14 @@ public class GameLibraryController {
 
     @GetMapping("/games")
     public CustomResponse<PageResult<MyGameItemVO>> pageMyGames(MyGameQuery query) {
-        Long userId = getCurrentUserId();
+        Long userId = loginUserProvider.getCurrentUserId();
         return CustomResponse.success(gameLibraryService.pageMyGames(userId, query));
     }
 
     @DeleteMapping("/games/{id:\\d+}")
     public CustomResponse<Void> removeGame(@PathVariable("id") Long id) {
-        Long userId = getCurrentUserId();
+        Long userId = loginUserProvider.getCurrentUserId();
         gameLibraryService.removeFromLibrary(userId, id);
         return CustomResponse.success();
-    }
-
-    private Long getCurrentUserId() {
-        try {
-            return loginUserProvider.getCurrentUserId();
-        } catch (Exception ex) {
-            return null;
-        }
     }
 }

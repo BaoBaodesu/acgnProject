@@ -9,15 +9,11 @@ import com.acgn.entity.Content;
 import com.acgn.entity.ContentStats;
 import com.acgn.entity.ContentTag;
 import com.acgn.entity.Game;
-import com.acgn.entity.GamePlatformMap;
 import com.acgn.entity.Tag;
-import com.acgn.entity.GamePlatform;
 import com.acgn.mapper.ContentMapper;
 import com.acgn.mapper.ContentStatsMapper;
 import com.acgn.mapper.ContentTagMapper;
 import com.acgn.mapper.GameMapper;
-import com.acgn.mapper.GamePlatformMapMapper;
-import com.acgn.mapper.GamePlatformMapper;
 import com.acgn.mapper.TagMapper;
 import com.acgn.service.game.GameAdminService;
 import com.baomidou.mybatisplus.core.conditions.query.LambdaQueryWrapper;
@@ -42,15 +38,13 @@ import org.springframework.util.StringUtils;
 @RequiredArgsConstructor
 public class GameAdminServiceImpl implements GameAdminService {
 
+    private static final int CONTENT_TYPE_GAME = ContentType.GAME.getCode();
+
     private final ContentMapper contentMapper;
     private final GameMapper gameMapper;
-    private final GamePlatformMapper gamePlatformMapper;
-    private final GamePlatformMapMapper gamePlatformMapMapper;
     private final TagMapper tagMapper;
     private final ContentTagMapper contentTagMapper;
     private final ContentStatsMapper contentStatsMapper;
-
-    private static final int CONTENT_TYPE_GAME = ContentType.GAME.getCode();
 
     @Override
     public IPage<GameAdminVO> pageGames(GameAdminQuery query) {
@@ -59,32 +53,12 @@ public class GameAdminServiceImpl implements GameAdminService {
         long pageSize = safeQuery.getPageSize() == null ? 20 : safeQuery.getPageSize();
         Page<Content> page = new Page<>(pageNo, pageSize);
 
-        LambdaQueryWrapper<Content> wrapper = new LambdaQueryWrapper<>();
-        wrapper.eq(Content::getContentType, CONTENT_TYPE_GAME)
+        LambdaQueryWrapper<Content> wrapper = new LambdaQueryWrapper<Content>()
+                .eq(Content::getContentType, CONTENT_TYPE_GAME)
                 .eq(safeQuery.getStatus() != null, Content::getStatus, safeQuery.getStatus())
                 .like(StringUtils.hasText(safeQuery.getKeyword()), Content::getTitle, safeQuery.getKeyword())
                 .eq(Content::getIsDeleted, 0);
 
-        // filter by platform
-        if (StringUtils.hasText(safeQuery.getPlatformCode())) {
-            GamePlatform platform = gamePlatformMapper.selectOne(new LambdaQueryWrapper<GamePlatform>()
-                    .eq(GamePlatform::getCode, safeQuery.getPlatformCode()));
-            if (platform == null) {
-                return new Page<>(pageNo, pageSize);
-            }
-            List<Long> gameIds = gamePlatformMapMapper.selectList(new LambdaQueryWrapper<GamePlatformMap>()
-                            .eq(GamePlatformMap::getPlatformId, platform.getId()))
-                    .stream()
-                    .map(GamePlatformMap::getGameId)
-                    .filter(Objects::nonNull)
-                    .collect(Collectors.toList());
-            if (CollectionUtils.isEmpty(gameIds)) {
-                return new Page<>(pageNo, pageSize);
-            }
-            wrapper.in(Content::getId, gameIds);
-        }
-
-        // filter by tag
         if (safeQuery.getTagId() != null) {
             List<Long> taggedIds = contentTagMapper.selectList(new LambdaQueryWrapper<ContentTag>()
                             .eq(ContentTag::getTagId, safeQuery.getTagId())
@@ -105,12 +79,11 @@ public class GameAdminServiceImpl implements GameAdminService {
         if (CollectionUtils.isEmpty(records)) {
             return new Page<>(pageNo, pageSize);
         }
+
         List<Long> contentIds = records.stream().map(Content::getId).collect(Collectors.toList());
-
         Map<Long, Game> gameMap = gameMapper.selectBatchIds(contentIds).stream()
+                .filter(Objects::nonNull)
                 .collect(Collectors.toMap(Game::getId, Function.identity(), (a, b) -> a));
-
-        Map<Long, List<String>> platformNamesMap = buildPlatformNames(contentIds);
         Map<Long, List<String>> tagNamesMap = buildTagNames(contentIds);
         Map<Long, ContentStats> statsMap = contentStatsMapper.selectList(new LambdaQueryWrapper<ContentStats>()
                         .eq(ContentStats::getContentType, CONTENT_TYPE_GAME)
@@ -135,9 +108,7 @@ public class GameAdminServiceImpl implements GameAdminService {
                 vo.setUpdateTime(game.getUpdateTime());
             }
 
-            vo.setPlatformNames(platformNamesMap.getOrDefault(content.getId(), Collections.emptyList()));
             vo.setTagNames(tagNamesMap.getOrDefault(content.getId(), Collections.emptyList()));
-
             ContentStats stats = statsMap.get(content.getId());
             vo.setViewCount(stats == null ? 0L : stats.getViewCount());
             vo.setCollectCount(stats == null ? 0L : stats.getCollectCount());
@@ -151,10 +122,7 @@ public class GameAdminServiceImpl implements GameAdminService {
         if (id == null) {
             throw new IllegalArgumentException("缺少游戏ID");
         }
-        Content content = contentMapper.selectById(id);
-        if (content == null || !Objects.equals(content.getContentType(), CONTENT_TYPE_GAME) || Objects.equals(content.getIsDeleted(), 1)) {
-            throw new IllegalArgumentException("游戏不存在");
-        }
+        Content content = requireGameContent(id);
         Game game = gameMapper.selectById(id);
 
         GameAdminDetailVO vo = new GameAdminDetailVO();
@@ -169,21 +137,6 @@ public class GameAdminServiceImpl implements GameAdminService {
             vo.setPublisher(game.getPublisher());
             vo.setReleaseDate(game.getReleaseDate());
             vo.setDescrBrief(game.getDescrBrief());
-        }
-
-        List<GamePlatformMap> platformMaps = gamePlatformMapMapper.selectList(new LambdaQueryWrapper<GamePlatformMap>()
-                .eq(GamePlatformMap::getGameId, id));
-        List<Long> platformIds = platformMaps.stream().map(GamePlatformMap::getPlatformId).filter(Objects::nonNull).collect(Collectors.toList());
-        if (!CollectionUtils.isEmpty(platformIds)) {
-            Map<Long, String> codeMap = gamePlatformMapper.selectBatchIds(platformIds).stream()
-                    .filter(Objects::nonNull)
-                    .collect(Collectors.toMap(GamePlatform::getId, GamePlatform::getCode, (a, b) -> a));
-            List<String> codes = platformIds.stream()
-                    .map(codeMap::get)
-                    .filter(StringUtils::hasText)
-                    .distinct()
-                    .collect(Collectors.toList());
-            vo.setPlatformCodes(codes);
         }
 
         List<Long> tagIds = contentTagMapper.selectList(new LambdaQueryWrapper<ContentTag>()
@@ -219,8 +172,6 @@ public class GameAdminServiceImpl implements GameAdminService {
         game.setDescrBrief(form.getDescrBrief());
         game.setStatus(form.getStatus());
         gameMapper.insert(game);
-
-        bindPlatforms(content.getId(), form.getPlatformCodes());
         bindTags(content.getId(), form.getTagIds());
 
         ContentStats stats = new ContentStats();
@@ -239,6 +190,8 @@ public class GameAdminServiceImpl implements GameAdminService {
         if (form == null || form.getId() == null) {
             throw new IllegalArgumentException("缺少游戏ID");
         }
+        requireGameContent(form.getId());
+
         Content content = new Content();
         content.setId(form.getId());
         content.setTitle(form.getTitle());
@@ -256,9 +209,6 @@ public class GameAdminServiceImpl implements GameAdminService {
         game.setStatus(form.getStatus());
         gameMapper.updateById(game);
 
-        gamePlatformMapMapper.delete(new LambdaQueryWrapper<GamePlatformMap>().eq(GamePlatformMap::getGameId, form.getId()));
-        bindPlatforms(form.getId(), form.getPlatformCodes());
-
         contentTagMapper.delete(new LambdaQueryWrapper<ContentTag>()
                 .eq(ContentTag::getContentId, form.getId())
                 .eq(ContentTag::getContentType, CONTENT_TYPE_GAME));
@@ -271,6 +221,8 @@ public class GameAdminServiceImpl implements GameAdminService {
         if (id == null) {
             throw new IllegalArgumentException("缺少游戏ID");
         }
+        requireGameContent(id);
+
         Content content = new Content();
         content.setId(id);
         content.setStatus(status);
@@ -288,46 +240,15 @@ public class GameAdminServiceImpl implements GameAdminService {
         if (id == null) {
             return;
         }
-        Content content = contentMapper.selectById(id);
-        if (content != null) {
-            content.setIsDeleted(1);
-            contentMapper.updateById(content);
-        }
+        Content content = requireGameContent(id);
+        content.setIsDeleted(1);
+        contentMapper.updateById(content);
+
         Game game = gameMapper.selectById(id);
         if (game != null) {
             game.setIsDeleted(1);
             gameMapper.updateById(game);
         }
-    }
-
-    @Override
-    public List<GamePlatform> listPlatforms() {
-        return gamePlatformMapper.selectList(null);
-    }
-
-    private Map<Long, List<String>> buildPlatformNames(List<Long> contentIds) {
-        List<GamePlatformMap> mappings = gamePlatformMapMapper.selectList(new LambdaQueryWrapper<GamePlatformMap>()
-                .in(GamePlatformMap::getGameId, contentIds));
-        if (CollectionUtils.isEmpty(mappings)) {
-            return Collections.emptyMap();
-        }
-        Set<Long> platformIds = mappings.stream().map(GamePlatformMap::getPlatformId).filter(Objects::nonNull).collect(Collectors.toSet());
-        if (CollectionUtils.isEmpty(platformIds)) {
-            return Collections.emptyMap();
-        }
-        Map<Long, String> platformNameMap = gamePlatformMapper.selectBatchIds(platformIds).stream()
-                .filter(Objects::nonNull)
-                .collect(Collectors.toMap(GamePlatform::getId, GamePlatform::getName, (a, b) -> a));
-        Map<Long, List<String>> result = new HashMap<>();
-        mappings.forEach(map -> {
-            String name = platformNameMap.get(map.getPlatformId());
-            if (!StringUtils.hasText(name)) {
-                return;
-            }
-            result.computeIfAbsent(map.getGameId(), k -> new java.util.ArrayList<>()).add(name);
-        });
-        result.replaceAll((k, v) -> v.stream().distinct().collect(Collectors.toList()));
-        return result;
     }
 
     private Map<Long, List<String>> buildTagNames(List<Long> contentIds) {
@@ -353,26 +274,6 @@ public class GameAdminServiceImpl implements GameAdminService {
         return result;
     }
 
-    private void bindPlatforms(Long gameId, List<String> platformCodes) {
-        if (CollectionUtils.isEmpty(platformCodes)) {
-            return;
-        }
-        List<GamePlatform> platforms = gamePlatformMapper.selectList(new LambdaQueryWrapper<GamePlatform>()
-                .in(GamePlatform::getCode, platformCodes));
-        Map<String, Long> platformIdMap = platforms.stream()
-                .collect(Collectors.toMap(GamePlatform::getCode, GamePlatform::getId, (a, b) -> a));
-        platformCodes.stream()
-                .map(code -> platformIdMap.get(code))
-                .filter(Objects::nonNull)
-                .distinct()
-                .forEach(platformId -> {
-                    GamePlatformMap map = new GamePlatformMap();
-                    map.setGameId(gameId);
-                    map.setPlatformId(platformId);
-                    gamePlatformMapMapper.insert(map);
-                });
-    }
-
     private void bindTags(Long contentId, List<Long> tagIds) {
         if (CollectionUtils.isEmpty(tagIds)) {
             return;
@@ -384,5 +285,15 @@ public class GameAdminServiceImpl implements GameAdminService {
             ct.setContentType(CONTENT_TYPE_GAME);
             contentTagMapper.insert(ct);
         });
+    }
+
+    private Content requireGameContent(Long id) {
+        Content content = contentMapper.selectById(id);
+        if (content == null
+                || !Objects.equals(content.getContentType(), CONTENT_TYPE_GAME)
+                || Objects.equals(content.getIsDeleted(), 1)) {
+            throw new IllegalArgumentException("游戏不存在");
+        }
+        return content;
     }
 }

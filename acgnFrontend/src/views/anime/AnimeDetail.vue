@@ -118,9 +118,11 @@ import EpisodeList from '@/components/anime/EpisodeList.vue'
 import AnimeCard from '@/components/anime/AnimeCard.vue'
 import ContentState from '@/components/ContentState.vue'
 import { toIdString } from '@/js/id'
+import { useBreadcrumbTitlesStore } from '@/stores/breadcrumbTitles'
 
 const route = useRoute()
 const router = useRouter()
+const breadcrumbTitles = useBreadcrumbTitlesStore()
 
 // 1) 从路由获取 id，并做健壮性处理
 const id = ref(toIdString(route.params.id))
@@ -273,15 +275,8 @@ async function loadDetail() {
     ])
 
     detail.value = detailData || null
-    const nextTitle = detail.value?.title ? String(detail.value.title) : ""
-    const currentTitle = typeof route.query?.title === 'string' ? route.query.title : ''
-    if (nextTitle && nextTitle !== currentTitle) {
-      const nextQuery = { ...route.query, title: nextTitle }
-      router.replace({ name: 'AnimeDetail', params: { ...route.params }, query: nextQuery })
-    } else if (!nextTitle && currentTitle) {
-      const nextQuery = { ...route.query }
-      delete nextQuery.title
-      router.replace({ name: 'AnimeDetail', params: { ...route.params }, query: nextQuery })
+    if (detail.value?.id != null && detail.value?.title != null) {
+      breadcrumbTitles.setAnimeTitle(detail.value.id, detail.value.title)
     }
     episodes.value = Array.isArray(episodesData) ? episodesData : []
     const relatedItems = Array.isArray(relatedData?.data) ? relatedData.data : []
@@ -329,7 +324,13 @@ watch(() => route.params.id, (next) => {
   max-width: 1600px;
   margin: 0 auto;
   padding: 16px 20px;
-  display: block;
+  display: flex;
+  flex-direction: column;
+  min-height: calc(100vh - 220px);
+}
+
+.page-wrap :deep(.content-state) {
+  min-height: inherit;
 }
 
 /* 页面与模块 */

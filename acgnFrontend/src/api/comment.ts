@@ -24,6 +24,30 @@ export function fetchComments(params: {
   });
 }
 
+export function fetchCommentTree(params: {
+  targetType: number;
+  targetId: string;
+  page?: number;
+  size?: number;
+  order?: string;
+  replySize?: number;
+}) {
+  const { targetType, targetId, page = 1, size = 20, order = "hot", replySize = 3 } = params;
+  return request.get("/comments/tree", {
+    params: { targetType, targetId: toIdString(targetId), page, size, order, replySize },
+  });
+}
+
+export function fetchReplies(
+  parentCommentId: string,
+  params?: { page?: number; size?: number; order?: string }
+) {
+  const { page = 1, size = 20, order = "new" } = params ?? {};
+  return request.get(`/comments/${toIdString(parentCommentId)}/replies`, {
+    params: { page, size, order },
+  });
+}
+
 export function postComment(payload: {
   targetType: number;
   targetId: string;

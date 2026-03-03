@@ -2,12 +2,14 @@ import { adminRequest } from '@/api/adminRequest'
 
 export async function fetchGameNewsPage(params) {
   const resp = await adminRequest.get('/game/news', { params })
-  return resp?.data || { records: [], total: 0, page: 1, size: 10 }
+  const body = resp?.data || resp || {}
+  return body?.data ?? body
 }
 
 export async function fetchGameNewsDetail(id) {
   const resp = await adminRequest.get(`/game/news/${id}`)
-  return resp?.data || {}
+  const body = resp?.data || resp || {}
+  return body?.data ?? body
 }
 
 export function createGameNews(data) {
@@ -16,6 +18,10 @@ export function createGameNews(data) {
 
 export function updateGameNews(id, data) {
   return adminRequest.put(`/game/news/${id}`, data)
+}
+
+export function updateGameNewsContent(id, data) {
+  return adminRequest.put(`/game/news/${id}/content`, data)
 }
 
 export function updateGameNewsStatus(id, status) {

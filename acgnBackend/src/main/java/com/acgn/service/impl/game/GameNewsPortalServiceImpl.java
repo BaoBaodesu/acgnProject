@@ -3,8 +3,10 @@ package com.acgn.service.impl.game;
 import com.acgn.common.ContentType;
 import com.acgn.entity.Content;
 import com.acgn.entity.game.GameNews;
+import com.acgn.entity.GameNewsContent;
 import com.acgn.mapper.ContentMapper;
 import com.acgn.mapper.GameNewsMapper;
+import com.acgn.mapper.GameNewsContentMapper;
 import com.acgn.service.game.GameNewsPortalService;
 import com.acgn.vo.common.PageResponse;
 import com.acgn.vo.game.news.GameNewsPortalDetailVO;
@@ -29,6 +31,7 @@ public class GameNewsPortalServiceImpl implements GameNewsPortalService {
 
     private final ContentMapper contentMapper;
     private final GameNewsMapper gameNewsMapper;
+    private final GameNewsContentMapper gameNewsContentMapper;
 
     @Override
     public PageResponse<GameNewsPortalListItemVO> page(int page, int size, String keyword) {
@@ -68,6 +71,7 @@ public class GameNewsPortalServiceImpl implements GameNewsPortalService {
         if (gameNews == null || Objects.equals(gameNews.getIsDeleted(), 1)) {
             return null;
         }
+        GameNewsContent html = gameNewsContentMapper.selectById(id);
 
         GameNewsPortalDetailVO detail = new GameNewsPortalDetailVO();
         detail.setId(content.getId());
@@ -75,6 +79,9 @@ public class GameNewsPortalServiceImpl implements GameNewsPortalService {
         detail.setCoverUrl(content.getCoverUrl());
         detail.setSummary(gameNews.getSummary());
         detail.setContentText(gameNews.getContentText());
+        if (html != null) {
+            detail.setContentHtml(html.getContentHtml());
+        }
         detail.setSourceName(gameNews.getSourceName());
         detail.setSourceUrl(gameNews.getSourceUrl());
         detail.setAuthor(gameNews.getAuthor());

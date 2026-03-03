@@ -3,7 +3,6 @@ package com.acgn.dto.game;
 import lombok.Data;
 
 import java.time.LocalDate;
-import java.util.List;
 
 @Data
 public class GameAdminFormDTO {
@@ -17,7 +16,5 @@ public class GameAdminFormDTO {
     private LocalDate releaseDate;
     private String descrBrief;
     private Integer status;            // 0草稿 1发布 2下架
-
-    private List<String> platformCodes;
-    private List<Long> tagIds;
+    private java.util.List<Long> tagIds;
 }

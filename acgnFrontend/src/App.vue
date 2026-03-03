@@ -12,12 +12,12 @@
           name="fade"
           mode="out-in"
         >
-          <component :is="Component" :key="route.fullPath" />
+          <component :is="Component" :key="rootRouteKey(route)" />
         </transition>
         <component
           v-else
           :is="Component"
-          :key="route.fullPath"
+          :key="rootRouteKey(route)"
         />
       </router-view>
     </main>
@@ -35,7 +35,10 @@ import Breadcrumb from "./components/common/Breadcrumb.vue"
 
 const route = useRoute()
 
-// 管理端路由不使用全局淡入淡出，避免切换时整页短暂空白
+function rootRouteKey(r) {
+  if (r.matched && r.matched.length > 0) return r.matched[0].path
+  return r.fullPath
+}
 const shouldTransition = computed(() => {
   if (route.path.startsWith("/admin")) return false
   return route.meta.pageTransition !== false
@@ -65,7 +68,6 @@ body,
   flex-direction: column;
 }
 
-/* 全局页面淡入淡出过渡，复用音乐模块的定义 */
 .fade-enter-active,
 .fade-leave-active {
   transition: opacity 0.2s ease;

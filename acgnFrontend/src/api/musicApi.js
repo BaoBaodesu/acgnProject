@@ -12,10 +12,11 @@ export function fetchTrackDetail(trackId) {
   return request.get(`/music/tracks/${trackId}`);
 }
 
-/** 批量获取曲目（用于 mix 页），ids 为 contentId 数组 */
+/** 批量获取曲目（用于 mix 页），ids 为 contentId 数组（可 number 或 string，大 ID 请传 string 避免精度丢失） */
 export function fetchTracksByIds(ids) {
   if (!ids || ids.length === 0) return Promise.resolve({ data: [] });
-  return request.get('/music/tracks', { params: { ids: ids.join(',') } });
+  const idsStr = ids.map((id) => String(id)).join(',');
+  return request.get('/music/tracks', { params: { ids: idsStr } });
 }
 
 export function fetchMusicHome() {

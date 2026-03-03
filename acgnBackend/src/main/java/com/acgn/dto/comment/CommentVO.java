@@ -21,4 +21,10 @@ public class CommentVO {
     private Boolean dislikedByCurrentUser;
     private List<CommentVO> replies;
     private Integer replyTotal;
+    /** 父评论ID，回复时非空 */
+    private Long parentId;
+    /** 被回复用户ID，回复时由父评论作者填充 */
+    private Long replyToUserId;
+    /** 被回复用户昵称，用于展示「回复 @xxx」 */
+    private String replyToUsername;
 }

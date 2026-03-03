@@ -75,6 +75,13 @@ request.interceptors.response.use(
         // 后端格式 { code, message, data }
         const body = resp?.data ?? resp
         if (body && body.code === 401) {
+            const rawUrl = resp?.config?.url || '';
+            const pathPart = String(rawUrl).replace(/^\/+/, '').split('?')[0];
+            const isOptionalMusic = (pathPart === 'music' || pathPart.startsWith('music/')) &&
+                (pathPart === 'music' || pathPart.startsWith('music/recommend/personalized') || pathPart.startsWith('music/library') || pathPart.startsWith('music/discover'));
+            if (isOptionalMusic) {
+                return Promise.reject(new Error(body.message || 'Unauthorized'));
+            }
             ElMessage.error(body.message || '登录已过期，请重新登录');
             clearSession();
             router.replace({ name: 'LoginRegister', query: { redirect: router.currentRoute.value.fullPath } });
@@ -102,10 +109,19 @@ request.interceptors.response.use(
             typeof url === 'string' &&
             (
                 /\/anime\/\d+\/interaction$/.test(url.replace(/^\/backend/, '')) ||
-                /\/comic\/\d+\/interaction$/.test(url.replace(/^\/backend/, ''))
+                /\/comic\/\d+\/interaction$/.test(url.replace(/^\/backend/, '')) ||
+                /\/game\/\d+\/interaction$/.test(url.replace(/^\/backend/, ''))
             );
 
-        if (isOptionalUserEndpoint || isOptionalInteractionEndpoint) {
+        // 音乐主页、专属推荐、新发现、曲库等：未登录或 Token 无效时仍可展示页面（冷启动/空数据），不强制跳登录
+        const pathPart = (typeof url === 'string' ? url : '').replace(/^\/+/, '').split('?')[0];
+        const isOptionalMusicEndpoint =
+            status === 401 &&
+            method === 'get' &&
+            (pathPart === 'music' || pathPart.startsWith('music/')) &&
+            (pathPart === 'music' || pathPart.startsWith('music/recommend/personalized') || pathPart.startsWith('music/library') || pathPart.startsWith('music/discover'));
+
+        if (isOptionalUserEndpoint || isOptionalInteractionEndpoint || isOptionalMusicEndpoint) {
             // 交给调用方自行处理 401（通常视为未登录用户，无个性化数据）
             return Promise.reject(error);
         }

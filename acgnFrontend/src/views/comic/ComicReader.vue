@@ -102,17 +102,20 @@
           </div>
           <div class="flex-1 overflow-y-auto px-5 py-4">
             <CommentSection
+              ref="commentSectionRef"
               :total="commentDisplayTotal"
               :comments="commentList"
               v-model:order="commentOrder"
               :loading="commentLoading"
               :showLoadMore="commentHasMore"
               :userAvatar="commentUserAvatar"
+              :placeholder="commentPlaceholder"
               @submit="handlePostComment"
               @like="handleCommentLike"
               @dislike="handleCommentDislike"
               @reply="handleCommentReply"
               @load-more="loadMoreComments"
+              @load-replies="handleLoadReplies"
             />
           </div>
         </div>
@@ -219,7 +222,7 @@
 </template>
 
 <script setup>
-import { ref, onMounted, onUnmounted, computed, watch } from 'vue'
+import { ref, onMounted, onUnmounted, computed, watch, nextTick } from 'vue'
 import { useRoute, useRouter } from 'vue-router'
 import { HelpCircle, X, Eye, EyeOff } from 'lucide-vue-next'
 import { ElMessage } from 'element-plus'
@@ -243,7 +246,8 @@ import {
   cancelDislikeComment,
   cancelLikeComment,
   dislikeComment as dislikeCommentApi,
-  fetchComments,
+  fetchCommentTree,
+  fetchReplies,
   likeComment as likeCommentApi,
   postComment
 } from '@/api/comment'
@@ -373,9 +377,10 @@ const resolveAvatarUrl = (avatarPath) => {
   return /^https?:\/\//i.test(avatarPath) ? avatarPath : `${BASE_URL}${avatarPath}`
 }
 
-const mapComment = (item = {}) => {
+function mapComment(item = {}) {
   const like = Number(item.likeCount ?? item.like ?? 0)
   const dislike = Number(item.unlikeCount ?? item.dislikeCount ?? 0)
+  const replies = Array.isArray(item.replies) ? item.replies.map(mapComment) : []
   return {
     id: toIdString(item.id),
     username: item.username || '匿名用户',
@@ -387,7 +392,11 @@ const mapComment = (item = {}) => {
     likedByCurrentUser: !!item.likedByCurrentUser,
     dislikedByCurrentUser: !!item.dislikedByCurrentUser,
     replyCount: item.replyCount ?? item.replyTotal ?? 0,
+    replyTotal: item.replyTotal ?? item.replyCount ?? 0,
+    replies,
     pinned: !!item.pinned,
+    parentId: item.parentId != null ? toIdString(item.parentId) : null,
+    replyToUsername: item.replyToUsername || '',
   }
 }
 
@@ -411,6 +420,9 @@ const commentPageTotal = ref(0)
 const commentHasMore = computed(() => commentList.value.length < commentPageTotal.value)
 const commentUserAvatar = computed(() => userAvatar.value || defaultAvatar)
 const showCommentPanel = ref(false)
+const replyParentId = ref(null)
+const commentPlaceholder = ref('添加评论…')
+const commentSectionRef = ref(null)
 let commentFetchId = 0
 let lastCommentChapterId = null
 
@@ -501,12 +513,13 @@ const loadComments = async (reset = false) => {
   commentLoading.value = true
   const fetchId = ++commentFetchId
   try {
-    const res = await fetchComments({
+    const res = await fetchCommentTree({
       targetType: CommentTargetType.COMIC_CHAPTER,
       targetId: toIdString(chapterId),
       page: commentPage.value,
       size: commentPageSize.value,
-      order: commentOrder.value
+      order: commentOrder.value,
+      replySize: 3
     })
     const data = res?.data ?? res
     if (fetchId !== commentFetchId) return
@@ -558,19 +571,59 @@ const closeCommentPanel = () => {
   showCommentPanel.value = false
 }
 
+function findRootComment(list, commentId) {
+  const id = toIdString(commentId)
+  for (const item of list) {
+    if (toIdString(item.id) === id) return item
+    if (Array.isArray(item.replies) && item.replies.some(r => toIdString(r.id) === id)) return item
+  }
+  return null
+}
+
+function findCommentById(list, id) {
+  const n = toIdString(id)
+  for (const item of list) {
+    if (toIdString(item.id) === n) return item
+    if (Array.isArray(item.replies)) {
+      const r = item.replies.find(x => toIdString(x.id) === n)
+      if (r) return r
+    }
+  }
+  return null
+}
+
 const handlePostComment = async (text) => {
   const content = typeof text === 'string' ? text.trim() : ''
   if (!content || !currentChapterId.value) return
+  const parentId = replyParentId.value ? toIdString(replyParentId.value) : null
   try {
     const res = await postComment({
       targetType: CommentTargetType.COMIC_CHAPTER,
       targetId: toIdString(currentChapterId.value),
-      content
+      content,
+      parentId: parentId || undefined
     })
     if (res?.code === 200 && res.data) {
-      commentList.value = [mapComment(res.data), ...commentList.value]
-      commentDisplayTotal.value += 1
-      commentPageTotal.value += 1
+      const vo = mapComment(res.data)
+      if (parentId) {
+        const root = findRootComment(commentList.value, parentId)
+        if (root) {
+          if (!root.replies) root.replies = []
+          root.replies.push(vo)
+          root.replyTotal = (root.replyTotal ?? root.replyCount ?? 0) + 1
+          root.replyCount = root.replyTotal
+        } else {
+          commentList.value = [vo, ...commentList.value]
+        }
+        commentDisplayTotal.value += 1
+        commentPageTotal.value += 1
+        replyParentId.value = null
+        commentPlaceholder.value = '添加评论…'
+      } else {
+        commentList.value = [vo, ...commentList.value]
+        commentDisplayTotal.value += 1
+        commentPageTotal.value += 1
+      }
       ElMessage.success('评论已发布')
     }
   } catch (error) {
@@ -581,7 +634,7 @@ const handlePostComment = async (text) => {
 
 const handleCommentLike = async (id) => {
   const normalizedId = toIdString(id)
-  const target = commentList.value.find(item => toIdString(item.id) === normalizedId)
+  const target = findCommentById(commentList.value, normalizedId)
   if (!target) return
   try {
     if (target.likedByCurrentUser) {
@@ -605,7 +658,7 @@ const handleCommentLike = async (id) => {
 
 const handleCommentDislike = async (id) => {
   const normalizedId = toIdString(id)
-  const target = commentList.value.find(item => toIdString(item.id) === normalizedId)
+  const target = findCommentById(commentList.value, normalizedId)
   if (!target) return
   try {
     if (target.dislikedByCurrentUser) {
@@ -627,8 +680,37 @@ const handleCommentDislike = async (id) => {
   }
 }
 
-const handleCommentReply = () => {
-  ElMessage.info('回复功能即将上线，敬请期待')
+const handleCommentReply = (payload) => {
+  const id = payload?.commentId ?? payload
+  const name = typeof payload === 'object' ? payload?.replyToUsername : ''
+  replyParentId.value = id != null ? toIdString(id) : null
+  commentPlaceholder.value = name ? `回复 @${name}` : '添加评论…'
+  nextTick(() => commentSectionRef.value?.focusInput?.())
+}
+
+const handleLoadReplies = async ({ parentCommentId }) => {
+  if (!parentCommentId || !currentChapterId.value) return
+  const pid = toIdString(parentCommentId)
+  const root = commentList.value.find(item => toIdString(item.id) === pid)
+  if (!root) return
+  const loaded = (root.replies || []).length
+  const page = Math.floor(loaded / 20) + 1
+  try {
+    const res = await fetchReplies(pid, { page, size: 20, order: commentOrder.value })
+    const data = res?.data ?? res
+    const list = Array.isArray(data?.list) ? data.list.map(mapComment) : []
+    if (!root.replies) root.replies = []
+    const existingIds = new Set(root.replies.map(r => toIdString(r.id)))
+    for (const r of list) {
+      if (!existingIds.has(toIdString(r.id))) {
+        root.replies.push(r)
+        existingIds.add(toIdString(r.id))
+      }
+    }
+  } catch (e) {
+    console.error('加载回复失败', e)
+    ElMessage.error(e?.message || '加载失败')
+  }
 }
 
 const onToggleChapterFavorite = async () => {
@@ -965,6 +1047,18 @@ watch(() => route.query.chapterId, (next) => {
 watch(commentOrder, () => {
   loadComments(true)
 })
+
+watch(
+  () => [route.hash, commentLoading.value],
+  ([hash, loading]) => {
+    if (loading) return
+    const h = hash && String(hash)
+    if (h && h.startsWith('#comment-')) {
+      nextTick(() => document.getElementById(h.slice(1))?.scrollIntoView({ behavior: 'smooth', block: 'center' }))
+    }
+  },
+  { immediate: true }
+)
 
 watch(currentChapter, (next) => {
   if (next) {

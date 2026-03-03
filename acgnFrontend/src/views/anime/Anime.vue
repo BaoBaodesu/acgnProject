@@ -97,9 +97,9 @@ const goDetail = (id) => {
   const normalizedId = toIdString(id)
   if (normalizedId) router.push(`/anime/${normalizedId}`)
 }
-const goScheduleMore = () => router.push("/anime-list")
+const goScheduleMore = () => router.push("/anime/list")
 const activeSeasonKey = ref("")
-const goNewAnimeView = () => router.push({ path: "/new-anime", query: activeSeasonKey.value ? { season: activeSeasonKey.value } : undefined })
+const goNewAnimeView = () => router.push({ path: "/anime/new", query: activeSeasonKey.value ? { season: activeSeasonKey.value } : undefined })
 const goNewRank = () => router.push("/new-rank")
 const goHotRank = () => router.push("/hot-rank")
 const goEpisode = (animeId, episode) => {

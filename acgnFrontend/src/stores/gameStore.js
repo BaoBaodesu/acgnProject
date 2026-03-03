@@ -6,13 +6,6 @@ import gameApi from '@/api/gameApi';
 // =======================
 // 本地测试数据（Mock）
 // =======================
-const TEST_PLATFORMS = [
-    { code: 'steam', name: 'Steam' },
-    { code: 'ps', name: 'PlayStation' },
-    { code: 'xbox', name: 'Xbox' },
-    { code: 'switch', name: 'Nintendo Switch' }
-];
-
 const TEST_TAGS = [
     { id: 1, name: '动作' },
     { id: 2, name: '角色扮演' },
@@ -32,7 +25,6 @@ export const useGameStore = defineStore('game', () => {
     // ==========================================
     // State
     // ==========================================
-    const platforms = ref([]);          // 平台元数据
     const tags = ref([]);               // 标签元数据
     const isMetaDataLoaded = ref(false);
 
@@ -55,34 +47,22 @@ export const useGameStore = defineStore('game', () => {
         return userGameStatuses.value.get(gameId) || null;
     });
 
-    // 平台 code -> name 映射
-    const platformMap = computed(() => {
-        const map = {};
-        platforms.value.forEach((p) => {
-            map[p.code] = p.name;
-        });
-        return map;
-    });
-
     // ==========================================
     // Actions
     // ==========================================
 
-    // 加载平台 / 标签 元数据（目前用本地测试数据）
+    // 加载标签元数据（目前用本地测试数据）
     const fetchMetaData = async () => {
         if (isMetaDataLoaded.value) return;
 
         loading.value = true;
         try {
             // 真接后端时可以改成：
-            // const [platformsData, tagsData] = await Promise.all([
-            //   gameApi.fetchPlatforms(),
+            // const tagsData = await gameApi.fetchGameTags();
             //   gameApi.fetchGameTags()
             // ]);
-            // platforms.value = platformsData;
             // tags.value = tagsData;
 
-            platforms.value = TEST_PLATFORMS;
             tags.value = TEST_TAGS;
             isMetaDataLoaded.value = true;
         } catch (err) {
@@ -172,7 +152,6 @@ export const useGameStore = defineStore('game', () => {
 
     return {
         // state
-        platforms,
         tags,
         favoriteGameIds,
         userGameStatuses,
@@ -182,7 +161,6 @@ export const useGameStore = defineStore('game', () => {
         // getters
         isFavorited,
         getGameStatus,
-        platformMap,
 
         // actions
         fetchMetaData,

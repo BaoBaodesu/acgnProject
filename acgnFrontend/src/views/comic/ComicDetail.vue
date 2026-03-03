@@ -311,16 +311,6 @@ async function loadDetail() {
     if (detail.value?.id != null && detail.value?.title != null) {
       titlesStore.setComicTitle(detail.value.id, detail.value.title)
     }
-    const nextTitle = detail.value?.title ? String(detail.value.title) : ""
-    const currentTitle = typeof route.query?.title === 'string' ? route.query.title : ''
-    if (nextTitle && nextTitle !== currentTitle) {
-      const nextQuery = { ...route.query, title: nextTitle }
-      router.replace({ name: 'ComicDetail', params: { ...route.params }, query: nextQuery })
-    } else if (!nextTitle && currentTitle) {
-      const nextQuery = { ...route.query }
-      delete nextQuery.title
-      router.replace({ name: 'ComicDetail', params: { ...route.params }, query: nextQuery })
-    }
     chapters.value = Array.isArray(chaptersData?.items) ? chaptersData.items : []
     const relatedItems = Array.isArray(relatedData?.data) ? relatedData.data : []
     related.value = relatedItems.map(item => ({
@@ -363,7 +353,13 @@ watch(() => route.params.id, (next) => {
   max-width: 1600px;
   margin: 0 auto;
   padding: 16px 20px;
-  display: block;
+  display: flex;
+  flex-direction: column;
+  min-height: calc(100vh - 220px);
+}
+
+.page-wrap :deep(.content-state) {
+  min-height: inherit;
 }
 
 .page {

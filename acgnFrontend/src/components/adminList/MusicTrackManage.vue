@@ -22,7 +22,7 @@
         row-key="id"
         v-loading="trackLoading"
     >
-      <el-table-column prop="id" label="ID" width="90" />
+      <el-table-column prop="id" label="ID" width="180" class-name="track-id-column" />
       <el-table-column label="标题" min-width="180" show-overflow-tooltip>
         <template #default="{ row }">
           {{ row.title || row.name || '-' }}
@@ -640,5 +640,10 @@ watch(() => uploadDialogVisible.value, (visible) => {
 .upload-hint-text { margin-top: 4px; color: #909399; font-size: 12px; }
 .pg { margin-top: 8px; }
 .upload-status-text { margin-top: 6px; font-size: 12px; color: #909399; }
+
+.music-manage :deep(.track-id-column .cell) {
+  white-space: nowrap;
+  word-break: keep-all;
+}
 </style>
 <!-- END_MARK -->

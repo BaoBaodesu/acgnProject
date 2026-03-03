@@ -4,10 +4,8 @@ import com.acgn.dto.game.GameAdminDetailVO;
 import com.acgn.dto.game.GameAdminFormDTO;
 import com.acgn.dto.game.GameAdminQuery;
 import com.acgn.dto.game.GameAdminVO;
-import com.acgn.entity.GamePlatform;
 import com.acgn.service.game.GameAdminService;
 import com.baomidou.mybatisplus.core.metadata.IPage;
-import java.util.List;
 import lombok.Getter;
 import lombok.RequiredArgsConstructor;
 import lombok.Setter;
@@ -57,11 +55,6 @@ public class GameAdminController {
     @DeleteMapping("/{id:\\d+}")
     public void delete(@PathVariable Long id) {
         gameAdminService.deleteGame(id);
-    }
-
-    @GetMapping("/platform/list")
-    public List<GamePlatform> platforms() {
-        return gameAdminService.listPlatforms();
     }
 
     @Getter

@@ -38,6 +38,7 @@
 
       <div class="flex-1">
         <textarea
+            ref="inputRef"
             v-model="content"
             rows="3"
             class="w-full resize-none rounded-xl border border-slate-200 bg-white px-3 py-2 text-sm text-slate-800 placeholder:text-slate-400 outline-none focus:ring-2 focus:ring-blue-500/30"
@@ -65,17 +66,16 @@
       <div class="h-20 w-full rounded-xl bg-slate-100 animate-pulse"></div>
     </div>
 
-    <!-- 列表 -->
+    <!-- 列表（支持树形：一级评论 + 回复） -->
     <div v-else class="mt-4 space-y-4">
-
-      <!-- 评论项：头像 + 气泡 -->
       <article
           v-for="item in comments"
           :key="item.id"
+          :id="'comment-' + item.id"
           class="flex items-start gap-3"
       >
         <img
-            class="h-10 w-10 rounded-full object-cover bg-slate-100"
+            class="h-10 w-10 rounded-full object-cover bg-slate-100 shrink-0"
             :src="resolveAvatar(item.avatar)"
             alt=""
         />
@@ -83,10 +83,10 @@
         <div class="flex-1 min-w-0">
           <div class="flex items-center gap-2">
             <span class="text-sm font-medium text-slate-900 truncate">{{ item.username }}</span>
-            <span class="text-xs text-slate-400">{{ item.timeText }}</span>
+            <span class="text-xs text-slate-400 shrink-0">{{ item.timeText }}</span>
             <span
                 v-if="item.pinned"
-                class="text-xs px-2 py-0.5 rounded-full bg-amber-100 text-amber-700"
+                class="text-xs px-2 py-0.5 rounded-full bg-amber-100 text-amber-700 shrink-0"
             >
               置顶
             </span>
@@ -96,29 +96,75 @@
             {{ item.content }}
           </div>
 
-          <div class="mt-2 flex items-center gap-4 text-xs text-slate-500">
+          <div class="mt-2 flex items-center gap-4 text-xs text-slate-500 flex-wrap">
             <button type="button" class="hover:text-slate-700" @click="handleLike(item.id)">
               {{ item.likedByCurrentUser ? '已赞' : '点赞' }}
               <span v-if="item.likeCount">&nbsp;{{ item.likeCount }}</span>
             </button>
-
             <button type="button" class="hover:text-slate-700" @click="handleDislike(item.id)">
               {{ item.dislikedByCurrentUser ? '已踩' : '踩' }}
               <span v-if="item.dislikeCount">&nbsp;{{ item.dislikeCount }}</span>
             </button>
-
-            <button type="button" class="hover:text-slate-700" @click="handleReply(item.id)">
+            <button type="button" class="hover:text-slate-700" @click="handleReplyClick(item)">
               回复
             </button>
-
-            <span v-if="item.replyCount" class="text-slate-400">
-              {{ item.replyCount }} 条回复
+            <span v-if="replyTotal(item) > 0" class="text-slate-400">
+              {{ replyTotal(item) }} 条回复
             </span>
+          </div>
+
+          <!-- 楼中楼回复 -->
+          <div v-if="repliesList(item).length" class="mt-3 pl-2 border-l-2 border-slate-200 space-y-3">
+            <div
+                v-for="reply in repliesList(item)"
+                :key="reply.id"
+                :id="'comment-' + reply.id"
+                class="flex items-start gap-2"
+            >
+              <img
+                  class="h-8 w-8 rounded-full object-cover bg-slate-100 shrink-0"
+                  :src="resolveAvatar(reply.avatar)"
+                  alt=""
+              />
+              <div class="flex-1 min-w-0">
+                <div class="flex items-center gap-2 flex-wrap">
+                  <span class="text-sm font-medium text-slate-900 truncate">{{ reply.username }}</span>
+                  <span v-if="reply.replyToUsername" class="text-xs text-slate-500">
+                    回复 @{{ reply.replyToUsername }}
+                  </span>
+                  <span class="text-xs text-slate-400">{{ reply.timeText }}</span>
+                </div>
+                <div class="mt-1 rounded-lg bg-slate-50 px-3 py-2 text-sm text-slate-700 whitespace-pre-wrap break-words">
+                  {{ reply.content }}
+                </div>
+                <div class="mt-1 flex items-center gap-3 text-xs text-slate-500">
+                  <button type="button" class="hover:text-slate-700" @click="handleLike(reply.id)">
+                    {{ reply.likedByCurrentUser ? '已赞' : '点赞' }}
+                    <span v-if="reply.likeCount">&nbsp;{{ reply.likeCount }}</span>
+                  </button>
+                  <button type="button" class="hover:text-slate-700" @click="handleDislike(reply.id)">
+                    {{ reply.dislikedByCurrentUser ? '已踩' : '踩' }}
+                  </button>
+                  <button type="button" class="hover:text-slate-700" @click="handleReplyClick(reply)">
+                    回复
+                  </button>
+                </div>
+              </div>
+            </div>
+            <div v-if="hasMoreReplies(item)" class="pl-2">
+              <button
+                  type="button"
+                  class="text-sm text-blue-600 hover:text-blue-500"
+                  @click="handleLoadReplies(item.id)"
+              >
+                展开更多回复（{{ loadedReplyCount(item) }}/{{ replyTotal(item) }}）
+              </button>
+            </div>
           </div>
         </div>
       </article>
 
-      <!-- 加载更多（按钮 + 触底观察） -->
+      <!-- 加载更多一级评论 -->
       <div v-if="showLoadMore" ref="loadMoreRef" class="py-3 flex justify-center">
         <button
             type="button"
@@ -155,8 +201,11 @@ const emit = defineEmits([
   'like',
   'dislike',
   'reply',
-  'load-more'
+  'load-more',
+  'load-replies'
 ])
+
+const inputRef = ref(null)
 
 const resolveAvatar = (avatar) => {
   if (!avatar) return defaultAvatar
@@ -193,14 +242,47 @@ function handleDislike(id) {
   emit('dislike', id)
 }
 
-function handleReply(id) {
-  emit('reply', id)
+function replyToLabel(c) {
+  return c.replyToUsername || c.username || ''
+}
+
+function handleReplyClick(c) {
+  emit('reply', { commentId: c.id, replyToUsername: replyToLabel(c) })
+}
+
+function replyTotal(item) {
+  return item.replyTotal ?? item.replyCount ?? 0
+}
+
+function repliesList(item) {
+  return item.replies || []
+}
+
+function hasMoreReplies(item) {
+  const total = replyTotal(item)
+  const loaded = (item.replies || []).length
+  return total > loaded
+}
+
+function loadedReplyCount(item) {
+  return (item.replies || []).length
+}
+
+function handleLoadReplies(parentCommentId) {
+  if (props.loading) return
+  emit('load-replies', { parentCommentId })
 }
 
 function handleLoadMore() {
   if (props.loading) return
   emit('load-more')
 }
+
+defineExpose({
+  focusInput() {
+    inputRef.value?.focus()
+  }
+})
 
 const loadMoreRef = ref(null)
 let observer = null

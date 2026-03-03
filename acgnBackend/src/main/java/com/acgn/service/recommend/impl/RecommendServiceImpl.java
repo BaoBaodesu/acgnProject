@@ -425,35 +425,19 @@ public class RecommendServiceImpl implements RecommendService {
     @Override
     public List<RecommendItemVO> getRelatedGame(Long gameId, Long userId, int limit) {
         int ctNum = TYPE_NUM_MAP.get("game");
-        String platSql = "SELECT platform_id FROM game_platform_map WHERE game_id = ?";
-        List<Long> currentPlatforms = jdbcTemplate.queryForList(platSql, Long.class, gameId);
-
+        List<Long> currentTags = getContentTags(gameId, ctNum);
         List<Map<String, Object>> recalled = new ArrayList<>();
-        if (!currentPlatforms.isEmpty()) {
-            String recallSql = "SELECT game_id, COUNT(*) AS platform_overlap"
-                    + " FROM game_platform_map"
-                    + " WHERE platform_id IN (" + joinIds(currentPlatforms) + ")"
-                    + " AND game_id != " + gameId
-                    + " GROUP BY game_id"
-                    + " ORDER BY platform_overlap DESC"
-                    + " LIMIT " + (limit * 5);
-            recalled = jdbcTemplate.queryForList(recallSql);
-        }
-
-        if (recalled.isEmpty()) {
-            List<Long> currentTags = getContentTags(gameId, ctNum);
-            if (!currentTags.isEmpty()) {
-                String tagRecallSql = "SELECT ct.content_id AS game_id, COUNT(*) AS platform_overlap"
-                        + " FROM content_tag ct"
-                        + " JOIN content c ON c.id = ct.content_id"
-                        + " WHERE ct.content_type = " + ctNum
-                        + " AND ct.tag_id IN (" + joinIds(currentTags) + ")"
-                        + " AND ct.content_id != " + gameId
-                        + " AND c.is_deleted = 0"
-                        + " GROUP BY ct.content_id"
-                        + " ORDER BY platform_overlap DESC LIMIT " + (limit * 5);
-                recalled = jdbcTemplate.queryForList(tagRecallSql);
-            }
+        if (!currentTags.isEmpty()) {
+            String tagRecallSql = "SELECT ct.content_id AS game_id, COUNT(*) AS tag_overlap"
+                    + " FROM content_tag ct"
+                    + " JOIN content c ON c.id = ct.content_id"
+                    + " WHERE ct.content_type = " + ctNum
+                    + " AND ct.tag_id IN (" + joinIds(currentTags) + ")"
+                    + " AND ct.content_id != " + gameId
+                    + " AND c.is_deleted = 0"
+                    + " GROUP BY ct.content_id"
+                    + " ORDER BY tag_overlap DESC LIMIT " + (limit * 5);
+            recalled = jdbcTemplate.queryForList(tagRecallSql);
         }
         if (recalled.isEmpty()) {
             return getSnapshotCandidates("game", limit);
@@ -462,22 +446,16 @@ public class RecommendServiceImpl implements RecommendService {
         List<Long> recalledIds = recalled.stream().map(r -> toLong(r.get("game_id"))).collect(Collectors.toList());
         Map<Long, Double> hotMap = getHotScoreMap("game", recalledIds);
         double maxHot = hotMap.values().stream().mapToDouble(Double::doubleValue).max().orElse(1.0);
-        double maxPlatform = recalled.stream().mapToDouble(r -> toDouble(r.get("platform_overlap"), 0)).max().orElse(1.0);
+        double maxOverlap = recalled.stream().mapToDouble(r -> toDouble(r.get("tag_overlap"), 0)).max().orElse(1.0);
         if (maxHot == 0) maxHot = 1.0;
-        if (maxPlatform == 0) maxPlatform = 1.0;
+        if (maxOverlap == 0) maxOverlap = 1.0;
 
-        List<Long> currentTags = getContentTags(gameId, ctNum);
         List<RecommendItemVO> candidates = new ArrayList<>();
         for (Map<String, Object> row : recalled) {
             Long cid = toLong(row.get("game_id"));
-            double platNorm = toDouble(row.get("platform_overlap"), 0) / maxPlatform;
+            double overlapNorm = toDouble(row.get("tag_overlap"), 0) / maxOverlap;
             double hotNorm = hotMap.getOrDefault(cid, 0.0) / maxHot;
-            List<Long> cTags = getContentTags(cid, ctNum);
-            double tagOverlap = !currentTags.isEmpty()
-                    ? (double) currentTags.stream().filter(cTags::contains).count() / currentTags.size()
-                    : 0.0;
-
-            double finalScore = platNorm * 0.5 + tagOverlap * 0.3 + hotNorm * 0.2;
+            double finalScore = overlapNorm * 0.7 + hotNorm * 0.3;
             RecommendItemVO vo = buildVOFromContentId(cid, "game");
             vo.setFinalScore(finalScore);
             candidates.add(vo);

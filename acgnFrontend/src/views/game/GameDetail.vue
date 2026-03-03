@@ -295,6 +295,7 @@ const router = useRouter()
 const detail = ref<any>(null)
 const news = ref<GameNewsItem[]>([])
 const status = ref<GameStatus>('not-started')
+const statusReady = ref(false)
 const relatedList = ref<any[]>([])
 
 const interaction = ref({
@@ -321,8 +322,7 @@ const fetchDetail = async () => {
   try {
     const { id } = route.params
     const res = await gameApi.fetchGameDetail(id as string)
-    detail.value = res?.data || res || {}
-    status.value = (detail.value?.game?.status as GameStatus) || 'not-started'
+    detail.value = normalizeDetail(res)
   } catch (e) {
     console.error('Failed to fetch game detail:', e)
   }
@@ -350,13 +350,17 @@ const loadRelated = async () => {
 
 const loadInteraction = async () => {
   if (!contentId.value) return
+  statusReady.value = false
   try {
     const res = await fetchGameInteraction(toIdString(contentId.value))
     if (res.code === 200 && res.data) {
       interaction.value = res.data
+      status.value = normalizeUserStatus(res.data.userStatus)
+      statusReady.value = true
     }
   } catch (e) {
     console.error('Failed to load interaction state:', e)
+    statusReady.value = true
   }
 }
 
@@ -420,6 +424,48 @@ const openMedia = (item: any) => {
   }
 }
 
+const normalizeDetail = (raw: any) => {
+  const source = raw?.data || raw || {}
+  return {
+    heroImage: source.heroImage || source.coverUrl || '',
+    links: Array.isArray(source.links) ? source.links.filter((item: any) => item?.url) : [],
+    media: Array.isArray(source.media) ? source.media : [],
+    platforms: Array.isArray(source.platforms) ? source.platforms : [],
+    stats: {
+      views: source?.stats?.viewCount ?? 0,
+      favorites: source?.stats?.favoriteCount ?? 0,
+      comments: source?.stats?.commentCount ?? 0,
+    },
+    game: {
+      id: source.id,
+      title: source.title || '',
+      descrBrief: source.descrBrief || '',
+      coverUrl: source.coverUrl || '',
+      description: source.description || '',
+      developer: source.developer || '',
+      publisher: source.publisher || '',
+      releaseDate: source.releaseDate || '',
+      supportLang: Array.isArray(source.supportLangList) ? source.supportLangList : [],
+      status: source.status || '',
+    },
+  }
+}
+
+const normalizeUserStatus = (value?: string): GameStatus => {
+  switch (value) {
+    case 'playing':
+      return 'playing'
+    case 'beaten':
+    case 'completed':
+      return 'completed'
+    case 'dropped':
+    case 'backlog':
+      return 'backlog'
+    default:
+      return 'not-started'
+  }
+}
+
 // 初始化 & 路由复用
 onMounted(async () => {
   await fetchDetail()
@@ -438,6 +484,7 @@ watch(
 watch(
     () => status.value,
     async (newStatus, oldStatus) => {
+      if (!statusReady.value) return
       if (newStatus === oldStatus) return
       try {
         const { id } = route.params

@@ -39,8 +39,8 @@ public class PersonalizedCardDto {
     /** 多个落地 ID（如新碟 Top-4） */
     private List<Long> targetIds;
 
-    /** mix 类型时的曲目 ID 列表（content_id），用于直接播放或 mix 页 */
-    private List<Long> trackIds;
+    /** mix 类型时的曲目 ID 列表（content_id 字符串，避免前端大整数精度丢失） */
+    private List<String> trackIds;
 
     /** 右上角标签，如「每日更新」「为你推荐」 */
     private String badge;

@@ -48,7 +48,13 @@ public class GameInteractionController {
 
     @GetMapping("/{contentId}/interaction")
     public CustomResponse<GameInteractionStateDTO> interaction(@PathVariable long contentId) {
-        return CustomResponse.success(gameInteractionService.getInteractionState(uid(), contentId));
+        Long uid = loginUserProvider.getCurrentUserIdOrNull();
+        if (uid == null) {
+            GameInteractionStateDTO dto = new GameInteractionStateDTO();
+            dto.setUserStatus("not_started");
+            return CustomResponse.success(dto);
+        }
+        return CustomResponse.success(gameInteractionService.getInteractionState(uid, contentId));
     }
 
     @GetMapping("/my/library")
