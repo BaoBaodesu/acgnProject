@@ -18,4 +18,6 @@ public class GameAdminDetailVO {
     private Integer status;
 
     private java.util.List<Long> tagIds;
+
+    private java.util.List<String> platformCodes;
 }

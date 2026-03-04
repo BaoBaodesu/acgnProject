@@ -48,6 +48,7 @@ import java.util.List;
 public class AdminMusicController {
 
     private final MusicAdminService musicAdminService;
+    private final com.acgn.service.content.ContentRelationService contentRelationService;
 
     @GetMapping("/tracks")
     public CustomResponse<Page<TrackAdminDto>> pageTracks(TrackAdminQuery query) {
@@ -108,6 +109,13 @@ public class AdminMusicController {
             }
         }
         return CustomResponse.success(musicAdminService.uploadMasterAndTranscode(id, file, level));
+    }
+
+    @PostMapping(value = "/tracks/{id:\\d+}/lyrics", consumes = MediaType.MULTIPART_FORM_DATA_VALUE)
+    public CustomResponse<String> uploadTrackLyrics(@PathVariable Long id,
+                                                    @RequestPart("file") MultipartFile file) {
+        String filename = musicAdminService.uploadTrackLyrics(id, file);
+        return CustomResponse.success(filename);
     }
 
     @GetMapping("/playlists")
@@ -222,8 +230,8 @@ public class AdminMusicController {
     }
 
     @DeleteMapping("/albums/{albumId:\\d+}/tracks/{trackId:\\d+}")
-    public CustomResponse<Void> removeAlbumTrack(@PathVariable Long contentId, @PathVariable Long trackId) {
-        musicAdminService.removeAlbumTrack(contentId, trackId);
+    public CustomResponse<Void> removeAlbumTrack(@PathVariable Long albumId, @PathVariable Long trackId) {
+        musicAdminService.removeAlbumTrack(albumId, trackId);
         return CustomResponse.success();
     }
 
@@ -241,6 +249,27 @@ public class AdminMusicController {
     @PutMapping("/tracks/{trackId:\\d+}/sources/{sourceId:\\d+}/primary")
     public CustomResponse<Void> setTrackPrimarySource(@PathVariable Long trackId, @PathVariable Long sourceId) {
         musicAdminService.setTrackPrimarySource(trackId, sourceId);
+        return CustomResponse.success();
+    }
+
+    // =================== 专辑关联艺人 ===================
+
+    @GetMapping("/album/{albumId:\\d+}/artists")
+    public CustomResponse<List<java.util.Map<String, Object>>> getAlbumRelatedArtists(@PathVariable Long albumId) {
+        return CustomResponse.success(contentRelationService.getRelatedArtists(albumId));
+    }
+
+    @PostMapping("/album/{albumId:\\d+}/artist")
+    public CustomResponse<Void> addAlbumRelatedArtist(@PathVariable Long albumId,
+                                                      @RequestParam Long personId) {
+        contentRelationService.addRelatedArtist(albumId, personId);
+        return CustomResponse.success();
+    }
+
+    @DeleteMapping("/album/{albumId:\\d+}/artist/{personId:\\d+}")
+    public CustomResponse<Void> removeAlbumRelatedArtist(@PathVariable Long albumId,
+                                                         @PathVariable Long personId) {
+        contentRelationService.removeRelatedArtist(albumId, personId);
         return CustomResponse.success();
     }
 }

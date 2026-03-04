@@ -2,20 +2,23 @@ package com.acgn.controller;
 
 import com.acgn.common.CustomResponse;
 import com.acgn.common.LoginUserProvider;
+import com.acgn.dto.IdNameVO;
+import com.acgn.dto.MonthlyHighlightVO;
+import com.acgn.dto.PageResult;
 import com.acgn.dto.game.GameBriefVO;
 import com.acgn.dto.game.GameDetailVO;
 import com.acgn.dto.game.GameNewsDetailVO;
 import com.acgn.dto.game.GameNewsItemVO;
+import com.acgn.dto.game.GamePlatformVO;
 import com.acgn.dto.game.GameNewsQuery;
 import com.acgn.dto.game.GameNewsSearchQuery;
 import com.acgn.dto.game.GameSearchQuery;
-import com.acgn.dto.IdNameVO;
-import com.acgn.dto.MonthlyHighlightVO;
-import com.acgn.dto.PageResult;
 import com.acgn.service.game.GameLibraryService;
 import com.acgn.service.game.GameNewsService;
 import com.acgn.service.game.GameQueryService;
+import com.acgn.service.impl.game.GamePlatformCatalog;
 import java.util.List;
+import java.util.stream.Collectors;
 import lombok.Data;
 import lombok.RequiredArgsConstructor;
 import org.springframework.web.bind.annotation.GetMapping;
@@ -69,13 +72,18 @@ public class GamePortalController {
         return CustomResponse.success(gameQueryService.searchGames(query));
     }
 
+    @GetMapping("/platform/list")
+    public CustomResponse<List<GamePlatformVO>> listPlatforms() {
+        return CustomResponse.success(GamePlatformCatalog.all());
+    }
+
     @GetMapping("/search/options")
     public CustomResponse<List<IdNameVO>> searchOptions(GameSearchQuery query) {
         List<GameBriefVO> briefs = gameQueryService.searchGames(query).getItems();
         List<IdNameVO> options = briefs.stream()
                 .map(item -> new IdNameVO().setId(item.getId()).setName(item.getTitle()))
                 .limit(10)
-                .collect(java.util.stream.Collectors.toList());
+                .collect(Collectors.toList());
         return CustomResponse.success(options);
     }
 
@@ -88,7 +96,6 @@ public class GamePortalController {
     public CustomResponse<List<GameNewsItemVO>> listGameNews(@PathVariable("id") Long id) {
         return CustomResponse.success(gameNewsService.listGameNews(id));
     }
-
 
     @GetMapping("/news")
     public CustomResponse<PageResult<GameNewsItemVO>> pageNews(GameNewsQuery query) {
@@ -114,7 +121,6 @@ public class GamePortalController {
     public CustomResponse<PageResult<GameNewsItemVO>> searchNews(GameNewsSearchQuery query) {
         return CustomResponse.success(gameNewsService.searchNews(query));
     }
-
 
     @PostMapping("/{id:\\d+}/favorite")
     public CustomResponse<Void> toggleFavorite(@PathVariable("id") Long id, @RequestBody FavoriteRequest request) {

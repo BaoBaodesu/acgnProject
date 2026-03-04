@@ -35,6 +35,9 @@ import java.util.stream.Collectors;
 @Service
 @RequiredArgsConstructor
 public class AudioTranscodeServiceImpl implements AudioTranscodeService {
+    private static final Set<String> AUDIO_EXTENSIONS = new HashSet<>(Arrays.asList(
+            "mp3", "aac", "m4a", "flac", "wav", "ogg", "opus", "wma", "aiff", "ape", "alac"
+    ));
 
     private final MusicSourceMapper musicSourceMapper;
 
@@ -66,6 +69,7 @@ public class AudioTranscodeServiceImpl implements AudioTranscodeService {
         MusicSource masterSource = buildSourceFromFile(contentId, masterStored, masterLevel, null);
         musicSourceMapper.insert(masterSource);
         sources.add(masterSource);
+        seen.add((masterSource.getFormat() == null ? "" : masterSource.getFormat()) + "-" + masterSource.getBitrateKbps());
 
         List<AudioQualityLevel> targets = determineTargets(masterLevel);
         for (AudioQualityLevel target : targets) {
@@ -78,13 +82,20 @@ public class AudioTranscodeServiceImpl implements AudioTranscodeService {
             pb.redirectErrorStream(true);
             Process process = pb.start();
             try {
+                String outputLog = consumeProcessOutput(process);
                 int exit = process.waitFor();
                 if (exit != 0) {
-                    throw new IOException("FFmpeg exited with code " + exit);
+                    log.warn("FFmpeg transcode failed, contentId={}, target={}, exit={}, output={}",
+                            contentId, target, exit, outputLog);
+                    continue;
                 }
             } catch (InterruptedException e) {
                 Thread.currentThread().interrupt();
                 throw new IOException("FFmpeg interrupted", e);
+            } catch (IOException e) {
+                log.warn("FFmpeg transcode failed by exception, contentId={}, target={}, msg={}",
+                        contentId, target, e.getMessage());
+                continue;
             }
 
             MusicSource generated = buildSourceFromFile(contentId, output, target, resolveBitrate(target));
@@ -104,7 +115,18 @@ public class AudioTranscodeServiceImpl implements AudioTranscodeService {
         if (Files.exists(oldDir)) {
             try {
                 Files.walk(oldDir)
-                        .sorted((a, b) -> b.compareTo(a))
+                        .filter(path -> {
+                            if (Files.isDirectory(path)) {
+                                return false;
+                            }
+                            String fileName = path.getFileName() == null ? "" : path.getFileName().toString();
+                            int dot = fileName.lastIndexOf('.');
+                            if (dot < 0 || dot >= fileName.length() - 1) {
+                                return false;
+                            }
+                            String ext = fileName.substring(dot + 1).toLowerCase(Locale.ROOT);
+                            return AUDIO_EXTENSIONS.contains(ext);
+                        })
                         .forEach(path -> {
                             try {
                                 Files.delete(path);
@@ -262,6 +284,19 @@ public class AudioTranscodeServiceImpl implements AudioTranscodeService {
             default:
                 return null;
         }
+    }
+
+    private String consumeProcessOutput(Process process) throws IOException {
+        StringBuilder builder = new StringBuilder();
+        try (BufferedReader reader = new BufferedReader(new InputStreamReader(process.getInputStream()))) {
+            String line;
+            while ((line = reader.readLine()) != null) {
+                if (builder.length() < 4000) {
+                    builder.append(line).append('\n');
+                }
+            }
+        }
+        return builder.toString();
     }
 
     private String resolveFormat(String fileName) {

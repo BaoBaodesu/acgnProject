@@ -988,6 +988,11 @@ public class HomePageConfigServiceImpl implements HomePageConfigService {
                         continue;
                     }
                     Map<?, ?> item = (Map<?, ?>) itemObj;
+                    String sourceType = asString(item.get("sourceType"));
+                    boolean manualItem = !StringUtils.hasText(sourceType) || "manual".equalsIgnoreCase(sourceType);
+                    if (!manualItem) {
+                        continue;
+                    }
                     Long contentId = parseContentId(item.get("contentId"));
                     if (contentId == null) {
                         contentId = parseContentId(item.get("id"));

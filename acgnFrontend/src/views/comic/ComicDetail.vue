@@ -40,6 +40,16 @@
                 <component :is="interaction.followed ? BookmarkIcon : BookmarkOutline" class="h-5 w-5" />
                 <span>{{ interaction.followed ? '已追漫' : '追漫' }}</span>
               </button>
+
+              <button
+                v-for="rel in relationButtons"
+                :key="rel.type"
+                class="inline-flex items-center gap-1 rounded-full border border-slate-300 px-3 py-1 text-slate-700 transition hover:bg-slate-100"
+                @click="$router.push(rel.route)"
+              >
+                <LinkIcon class="h-4 w-4" />
+                <span>{{ rel.label }}</span>
+              </button>
             </div>
 
             <div class="ops">
@@ -89,6 +99,7 @@
               :desc="c.summary"
               :tag="c.tag"
               :score="c.score"
+              :score-label="c.scoreLabel"
               @click="goDetail(c)"
           />
         </div>
@@ -111,6 +122,7 @@ import {
   HandThumbDownIcon as HandThumbDownOutline,
   HeartIcon as HeartOutline,
   BookmarkIcon as BookmarkOutline,
+  LinkIcon,
 } from '@heroicons/vue/24/outline'
 import { getComicDetail, getComicChapters, toAbsoluteUrl } from '@/api/comicApi.js'
 import { getRelatedComic } from '@/api/portal/recommendApi'
@@ -126,6 +138,7 @@ import ChapterList from '@/components/comic/ChapterList.vue'
 import ComicCard from '@/components/comic/ComicCard.vue'
 import ContentState from '@/components/ContentState.vue'
 import { toIdString } from '@/js/id'
+import { getContentRelations, CONTENT_TYPE_LABEL, CONTENT_TYPE_ROUTE } from '@/api/contentRelationApi'
 
 const route = useRoute()
 const router = useRouter()
@@ -146,6 +159,14 @@ const interaction = ref({
   followed: false,
   lastReadChapterIndex: 0,
 })
+const relations = ref([])
+const relationButtons = computed(() =>
+  relations.value.map(r => ({
+    type: r.target_type,
+    label: '相关' + (CONTENT_TYPE_LABEL[r.target_type] || ''),
+    route: (CONTENT_TYPE_ROUTE[r.target_type] || '/') + r.target_id,
+  }))
+)
 
 const detailTags = computed(() => {
   // 后端返回的 tags 字段可能是字符串（逗号分隔）或 tagList 数组
@@ -204,6 +225,12 @@ const detailMeta = computed(() => {
 
 const summaryText = computed(() => detail.value?.summary || '暂无简介')
 
+const formatHotValue = (value) => {
+  const num = Number(value)
+  if (!Number.isFinite(num)) return ''
+  return String(Math.round(num))
+}
+
 // 计算第一章节ID（用于阅读按钮）
 const firstChapterId = computed(() =>
     Array.isArray(chapters.value) && chapters.value.length ? chapters.value[0].id : null
@@ -226,6 +253,16 @@ function goDetail(comic) {
   const title = comic.title || ''
   if (normalizedId) {
     router.push({ name: 'ComicDetail', params: { id: normalizedId }, query: { title } })
+  }
+}
+
+async function loadRelations() {
+  if (!contentId.value) return
+  try {
+    const res = await getContentRelations(contentId.value)
+    relations.value = Array.isArray(res?.data) ? res.data : (Array.isArray(res) ? res : [])
+  } catch (e) {
+    relations.value = []
   }
 }
 
@@ -320,7 +357,8 @@ async function loadDetail() {
       publishDate: '',
       summary: item.reasonText ?? item.summary ?? '',
       tag: item.badgeText || item.tag || '',
-      score: item.hotScore ?? item.score ?? ''
+      score: item.hotScore != null ? formatHotValue(item.hotScore) : (item.score ?? ''),
+      scoreLabel: item.hotScore != null ? '热度' : '评分'
     }))
   } catch (error) {
     console.error('加载漫画详情失败', error)
@@ -336,6 +374,7 @@ async function loadDetail() {
 onMounted(() => {
   loadDetail()
   loadInteraction()
+  loadRelations()
 })
 
 watch(() => route.params.id, (next) => {
@@ -343,6 +382,7 @@ watch(() => route.params.id, (next) => {
     id.value = toIdString(next)
     loadDetail()
     loadInteraction()
+    loadRelations()
   }
 })
 </script>

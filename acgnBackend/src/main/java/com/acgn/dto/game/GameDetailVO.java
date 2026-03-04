@@ -35,6 +35,8 @@ public class GameDetailVO {
 
     private List<String> supportLangList;
 
+    private List<GamePlatformVO> platforms;
+
     private List<String> tags;
 
     private String status;

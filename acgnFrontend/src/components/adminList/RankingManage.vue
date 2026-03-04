@@ -68,6 +68,11 @@ function resolveCoverUrl(row) {
   return `${BASE_URL}${url}`
 }
 
+function formatHotScore(value) {
+  if (value == null || value === '') return '-'
+  return String(Math.round(Number(value) || 0))
+}
+
 async function loadRanking() {
   try {
     const res = await getRankingList({
@@ -240,7 +245,7 @@ function fmtVersion(ver) {
         <template #default="{ row }">{{ row.title || row.contentId }}</template>
       </el-table-column>
       <el-table-column label="热度分" width="110" align="right">
-        <template #default="{ row }">{{ row.hotScore != null ? Number(row.hotScore).toFixed(2) : '-' }}</template>
+        <template #default="{ row }">{{ formatHotScore(row.hotScore) }}</template>
       </el-table-column>
       <el-table-column label="干预状态" width="120" align="center">
         <template #default="{ row }">
@@ -279,7 +284,7 @@ function fmtVersion(ver) {
     <el-dialog v-model="detailDialogVisible" title="热度分明细" width="480px">
       <template v-if="detailRow">
         <div style="margin-bottom:8px;"><strong>内容：</strong>{{ detailRow.title || detailRow.contentId }}</div>
-        <div style="margin-bottom:12px;"><strong>热度分：</strong>{{ detailRow.hotScore }}</div>
+        <div style="margin-bottom:12px;"><strong>热度分：</strong>{{ formatHotScore(detailRow.hotScore) }}</div>
         <el-descriptions :column="2" border size="small">
           <el-descriptions-item v-for="(val, key) in parsedDetail(detailRow)" :key="key" :label="key">{{ val }}</el-descriptions-item>
         </el-descriptions>
@@ -318,7 +323,7 @@ function fmtVersion(ver) {
           <el-table :data="historyDetail" height="480" border size="small">
             <el-table-column label="名次" prop="rankPosition" width="60" align="center"/>
             <el-table-column label="标题" min-width="120"><template #default="{ row }">{{ row.title || row.contentId }}</template></el-table-column>
-            <el-table-column label="热度分" width="100" align="right"><template #default="{ row }">{{ Number(row.hotScore || 0).toFixed(2) }}</template></el-table-column>
+            <el-table-column label="热度分" width="100" align="right"><template #default="{ row }">{{ formatHotScore(row.hotScore) }}</template></el-table-column>
             <el-table-column label="明细" width="70" align="center"><template #default="{ row }"><el-button size="small" text @click="openDetail(row)">查看</el-button></template></el-table-column>
           </el-table>
         </el-col>

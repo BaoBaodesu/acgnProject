@@ -51,6 +51,7 @@ import java.nio.file.Files;
 import java.nio.file.Path;
 import java.nio.file.Paths;
 import java.nio.file.StandardCopyOption;
+import java.nio.file.DirectoryStream;
 import java.util.ArrayList;
 import java.util.Arrays;
 import java.util.Collections;
@@ -100,6 +101,7 @@ public class MusicAdminServiceImpl implements MusicAdminService {
         QueryWrapper<Content> wrapper = new QueryWrapper<>();
         wrapper.eq("content_type", ContentType.MUSIC.getCode());
         wrapper.eq("is_deleted", 0);
+        wrapper.orderByDesc("create_time").orderByDesc("id");
         if (query.getStatus() != null) {
             wrapper.eq("status", query.getStatus());
         }
@@ -170,6 +172,9 @@ public class MusicAdminServiceImpl implements MusicAdminService {
 
     @Override
     public Long createTrack(TrackAdminSaveRequest request) {
+        if (request == null || !org.springframework.util.StringUtils.hasText(request.getTitle())) {
+            throw new IllegalArgumentException("歌曲标题不能为空");
+        }
         Album album = resolveAlbum(request);
         String albumName = resolveAlbumName(request, album);
         Long primaryArtistId = resolvePrimaryArtistId(request, album);
@@ -187,6 +192,7 @@ public class MusicAdminServiceImpl implements MusicAdminService {
         music.setId(content.getId());
         music.setAlbum(albumName);
         music.setAlbumId(album == null ? null : album.getId());
+        music.setAlbumSortOrder(resolveNextAlbumSortOrder(album == null ? null : album.getId()));
         music.setArtist(artistName);
         music.setPrimaryArtistId(primaryArtistId);
         music.setDurationSeconds(request.getDurationSeconds());
@@ -236,6 +242,7 @@ public class MusicAdminServiceImpl implements MusicAdminService {
             album = resolveAlbum(request);
             music.setAlbum(resolveAlbumName(request, album));
             music.setAlbumId(album == null ? null : album.getId());
+            music.setAlbumSortOrder(resolveNextAlbumSortOrder(album == null ? null : album.getId(), id));
         }
         boolean shouldUpdateArtist = StringUtils.hasText(request.getArtistName())
                 || request.getArtistIds() != null;
@@ -892,6 +899,54 @@ public class MusicAdminServiceImpl implements MusicAdminService {
     }
 
     @Override
+    public String uploadTrackLyrics(Long trackId, MultipartFile file) {
+        if (trackId == null) {
+            throw new IllegalArgumentException("歌曲ID不能为空");
+        }
+        if (file == null || file.isEmpty()) {
+            throw new IllegalArgumentException("文件为空");
+        }
+        String ext = StorageFileUtils.getExt(file.getOriginalFilename());
+        if (!StringUtils.hasText(ext) || !"lrc".equalsIgnoreCase(ext)) {
+            throw new IllegalArgumentException("仅支持后缀为 .lrc 的歌词文件");
+        }
+
+        Content content = contentMapper.selectById(trackId);
+        if (content == null || content.getIsDeleted() != null && content.getIsDeleted() == 1) {
+            throw new IllegalArgumentException("歌曲不存在或已删除");
+        }
+        if (!ContentType.isAnyOf(content.getContentType(), ContentType.MUSIC)) {
+            throw new IllegalArgumentException("内容类型不是音乐");
+        }
+        Music music = musicMapper.selectById(trackId);
+
+        String title = content.getTitle();
+        String artistSegment = buildLyricsArtistSegment(trackId, music);
+
+        String safeTitle = StorageFileUtils.sanitizeForFileName(title, "track");
+        String safeArtist = StorageFileUtils.sanitizeForFileName(artistSegment, "artist");
+        String baseName = trackId + "_" + safeTitle + "_" + safeArtist + "_歌词";
+        String fileName = baseName + ".lrc";
+
+        Path dir = Paths.get(audioStoreDir, String.valueOf(trackId));
+        try {
+            Files.createDirectories(dir);
+
+            try (DirectoryStream<Path> stream = Files.newDirectoryStream(dir, "*.lrc")) {
+                for (Path path : stream) {
+                    Files.deleteIfExists(path);
+                }
+            }
+
+            Path target = dir.resolve(fileName);
+            Files.copy(file.getInputStream(), target, StandardCopyOption.REPLACE_EXISTING);
+            return fileName;
+        } catch (IOException e) {
+            throw new IllegalArgumentException("保存歌词失败", e);
+        }
+    }
+
+    @Override
     @Transactional(rollbackFor = Exception.class)
     public Long createAlbum(AlbumAdminSaveRequest request) {
         Content content = new Content();
@@ -1284,10 +1339,12 @@ public class MusicAdminServiceImpl implements MusicAdminService {
             if (music != null && (Objects.equals(music.getAlbumId(), album.getId()) || Objects.equals(music.getAlbum(), albumTitle))) {
                 music.setAlbum(albumTitle);
                 music.setAlbumId(album.getId());
+                music.setAlbumSortOrder(sortOrder);
                 musicMapper.updateById(music);
             }
             sortOrder++;
         }
+        normalizeAlbumTrackOrder(album.getId());
     }
 
     @Override
@@ -1303,8 +1360,10 @@ public class MusicAdminServiceImpl implements MusicAdminService {
         if (music != null && (Objects.equals(music.getAlbumId(), album.getId()) || Objects.equals(music.getAlbum(), album.getTitle()))) {
             music.setAlbum(null);
             music.setAlbumId(null);
+            music.setAlbumSortOrder(0);
             musicMapper.updateById(music);
         }
+        normalizeAlbumTrackOrder(album.getId());
     }
 
     @Override
@@ -1381,6 +1440,7 @@ public class MusicAdminServiceImpl implements MusicAdminService {
         dto.setContentId(content.getId());
         dto.setTitle(content.getTitle());
         dto.setCoverUrl(content.getCoverUrl());
+        dto.setLyricFileName(findTrackLyricsFileName(content.getId()));
         List<Long> resolvedTagIds = tagIds == null ? Collections.emptyList() : tagIds;
         List<String> resolvedTagNames = tagNames == null ? Collections.emptyList() : tagNames;
         if (music != null) {
@@ -1405,6 +1465,25 @@ public class MusicAdminServiceImpl implements MusicAdminService {
         dto.setTagIds(resolvedTagIds);
         dto.setTagNames(resolvedTagNames);
         return dto;
+    }
+
+    private String findTrackLyricsFileName(Long trackId) {
+        if (trackId == null) {
+            return null;
+        }
+        Path dir = Paths.get(audioStoreDir, String.valueOf(trackId));
+        if (!Files.exists(dir)) {
+            return null;
+        }
+        try (DirectoryStream<Path> stream = Files.newDirectoryStream(dir, "*.lrc")) {
+            for (Path p : stream) {
+                if (p != null && p.getFileName() != null) {
+                    return p.getFileName().toString();
+                }
+            }
+        } catch (IOException ignored) {
+        }
+        return null;
     }
 
     private AudioQualityLevel resolveMasterLevel(MultipartFile file, AudioQualityLevel requested) {
@@ -1723,6 +1802,44 @@ public class MusicAdminServiceImpl implements MusicAdminService {
         return String.join(", ", names);
     }
 
+    /**
+     * 构建用于歌词文件名中的艺人段，多个艺人之间使用 & 连接。
+     */
+    private String buildLyricsArtistSegment(Long trackId, Music music) {
+        List<String> names = new ArrayList<>();
+        if (trackId != null) {
+            List<Long> artistIds = musicArtistMapper.getArtistIdsByMusicId(trackId);
+            if (!CollectionUtils.isEmpty(artistIds)) {
+                List<Person> people = personMapper.selectBatchIds(artistIds);
+                Map<Long, Person> map = people.stream()
+                        .filter(Objects::nonNull)
+                        .collect(Collectors.toMap(Person::getId, p -> p, (a, b) -> a));
+                for (Long id : artistIds) {
+                    Person p = map.get(id);
+                    if (p != null && StringUtils.hasText(p.getName())) {
+                        names.add(p.getName().trim());
+                    }
+                }
+            }
+        }
+        if (names.isEmpty() && music != null && StringUtils.hasText(music.getArtist())) {
+            String[] parts = music.getArtist().split("[,，/|;；、]");
+            for (String part : parts) {
+                String trimmed = part == null ? "" : part.trim();
+                if (StringUtils.hasText(trimmed) && !names.contains(trimmed)) {
+                    names.add(trimmed);
+                }
+            }
+        }
+        if (names.isEmpty()) {
+            return "未知艺人";
+        }
+        if (names.size() == 1) {
+            return names.get(0);
+        }
+        return String.join(" & ", names);
+    }
+
     private void bindAlbumTracks(Album album, String previousTitle, List<Long> trackIds) {
         if (album == null || !StringUtils.hasText(album.getTitle())) {
             throw new IllegalArgumentException("专辑不存在");
@@ -1747,6 +1864,7 @@ public class MusicAdminServiceImpl implements MusicAdminService {
                 }
                 music.setAlbum(albumTitle);
                 music.setAlbumId(album.getId());
+                music.setAlbumSortOrder(targetIds.indexOf(music.getId()));
                 musicMapper.updateById(music);
             }
         }
@@ -1766,10 +1884,12 @@ public class MusicAdminServiceImpl implements MusicAdminService {
             if (!targetIds.contains(music.getId())) {
                 music.setAlbum(null);
                 music.setAlbumId(null);
+                music.setAlbumSortOrder(0);
                 musicMapper.updateById(music);
             }
         }
 
+        normalizeAlbumTrackOrder(album.getId());
         refreshAlbumStats(album, targetIds);
         syncAlbumCoverForTracksIfMissing(album, targetIds);
     }
@@ -1797,6 +1917,49 @@ public class MusicAdminServiceImpl implements MusicAdminService {
             ids.add(music.getId());
         }
         return ids;
+    }
+
+    private Integer resolveNextAlbumSortOrder(Long albumId) {
+        return resolveNextAlbumSortOrder(albumId, null);
+    }
+
+    private Integer resolveNextAlbumSortOrder(Long albumId, Long excludeTrackId) {
+        if (albumId == null) {
+            return 0;
+        }
+        List<Music> albumTracks = musicMapper.selectList(new QueryWrapper<Music>()
+                .eq("album_id", albumId)
+                .eq("is_deleted", 0)
+                .orderByDesc("album_sort_order", "id"));
+        return albumTracks.stream()
+                .filter(Objects::nonNull)
+                .filter(track -> excludeTrackId == null || !Objects.equals(track.getId(), excludeTrackId))
+                .map(Music::getAlbumSortOrder)
+                .filter(Objects::nonNull)
+                .findFirst()
+                .map(value -> value + 1)
+                .orElse(albumTracks.isEmpty() ? 0 : albumTracks.size());
+    }
+
+    private void normalizeAlbumTrackOrder(Long albumId) {
+        if (albumId == null) {
+            return;
+        }
+        List<Music> albumTracks = musicMapper.selectList(new QueryWrapper<Music>()
+                .eq("album_id", albumId)
+                .eq("is_deleted", 0)
+                .orderByAsc("album_sort_order", "id"));
+        int order = 0;
+        for (Music track : albumTracks) {
+            if (track == null) {
+                continue;
+            }
+            if (!Objects.equals(track.getAlbumSortOrder(), order)) {
+                track.setAlbumSortOrder(order);
+                musicMapper.updateById(track);
+            }
+            order++;
+        }
     }
 
     private void refreshAlbumStats(Album album, List<Long> trackIds) {

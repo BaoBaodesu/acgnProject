@@ -78,6 +78,9 @@
                   <el-button class="admin-action-btn" type="primary" size="small" @click="openEditDialog(row)">
                     编辑信息
                   </el-button>
+                  <el-button class="admin-action-btn" size="small" @click="openRelationDialog(row)">
+                    关联内容
+                  </el-button>
                   <el-button class="admin-stats-btn" type="primary" size="small" @click="openStats(row)">
                     查看统计
                   </el-button>
@@ -302,7 +305,7 @@
             <el-checkbox-group
                 v-else
                 v-model="tagSelection"
-                :max="3"
+                :max="4"
                 class="tag-checkbox-group"
             >
               <el-checkbox
@@ -318,7 +321,7 @@
       </div>
       <template #footer>
         <div class="tag-dialog-footer">
-          <span class="hint">最多选择 3 个标签</span>
+          <span class="hint">最多选择 4 个标签</span>
           <div class="actions">
             <el-button @click="tagSelectorVisible = false">取消</el-button>
             <el-button type="primary" @click="confirmTagSelection">确定</el-button>
@@ -332,6 +335,12 @@
       :content-id="statsTargetId"
       :content-type="1"
       :content-title="statsTargetTitle"
+    />
+
+    <ContentRelationDialog
+      v-model:visible="relationDialogVisible"
+      :content-id="relationTargetId"
+      :content-type="1"
     />
   </div>
 </template>
@@ -356,6 +365,7 @@ import { useAdminSettings } from '@/js/adminSettings.js'
 import '@/assets/styles/admin-card.css'
 import dayjs from 'dayjs'
 import ContentStatsDrawer from '@/components/admin/stats/ContentStatsDrawer.vue'
+import ContentRelationDialog from '@/components/admin/ContentRelationDialog.vue'
 import { listTags } from '@/api/tag.js'
 
 const keyword = ref('')
@@ -371,6 +381,8 @@ const hoverRowId = ref(null)
 const statsDrawerVisible = ref(false)
 const statsTargetId = ref(null)
 const statsTargetTitle = ref('')
+const relationDialogVisible = ref(false)
+const relationTargetId = ref(null)
 const { getSettings } = useAdminSettings()
 const adminSettings = getSettings()
 
@@ -387,6 +399,11 @@ function openStats(row) {
   statsTargetId.value = row.id
   statsTargetTitle.value = row.title ?? ''
   statsDrawerVisible.value = true
+}
+
+function openRelationDialog(row) {
+  relationTargetId.value = row.id
+  relationDialogVisible.value = true
 }
 
 const statusOptions = [
@@ -446,6 +463,7 @@ let tagLoaded = false
 let tagPromise = null
 const tagSelectorVisible = ref(false)
 const tagSelection = ref([])
+const MAX_ANIME_TAGS = 4
 
 const filteredTagOptions = computed(() => {
   const kw = tagSearchKeyword.value.trim().toLowerCase()
@@ -628,7 +646,7 @@ function extractTagIds(...candidates) {
       }
       if (id == null || seen.has(id)) return
       seen.add(id)
-      if (ids.length >= 3) return
+      if (ids.length >= MAX_ANIME_TAGS) return
       ids.push(id)
     })
   })
@@ -665,7 +683,7 @@ function resolveSelectedTags() {
     const key = `${payload.id ?? 'new'}|${payload.name}`
     if (seen.has(key)) return
     seen.add(key)
-    if (result.length >= 3) return
+    if (result.length >= MAX_ANIME_TAGS) return
     result.push(payload)
   })
   return result
@@ -863,7 +881,7 @@ async function openTagSelectorDialog() {
 
 function confirmTagSelection() {
   form.tagIds = Array.isArray(tagSelection.value)
-      ? tagSelection.value.slice(0, 3)
+      ? tagSelection.value.slice(0, MAX_ANIME_TAGS)
       : []
   tagSelectorVisible.value = false
 }

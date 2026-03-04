@@ -7,15 +7,15 @@
     </div>
 
     <el-table :data="tableData" v-loading="loading" border stripe row-key="id">
-      <el-table-column prop="id" label="ID" width="120" class-name="game-id-column" />
+      <el-table-column prop="id" label="ID" width="180" class-name="game-id-column" />
       <el-table-column label="封面" width="120" align="center">
         <template #default="{ row }">
           <el-image
-            v-if="row.coverUrl"
-            :src="row.coverUrl"
+            v-if="resolveGameCover(row)"
+            :src="resolveGameCover(row)"
             fit="cover"
             style="width: 80px; height: 80px; border-radius: 8px"
-            :preview-src-list="[row.coverUrl]"
+            :preview-src-list="[resolveGameCover(row)]"
             :preview-teleported="true"
           />
           <div v-else class="thumb-placeholder">暂无</div>
@@ -23,6 +23,11 @@
       </el-table-column>
       <el-table-column prop="title" label="游戏名称" min-width="180" show-overflow-tooltip />
       <el-table-column prop="releaseDate" label="发售日期" width="140" />
+      <el-table-column label="平台" min-width="180" show-overflow-tooltip>
+        <template #default="{ row }">
+          <span>{{ Array.isArray(row.platformNames) ? row.platformNames.join(' / ') : '' }}</span>
+        </template>
+      </el-table-column>
       <el-table-column label="状态" width="100">
         <template #default="{ row }">
           <el-tag :type="statusTagType(row.status)">{{ statusLabelMap[row.status] || '未知' }}</el-tag>
@@ -34,6 +39,7 @@
         <template #default="{ row }">
           <el-space :size="8" wrap>
             <el-button size="small" type="primary" @click="openEditDialog(row)">编辑</el-button>
+            <el-button size="small" @click="openRelationDialog(row)">关联内容</el-button>
             <el-button size="small" type="warning" @click="toggleStatus(row)">
               {{ Number(row.status) === 1 ? '下架' : '上架' }}
             </el-button>
@@ -103,6 +109,12 @@
           />
         </el-form-item>
 
+        <el-form-item label="支持平台">
+          <el-select v-model="form.platformCodes" multiple placeholder="选择支持平台" filterable clearable style="width: 100%">
+            <el-option v-for="item in platformOptions" :key="item.code" :label="item.name" :value="item.code" />
+          </el-select>
+        </el-form-item>
+
         <el-form-item label="标签">
           <el-select v-model="form.tagIds" multiple placeholder="选择标签" filterable clearable style="width: 100%">
             <el-option v-for="item in tagOptions" :key="item.id" :label="item.name" :value="item.id" />
@@ -115,6 +127,12 @@
         <el-button type="primary" @click="submitForm">确认</el-button>
       </template>
     </el-dialog>
+
+    <ContentRelationDialog
+      v-model:visible="relationDialogVisible"
+      :content-id="relationTargetId"
+      :content-type="5"
+    />
   </div>
 </template>
 
@@ -124,6 +142,7 @@ import { ElMessage, ElMessageBox } from 'element-plus'
 import { adminRequest } from '@/api/adminRequest'
 import { listTags } from '@/api/tag.js'
 import CoverUploadCropper from '@/components/music/CoverUploadCropper.vue'
+import ContentRelationDialog from '@/components/admin/ContentRelationDialog.vue'
 import { toAbsoluteUrl, uploadCover } from '@/api/animeApi.js'
 
 const tableData = ref([])
@@ -138,6 +157,8 @@ const pagination = reactive({
 const dialogVisible = ref(false)
 const isEdit = ref(false)
 const currentId = ref(null)
+const relationDialogVisible = ref(false)
+const relationTargetId = ref(null)
 const formRef = ref()
 const dialogSnapshot = ref('')
 
@@ -150,6 +171,7 @@ const form = reactive({
   coverBannerUrl: '',
   developer: '',
   publisher: '',
+  platformCodes: [],
   tagIds: [],
   status: 1,
 })
@@ -161,11 +183,15 @@ const rules = {
 
 const coverAspectRatios = [
   { label: '16:9', value: '16:9', ratio: 16 / 9, width: 1280, height: 720 },
+  { label: '9:16', value: '9:16', ratio: 9 / 16, width: 1080, height: 1920 },
+  { label: '3:4', value: '3:4', ratio: 3 / 4, width: 1200, height: 1600 },
+  { label: 'A5', value: 'A5', ratio: 148 / 210, width: 1480, height: 2100 },
   { label: '1:1', value: '1:1', ratio: 1, width: 1080, height: 1080 },
   { label: '4:3', value: '4:3', ratio: 4 / 3, width: 1200, height: 900 },
 ]
 
 const tagOptions = ref([])
+const platformOptions = ref([])
 
 const coverModel = computed({
   get: () => {
@@ -191,6 +217,11 @@ const statusTagType = (status) => {
   return 'warning'
 }
 
+const resolveGameCover = (row) => {
+  const url = row?.coverUrl || row?.cover || ''
+  return url ? toAbsoluteUrl(url) : ''
+}
+
 function unwrapData(resp) {
   if (resp && typeof resp === 'object' && 'data' in resp && resp.data && !Array.isArray(resp.data)) {
     return resp.data
@@ -213,7 +244,10 @@ const fetchList = async () => {
       },
     })
     const body = unwrapData(resp)
-    tableData.value = body?.records || body?.list || []
+    tableData.value = (body?.records || body?.list || []).map((item) => ({
+      ...item,
+      coverUrl: item?.coverUrl || item?.cover || '',
+    }))
     pagination.total = Number(body?.total || 0)
   } catch (error) {
     ElMessage.error(error?.message || '获取游戏列表失败')
@@ -223,8 +257,14 @@ const fetchList = async () => {
 }
 
 const fetchPlatforms = async () => {
-  // 平台功能已下线，这里保留空实现以避免调用报错
-  return Promise.resolve()
+  try {
+    const res = await adminRequest.get('/game/platform/list')
+    const body = unwrapData(res)
+    platformOptions.value = Array.isArray(body) ? body : []
+  } catch (error) {
+    console.error('加载游戏平台失败', error)
+    platformOptions.value = []
+  }
 }
 
 const fetchTags = async () => {
@@ -254,8 +294,9 @@ const resetForm = () => {
     releaseDate: '',
     coverBannerUrl: '',
     developer: '',
-      publisher: '',
-      tagIds: [],
+    publisher: '',
+    platformCodes: [],
+    tagIds: [],
     status: 1,
   })
 }
@@ -274,6 +315,11 @@ const openCreateDialog = () => {
   markDialogSnapshot()
 }
 
+const openRelationDialog = (row) => {
+  relationTargetId.value = row.id
+  relationDialogVisible.value = true
+}
+
 const openEditDialog = async (row) => {
   isEdit.value = true
   currentId.value = row.id
@@ -288,6 +334,7 @@ const openEditDialog = async (row) => {
       coverBannerUrl: detail?.coverBannerUrl || '',
       developer: detail?.developer || '',
       publisher: detail?.publisher || '',
+      platformCodes: Array.isArray(detail?.platformCodes) ? detail.platformCodes : [],
       releaseDate: detail?.releaseDate || row.releaseDate || '',
       tagIds: Array.isArray(detail?.tagIds) ? detail.tagIds : [],
       status: detail?.status ?? row.status ?? 1,
@@ -384,6 +431,7 @@ const deleteRow = async (row) => {
 
 onMounted(() => {
   fetchList()
+  fetchPlatforms()
   fetchTags()
 })
 

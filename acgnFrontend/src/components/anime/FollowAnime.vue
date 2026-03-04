@@ -26,6 +26,13 @@
       <!-- 右箭头 -->
       <button class="arrow right" @click="scrollRight">›</button>
     </div>
+
+    <p
+        v-if="!list || !list.length"
+        class="empty-text"
+    >
+      暂无内容，先去发现喜欢的番剧吧。
+    </p>
   </section>
 </template>
 
@@ -115,6 +122,13 @@ onMounted(() => {
 .card-title {
   font-size: 14px;
   font-weight: bold;
+}
+
+.empty-text {
+  margin-top: 12px;
+  font-size: 13px;
+  color: #6b7280;
+  text-align: center;
 }
 
 .arrow {

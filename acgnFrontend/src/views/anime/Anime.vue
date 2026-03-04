@@ -3,7 +3,10 @@
     <div class="main-container page-container">
       <!-- 左侧容器 -->
       <div class="left-container">
-        <div class="module-box section-card">
+        <div
+            v-if="isLoggedIn"
+            class="module-box section-card"
+        >
           <FollowAnime :list="myFollowList" @enter="goDetail"/>
         </div>
         <div class="module-box section-card">
@@ -36,21 +39,12 @@
                   <span class="card-type">{{ item.day }}</span>
                   <span class="card-title">{{ item.title }}</span>
                 </div>
-                <div
-                    v-if="item.episodes && item.episodes.length"
-                    class="episode-chips"
-                >
-<!--                  <button-->
-<!--                      v-for="ep in item.episodes"-->
-<!--                      :key="ep.id ?? ep.epNo"-->
-<!--                      type="button"-->
-<!--                      class="episode-chip"-->
-<!--                      @click.stop="goEpisode(item.id, ep)"-->
-<!--                  >-->
-<!--                    第{{ ep.epNo }}集-->
-<!--                  </button>-->
+                <div class="episode-info">
+                  <span v-if="item.latestEpNo" class="episode-text">
+                    更新到第{{ item.latestEpNo }}集
+                  </span>
+                  <span v-else class="episode-empty">暂无剧集</span>
                 </div>
-                <div v-else class="episode-empty">暂无剧集</div>
               </div>
             </div>
           </section>
@@ -87,12 +81,17 @@ import FollowAnime from "@/components/anime/FollowAnime.vue"
 import AnimeRankList from "@/components/anime/AnimeRankList.vue"
 import NewSeasonAnime from "@/components/anime/NewSeasonAnime.vue"
 import AnimeList from "@/views/anime/AnimeList.vue"
-import { getAnimeList, getSeasonAnimeConfig, toAbsoluteUrl } from "@/api/animeApi.js"
+import { getAnimeList, getSeasonAnimeConfig, getAnimeEpisodes, toAbsoluteUrl } from "@/api/animeApi.js"
 import { getWeeklySchedule } from "@/api/scheduleApi.js"
 import { toIdString } from "@/js/id"
+import { fetchMyFollowAnime } from "@/api/animeInteraction"
+import { useUserStore } from "@/js/user.js"
+import { isTokenValid } from "@/js/auth.js"
 
-// ========== 路由 ==========
+// ========== 路由 / 登录状态 ==========
 const router = useRouter()
+const userStore = useUserStore()
+const isLoggedIn = computed(() => userStore.isLoggedIn || isTokenValid())
 const goDetail = (id) => {
   const normalizedId = toIdString(id)
   if (normalizedId) router.push(`/anime/${normalizedId}`)
@@ -170,12 +169,26 @@ const buildRankList = (items) =>
 const buildSeasonCards = (items) =>
     items.slice(0, 8).map(item => ({
       id: item.id,
-      tag: item.status || "新作",
-      tagClass: item.statusCode === 2 ? "tag-continue" : "tag-new",
+      tag: item.tag || item.status || "新作",
+      tagClass: item.tagClass || (item.statusCode === 2 ? "tag-continue" : "tag-new"),
       title: item.title,
-      date: item.releaseDate || "待定",
+      date: item.date || item.releaseDate || "待定",
       cover: item.cover,
-      desc: item.summary || "暂无简介",
+      desc: item.latestEpisode
+          ? `更新到第${item.latestEpisode}集`
+          : item.totalEpisodes
+              ? `全${item.totalEpisodes}集`
+              : "敬请期待",
+      region: item.region || "",
+      weekday: item.weekday,
+      weekdayLabel: item.weekdayLabel,
+      timeOfDay: item.timeOfDay || "",
+      broadcastStatus: item.broadcastStatus || "",
+      broadcastStatusLabel: item.broadcastStatusLabel || "",
+      broadcastStatusClass: item.broadcastStatusClass || "",
+      latestEpisode: item.latestEpisode || null,
+      totalEpisodes: item.totalEpisodes || null,
+      episodeText: item.episodeText || "",
     }))
 
 const fallbackSchedule = (items) =>
@@ -184,27 +197,82 @@ const fallbackSchedule = (items) =>
       title: item.title,
       cover: item.cover,
       day: inferScheduleDay(item),
-      episodes: Array.isArray(item.episodes) ? item.episodes : [],
+      latestEpNo: null,
+      latestPublishTime: null,
     }))
 
-function buildSchedule(items) {
-  return items.map(item => ({
-    id: item.id,
-    title: item.title,
-    cover: item.cover,
-    day: inferScheduleDay(item),
-    episodes: Array.isArray(item.episodes) ? item.episodes : [],
-  }))
+function parseTime(value) {
+  if (!value) return 0
+  const d = new Date(value)
+  return Number.isFinite(d.getTime()) ? d.getTime() : 0
 }
 
-function mapScheduleFromBackend(items) {
-  return items.map(item => ({
-    id: item.contentId || item.id,
-    title: item.title || "",
-    cover: toAbsoluteUrl(item.coverUrl || ""),
-    day: WEEKDAY_LABELS[item.weekday] ?? FALLBACK_DAY,
-    timeOfDay: item.timeOfDay || "",
-  }))
+async function buildScheduleFromWeekly(items) {
+  const tasks = items.map(async (item) => {
+    const contentId = item.contentId || item.id
+    let latestEpNo = null
+    let latestPublishTime = null
+    try {
+      const episodes = await getAnimeEpisodes(contentId)
+      if (Array.isArray(episodes) && episodes.length) {
+        const sorted = episodes.slice().sort((a, b) => {
+          const tb = parseTime(b.publishTime)
+          const ta = parseTime(a.publishTime)
+          if (tb !== ta) return tb - ta
+          return (b.epNo || 0) - (a.epNo || 0)
+        })
+        const latest = sorted[0]
+        latestEpNo = latest?.epNo ?? null
+        latestPublishTime = latest?.publishTime || null
+      }
+    } catch (error) {
+      console.warn("加载番剧分集失败", contentId, error)
+    }
+    return {
+      id: contentId,
+      title: item.title || "",
+      cover: toAbsoluteUrl(item.coverUrl || ""),
+      day: WEEKDAY_LABELS[item.weekday] ?? FALLBACK_DAY,
+      timeOfDay: item.timeOfDay || "",
+      latestEpNo,
+      latestPublishTime,
+    }
+  })
+  const list = await Promise.all(tasks)
+  return list.sort((a, b) => parseTime(b.latestPublishTime) - parseTime(a.latestPublishTime))
+}
+
+async function buildScheduleFromAnimeList(items) {
+  const tasks = items.map(async (item) => {
+    let latestEpNo = null
+    let latestPublishTime = null
+    try {
+      const episodes = await getAnimeEpisodes(item.id)
+      if (Array.isArray(episodes) && episodes.length) {
+        const sorted = episodes.slice().sort((a, b) => {
+          const tb = parseTime(b.publishTime)
+          const ta = parseTime(a.publishTime)
+          if (tb !== ta) return tb - ta
+          return (b.epNo || 0) - (a.epNo || 0)
+        })
+        const latest = sorted[0]
+        latestEpNo = latest?.epNo ?? null
+        latestPublishTime = latest?.publishTime || null
+      }
+    } catch (error) {
+      console.warn("从番剧列表构建更新表失败", item.id, error)
+    }
+    return {
+      id: item.id,
+      title: item.title,
+      cover: item.cover,
+      day: inferScheduleDay(item),
+      latestEpNo,
+      latestPublishTime,
+    }
+  })
+  const list = await Promise.all(tasks)
+  return list.sort((a, b) => parseTime(b.latestPublishTime) - parseTime(a.latestPublishTime))
 }
 // ========== 加载数据 ==========
 async function loadData() {
@@ -246,10 +314,11 @@ async function loadData() {
     }
 
     const scheduleItems = Array.isArray(weeklySchedule) ? weeklySchedule : []
-    scheduleList.value = scheduleItems.length
-        ? mapScheduleFromBackend(scheduleItems)
-        : buildSchedule(items.slice(0, 14))
-    myFollowList.value = buildFollowList(items)
+    if (scheduleItems.length) {
+      scheduleList.value = await buildScheduleFromWeekly(scheduleItems)
+    } else {
+      scheduleList.value = await buildScheduleFromAnimeList(items.slice(0, 14))
+    }
     newRank.value = buildRankList(items.slice(0, 10))
     hotRank.value = buildRankList([...items].reverse().slice(0, 10))
   } catch (error) {
@@ -266,7 +335,37 @@ async function loadData() {
   }
 }
 
-onMounted(loadData)
+async function loadMyFollowAnime() {
+  try {
+    const res = await fetchMyFollowAnime(1, 20)
+    if (res && res.code === 200 && res.data && Array.isArray(res.data.items)) {
+      myFollowList.value = res.data.items
+          .map(item => ({
+            id: item.contentId || item.animeId,
+            title: item.title,
+            cover: toAbsoluteUrl(item.coverUrl || ""),
+          }))
+          .filter(it => it.id && it.title && it.cover)
+    } else {
+      myFollowList.value = []
+    }
+  } catch (error) {
+    const status = error && error.response && error.response.status
+    if (status === 401) {
+      myFollowList.value = []
+      return
+    }
+    console.warn("加载我的追番失败", error)
+    myFollowList.value = []
+  }
+}
+
+onMounted(() => {
+  loadData()
+  if (isLoggedIn.value) {
+    loadMyFollowAnime()
+  }
+})
 
 // ========== 对外暴露（若模板需要） ==========
 defineExpose({
@@ -281,6 +380,7 @@ defineExpose({
   loadError,
   currentDay,
   weekFilters,
+  isLoggedIn,
   goDetail,
   goScheduleMore,
   goNewAnimeView,

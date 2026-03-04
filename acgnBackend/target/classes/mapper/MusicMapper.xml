@@ -128,7 +128,7 @@
         <include refid="trackDtoColumns"/>
         <include refid="trackJoins"/>
         AND m.album_id = #{albumId}
-        ORDER BY c.create_time ASC
+        ORDER BY m.album_sort_order ASC, c.create_time ASC, c.id ASC
     </select>
 
     <select id="selectTracksByPrimaryArtistId" resultType="com.acgn.dto.music.TrackDto">
@@ -197,13 +197,13 @@
     <!-- 解除专辑关联：将 album_id/album 置为 NULL，避免 UpdateWrapper.set(null) 被忽略导致无 SET 子句 -->
     <update id="clearAlbumRefByAlbumId">
         UPDATE music
-        SET album_id = NULL, album = NULL
+        SET album_id = NULL, album = NULL, album_sort_order = 0
         WHERE is_deleted = 0 AND album_id = #{albumId}
     </update>
 
     <update id="clearAlbumRefByAlbumIds">
         UPDATE music
-        SET album_id = NULL, album = NULL
+        SET album_id = NULL, album = NULL, album_sort_order = 0
         WHERE is_deleted = 0 AND album_id IN
         <foreach collection="albumIds" item="id" open="(" separator="," close=")">
             #{id}

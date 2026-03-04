@@ -1,13 +1,5 @@
 import request from '@/api/request';
 
-const MOCK_PLATFORMS = [
-  { code: 'pc', name: 'PC' },
-  { code: 'steam', name: 'Steam' },
-  { code: 'ps', name: 'PlayStation' },
-  { code: 'xbox', name: 'Xbox' },
-  { code: 'switch', name: 'Nintendo Switch' },
-];
-
 const unwrapData = (res, fallback) => (res?.data ?? res ?? fallback);
 
 const gameApi = {
@@ -44,11 +36,17 @@ const gameApi = {
   },
 
   fetchPlatforms() {
-    return Promise.resolve(MOCK_PLATFORMS);
+    return request.get('/game/platform/list').then((res) => {
+      const data = unwrapData(res, []);
+      return Array.isArray(data) ? data : [];
+    });
   },
 
   fetchPlatformsForUser() {
-    return Promise.resolve([]);
+    return request.get('/user/library/games/platforms').then((res) => {
+      const data = unwrapData(res, []);
+      return Array.isArray(data) ? data : [];
+    });
   },
 
   fetchGameTags() {

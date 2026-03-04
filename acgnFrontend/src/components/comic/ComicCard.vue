@@ -1,16 +1,15 @@
-<!-- src/components/comic/ComicCard.vue -->
 <template>
   <div class="comic-card" @click="emit('click')">
     <img
-        :src="cover"
-        :alt="title"
-        class="w-full aspect-[3/4] object-cover bg-slate-100"
-        loading="lazy"
-        decoding="async"
+      :src="cover"
+      :alt="title"
+      class="w-full aspect-[3/4] object-cover bg-slate-100"
+      loading="lazy"
+      decoding="async"
     />
     <div class="body">
       <div class="row">
-        <span class="score" v-if="score">评分 {{ score }}</span>
+        <span class="score" v-if="score">{{ scoreLabel }} {{ score }}</span>
       </div>
       <h4 class="title">{{ title }}</h4>
       <div class="meta">
@@ -30,12 +29,12 @@ defineProps({
   region: { type: String, default: "" },
   desc: { type: String, default: "" },
   tag: { type: String, default: "" },
-  score: { type: [String, Number], default: "" }
+  score: { type: [String, Number], default: "" },
+  scoreLabel: { type: String, default: "评分" }
 });
 </script>
 
 <style scoped>
-/* 外层卡片 */
 .comic-card {
   background: #fff;
   border: 1px solid #eee;
@@ -50,7 +49,6 @@ defineProps({
   box-shadow: 0 8px 20px rgba(0, 0, 0, 0.08);
 }
 
-/* 封面区（B5竖版比例：7:10） */
 .cover {
   width: 100%;
   aspect-ratio: 7 / 10;
@@ -60,7 +58,6 @@ defineProps({
   background-color: #fafafa;
 }
 
-/* 内容区 */
 .body {
   padding: 10px;
 }

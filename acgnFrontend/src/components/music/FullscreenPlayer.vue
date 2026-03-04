@@ -132,10 +132,41 @@
           v-if="showLyrics"
           class="flex-1 md:w-1/2 h-full max-h-[600px] overflow-hidden"
         >
-          <div class="h-full flex flex-col items-center justify-center overflow-y-auto custom-scrollbar px-6 py-8">
-            <div class="text-gray-500 text-center space-y-4">
-              <Music class="w-16 h-16 mx-auto opacity-30" />
-              <p class="text-lg">歌词功能暂未开发完善</p>
+          <div
+            ref="lyricsScrollRef"
+            class="h-full flex flex-col overflow-y-auto custom-scrollbar px-6 py-8"
+          >
+            <div
+              v-if="lyricsLoading"
+              class="flex flex-col items-center justify-center text-gray-400 space-y-4"
+            >
+              <Music class="w-10 h-10 mx-auto opacity-40" />
+              <p class="text-base">歌词加载中...</p>
+            </div>
+            <div
+              v-else-if="!hasLyrics"
+              class="flex flex-col items-center justify-center text-gray-500 space-y-4"
+            >
+              <Music class="w-10 h-10 mx-auto opacity-30" />
+              <p class="text-base">暂无歌词</p>
+            </div>
+            <div
+              v-else
+              class="flex-1 flex flex-col items-stretch justify-center space-y-2"
+            >
+              <div
+                v-for="(line, index) in lyrics"
+                :key="index"
+                :ref="setLyricLineRef"
+                class="transition-all duration-300 ease-out text-center px-2"
+                :class="index === activeLineIndex
+                  ? 'text-xl font-semibold text-white tracking-wide'
+                  : 'text-base text-gray-400'"
+              >
+                <span class="inline-block leading-relaxed">
+                  {{ line.text }}
+                </span>
+              </div>
             </div>
           </div>
         </div>
@@ -146,7 +177,7 @@
 </template>
 
 <script setup>
-import { computed, onMounted, onBeforeUnmount, ref } from 'vue';
+import { computed, onMounted, onBeforeUnmount, ref, watch } from 'vue';
 import {
   X,
   Music,
@@ -163,6 +194,7 @@ import {
 } from 'lucide-vue-next';
 import { ChatBubbleLeftRightIcon } from '@heroicons/vue/24/outline';
 import { toAbsoluteUrl } from '@/api/animeApi.js';
+import { fetchTrackLyrics } from '@/api/musicApi.js';
 
 const props = defineProps({
   visible: { type: Boolean, default: false },
@@ -185,6 +217,13 @@ const emit = defineEmits([
 ]);
 
 const showLyrics = ref(false);
+const lyrics = ref([]);
+const lyricsLoading = ref(false);
+const activeLineIndex = ref(-1);
+const lyricsScrollRef = ref(null);
+const lyricLineEls = ref([]);
+
+const hasLyrics = computed(() => Array.isArray(lyrics.value) && lyrics.value.length > 0);
 
 // 将相对路径转换为完整访问路径
 const trackCoverUrl = computed(() => toAbsoluteUrl(props.track?.coverUrl));
@@ -226,6 +265,76 @@ const toggleLyricsLayout = () => {
   showLyrics.value = !showLyrics.value;
 };
 
+const setLyricLineRef = (el) => {
+  if (el) {
+    lyricLineEls.value.push(el);
+  }
+};
+
+const resetLyricsRefs = () => {
+  lyricLineEls.value = [];
+};
+
+const scrollToActiveLine = () => {
+  const container = lyricsScrollRef.value;
+  if (!container) return;
+  const index = activeLineIndex.value;
+  if (index == null || index < 0 || index >= lyricLineEls.value.length) return;
+  const el = lyricLineEls.value[index];
+  if (!el || typeof el.scrollIntoView !== 'function') return;
+  el.scrollIntoView({
+    behavior: 'smooth',
+    block: 'center',
+  });
+};
+
+const updateActiveLyric = () => {
+  if (!hasLyrics.value) {
+    activeLineIndex.value = -1;
+    return;
+  }
+  const current = props.currentTime || 0;
+  let idx = -1;
+  for (let i = 0; i < lyrics.value.length; i += 1) {
+    const t = lyrics.value[i].timeSeconds;
+    if (t == null) {
+      continue;
+    }
+    if (t <= current + 0.2) {
+      idx = i;
+    } else {
+      break;
+    }
+  }
+  activeLineIndex.value = idx;
+  scrollToActiveLine();
+};
+
+const fetchLyricsForTrack = async (trackId) => {
+  lyrics.value = [];
+  activeLineIndex.value = -1;
+  resetLyricsRefs();
+  if (!trackId) {
+    return;
+  }
+  lyricsLoading.value = true;
+  try {
+    const res = await fetchTrackLyrics(trackId);
+    const data = res?.data?.data ?? res?.data ?? res;
+    const list = Array.isArray(data?.lines) ? data.lines : [];
+    lyrics.value = list.map((item) => ({
+      timeSeconds: typeof item.timeSeconds === 'number' ? item.timeSeconds : null,
+      text: item.text || '',
+    })).filter((item) => item.text);
+    activeLineIndex.value = -1;
+  } catch (e) {
+    lyrics.value = [];
+    activeLineIndex.value = -1;
+  } finally {
+    lyricsLoading.value = false;
+  }
+};
+
 
 const onKeydown = (event) => {
   if (event.key === 'Escape' && props.visible) {
@@ -240,6 +349,28 @@ onMounted(() => {
 onBeforeUnmount(() => {
   window.removeEventListener('keydown', onKeydown);
 });
+
+watch(
+  () => props.track && (props.track.id || props.track.contentId),
+  (val) => {
+    const trackId = val;
+    if (trackId) {
+      fetchLyricsForTrack(trackId);
+    } else {
+      lyrics.value = [];
+      activeLineIndex.value = -1;
+      resetLyricsRefs();
+    }
+  },
+  { immediate: true }
+);
+
+watch(
+  () => props.currentTime,
+  () => {
+    updateActiveLyric();
+  }
+);
 </script>
 
 <style scoped>

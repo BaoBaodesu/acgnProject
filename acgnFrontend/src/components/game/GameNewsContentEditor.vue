@@ -153,6 +153,8 @@ watch(
 
 function openPreview() {
   clearImageSelection()
+  // 切换到预览前先同步一次内容，避免预览时内容“跳变”
+  handleInput()
   mode.value = 'preview'
 }
 
@@ -256,23 +258,9 @@ function insertHeading(tag) {
   if (mode.value !== 'edit' || !editorRef.value) return
   focusEditor()
   restoreSavedRange()
-  const selection = window.getSelection()
-  const range = selection && selection.rangeCount > 0 ? selection.getRangeAt(0) : null
-  if (!range || !isRangeInsideEditor(range)) {
-    editorRef.value.insertAdjacentHTML('beforeend', `<${tag}>标题</${tag}>`)
-    handleInput()
-    moveCaretToEnd()
-    return
-  }
-  const element = document.createElement(tag)
-  element.textContent = selection.toString() || '标题'
-  range.deleteContents()
-  range.insertNode(element)
-  range.setStartAfter(element)
-  range.collapse(true)
-  selection.removeAllRanges()
-  selection.addRange(range)
-  saveCurrentRange(range)
+  const blockTag = String(tag || 'h1').toUpperCase()
+  // 使用浏览器原生 formatBlock，将当前段落转换为 H1/H2，而不是覆盖文本
+  document.execCommand('formatBlock', false, blockTag)
   handleInput()
 }
 
@@ -280,11 +268,9 @@ function insertList(type) {
   if (mode.value !== 'edit' || !editorRef.value) return
   focusEditor()
   restoreSavedRange()
-  const list = document.createElement(type === 'ol' ? 'ol' : 'ul')
-  const item = document.createElement('li')
-  item.textContent = '列表项'
-  list.appendChild(item)
-  insertNodeAtRange(list, true)
+  const cmd = type === 'ol' ? 'insertOrderedList' : 'insertUnorderedList'
+  document.execCommand(cmd, false)
+  handleInput()
 }
 
 function insertNodeAtRange(node, moveAfter = false) {
@@ -386,6 +372,20 @@ function captureSelection() {
 }
 
 function handleEditorKeydown(event) {
+  if (event.ctrlKey || event.metaKey) {
+    if (event.key === 'z' || event.key === 'Z') {
+      event.preventDefault()
+      document.execCommand('undo', false)
+      handleInput()
+      return
+    }
+    if (event.key === 'y' || event.key === 'Y') {
+      event.preventDefault()
+      document.execCommand('redo', false)
+      handleInput()
+      return
+    }
+  }
   if (!selectedImage.value) return
   if (event.key === 'Delete' || event.key === 'Backspace') {
     event.preventDefault()

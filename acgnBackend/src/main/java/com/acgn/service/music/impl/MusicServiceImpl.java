@@ -16,6 +16,7 @@ import com.acgn.dto.music.PlaylistCardDto;
 import com.acgn.dto.music.PlaylistDetailDto;
 import com.acgn.dto.music.TrackDetailDto;
 import com.acgn.dto.music.TrackDto;
+import com.acgn.dto.music.TrackLyricsDto;
 import com.acgn.dto.music.ArtistDto;
 import com.acgn.entity.Album;
 import com.acgn.entity.Content;
@@ -41,6 +42,7 @@ import com.acgn.mapper.PersonMapper;
 import com.acgn.mapper.PlaylistMapper;
 import com.acgn.mapper.PlaylistTrackMapper;
 import com.acgn.mapper.UserActionMapper;
+import com.acgn.service.music.support.LrcParser;
 import com.acgn.service.history.HistoryService;
 import com.acgn.service.music.MusicService;
 import com.baomidou.mybatisplus.core.conditions.query.LambdaQueryWrapper;
@@ -48,6 +50,7 @@ import com.baomidou.mybatisplus.core.conditions.query.QueryWrapper;
 import com.baomidou.mybatisplus.core.toolkit.Wrappers;
 import com.baomidou.mybatisplus.extension.plugins.pagination.Page;
 import lombok.RequiredArgsConstructor;
+import org.springframework.beans.factory.annotation.Value;
 import org.springframework.stereotype.Service;
 import org.springframework.util.CollectionUtils;
 
@@ -60,6 +63,14 @@ import java.util.Map;
 import java.util.NoSuchElementException;
 import java.util.Objects;
 import java.util.stream.Collectors;
+import java.io.IOException;
+import java.io.InputStreamReader;
+import java.nio.charset.StandardCharsets;
+import java.nio.file.Files;
+import java.nio.file.Path;
+import java.nio.file.Paths;
+import java.nio.file.DirectoryStream;
+
 
 @Service
 @RequiredArgsConstructor
@@ -84,6 +95,9 @@ public class MusicServiceImpl implements MusicService {
     private final FavoriteItemMapper favoriteItemMapper;
     private final HistoryService historyService;
 
+    @Value("${file.upload.audio-path:./FileData/music}")
+    private String audioStoreDir;
+
     @Override
     public MusicHomeDto getHome(Long currentUserId) {
         List<PlaylistCardDto> recommendPlaylists = playlistMapper.selectList(new QueryWrapper<Playlist>()
@@ -95,11 +109,13 @@ public class MusicServiceImpl implements MusicService {
         List<TrackDto> newTracks = buildTracksByContentIds(fetchContentIdsOrdered("create_time desc", 12));
         List<TrackDto> hotTracks = buildTracksByStats(12);
         List<TrackDto> recent = currentUserId == null ? Collections.emptyList() : buildRecent(currentUserId);
-        List<AlbumCardDto> hotAlbums = defaultList(albumMapper.selectNewAlbums(12));
+        List<AlbumCardDto> hotAlbums = defaultList(albumMapper.selectHotAlbums(12));
+        List<AlbumCardDto> latestAlbums = defaultList(albumMapper.selectNewAlbums(12));
 
         return MusicHomeDto.builder()
                 .recommendPlaylists(defaultList(recommendPlaylists))
                 .hotAlbums(hotAlbums)
+                .latestAlbums(latestAlbums)
                 .newTracks(defaultList(newTracks))
                 .hotTracks(defaultList(hotTracks))
                 .recentPlayed(defaultList(recent))
@@ -619,6 +635,69 @@ public class MusicServiceImpl implements MusicService {
     }
 
     @Override
+    public TrackLyricsDto getTrackLyrics(Long contentId) {
+        if (contentId == null) {
+            return TrackLyricsDto.builder()
+                    .trackId(null)
+                    .title(null)
+                    .artistName(null)
+                    .synced(false)
+                    .lines(Collections.emptyList())
+                    .build();
+        }
+        Content content = contentMapper.selectById(contentId);
+        if (content == null || content.getIsDeleted() != null && content.getIsDeleted() == 1
+                || !ContentType.isAnyOf(content.getContentType(), ContentType.MUSIC)) {
+            return TrackLyricsDto.builder()
+                    .trackId(contentId)
+                    .title(null)
+                    .artistName(null)
+                    .synced(false)
+                    .lines(Collections.emptyList())
+                    .build();
+        }
+        Music music = musicMapper.selectById(contentId);
+        Path dir = Paths.get(audioStoreDir, String.valueOf(contentId));
+        if (!Files.exists(dir)) {
+            return TrackLyricsDto.builder()
+                    .trackId(contentId)
+                    .title(content.getTitle())
+                    .artistName(music == null ? null : music.getArtist())
+                    .synced(false)
+                    .lines(Collections.emptyList())
+                    .build();
+        }
+        Path lrcPath = null;
+        try (DirectoryStream<Path> stream = Files.newDirectoryStream(dir, "*.lrc")) {
+            for (Path p : stream) {
+                lrcPath = p;
+                break;
+            }
+        } catch (IOException ignored) {
+        }
+        if (lrcPath == null) {
+            return TrackLyricsDto.builder()
+                    .trackId(contentId)
+                    .title(content.getTitle())
+                    .artistName(music == null ? null : music.getArtist())
+                    .synced(false)
+                    .lines(Collections.emptyList())
+                    .build();
+        }
+        try (InputStreamReader reader = new InputStreamReader(Files.newInputStream(lrcPath), StandardCharsets.UTF_8)) {
+            return LrcParser.parse(contentId, content.getTitle(), music == null ? null : music.getArtist(), reader);
+        } catch (IOException e) {
+            return TrackLyricsDto.builder()
+                    .trackId(contentId)
+                    .title(content.getTitle())
+                    .artistName(music == null ? null : music.getArtist())
+                    .synced(false)
+                    .lines(Collections.emptyList())
+                    .build();
+        }
+    }
+
+    @Override
     public AlbumDetailDto getAlbumDetail(Long contentId, Long currentUserId) {
         Album album = albumMapper.selectOne(new QueryWrapper<Album>().eq("content_id", contentId).eq("is_deleted", 0));
         Content content = contentMapper.selectById(contentId);
@@ -627,7 +706,8 @@ public class MusicServiceImpl implements MusicService {
         }
         List<Music> albumTracks = musicMapper.selectList(new QueryWrapper<Music>()
                 .eq("album_id", album.getId())
-                .eq("is_deleted", 0));
+                .eq("is_deleted", 0)
+                .orderByAsc("album_sort_order", "id"));
         List<Long> ids = albumTracks.stream().map(Music::getId).collect(Collectors.toList());
         List<TrackDto> tracks = buildTracksByContentIds(ids);
         int totalDuration = tracks.stream().filter(t -> t.getDurationSeconds() != null)

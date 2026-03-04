@@ -50,6 +50,7 @@ public class GameQueryServiceImpl implements GameQueryService {
     private final ContentTagMapper contentTagMapper;
     private final TagMapper tagMapper;
     private final ContentStatsMapper contentStatsMapper;
+    private final GamePlatformPersistenceSupport gamePlatformPersistenceSupport;
 
     @Override
     public PageResult<GameBriefVO> searchGames(GameSearchQuery query) {
@@ -124,6 +125,7 @@ public class GameQueryServiceImpl implements GameQueryService {
                 .setPublisher(game.getPublisher())
                 .setRegion(game.getRegion())
                 .setSupportLangList(game.getSupportLangList())
+                .setPlatforms(GamePlatformCatalog.resolve(game.getPlatformCodeList()))
                 .setTags(aggregate.getTagNames())
                 .setStatus(resolveReleaseStatus(game.getReleaseDate()))
                 .setLinks(buildLinks(game))
@@ -142,7 +144,7 @@ public class GameQueryServiceImpl implements GameQueryService {
         }
 
         List<Long> contentIds = contents.stream().map(Content::getId).collect(Collectors.toList());
-        Map<Long, Game> gameMap = gameMapper.selectBatchIds(contentIds).stream()
+        Map<Long, Game> gameMap = gamePlatformPersistenceSupport.populatePlatformCodes(gameMapper.selectBatchIds(contentIds)).stream()
                 .filter(Objects::nonNull)
                 .filter(game -> !Objects.equals(game.getIsDeleted(), 1))
                 .collect(Collectors.toMap(Game::getId, Function.identity(), (a, b) -> a));
@@ -153,13 +155,12 @@ public class GameQueryServiceImpl implements GameQueryService {
         Map<Long, List<String>> tagNamesMap = buildTagNames(contentIds);
         Map<Long, ContentStats> statsMap = buildStatsMap(contentIds, GAME_TYPE);
 
-        List<GameAggregate> aggregates = contents.stream()
+        return contents.stream()
                 .map(content -> toAggregate(content, gameMap.get(content.getId()), tagNamesMap, statsMap))
                 .filter(Objects::nonNull)
                 .filter(aggregate -> matchesQuery(aggregate, query))
                 .sorted(buildGameComparator(query))
                 .collect(Collectors.toList());
-        return aggregates;
     }
 
     private GameAggregate loadGameAggregate(Long gameId) {
@@ -170,7 +171,7 @@ public class GameQueryServiceImpl implements GameQueryService {
                 || !Objects.equals(content.getStatus(), PUBLISHED_STATUS)) {
             return null;
         }
-        Game game = gameMapper.selectById(gameId);
+        Game game = gamePlatformPersistenceSupport.populatePlatformCodes(gameMapper.selectById(gameId));
         if (game == null || Objects.equals(game.getIsDeleted(), 1)) {
             return null;
         }
@@ -215,6 +216,16 @@ public class GameQueryServiceImpl implements GameQueryService {
         if (StringUtils.hasText(query.getTag())) {
             Set<String> targetTags = splitCsvValues(query.getTag());
             if (Collections.disjoint(targetTags, new LinkedHashSet<>(aggregate.getTagNames()))) {
+                return false;
+            }
+        }
+        if (!CollectionUtils.isEmpty(query.getPlatform())) {
+            Set<String> targetPlatforms = query.getPlatform().stream()
+                    .filter(StringUtils::hasText)
+                    .map(String::trim)
+                    .map(String::toLowerCase)
+                    .collect(Collectors.toCollection(LinkedHashSet::new));
+            if (Collections.disjoint(targetPlatforms, new LinkedHashSet<>(game.getPlatformCodeList()))) {
                 return false;
             }
         }
@@ -283,6 +294,7 @@ public class GameQueryServiceImpl implements GameQueryService {
                 .setCoverUrl(content.getCoverUrl())
                 .setReleaseDate(game.getReleaseDate())
                 .setDescrBrief(game.getDescrBrief())
+                .setPlatforms(GamePlatformCatalog.resolve(game.getPlatformCodeList()))
                 .setTags(aggregate.getTagNames())
                 .setStats(toStats(aggregate.getStats(), game))
                 .setFavorite(Boolean.FALSE);

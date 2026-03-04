@@ -49,6 +49,7 @@ public class GameInteractionServiceImpl implements GameInteractionService {
     private final GameMapper gameMapper;
     private final ContentMapper contentMapper;
     private final ObjectMapper objectMapper;
+    private final GamePlatformPersistenceSupport gamePlatformPersistenceSupport;
 
     @Override
     @Transactional(rollbackFor = Exception.class)
@@ -184,10 +185,10 @@ public class GameInteractionServiceImpl implements GameInteractionService {
 
         Map<Long, Content> contentMap = contentMapper.selectBatchIds(contentIds).stream()
                 .collect(Collectors.toMap(Content::getId, c -> c, (a, b) -> a));
-        Map<Long, Game> gameMap = gameMapper.selectBatchIds(contentIds).stream()
+        Map<Long, Game> gameMap = gamePlatformPersistenceSupport.populatePlatformCodes(gameMapper.selectBatchIds(contentIds)).stream()
                 .collect(Collectors.toMap(Game::getId, g -> g, (a, b) -> a));
 
-        Map<Long, List<String>> platformNames = Collections.emptyMap();
+        Map<Long, List<String>> platformNames = loadPlatformNames(contentIds);
         Map<Long, Boolean> inLibraryMap = new HashMap<>();
         Map<Long, Boolean> inWishlistMap = new HashMap<>();
 
@@ -240,7 +241,16 @@ public class GameInteractionServiceImpl implements GameInteractionService {
     }
 
     private Map<Long, List<String>> loadPlatformNames(List<Long> gameIds) {
-        return Collections.emptyMap();
+        if (CollectionUtils.isEmpty(gameIds)) {
+            return Collections.emptyMap();
+        }
+        return gamePlatformPersistenceSupport.populatePlatformCodes(gameMapper.selectBatchIds(gameIds)).stream()
+                .filter(Objects::nonNull)
+                .collect(Collectors.toMap(Game::getId,
+                        game -> GamePlatformCatalog.resolve(game.getPlatformCodeList()).stream()
+                                .map(com.acgn.dto.game.GamePlatformVO::getName)
+                                .collect(Collectors.toList()),
+                        (a, b) -> a));
     }
 
     private boolean toggleUserAction(long uid, long contentId, UserActionType actionType) {

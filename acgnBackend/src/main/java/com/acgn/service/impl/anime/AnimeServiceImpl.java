@@ -31,6 +31,8 @@ import java.util.stream.Collectors;
 @RequiredArgsConstructor
 public class AnimeServiceImpl extends ServiceImpl<AnimeMapper, Anime> implements AnimeService {
 
+    private static final int MAX_TAGS_PER_ANIME = 4;
+
     private final AnimeDetailMapper detailMapper;
     private final ContentService contentService;
     private final ContentStatsService statsService;
@@ -47,7 +49,7 @@ public class AnimeServiceImpl extends ServiceImpl<AnimeMapper, Anime> implements
     @Override
     @Transactional
     public Long createWithContent(Anime base, AnimeDetail detail, String title, String coverUrl, Integer status, List<Tag> tags) {
-        List<Tag> resolvedTags = tagService.ensureTags(tags);
+        List<Tag> resolvedTags = tagService.ensureTags(tags, MAX_TAGS_PER_ANIME);
         // 1) content
         Content c = new Content();
         c.setTitle(title);
@@ -82,7 +84,7 @@ public class AnimeServiceImpl extends ServiceImpl<AnimeMapper, Anime> implements
     @Override
     @Transactional
     public boolean updateWithDetail(Anime base, AnimeDetail detail, String title, String coverUrl, Integer status, List<Tag> tags) {
-        List<Tag> resolvedTags = tagService.ensureTags(tags);
+        List<Tag> resolvedTags = tagService.ensureTags(tags, MAX_TAGS_PER_ANIME);
         final Long id = base.getId();
         // 0) 读取旧封面
         Content old = contentService.getById(id);

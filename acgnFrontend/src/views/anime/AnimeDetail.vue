@@ -37,6 +37,16 @@
                 />
                 <span>{{ interaction.followed ? "已追番" : "追番" }}</span>
               </button>
+
+              <button
+                v-for="rel in relationButtons"
+                :key="rel.type"
+                class="inline-flex items-center gap-1 rounded-full border border-slate-300 px-3 py-1 text-slate-700 transition hover:bg-slate-100"
+                @click="$router.push(rel.route)"
+              >
+                <LinkIcon class="h-4 w-4" />
+                <span>{{ rel.label }}</span>
+              </button>
             </div>
 
             <div class="ops">
@@ -85,6 +95,7 @@
               :desc="a.summary"
               :tag="a.tag"
               :score="a.score"
+              :score-label="a.scoreLabel"
               @click="goDetail(a.id)"
           />
         </div>
@@ -98,20 +109,15 @@
 <script setup>
 import { ref, computed, onMounted, watch } from 'vue'
 import { useRoute, useRouter } from 'vue-router'
-import { HandThumbUpIcon, HandThumbDownIcon, HeartIcon, BellIcon } from '@heroicons/vue/24/solid'
+import { BellIcon } from '@heroicons/vue/24/solid'
 import {
-  HandThumbUpIcon as HandThumbUpOutline,
-  HandThumbDownIcon as HandThumbDownOutline,
-  HeartIcon as HeartOutline,
   BellIcon as BellOutline,
+  LinkIcon,
 } from '@heroicons/vue/24/outline'
 import { getAnimeDetail, getAnimeEpisodes, toAbsoluteUrl } from '@/api/animeApi.js'
 import { getRelatedAnime } from '@/api/portal/recommendApi'
 import {
   fetchAnimeInteraction,
-  toggleAnimeLike,
-  toggleAnimeDislike,
-  toggleAnimeFavorite,
   toggleAnimeFollow,
 } from '@/api/animeInteraction'
 import EpisodeList from '@/components/anime/EpisodeList.vue'
@@ -119,6 +125,7 @@ import AnimeCard from '@/components/anime/AnimeCard.vue'
 import ContentState from '@/components/ContentState.vue'
 import { toIdString } from '@/js/id'
 import { useBreadcrumbTitlesStore } from '@/stores/breadcrumbTitles'
+import { getContentRelations, CONTENT_TYPE_LABEL, CONTENT_TYPE_ROUTE } from '@/api/contentRelationApi'
 
 const route = useRoute()
 const router = useRouter()
@@ -138,12 +145,17 @@ const isLoading = ref(true)
 const loadError = ref(null)
 const interactionLoading = ref(false)
 const interaction = ref({
-  liked: false,
-  disliked: false,
-  favorited: false,
   followed: false,
   watchedEpNo: 0,
 })
+const relations = ref([])
+const relationButtons = computed(() =>
+  relations.value.map(r => ({
+    type: r.target_type,
+    label: '相关' + (CONTENT_TYPE_LABEL[r.target_type] || ''),
+    route: (CONTENT_TYPE_ROUTE[r.target_type] || '/') + r.target_id,
+  }))
+)
 
 // 3) 计算首集 id（用于“播放”按钮）
 const firstEpId = computed(() =>
@@ -176,6 +188,12 @@ const detailTags = computed(() => {
 
 const summaryText = computed(() => detail.value?.summary || '暂无简介')
 
+const formatHotValue = (value) => {
+  const num = Number(value)
+  if (!Number.isFinite(num)) return ''
+  return String(Math.round(num))
+}
+
 const toggleSummary = () => {
   clipSummary.value = !clipSummary.value
 }
@@ -195,6 +213,16 @@ function goDetail(animeId) {
   if (normalizedId) router.push(`/anime/${normalizedId}`)
 }
 
+async function loadRelations() {
+  if (!contentId.value) return
+  try {
+    const res = await getContentRelations(contentId.value)
+    relations.value = Array.isArray(res?.data) ? res.data : (Array.isArray(res) ? res : [])
+  } catch (e) {
+    relations.value = []
+  }
+}
+
 async function loadInteraction() {
   if (!contentId.value) return
   try {
@@ -205,47 +233,6 @@ async function loadInteraction() {
   } catch (error) {
     // 未登录时后端会返回 401，这里忽略错误即可，让未登录用户正常浏览详情页
     console.warn('加载番剧互动状态失败（可能未登录）', error)
-  }
-}
-
-async function onToggleLike() {
-  if (!contentId.value || interactionLoading.value) return
-  interactionLoading.value = true
-  try {
-    const res = await toggleAnimeLike(toIdString(contentId.value))
-    if (res.code === 200) {
-      interaction.value.liked = res.data
-      if (res.data) interaction.value.disliked = false
-    }
-  } finally {
-    interactionLoading.value = false
-  }
-}
-
-async function onToggleDislike() {
-  if (!contentId.value || interactionLoading.value) return
-  interactionLoading.value = true
-  try {
-    const res = await toggleAnimeDislike(toIdString(contentId.value))
-    if (res.code === 200) {
-      interaction.value.disliked = res.data
-      if (res.data) interaction.value.liked = false
-    }
-  } finally {
-    interactionLoading.value = false
-  }
-}
-
-async function onToggleFavorite() {
-  if (!contentId.value || interactionLoading.value) return
-  interactionLoading.value = true
-  try {
-    const res = await toggleAnimeFavorite(toIdString(contentId.value))
-    if (res.code === 200) {
-      interaction.value.favorited = res.data
-    }
-  } finally {
-    interactionLoading.value = false
   }
 }
 
@@ -285,7 +272,8 @@ async function loadDetail() {
       cover: toAbsoluteUrl(item.coverUrl || item.cover || item.image || item.pic || ''),
       title: item.title || item.name || '',
       summary: item.reasonText ?? item.summary ?? '',
-      score: item.hotScore ?? item.score ?? '',
+      score: item.hotScore != null ? formatHotValue(item.hotScore) : (item.score ?? ''),
+      scoreLabel: item.hotScore != null ? '热度' : '评分',
       seasonYear: '',
       seasonQuarter: '',
       tag: item.badgeText || item.tag || ''
@@ -304,6 +292,7 @@ async function loadDetail() {
 onMounted(() => {
   loadDetail()
   loadInteraction()
+  loadRelations()
 })
 
 // 6) 若该组件会在同一路由复用（仅 params 变化），监听 id 变化重新拉取
@@ -312,6 +301,7 @@ watch(() => route.params.id, (next) => {
       id.value = toIdString(next)
       loadDetail()
       loadInteraction()
+      loadRelations()
     }
 })
 </script>

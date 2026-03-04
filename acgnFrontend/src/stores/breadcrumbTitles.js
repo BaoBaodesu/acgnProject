@@ -5,6 +5,8 @@ export const useBreadcrumbTitlesStore = defineStore('breadcrumbTitles', () => {
   const animeTitles = reactive({})
   const novelTitles = reactive({})
   const comicTitles = reactive({})
+  const gameTitles = reactive({})
+  const gameNewsTitles = reactive({})
 
   function setAnimeTitle(id, title) {
     if (id != null && title != null) {
@@ -39,15 +41,43 @@ export const useBreadcrumbTitlesStore = defineStore('breadcrumbTitles', () => {
     return comicTitles[String(id)] || ''
   }
 
+  function setGameTitle(id, title) {
+    if (id != null && title != null) {
+      gameTitles[String(id)] = String(title).trim() || ''
+    }
+  }
+
+  function setGameNewsTitle(id, title) {
+    if (id != null && title != null) {
+      gameNewsTitles[String(id)] = String(title).trim() || ''
+    }
+  }
+
+  function getGameTitle(id) {
+    if (id == null) return ''
+    return gameTitles[String(id)] || ''
+  }
+
+  function getGameNewsTitle(id) {
+    if (id == null) return ''
+    return gameNewsTitles[String(id)] || ''
+  }
+
   return {
     animeTitles,
     novelTitles,
     comicTitles,
+    gameTitles,
+    gameNewsTitles,
     setAnimeTitle,
     setNovelTitle,
     setComicTitle,
+    setGameTitle,
+    setGameNewsTitle,
     getAnimeTitle,
     getNovelTitle,
     getComicTitle,
+    getGameTitle,
+    getGameNewsTitle,
   }
 })

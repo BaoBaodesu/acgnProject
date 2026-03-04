@@ -6,6 +6,8 @@ import com.acgn.service.recommend.BanditStrategyService;
 import com.acgn.service.recommend.RecommendItemVO;
 import com.acgn.service.recommend.RecommendService;
 import com.acgn.service.recommend.UserPreferenceService;
+import com.fasterxml.jackson.core.type.TypeReference;
+import com.fasterxml.jackson.databind.ObjectMapper;
 import java.math.BigDecimal;
 import java.util.ArrayList;
 import java.util.Arrays;
@@ -27,6 +29,10 @@ import org.springframework.stereotype.Service;
 @Slf4j
 @Service
 public class RecommendServiceImpl implements RecommendService {
+    private static final double FRESH_CONTENT_SCORE = 0.35;
+    private static final String SOURCE_MANUAL = "manual";
+    private static final String SOURCE_GENERATED = "generated";
+    private static final int DEFAULT_LOW_DATA_THRESHOLD = 16;
 
     private static final Map<String, Integer> TYPE_NUM_MAP = new HashMap<>();
 
@@ -64,10 +70,14 @@ public class RecommendServiceImpl implements RecommendService {
     @Autowired
     private BanditStrategyService banditStrategyService;
 
+    @Autowired
+    private ObjectMapper objectMapper;
+
     private final Random random = new Random();
 
     @Override
     public List<RecommendItemVO> getRecommendSection(Long userId, Long configId, int slots) {
+        SectionDisplayPolicy displayPolicy = resolveSectionDisplayPolicy(configId, "recommend");
         List<Map<String, Object>> adminItems = queryAdminItems("recommend", configId);
         List<RecommendItemVO> adminCandidates = new ArrayList<>();
         Set<Long> adminIds = new HashSet<>();
@@ -80,6 +90,7 @@ public class RecommendServiceImpl implements RecommendService {
             vo.setStrategyId("admin_selected");
             vo.setBoosted(true);
             vo.setFinalScore(ADMIN_BOOST_FACTOR);
+            vo.setSourceType(SOURCE_MANUAL);
             adminCandidates.add(vo);
             adminIds.add(cid);
         }
@@ -109,19 +120,25 @@ public class RecommendServiceImpl implements RecommendService {
 
         for (RecommendItemVO c : candidates) {
             double hotNorm = (c.getHotScore() != null ? c.getHotScore().doubleValue() : 0) / maxHot;
-            double finalScore = hotNorm;
+            double freshness = c.getFreshnessScore() != null ? c.getFreshnessScore() : 0.0;
+            double finalScore = Math.max(hotNorm, freshness);
             if (personalized) {
                 double personalScore = calcPersonalScore(c.getContentId(), c.getContentType(), userId);
-                finalScore = personalScore * personalW + hotNorm * hotW;
+                finalScore = personalScore * personalW + Math.max(hotNorm, freshness) * hotW;
             }
             c.setFinalScore(finalScore);
             c.setSlotType("main");
             c.setStrategyId(personalized ? "hot_personalized" : "hot");
+            c.setSourceType(SOURCE_GENERATED);
         }
 
         List<RecommendItemVO> allCandidates = new ArrayList<>(adminCandidates);
         allCandidates.addAll(candidates);
         allCandidates.sort(Comparator.comparingDouble(RecommendItemVO::getFinalScore).reversed());
+
+        if (shouldShowAllCandidates(displayPolicy, null, allCandidates.size())) {
+            return new ArrayList<>(allCandidates);
+        }
 
         List<RecommendItemVO> base = new ArrayList<>(
                 allCandidates.subList(0, Math.min(slots, allCandidates.size())));
@@ -131,6 +148,7 @@ public class RecommendServiceImpl implements RecommendService {
 
     @Override
     public List<RecommendItemVO> getHotSection(String contentType, String sectionKey, Long configId, int slots) {
+        SectionDisplayPolicy displayPolicy = resolveSectionDisplayPolicy(configId, sectionKey);
         List<Map<String, Object>> adminItems = queryAdminItems(sectionKey, configId);
         List<RecommendItemVO> adminCandidates = new ArrayList<>();
         Set<Long> adminIds = new HashSet<>();
@@ -141,6 +159,7 @@ public class RecommendServiceImpl implements RecommendService {
             vo.setStrategyId("admin_selected");
             vo.setBoosted(true);
             vo.setFinalScore(ADMIN_BOOST_FACTOR);
+            vo.setSourceType(SOURCE_MANUAL);
             adminCandidates.add(vo);
             adminIds.add(toLong(item.get("content_id")));
         }
@@ -155,14 +174,20 @@ public class RecommendServiceImpl implements RecommendService {
         }
         for (RecommendItemVO item : hotItems) {
             double hotNorm = (item.getHotScore() != null ? item.getHotScore().doubleValue() : 0) / maxHot;
-            item.setFinalScore(hotNorm);
+            double freshness = item.getFreshnessScore() != null ? item.getFreshnessScore() : 0.0;
+            item.setFinalScore(Math.max(hotNorm, freshness));
             item.setSlotType("main");
             item.setStrategyId("hot");
+            item.setSourceType(SOURCE_GENERATED);
         }
 
         List<RecommendItemVO> allCandidates = new ArrayList<>(adminCandidates);
         allCandidates.addAll(hotItems);
         allCandidates.sort(Comparator.comparingDouble(RecommendItemVO::getFinalScore).reversed());
+
+        if (shouldShowAllCandidates(displayPolicy, contentType, allCandidates.size())) {
+            return new ArrayList<>(allCandidates);
+        }
 
         List<RecommendItemVO> base = new ArrayList<>(
                 allCandidates.subList(0, Math.min(slots, allCandidates.size())));
@@ -551,6 +576,7 @@ public class RecommendServiceImpl implements RecommendService {
                 vo.setCoverUrl((String) row.get("cover_url"));
                 vo.setHotScore(BigDecimal.ZERO);
                 vo.setFinalScore(0.0);
+                vo.setSourceType(SOURCE_GENERATED);
                 list.add(vo);
             }
             return list;
@@ -581,9 +607,30 @@ public class RecommendServiceImpl implements RecommendService {
             vo.setCoverUrl(s.getCoverUrl());
             vo.setHotScore(s.getHotScore());
             vo.setFinalScore(s.getHotScore() != null ? s.getHotScore().doubleValue() : 0.0);
+            vo.setFreshnessScore(0.0);
+            vo.setSourceType(SOURCE_GENERATED);
             list.add(vo);
         }
-        return list;
+        if (list.size() >= limit) {
+            return supplementRecentCandidates(contentType, list, limit);
+        }
+        return supplementRecentCandidates(contentType, list, limit);
+    }
+
+    private List<RecommendItemVO> supplementRecentCandidates(String contentType,
+                                                             List<RecommendItemVO> existing,
+                                                             int limit) {
+        List<RecommendItemVO> result = existing == null ? new ArrayList<>() : new ArrayList<>(existing);
+        Set<Long> excludeIds = result.stream()
+                .map(RecommendItemVO::getContentId)
+                .filter(id -> id != null && id > 0)
+                .collect(Collectors.toSet());
+        int supplementLimit = Math.max(limit, 6);
+        List<RecommendItemVO> recent = fallbackFromContentByType(contentType, supplementLimit, excludeIds);
+        if (!recent.isEmpty()) {
+            result.addAll(recent);
+        }
+        return result;
     }
 
     private Map<Long, Double> getHotScoreMap(String contentType, List<Long> contentIds) {
@@ -604,6 +651,65 @@ public class RecommendServiceImpl implements RecommendService {
             }
         }
         return map;
+    }
+
+    private SectionDisplayPolicy resolveSectionDisplayPolicy(Long configId, String sectionKey) {
+        SectionDisplayPolicy policy = new SectionDisplayPolicy();
+        if (configId == null || sectionKey == null || sectionKey.isEmpty()) {
+            return policy;
+        }
+        try {
+            String sql = "SELECT extra_config FROM home_section_config"
+                    + " WHERE config_id = ? AND section_key = ? LIMIT 1";
+            List<Map<String, Object>> rows = jdbcTemplate.queryForList(sql, configId, sectionKey);
+            if (rows.isEmpty()) {
+                return policy;
+            }
+            Object raw = rows.get(0).get("extra_config");
+            if (!(raw instanceof String) || ((String) raw).trim().isEmpty()) {
+                return policy;
+            }
+            Map<String, Object> config = objectMapper.readValue((String) raw, new TypeReference<Map<String, Object>>() {});
+            policy.setShowAllWhenLowData(toBoolean(config.get("showAllWhenLowData")));
+            policy.setLowDataThreshold(toInt(config.get("lowDataThreshold"), DEFAULT_LOW_DATA_THRESHOLD));
+        } catch (Exception e) {
+            log.debug("解析分区展示策略失败 configId={} sectionKey={}", configId, sectionKey, e);
+        }
+        return policy;
+    }
+
+    private boolean shouldShowAllCandidates(SectionDisplayPolicy policy, String contentType, int candidateSize) {
+        if (policy == null || !policy.isShowAllWhenLowData()) {
+            return false;
+        }
+        int threshold = policy.getLowDataThreshold() > 0 ? policy.getLowDataThreshold() : DEFAULT_LOW_DATA_THRESHOLD;
+        if (candidateSize <= threshold) {
+            return true;
+        }
+        int availableCount = countAvailableContent(contentType);
+        return availableCount > 0 && availableCount <= threshold;
+    }
+
+    private int countAvailableContent(String contentType) {
+        try {
+            List<Object> params = new ArrayList<>();
+            StringBuilder sql = new StringBuilder("SELECT COUNT(1) FROM content WHERE is_deleted = 0");
+            Integer statusOffShelf = 2;
+            sql.append(" AND (status IS NULL OR status <> ?)");
+            params.add(statusOffShelf);
+
+            if (contentType != null && TYPE_NUM_MAP.containsKey(contentType)) {
+                sql.append(" AND content_type = ?");
+                params.add(TYPE_NUM_MAP.get(contentType));
+            } else {
+                sql.append(" AND content_type IN (1,3,4,5)");
+            }
+            Integer count = jdbcTemplate.queryForObject(sql.toString(), Integer.class, params.toArray());
+            return count == null ? 0 : count;
+        } catch (Exception e) {
+            log.debug("统计可推荐内容数量失败 contentType={}", contentType, e);
+            return 0;
+        }
     }
 
     private List<Map<String, Object>> queryAdminItems(String sectionKey, Long configId) {
@@ -634,6 +740,7 @@ public class RecommendServiceImpl implements RecommendService {
         vo.setReasonText((String) item.get("reason_text"));
         vo.setBadgeText((String) item.get("badge_text"));
         vo.setHotScore(BigDecimal.ZERO);
+        vo.setSourceType(SOURCE_MANUAL);
         return vo;
     }
 
@@ -642,6 +749,7 @@ public class RecommendServiceImpl implements RecommendService {
         RecommendItemVO vo = new RecommendItemVO();
         vo.setContentId(contentId);
         vo.setContentType(contentType);
+        vo.setSourceType(SOURCE_GENERATED);
         try {
             Map<String, Object> row = jdbcTemplate.queryForMap(sql, contentId);
             vo.setTitle((String) row.get("title"));
@@ -688,6 +796,40 @@ public class RecommendServiceImpl implements RecommendService {
             return 0;
         }
         return ((Number) v).intValue();
+    }
+
+    private int toInt(Object v, int def) {
+        if (v == null) {
+            return def;
+        }
+        if (v instanceof Number) {
+            return ((Number) v).intValue();
+        }
+        if (v instanceof String) {
+            String text = ((String) v).trim();
+            if (text.isEmpty()) {
+                return def;
+            }
+            try {
+                return Integer.parseInt(text);
+            } catch (NumberFormatException ignore) {
+                return def;
+            }
+        }
+        return def;
+    }
+
+    private boolean toBoolean(Object v) {
+        if (v == null) {
+            return false;
+        }
+        if (v instanceof Boolean) {
+            return (Boolean) v;
+        }
+        if (v instanceof Number) {
+            return ((Number) v).intValue() == 1;
+        }
+        return "true".equalsIgnoreCase(String.valueOf(v)) || "1".equals(String.valueOf(v));
     }
 
     private double toDouble(Object v, double def) {
@@ -803,6 +945,27 @@ public class RecommendServiceImpl implements RecommendService {
         }
     }
 
+    private static class SectionDisplayPolicy {
+        private boolean showAllWhenLowData;
+        private int lowDataThreshold = DEFAULT_LOW_DATA_THRESHOLD;
+
+        public boolean isShowAllWhenLowData() {
+            return showAllWhenLowData;
+        }
+
+        public void setShowAllWhenLowData(boolean showAllWhenLowData) {
+            this.showAllWhenLowData = showAllWhenLowData;
+        }
+
+        public int getLowDataThreshold() {
+            return lowDataThreshold;
+        }
+
+        public void setLowDataThreshold(int lowDataThreshold) {
+            this.lowDataThreshold = lowDataThreshold;
+        }
+    }
+
     /**
      * 从热度榜快照中构造一个“偏热但非 Top 的探索池”，用于与随机策略对比。
      */
@@ -858,6 +1021,7 @@ public class RecommendServiceImpl implements RecommendService {
                 return Collections.emptyList();
             }
             List<RecommendItemVO> list = new ArrayList<>();
+            int index = 0;
             for (Map<String, Object> row : rows) {
                 RecommendItemVO vo = new RecommendItemVO();
                 vo.setContentId(toLong(row.get("id")));
@@ -866,7 +1030,10 @@ public class RecommendServiceImpl implements RecommendService {
                 vo.setCoverUrl((String) row.get("cover_url"));
                 vo.setHotScore(BigDecimal.ZERO);
                 vo.setFinalScore(0.0);
+                vo.setFreshnessScore(Math.max(0.05, FRESH_CONTENT_SCORE - index * 0.03));
+                vo.setSourceType(SOURCE_GENERATED);
                 list.add(vo);
+                index++;
             }
             return list;
         } catch (Exception e) {

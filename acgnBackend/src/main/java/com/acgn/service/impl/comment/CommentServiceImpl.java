@@ -358,6 +358,9 @@ public class CommentServiceImpl implements CommentService {
         if (Objects.equals(targetType, CommentTargetType.GAME.getCode())) {
             return ContentType.GAME.getCode();
         }
+        if (Objects.equals(targetType, CommentTargetType.GAME_NEWS.getCode())) {
+            return ContentType.GAME_NEWS.getCode();
+        }
         return null;
     }
 
@@ -376,6 +379,9 @@ public class CommentServiceImpl implements CommentService {
         }
         if (Objects.equals(targetType, CommentTargetType.GAME.getCode())) {
             return "/game/" + targetId;
+        }
+        if (Objects.equals(targetType, CommentTargetType.GAME_NEWS.getCode())) {
+            return "/game/news/" + targetId;
         }
         return "/";
     }
@@ -653,6 +659,13 @@ public class CommentServiceImpl implements CommentService {
             }
             Game game = gameMapper.selectById(targetId);
             return game == null ? null : new TargetInfo(targetId, ContentType.GAME.getCode());
+        }
+        if (Objects.equals(targetType, CommentTargetType.GAME_NEWS.getCode())) {
+            Content content = contentMapper.selectById(targetId);
+            if (content != null && Objects.equals(content.getContentType(), ContentType.GAME_NEWS.getCode())) {
+                return new TargetInfo(content.getId(), ContentType.GAME_NEWS.getCode());
+            }
+            return new TargetInfo(targetId, ContentType.GAME_NEWS.getCode());
         }
         return null;
     }

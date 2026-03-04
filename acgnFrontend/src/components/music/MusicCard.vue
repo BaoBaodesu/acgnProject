@@ -1,7 +1,7 @@
 <template>
   <div
     class="group flex flex-col"
-    :class="variant === 'apple' ? 'w-48' : 'w-44'"
+    :class="variant === 'apple' ? 'max-w-[192px] w-full' : 'max-w-[176px] w-full'"
   >
     <template v-if="variant === 'apple'">
       <div

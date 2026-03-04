@@ -110,6 +110,12 @@ export const uploadTrackSource = (id, file, masterLevel) => {
   return adminRequest.post(`/music/tracks/${encodeURIComponent(String(id))}/sources`, formData).then(unwrap)
 }
 
+export const uploadTrackLyrics = (id, file) => {
+  const formData = new FormData()
+  formData.append('file', file)
+  return adminRequest.post(`/music/tracks/${encodeURIComponent(String(id))}/lyrics`, formData).then(unwrap)
+}
+
 export const startTrackSourceUploadTask = (id, file, masterLevel, onProgress) => {
   const formData = new FormData()
   formData.append('file', file)
@@ -117,7 +123,7 @@ export const startTrackSourceUploadTask = (id, file, masterLevel, onProgress) =>
     formData.append('masterLevel', masterLevel)
   }
   return adminRequest.post(`/music/tracks/${encodeURIComponent(String(id))}/sources`, formData, {
-    timeout: 120000,
+    timeout: 600000,
     onUploadProgress: (event) => {
       if (onProgress && event?.total) {
         onProgress(Math.round((event.loaded / event.total) * 100))

@@ -20,6 +20,70 @@
         LIMIT #{limit}
     </select>
 
+    <!--
+      按热度排序的专辑列表。
+      优先使用 ranking_snapshot 中 music 周榜的 hot_score，对同一专辑下曲目的分数求和；
+      若尚未生成快照（冷启动），则退化为基于 content_stats 的热度公式 + 时间衰减。
+    -->
+    <select id="selectHotAlbums" resultType="com.acgn.dto.music.AlbumCardDto">
+        SELECT
+            a.content_id AS id,
+            a.title,
+            a.cover_url              AS coverUrl,
+            a.artist_name            AS artistName,
+            a.total_tracks           AS trackCount,
+            a.total_duration         AS totalDurationSeconds,
+            a.region,
+            DATE_FORMAT(a.release_date, '%Y-%m-%d') AS releaseDate,
+            COALESCE(
+                SUM(rk.hot_score),
+                SUM(
+                    (
+                        COALESCE(cs.collect_count, 0) * 4.0
+                        + COALESCE(cs.like_count, 0) * 2.0
+                        + COALESCE(cs.share_count, 0) * 1.5
+                        + COALESCE(cs.view_count, 0) * 0.8
+                        + COALESCE(cs.comment_count, 0) * 1.0
+                    ) / POWER(
+                        GREATEST(TIMESTAMPDIFF(HOUR, c.create_time, NOW()), 1) + 4.0,
+                        1.35
+                    )
+                )
+            ) AS hotScore
+        FROM album a
+                 LEFT JOIN music m
+                           ON m.album_id = a.id
+                               AND m.is_deleted = 0
+                 LEFT JOIN content_stats cs
+                           ON cs.content_id = m.id
+                               AND cs.content_type = 6
+                 LEFT JOIN content c
+                           ON c.id = m.id
+                               AND c.is_deleted = 0
+                 LEFT JOIN (
+                     SELECT
+                         rs.content_id,
+                         rs.hot_score
+                     FROM ranking_snapshot rs
+                              JOIN (
+                         SELECT MAX(snapshot_version) AS latest_version
+                         FROM ranking_snapshot
+                         WHERE content_type = 'music'
+                           AND rank_type = 'weekly'
+                     ) v ON rs.snapshot_version = v.latest_version
+                     WHERE rs.content_type = 'music'
+                       AND rs.rank_type = 'weekly'
+                 ) rk ON rk.content_id = m.id
+        WHERE a.is_deleted = 0
+          AND a.status = 1
+        GROUP BY a.id, a.content_id, a.title, a.cover_url, a.artist_name, a.total_tracks,
+                 a.total_duration, a.region, a.release_date
+        ORDER BY hotScore DESC,
+                 a.release_date DESC,
+                 a.id DESC
+        LIMIT #{limit}
+    </select>
+
     <select id="selectAlbumsByArtist" resultType="com.acgn.dto.music.AlbumCardDto">
         SELECT
             a.content_id AS id,

@@ -9,10 +9,6 @@ export function toggleAnimeDislike(contentId: string) {
   return request.post(`/anime/${toIdString(contentId)}/dislike`);
 }
 
-export function toggleAnimeFavorite(contentId: string) {
-  return request.post(`/anime/${toIdString(contentId)}/favorite`);
-}
-
 export function toggleAnimeFollow(contentId: string) {
   return request.post(`/anime/${toIdString(contentId)}/follow`);
 }

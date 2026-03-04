@@ -210,6 +210,8 @@ const inputRef = ref(null)
 const resolveAvatar = (avatar) => {
   if (!avatar) return defaultAvatar
   if (/^https?:\/\//i.test(avatar)) return avatar
+  if (/^(blob:|data:)/i.test(avatar)) return avatar
+  if (avatar.startsWith('/src/') || avatar.startsWith('/assets/')) return avatar
   if (avatar.startsWith('/')) return `${BASE_URL}${avatar}`
   return `${BASE_URL}/${avatar}`
 }

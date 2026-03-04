@@ -17,6 +17,7 @@ import com.acgn.dto.music.PlaylistCardDto;
 import com.acgn.dto.music.PlaylistDetailDto;
 import com.acgn.dto.music.TrackDetailDto;
 import com.acgn.dto.music.TrackDto;
+import com.acgn.dto.music.TrackLyricsDto;
 import com.acgn.service.music.MusicService;
 import com.acgn.service.storage.StorageService;
 import lombok.RequiredArgsConstructor;
@@ -45,6 +46,7 @@ public class MusicController {
     private final MusicService musicService;
     private final LoginUserProvider loginUserProvider;
     private final StorageService storageService;
+    private final com.acgn.service.content.ContentRelationService contentRelationService;
 
     @GetMapping
     public CustomResponse<MusicHomeDto> home() {
@@ -86,6 +88,11 @@ public class MusicController {
     public ResponseEntity<CustomResponse<TrackDetailDto>> trackDetail(@PathVariable("id") Long id) {
         Long userId = getCurrentUserIdOrNull();
         return ResponseEntity.ok().cacheControl(CacheControl.noCache().cachePrivate()).body(CustomResponse.success(musicService.getTrackDetail(id, userId)));
+    }
+
+    @GetMapping("/tracks/{id:\\d+}/lyrics")
+    public CustomResponse<TrackLyricsDto> trackLyrics(@PathVariable("id") Long id) {
+        return CustomResponse.success(musicService.getTrackLyrics(id));
     }
 
     @GetMapping("/tracks")
@@ -327,6 +334,12 @@ public class MusicController {
         public void setFavorite(Boolean favorite) {
             this.favorite = favorite;
         }
+    }
+
+    @GetMapping("/album/{albumId:\\d+}/related-artists")
+    public CustomResponse<java.util.List<java.util.Map<String, Object>>> getAlbumRelatedArtists(
+            @PathVariable Long albumId) {
+        return CustomResponse.success(contentRelationService.getRelatedArtists(albumId));
     }
 
     private Long getCurrentUserIdOrNull() {

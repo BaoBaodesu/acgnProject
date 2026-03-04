@@ -104,6 +104,16 @@
               <span class="anime-title" :title="item.title">{{ item.title }}</span>
               <el-tag size="small" :class="['type-tag', item.tagClass]">{{ item.tagLabel }}</el-tag>
             </div>
+            <div class="meta-row">
+              <span class="meta-text" v-if="item.weekdayLabel || item.timeOfDay">
+                {{ item.weekdayLabel || '放送时间待定' }}
+                <template v-if="item.timeOfDay"> {{ item.timeOfDay }}</template>
+              </span>
+              <span class="meta-text" v-else>放送时间待定</span>
+              <span class="meta-text" v-if="item.latestEpisode">
+                ｜ 更新至第 {{ item.latestEpisode }} 话
+              </span>
+            </div>
             <div class="anime-actions">
               <el-radio-group
                   size="small"
@@ -113,6 +123,24 @@
                 <el-radio-button label="new">新作</el-radio-button>
                 <el-radio-button label="continue">续作</el-radio-button>
               </el-radio-group>
+              <el-select
+                  v-model="item.broadcastStatus"
+                  placeholder="放送状态"
+                  size="small"
+                  class="status-select"
+              >
+                <el-option label="即将开播" value="upcoming" />
+                <el-option label="连载中" value="airing" />
+                <el-option label="已完结" value="completed" />
+              </el-select>
+              <el-input-number
+                  v-model="item.latestEpisode"
+                  :min="1"
+                  :max="999"
+                  size="small"
+                  class="episode-input"
+                  placeholder="更新至话数"
+              />
               <el-button type="danger" text @click="handleRemove(item)">移除</el-button>
             </div>
           </div>
@@ -126,7 +154,7 @@
 import { computed, onMounted, reactive, ref } from "vue"
 import { ElMessage, ElMessageBox } from "element-plus"
 import AnimeSelectDialog from "@/components/video/AnimeSelect.vue"
-import { getAdminSeasonAnimeConfig, saveAdminSeasonAnimeConfig } from "@/api/animeApi.js"
+import { getAdminSeasonAnimeConfig, saveAdminSeasonAnimeConfig, toAbsoluteUrl } from "@/api/animeApi.js"
 
 const DEFAULT_SEASON_OPTIONS = [
   { value: "winter", label: "冬季" },
@@ -148,6 +176,8 @@ const form = reactive({
   description: "",
 })
 
+const WEEKDAY_LABELS = ["周一", "周二", "周三", "周四", "周五", "周六", "周日"]
+
 const seasonLabelMap = computed(() => {
   const map = new Map()
   seasonOptions.value.forEach((option) => map.set(option.value, option.label))
@@ -166,6 +196,15 @@ const seasonTabs = computed(() => seasons.value.map((season) => ({
 
 const normalizeType = (type) => (type === "continue" ? "continue" : "new")
 
+const normalizeBroadcastStatus = (value) => {
+  if (!value) return ""
+  const lower = String(value).trim().toLowerCase()
+  if (["upcoming", "airing", "completed"].includes(lower)) {
+    return lower
+  }
+  return ""
+}
+
 const getTagByType = (type) => (type === "continue"
     ? { label: "续作", className: "tag-continue" }
     : { label: "新作", className: "tag-new" })
@@ -174,13 +213,22 @@ function mapSeasonItems(list = []) {
   return list.map((item) => {
     const type = normalizeType(item.type)
     const tag = getTagByType(type)
+    const weekday = item.weekday
+    const timeOfDay = item.timeOfDay
     return {
       contentId: item.contentId || item.id,
       title: item.title || "未命名番剧",
-      cover: item.cover,
+      cover: toAbsoluteUrl(item.cover || item.coverUrl || ""),
       type,
       tagLabel: item.tag || tag.label,
       tagClass: item.tagClass || tag.className,
+      broadcastStatus: normalizeBroadcastStatus(item.broadcastStatus),
+      latestEpisode: item.latestEpisode || null,
+      weekday,
+      timeOfDay,
+      weekdayLabel: typeof weekday === "number" && weekday >= 0 && weekday < WEEKDAY_LABELS.length
+          ? WEEKDAY_LABELS[weekday]
+          : "",
     }
   })
 }
@@ -248,10 +296,15 @@ function handleAnimeSelected(anime) {
     {
       contentId: anime.id,
       title: anime.title,
-      cover: anime.cover,
+      cover: toAbsoluteUrl(anime.cover),
       type: "new",
       tagLabel: tag.label,
       tagClass: tag.className,
+      broadcastStatus: "upcoming",
+      latestEpisode: null,
+      weekday: undefined,
+      timeOfDay: "",
+      weekdayLabel: "",
     },
   ]
 }
@@ -308,6 +361,8 @@ async function saveSeason() {
     list: editingList.value.map((item) => ({
       contentId: item.contentId,
       type: item.type,
+      broadcastStatus: normalizeBroadcastStatus(item.broadcastStatus) || undefined,
+      latestEpisode: item.latestEpisode || undefined,
     })),
   }
   isSaving.value = true

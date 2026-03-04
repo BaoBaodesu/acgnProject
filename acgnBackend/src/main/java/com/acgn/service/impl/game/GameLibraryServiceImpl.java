@@ -21,9 +21,11 @@ import com.fasterxml.jackson.databind.JsonNode;
 import com.fasterxml.jackson.databind.ObjectMapper;
 import java.time.LocalDateTime;
 import java.util.HashMap;
+import java.util.LinkedHashSet;
 import java.util.List;
 import java.util.Map;
 import java.util.Objects;
+import java.util.Set;
 import java.util.stream.Collectors;
 import lombok.RequiredArgsConstructor;
 import org.springframework.stereotype.Service;
@@ -42,6 +44,7 @@ public class GameLibraryServiceImpl implements GameLibraryService {
     private final ContentMapper contentMapper;
     private final GameMapper gameMapper;
     private final ObjectMapper objectMapper;
+    private final GamePlatformPersistenceSupport gamePlatformPersistenceSupport;
 
     @Override
     public PageResult<MyGameItemVO> pageMyGames(Long userId, MyGameQuery query) {
@@ -68,7 +71,7 @@ public class GameLibraryServiceImpl implements GameLibraryService {
                 .filter(content -> Objects.equals(content.getContentType(), GAME_TYPE))
                 .filter(content -> !Objects.equals(content.getIsDeleted(), 1))
                 .collect(Collectors.toMap(Content::getId, content -> content, (a, b) -> a));
-        Map<Long, Game> gameMap = gameMapper.selectBatchIds(contentIds).stream()
+        Map<Long, Game> gameMap = gamePlatformPersistenceSupport.populatePlatformCodes(gameMapper.selectBatchIds(contentIds)).stream()
                 .filter(Objects::nonNull)
                 .filter(game -> !Objects.equals(game.getIsDeleted(), 1))
                 .collect(Collectors.toMap(Game::getId, game -> game, (a, b) -> a));
@@ -82,8 +85,7 @@ public class GameLibraryServiceImpl implements GameLibraryService {
                         a.getCreatedAt() != null && b.getCreatedAt() != null && a.getCreatedAt().isAfter(b.getCreatedAt()) ? a : b));
 
         List<MyGameItemVO> filteredItems = favoriteItems.stream()
-                .map(FavoriteItem::getTargetId)
-                .map(contentId -> toLibraryItem(contentMap.get(contentId), gameMap.get(contentId), statusMap.get(contentId)))
+                .map(item -> toLibraryItem(item, contentMap.get(item.getTargetId()), gameMap.get(item.getTargetId()), statusMap.get(item.getTargetId())))
                 .filter(Objects::nonNull)
                 .filter(item -> matchesQuery(item, safeQuery))
                 .collect(Collectors.toList());
@@ -168,7 +170,28 @@ public class GameLibraryServiceImpl implements GameLibraryService {
         toggleFavorite(userId, gameId, false);
     }
 
-    private MyGameItemVO toLibraryItem(Content content, Game game, UserAction statusAction) {
+    @Override
+    public List<com.acgn.dto.game.GamePlatformVO> listUserPlatforms(Long userId) {
+        long uid = requireUserId(userId);
+        List<FavoriteItem> favoriteItems = favoriteItemMapper.selectList(new LambdaQueryWrapper<FavoriteItem>()
+                .eq(FavoriteItem::getFavoriteId, calcFavoriteId(uid, FavoriteFolderType.GAME_LIBRARY))
+                .eq(FavoriteItem::getTargetType, GAME_TYPE)
+                .and(wrapper -> wrapper.isNull(FavoriteItem::getIsRemoved).or().eq(FavoriteItem::getIsRemoved, 0)));
+        if (CollectionUtils.isEmpty(favoriteItems)) {
+            return java.util.Collections.emptyList();
+        }
+        List<Long> gameIds = favoriteItems.stream()
+                .map(FavoriteItem::getTargetId)
+                .filter(Objects::nonNull)
+                .collect(Collectors.toList());
+        Set<String> codes = gamePlatformPersistenceSupport.populatePlatformCodes(gameMapper.selectBatchIds(gameIds)).stream()
+                .filter(Objects::nonNull)
+                .flatMap(game -> game.getPlatformCodeList().stream())
+                .collect(Collectors.toCollection(LinkedHashSet::new));
+        return GamePlatformCatalog.resolve(new java.util.ArrayList<>(codes));
+    }
+
+    private MyGameItemVO toLibraryItem(FavoriteItem favoriteItem, Content content, Game game, UserAction statusAction) {
         if (content == null || game == null) {
             return null;
         }
@@ -177,10 +200,11 @@ public class GameLibraryServiceImpl implements GameLibraryService {
         item.setTitle(content.getTitle());
         item.setCoverUrl(content.getCoverUrl());
         item.setReleaseDate(game.getReleaseDate());
-        item.setAddedDate(statusAction == null ? null : statusAction.getCreatedAt());
+        item.setAddedDate(favoriteItem == null ? null : favoriteItem.getCreatedAt());
         item.setLastPlayed(statusAction == null ? null : statusAction.getCreatedAt());
         item.setUserStatus(extractStatus(statusAction));
         item.setIsFavorited(Boolean.TRUE);
+        item.setPlatforms(GamePlatformCatalog.resolve(game.getPlatformCodeList()));
         return item;
     }
 
@@ -195,6 +219,11 @@ public class GameLibraryServiceImpl implements GameLibraryService {
             return false;
         }
         if (StringUtils.hasText(query.getKeyword()) && (item.getTitle() == null || !item.getTitle().contains(query.getKeyword().trim()))) {
+            return false;
+        }
+        if (StringUtils.hasText(query.getPlatform())
+                && !"all".equalsIgnoreCase(query.getPlatform())
+                && item.getPlatforms().stream().noneMatch(platform -> query.getPlatform().equalsIgnoreCase(platform.getCode()))) {
             return false;
         }
         return true;

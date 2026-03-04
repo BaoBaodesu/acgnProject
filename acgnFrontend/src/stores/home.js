@@ -3,6 +3,8 @@ import { getHomeData } from '@/api/homeAdminApi'
 import { toAbsoluteUrl } from '@/api/animeApi'
 import { fetchGameNewsTopN } from '@/api/gameNewsApi'
 
+const HOME_DATA_TTL_MS = 60 * 1000
+
 const fortunePool = [
   '大吉：今日欧气爆棚！',
   '中吉：会有小惊喜',
@@ -32,7 +34,8 @@ export const useHomeStore = defineStore('home', {
 
     loading: false,
     loaded: false,
-    error: null
+    error: null,
+    lastLoadedAt: 0
   }),
 
   getters: {
@@ -89,8 +92,11 @@ export const useHomeStore = defineStore('home', {
       return list.filter((item) => this.isEnabledItem(item))
     },
 
-    async loadHomeData() {
-      if (this.loading || this.loaded) return
+    async loadHomeData(force = false) {
+      if (this.loading) return
+      const now = Date.now()
+      const isFresh = this.loaded && this.lastLoadedAt > 0 && (now - this.lastLoadedAt) < HOME_DATA_TTL_MS
+      if (!force && isFresh) return
 
       this.loading = true
       this.error = null
@@ -124,6 +130,7 @@ export const useHomeStore = defineStore('home', {
 
           await this.loadGameNewsTopN()
           this.loaded = true
+          this.lastLoadedAt = Date.now()
         } else {
           throw new Error(res.message || '加载首页数据失败')
         }
@@ -150,6 +157,7 @@ export const useHomeStore = defineStore('home', {
 
     loadFallbackData() {
       this.loaded = true
+      this.lastLoadedAt = Date.now()
     },
 
 
@@ -175,7 +183,8 @@ export const useHomeStore = defineStore('home', {
 
     async refreshHomeData() {
       this.loaded = false
-      await this.loadHomeData()
+      this.lastLoadedAt = 0
+      await this.loadHomeData(true)
     },
 
     setActiveTab(tab) {

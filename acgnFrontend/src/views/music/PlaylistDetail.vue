@@ -156,6 +156,38 @@
 
             </div>
 
+            <!-- 关联内容按钮（仅专辑模式） -->
+            <div v-if="isAlbumPage && albumRelationButtons.length" class="flex flex-wrap items-center gap-3 pt-3">
+              <button
+                v-for="rel in albumRelationButtons"
+                :key="rel.type"
+                class="inline-flex items-center px-4 py-2 bg-white/60 hover:bg-white backdrop-blur-md border border-gray-200 text-gray-900 rounded-full text-sm font-medium shadow-sm hover:shadow-md transition-all active:scale-95"
+                @click="router.push(rel.route)"
+              >
+                {{ rel.label }}
+              </button>
+            </div>
+
+            <!-- 关联艺人（仅专辑模式） -->
+            <div v-if="isAlbumPage && albumRelatedArtists.length" class="pt-3">
+              <div class="text-xs font-bold text-gray-500 uppercase tracking-wider mb-2">相关艺人</div>
+              <div class="flex flex-wrap gap-3">
+                <button
+                  v-for="artist in albumRelatedArtists"
+                  :key="artist.id"
+                  class="flex items-center gap-2 px-3 py-1.5 bg-white/60 hover:bg-white backdrop-blur-md border border-gray-200 rounded-full shadow-sm hover:shadow-md transition-all active:scale-95"
+                  @click="router.push('/music/artist/' + artist.id)"
+                >
+                  <img
+                    :src="toAbsoluteUrl(artist.avatar)"
+                    class="w-6 h-6 rounded-full object-cover"
+                    alt=""
+                  />
+                  <span class="text-sm font-medium text-gray-900">{{ artist.name }}</span>
+                </button>
+              </div>
+            </div>
+
           </div>
         </div>
       </div>
@@ -315,6 +347,7 @@ import {
 } from '@/api/musicApi';
 
 import { toAbsoluteUrl } from '@/api/animeApi.js';
+import { getContentRelations, getAlbumRelatedArtists, CONTENT_TYPE_LABEL, CONTENT_TYPE_ROUTE } from '@/api/contentRelationApi';
 
 // 引入子组件
 import TrackList from '@/components/music/TrackList.vue';
@@ -396,6 +429,36 @@ const mapTrack = (track) => {
 const isAlbumPage = computed(() => route.name === 'musicAlbumDetail');
 const pageTypeLabel = computed(() => (isAlbumPage.value ? '专辑' : '歌单'));
 const emptyStateLabel = computed(() => (isAlbumPage.value ? '暂无专辑内容' : '暂无歌单内容'));
+
+const albumRelations = ref([]);
+const albumRelatedArtists = ref([]);
+const albumRelationButtons = computed(() =>
+  albumRelations.value.map(r => ({
+    type: r.target_type,
+    label: '相关' + (CONTENT_TYPE_LABEL[r.target_type] || ''),
+    route: (CONTENT_TYPE_ROUTE[r.target_type] || '/') + r.target_id,
+  }))
+);
+
+const loadAlbumRelations = async (id) => {
+  if (!isAlbumPage.value || !id) return;
+  try {
+    const res = await getContentRelations(id);
+    albumRelations.value = Array.isArray(res?.data) ? res.data : (Array.isArray(res) ? res : []);
+  } catch (e) {
+    albumRelations.value = [];
+  }
+};
+
+const loadAlbumRelatedArtists = async (id) => {
+  if (!isAlbumPage.value || !id) return;
+  try {
+    const res = await getAlbumRelatedArtists(id);
+    albumRelatedArtists.value = Array.isArray(res?.data) ? res.data : (Array.isArray(res) ? res : []);
+  } catch (e) {
+    albumRelatedArtists.value = [];
+  }
+};
 const isLikedSongsPlaylist = computed(
     () => !isAlbumPage.value && playlistData.value?.playlist?.title === '喜爱歌曲'
 );
@@ -522,6 +585,8 @@ watch(
     ([newId]) => {
       if (newId) {
         getPlaylistDetail(newId);
+        loadAlbumRelations(newId);
+        loadAlbumRelatedArtists(newId);
       }
     },
     { immediate: true }

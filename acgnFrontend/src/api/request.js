@@ -42,11 +42,13 @@ request.interceptors.request.use(config => {
         : (typeof window !== 'undefined' ? window.location?.pathname || '' : '');
     const isAdminRoute = typeof currentPath === 'string' && currentPath.startsWith('/admin');
     const isAdminRequest = typeof config.url === 'string' && config.url.startsWith('/admin/');
+    // 管理端请求优先使用 adminToken，避免被普通用户 token 覆盖
     if (adminToken && (isAdminRequest || isAdminRoute)) {
         config.headers = {
             ...(config.headers || {}),
             Authorization: `Bearer ${adminToken}`,
         };
+        return config;
     }
     if (header.Authorization && !isAdminRequest) {
         config.headers = {

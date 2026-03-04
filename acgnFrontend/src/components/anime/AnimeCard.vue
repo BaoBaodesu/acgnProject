@@ -3,7 +3,7 @@
     <img :src="cover" :alt="title" class="cover" loading="lazy" />
     <div class="body">
       <div class="row">
-        <span class="score" v-if="score">评分 {{ score }}</span>
+        <span class="score" v-if="score">{{ scoreLabel }} {{ score }}</span>
       </div>
       <h4 class="title">{{ title }}</h4>
       <div class="meta">
@@ -23,12 +23,12 @@ defineProps({
   region: { type: String, default: "" },
   desc: { type: String, default: "" },
   tag: { type: String, default: "" },
-  score: { type: [String, Number], default: "" }
+  score: { type: [String, Number], default: "" },
+  scoreLabel: { type: String, default: "评分" }
 });
 </script>
 
 <style scoped>
-/* 卡片外层 */
 .card {
   background: #fff;
   border: 1px solid #eee;
@@ -37,12 +37,12 @@ defineProps({
   cursor: pointer;
   transition: transform .2s, box-shadow .2s;
 }
+
 .card:hover {
   transform: translateY(-4px);
   box-shadow: 0 8px 20px rgba(0, 0, 0, .08);
 }
 
-/* 封面 */
 .cover {
   width: 100%;
   aspect-ratio: 16 / 9;
@@ -51,14 +51,17 @@ defineProps({
   border-radius: 0;
 }
 
-/* 内容 */
-.body { padding: 10px; }
+.body {
+  padding: 10px;
+}
+
 .row {
   display: flex;
   justify-content: space-between;
   align-items: center;
   margin-bottom: 6px;
 }
+
 .badge {
   background: #ff4d4f;
   color: #fff;
@@ -66,7 +69,12 @@ defineProps({
   padding: 2px 6px;
   font-size: 12px;
 }
-.score { color: #333; font-size: 12px; }
+
+.score {
+  color: #333;
+  font-size: 12px;
+}
+
 .title {
   margin: 2px 0 6px;
   font-size: 14px;
@@ -76,7 +84,12 @@ defineProps({
   -webkit-box-orient: vertical;
   overflow: hidden;
 }
-.meta { font-size: 12px; color: #888; }
+
+.meta {
+  font-size: 12px;
+  color: #888;
+}
+
 .desc {
   margin-top: 6px;
   font-size: 13px;

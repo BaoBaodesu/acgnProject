@@ -68,8 +68,9 @@
 
       <!-- 内容区：三块模块 -->
 
-      <!-- 1. 我的小说书架 -->
+      <!-- 1. 我的小说书架（仅登录后显示） -->
       <section
+          v-if="isLoggedIn"
           class="rounded-2xl bg-white p-4 shadow-sm border border-gray-200"
       >
         <FollowNovel :list="followList" @enter="goNovelDetail" />
@@ -157,8 +158,12 @@ import NewSeasonNovel from '@/components/novel/NewSeasonNovel.vue'
 import { getNovelPage, resolveCoverUrl } from '@/api/novelApi'
 import { fetchMyFollowNovel } from '@/api/novelInteraction'
 import { getWeeklySchedule } from '@/api/scheduleApi'
+import { useUserStore } from '@/js/user.js'
+import { isTokenValid } from '@/js/auth.js'
 
 const router = useRouter()
+const userStore = useUserStore()
+const isLoggedIn = computed(() => userStore.isLoggedIn || isTokenValid())
 const followList = ref([])
 const recentUpdates = ref([])
 const newSeasonList = ref([])

@@ -100,6 +100,9 @@
                   <el-button class="admin-action-btn" type="primary" size="small" @click="openEditDialog(row)">
                     编辑信息
                   </el-button>
+                  <el-button class="admin-action-btn" size="small" @click="openRelationDialog(row)">
+                    关联内容
+                  </el-button>
                   <el-button class="admin-stats-btn" type="primary" size="small" @click="openStats(row)">
                     查看统计
                   </el-button>
@@ -575,6 +578,12 @@
       :content-type="3"
       :content-title="statsTargetTitle"
     />
+
+    <ContentRelationDialog
+      v-model:visible="relationDialogVisible"
+      :content-id="relationTargetId"
+      :content-type="3"
+    />
   </div>
 </template>
 
@@ -587,6 +596,7 @@ import { useAdminSettings } from '@/js/adminSettings.js'
 import { useAvatarCropper } from '@/js/useAvatarCropper.js'
 import '@/assets/styles/admin-card.css'
 import ContentStatsDrawer from '@/components/admin/stats/ContentStatsDrawer.vue'
+import ContentRelationDialog from '@/components/admin/ContentRelationDialog.vue'
 import {
   getComicList,
   getComicDetail,
@@ -627,6 +637,8 @@ const hoverRowId = ref(null)
 const statsDrawerVisible = ref(false)
 const statsTargetId = ref(null)
 const statsTargetTitle = ref('')
+const relationDialogVisible = ref(false)
+const relationTargetId = ref(null)
 
 const comicStatusOptions = [
   { label: '连载中', value: 1 },
@@ -654,6 +666,11 @@ function openStats(row) {
   statsTargetId.value = row.comicId ?? row.id
   statsTargetTitle.value = row.title ?? ''
   statsDrawerVisible.value = true
+}
+
+function openRelationDialog(row) {
+  relationTargetId.value = row.comicId ?? row.id
+  relationDialogVisible.value = true
 }
 
 const pageDisplayModeOptions = [

@@ -257,17 +257,60 @@ const normalizeSeasonCardItem = (item, index = 0) => {
     const date = formatDate(item.releaseDate || item.date || item.publishTime)
     const desc = item.desc || item.summary || item.brief || item.description || ""
     const typeInfo = normalizeTypeInfo(item.type, item.tag)
+
+    const weekday = item.weekday
+    const weekdayLabels = ["周一", "周二", "周三", "周四", "周五", "周六", "周日"]
+    const weekdayLabel =
+        typeof weekday === "number" && weekday >= 0 && weekday < weekdayLabels.length
+            ? weekdayLabels[weekday]
+            : ""
+
+    let broadcastStatusLabel = ""
+    let broadcastStatusClass = ""
+    const status = (item.broadcastStatus || "").toLowerCase()
+    if (status === "upcoming") {
+        broadcastStatusLabel = "即将开播"
+        broadcastStatusClass = "status-upcoming"
+    } else if (status === "airing") {
+        broadcastStatusLabel = "连载中"
+        broadcastStatusClass = "status-airing"
+    } else if (status === "completed") {
+        broadcastStatusLabel = "已完结"
+        broadcastStatusClass = "status-completed"
+    }
+
+    const latestEpisode = item.latestEpisode
+    const totalEpisodes = item.totalEpisodes
+    let episodeText = ""
+    if (latestEpisode && totalEpisodes) {
+        episodeText = `更新至第 ${latestEpisode} 话 / 共 ${totalEpisodes} 话`
+    } else if (latestEpisode) {
+        episodeText = `更新至第 ${latestEpisode} 话`
+    } else if (totalEpisodes) {
+        episodeText = `全 ${totalEpisodes} 话`
+    }
+
     return {
         id,
         title: item.title || item.name || item.titleCn || item.titleJp || "未命名番剧",
         cover,
-        date: date || item.dateText || "",
+        date: date || item.releaseDate || item.dateText || "",
         desc,
         tag: item.tag ?? item.tagName ?? typeInfo.label,
         tagClass: item.tagClass ?? typeInfo.className ?? "",
         badge: item.badge ?? item.cornerTag ?? item.cornerText ?? item.badgeText ?? "",
         badgeClass: item.badgeClass ?? item.cornerClass ?? "",
         type: item.type || "",
+        region: item.region || "",
+        weekday,
+        weekdayLabel,
+        timeOfDay: item.timeOfDay || "",
+        broadcastStatus: status || "",
+        broadcastStatusLabel,
+        broadcastStatusClass,
+        latestEpisode: latestEpisode || null,
+        totalEpisodes: totalEpisodes || null,
+        episodeText,
         raw: item,
     }
 }

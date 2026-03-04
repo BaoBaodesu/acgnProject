@@ -64,7 +64,6 @@
 <script setup>
 import { computed, onMounted, ref } from 'vue'
 import { useRouter } from 'vue-router'
-import { ElMessage } from 'element-plus'
 import { getLatestUpdates } from '@/api/latestApi'
 import { toAbsoluteUrl } from '@/api/animeApi'
 
@@ -162,7 +161,7 @@ const goToContent = (item) => {
           query: { episodeId: String(episodeId) }
         })
       } else {
-        ElMessage.warning?.('该番剧暂时没有可播放的资源')
+        router.push(`/anime/${contentId}`)
       }
       break
     }
@@ -178,7 +177,7 @@ const goToContent = (item) => {
           query: { chapterId: String(chapterId) }
         })
       } else {
-        ElMessage.warning?.('该漫画暂时没有可阅读的章节')
+        router.push(`/comic/${contentId}`)
       }
       break
     }

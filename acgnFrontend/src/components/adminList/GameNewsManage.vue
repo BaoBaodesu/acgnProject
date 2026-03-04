@@ -33,9 +33,9 @@
       <el-table-column prop="id" label="ID" width="180" class-name="news-id-column" />
       <el-table-column label="封面" width="120">
         <template #default="{ row }">
-          <template v-if="row.coverUrl">
+          <template v-if="resolveNewsCover(row)">
             <el-image
-              :src="toAbsoluteUrl(row.coverUrl)"
+              :src="resolveNewsCover(row)"
               fit="cover"
               style="width: 80px; height: 45px; border-radius: 4px"
               lazy
@@ -211,6 +211,9 @@ const originalContent = reactive({ contentText: '', contentHtml: '' })
 
 const coverAspectRatios = [
   { label: '16:9', value: '16:9', ratio: 16 / 9, width: 1280, height: 720 },
+  { label: '9:16', value: '9:16', ratio: 9 / 16, width: 1080, height: 1920 },
+  { label: '3:4', value: '3:4', ratio: 3 / 4, width: 1200, height: 1600 },
+  { label: 'A5', value: 'A5', ratio: 148 / 210, width: 1480, height: 2100 },
   { label: '1:1', value: '1:1', ratio: 1, width: 1080, height: 1080 },
   { label: '4:3', value: '4:3', ratio: 4 / 3, width: 1200, height: 900 },
 ]
@@ -253,6 +256,11 @@ async function uploadGameNewsCover(file) {
   return res?.data || ''
 }
 
+const resolveNewsCover = (row) => {
+  const url = row?.coverUrl || row?.cover || ''
+  return url ? toAbsoluteUrl(url) : ''
+}
+
 const fetchList = async () => {
   loading.value = true
   try {
@@ -263,7 +271,10 @@ const fetchList = async () => {
       status: filters.status,
       gameId: filters.gameId ? Number(filters.gameId) : undefined,
     })
-    tableData.value = resp?.records || []
+    tableData.value = (resp?.records || []).map((item) => ({
+      ...item,
+      coverUrl: item?.coverUrl || item?.cover || '',
+    }))
     pagination.total = resp?.total || 0
   } catch (error) {
     ElMessage.error(error?.message || '获取新闻列表失败')

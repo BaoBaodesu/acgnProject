@@ -1,10 +1,20 @@
 package com.acgn.service.portal;
 
 import com.acgn.common.ContentType;
+import com.acgn.dto.schedule.WeeklyScheduleView;
+import com.acgn.entity.Anime;
+import com.acgn.entity.AnimeDetail;
 import com.acgn.entity.Content;
+import com.acgn.mapper.AnimeDetailMapper;
+import com.acgn.mapper.AnimeMapper;
 import com.acgn.service.content.ContentService;
+import com.acgn.service.schedule.ContentWeeklyScheduleService;
+import com.baomidou.mybatisplus.core.toolkit.Wrappers;
 import com.fasterxml.jackson.core.JsonProcessingException;
 import com.fasterxml.jackson.databind.ObjectMapper;
+import java.time.LocalDate;
+import java.time.LocalDateTime;
+import java.time.LocalTime;
 import java.util.ArrayList;
 import java.util.Arrays;
 import java.util.Collection;
@@ -37,6 +47,9 @@ public class PortalNewAnimeService {
 
     private final PortalConfigService portalConfigService;
     private final ContentService contentService;
+    private final AnimeMapper animeMapper;
+    private final AnimeDetailMapper animeDetailMapper;
+    private final ContentWeeklyScheduleService contentWeeklyScheduleService;
     private final ObjectMapper objectMapper;
 
     private static final Map<String, TagInfo> TYPE_TAG_MAP = new ConcurrentHashMap<>();
@@ -149,6 +162,8 @@ public class PortalNewAnimeService {
             StoredSeasonItem item = new StoredSeasonItem();
             item.setContentId(id);
             item.setType(normalizeType(payload.getType()));
+            item.setBroadcastStatus(normalizeBroadcastStatus(payload.getBroadcastStatus()));
+            item.setLatestEpisode(payload.getLatestEpisode());
             map.put(id, item);
         }
         return new ArrayList<>(map.values());
@@ -215,11 +230,26 @@ public class PortalNewAnimeService {
         return "new";
     }
 
+    private String normalizeBroadcastStatus(String status) {
+        if (!StringUtils.hasText(status)) {
+            return null;
+        }
+        String lower = status.trim().toLowerCase();
+        if ("upcoming".equals(lower) || "airing".equals(lower) || "completed".equals(lower)) {
+            return lower;
+        }
+        return null;
+    }
+
     private PortalNewAnimeResponse buildPortalResponse(StoredConfig config) {
         Map<Long, Content> contentMap = buildContentMap(config);
+        Map<Long, Anime> animeMap = buildAnimeMap(contentMap.values());
+        Map<Long, AnimeDetail> detailMap = buildAnimeDetailMap(animeMap.values());
+        Map<Long, WeeklyScheduleView> scheduleMap = buildScheduleMap(contentMap.values());
+
         List<SeasonView> seasonViews = config.getSeasons().stream()
                 .sorted(Comparator.comparing(StoredSeason::getYear, Comparator.nullsLast(Integer::compareTo)).reversed())
-                .map(season -> toSeasonView(season, contentMap))
+                .map(season -> toSeasonView(season, contentMap, animeMap, detailMap, scheduleMap))
                 .collect(Collectors.toList());
 
         PortalNewAnimeResponse response = new PortalNewAnimeResponse();
@@ -283,28 +313,104 @@ public class PortalNewAnimeService {
                 .collect(Collectors.toMap(Content::getId, Function.identity()));
     }
 
-    private SeasonView toSeasonView(StoredSeason season, Map<Long, Content> contentMap) {
+    private Map<Long, Anime> buildAnimeMap(Collection<Content> contents) {
+        if (CollectionUtils.isEmpty(contents)) {
+            return Collections.emptyMap();
+        }
+        List<Long> ids = contents.stream()
+                .map(Content::getId)
+                .filter(Objects::nonNull)
+                .collect(Collectors.toList());
+        if (ids.isEmpty()) {
+            return Collections.emptyMap();
+        }
+        List<Anime> list = animeMapper.selectBatchIds(ids);
+        Map<Long, Anime> map = new LinkedHashMap<>();
+        for (Anime anime : list) {
+            map.put(anime.getId(), anime);
+        }
+        return map;
+    }
+
+    private Map<Long, AnimeDetail> buildAnimeDetailMap(Collection<Anime> animes) {
+        if (CollectionUtils.isEmpty(animes)) {
+            return Collections.emptyMap();
+        }
+        List<Long> ids = animes.stream()
+                .map(Anime::getId)
+                .filter(Objects::nonNull)
+                .collect(Collectors.toList());
+        if (ids.isEmpty()) {
+            return Collections.emptyMap();
+        }
+        List<AnimeDetail> list = animeDetailMapper.selectList(
+                Wrappers.<AnimeDetail>lambdaQuery().in(AnimeDetail::getAnimeId, ids));
+        Map<Long, AnimeDetail> map = new LinkedHashMap<>();
+        for (AnimeDetail detail : list) {
+            map.put(detail.getAnimeId(), detail);
+        }
+        return map;
+    }
+
+    private Map<Long, WeeklyScheduleView> buildScheduleMap(Collection<Content> contents) {
+        if (CollectionUtils.isEmpty(contents)) {
+            return Collections.emptyMap();
+        }
+        List<Long> ids = contents.stream()
+                .map(Content::getId)
+                .filter(Objects::nonNull)
+                .collect(Collectors.toList());
+        if (ids.isEmpty()) {
+            return Collections.emptyMap();
+        }
+        List<WeeklyScheduleView> list = contentWeeklyScheduleService.listActiveByContentType(ContentType.ANIME.getCode());
+        Map<Long, WeeklyScheduleView> map = new LinkedHashMap<>();
+        for (WeeklyScheduleView view : list) {
+            if (view.getContentId() != null && ids.contains(view.getContentId())) {
+                map.put(view.getContentId(), view);
+            }
+        }
+        return map;
+    }
+
+    private SeasonView toSeasonView(StoredSeason season,
+                                    Map<Long, Content> contentMap,
+                                    Map<Long, Anime> animeMap,
+                                    Map<Long, AnimeDetail> detailMap,
+                                    Map<Long, WeeklyScheduleView> scheduleMap) {
         SeasonView view = new SeasonView();
         view.setId(season.getId());
         view.setTitle(season.getTitle());
         view.setDescription(season.getDescription());
         view.setSeason(season.getSeason());
         view.setYear(season.getYear());
-        view.setList(buildSeasonItems(season.getList(), contentMap));
+        view.setList(buildSeasonItems(season.getList(), contentMap, animeMap, detailMap, scheduleMap));
         return view;
     }
 
-    private List<SeasonItemView> buildSeasonItems(List<StoredSeasonItem> list, Map<Long, Content> contentMap) {
+    private List<SeasonItemView> buildSeasonItems(List<StoredSeasonItem> list,
+                                                  Map<Long, Content> contentMap,
+                                                  Map<Long, Anime> animeMap,
+                                                  Map<Long, AnimeDetail> detailMap,
+                                                  Map<Long, WeeklyScheduleView> scheduleMap) {
         if (CollectionUtils.isEmpty(list)) {
             return Collections.emptyList();
         }
         return list.stream()
-                .map(item -> toSeasonItem(item, contentMap.get(item.getContentId())))
+                .map(item -> toSeasonItem(item,
+                        contentMap.get(item.getContentId()),
+                        animeMap.get(item.getContentId()),
+                        detailMap.get(item.getContentId()),
+                        scheduleMap.get(item.getContentId())))
                 .filter(Objects::nonNull)
                 .collect(Collectors.toList());
     }
 
-    private SeasonItemView toSeasonItem(StoredSeasonItem item, Content content) {
+    private SeasonItemView toSeasonItem(StoredSeasonItem item,
+                                        Content content,
+                                        Anime anime,
+                                        AnimeDetail detail,
+                                        WeeklyScheduleView schedule) {
         if (content == null) {
             return null;
         }
@@ -318,6 +424,27 @@ public class PortalNewAnimeService {
         view.setType(type);
         view.setTag(tag.getLabel());
         view.setTagClass(tag.getClassName());
+
+        if (anime != null) {
+            view.setRegion(anime.getRegion());
+            LocalDate releaseDate = anime.getReleaseDate();
+            view.setReleaseDate(releaseDate != null ? releaseDate.toString() : null);
+            view.setTotalEpisodes(anime.getTotalEpisodes());
+        }
+        if (detail != null && StringUtils.hasText(detail.getSummary())) {
+            String summary = detail.getSummary().trim();
+            if (summary.length() > 80) {
+                summary = summary.substring(0, 80);
+            }
+            view.setSummary(summary);
+        }
+        if (schedule != null) {
+            view.setWeekday(schedule.getWeekday());
+            LocalTime timeOfDay = schedule.getTimeOfDay();
+            view.setTimeOfDay(timeOfDay != null ? timeOfDay.toString() : null);
+        }
+        view.setBroadcastStatus(normalizeBroadcastStatus(item.getBroadcastStatus()));
+        view.setLatestEpisode(item.getLatestEpisode());
         return view;
     }
 
@@ -330,6 +457,26 @@ public class PortalNewAnimeService {
                 if (preferredId.equals(view.getId())) {
                     return view;
                 }
+            }
+        }
+        // 回退：根据当前日期推断季度
+        LocalDateTime now = LocalDateTime.now();
+        int month = now.getMonthValue();
+        String seasonCode;
+        if (month >= 1 && month <= 3) {
+            seasonCode = "winter";
+        } else if (month >= 4 && month <= 6) {
+            seasonCode = "spring";
+        } else if (month >= 7 && month <= 9) {
+            seasonCode = "summer";
+        } else {
+            seasonCode = "autumn";
+        }
+        Integer year = now.getYear();
+        String expectedId = year + "-" + seasonCode;
+        for (SeasonView view : seasons) {
+            if (expectedId.equals(view.getId())) {
+                return view;
             }
         }
         return seasons.get(0);
@@ -349,6 +496,8 @@ public class PortalNewAnimeService {
     public static class SeasonAnimePayload {
         private Long contentId;
         private String type;
+        private String broadcastStatus;
+        private Integer latestEpisode;
     }
 
     @Data
@@ -373,6 +522,8 @@ public class PortalNewAnimeService {
     public static class StoredSeasonItem {
         private Long contentId;
         private String type;
+        private String broadcastStatus;
+        private Integer latestEpisode;
     }
 
     @Data
@@ -418,6 +569,14 @@ public class PortalNewAnimeService {
         private String type;
         private String tag;
         private String tagClass;
+        private String region;
+        private String releaseDate;
+        private Integer totalEpisodes;
+        private String summary;
+        private Integer weekday;
+        private String timeOfDay;
+        private String broadcastStatus;
+        private Integer latestEpisode;
     }
 
     @Data

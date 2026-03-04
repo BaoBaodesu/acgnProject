@@ -177,6 +177,7 @@ com\acgn\service\impl\comic\ComicInteractionServiceImpl.class
 com\acgn\service\novel\dto\ChapterChunk.class
 com\acgn\mapper\HomeSpecialZoneMapper.class
 com\acgn\controller\NovelController$NovelImportTaskResponse.class
+com\acgn\service\impl\game\GamePlatformCatalog.class
 com\acgn\service\portal\PortalNewAnimeService$TagInfo.class
 com\acgn\dto\anime\AnimeInteractionStateDTO.class
 com\acgn\entity\HomeCarouselItem.class
@@ -404,6 +405,8 @@ com\acgn\dto\music\AlbumDetailDto.class
 com\acgn\service\game\GameAdminService.class
 com\acgn\mapper\PersonMapper.class
 com\acgn\controller\NovelController$ChapterContentPayload.class
+com\acgn\service\impl\game\GamePlatformPersistenceSupport.class
+com\acgn\service\recommend\impl\RecommendServiceImpl$SectionDisplayPolicy.class
 com\acgn\service\notify\impl\NotificationServiceImpl$1.class
 com\acgn\service\impl\anime\AnimeServiceImpl.class
 com\acgn\service\storage\video\impl\VideoTranscodeServiceImpl$TranscodeTarget.class
@@ -412,6 +415,7 @@ com\acgn\service\impl\tag\TagServiceImpl.class
 com\acgn\service\novel\NovelChapterService.class
 com\acgn\service\tag\TagService.class
 com\acgn\service\impl\game\GameLibraryServiceImpl.class
+com\acgn\dto\game\GamePlatformVO.class
 com\acgn\controller\ComicController.class
 com\acgn\service\recommend\impl\BanditStrategyServiceImpl.class
 com\acgn\dto\game\GameStatsVO.class
@@ -531,6 +535,7 @@ com\acgn\dto\music\AlbumCardDto.class
 com\acgn\config\SevenZipInit.class
 com\acgn\controller\AdminAuthController.class
 com\acgn\dto\game\GameAdminQuery.class
+com\acgn\service\recommend\impl\RecommendServiceImpl$1.class
 com\acgn\mapper\UserActionMapper.class
 com\acgn\config\CorsConfig$1.class
 com\acgn\config\SearchRankingProperties$Recall.class

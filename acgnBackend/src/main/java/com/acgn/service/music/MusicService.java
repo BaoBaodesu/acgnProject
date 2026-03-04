@@ -15,6 +15,7 @@ import com.acgn.dto.music.PersonalizedCardDto;
 import com.acgn.dto.music.PlaylistDetailDto;
 import com.acgn.dto.music.TrackDetailDto;
 import com.acgn.dto.music.TrackDto;
+import com.acgn.dto.music.TrackLyricsDto;
 
 import java.util.List;
 
@@ -69,4 +70,9 @@ public interface MusicService {
 
     /** 新发现页数据（顶部大卡 + 最新发行 + 最新歌曲） */
     MusicDiscoverDto getDiscover();
+
+    /**
+     * 获取歌曲歌词（如存在 LRC 文件则解析返回，否则返回空行列表）。
+     */
+    TrackLyricsDto getTrackLyrics(Long contentId);
 }

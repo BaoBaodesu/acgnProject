@@ -1,7 +1,7 @@
 <template>
-  <div class="w-full min-h-full pb-20">
+  <div class="w-full min-h-full pb-20 bg-white">
 
-    <div class="px-8 pt-8 pb-4 border-b border-gray-100/50">
+    <div class="px-4 sm:px-8 pt-6 sm:pt-8 pb-4 border-b border-gray-100/50">
       <h1 class="text-3xl font-bold text-gray-900 tracking-tight">音乐主页</h1>
     </div>
 
@@ -155,8 +155,9 @@ const loadHome = async () => {
     const albums = homeData.hotAlbums || libData.albums || libData.recentAlbums || [];
     hotAlbums.value = albums.map(mapAlbumCard);
 
-    // 最新发行：与后端一致按 release_date DESC 已排序，直接使用（最新从左到右）
-    latestReleases.value = (homeData.hotAlbums || []).map(mapAlbumCard);
+    // 最新发行：后端提供 latestAlbums（按 release_date DESC 已排序），兜底使用热门专辑
+    const latestAlbums = homeData.latestAlbums || homeData.hotAlbums || [];
+    latestReleases.value = latestAlbums.map(mapAlbumCard);
 
     // 兜底最近播放
     recentPlayedFallback.value = albums.slice(0, 6).map(mapAlbumCard);

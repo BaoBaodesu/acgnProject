@@ -196,6 +196,7 @@ import { useRouter } from 'vue-router';
 import { ChevronLeftIcon, ChevronRightIcon } from '@heroicons/vue/24/solid';
 import GameSection from '@/components/game/GameSection.vue';
 import gameApi from '@/api/gameApi';
+import { toAbsoluteUrl } from '@/api/animeApi';
 
 interface Banner {
   id: number;
@@ -245,13 +246,16 @@ const activeGameTab = ref<'popular' | 'upcoming' | 'recent'>('popular');
 const gamesList = ref<GameBrief[]>([]);
 const gameListLoading = ref(false);
 
-const normalizeBanner = (game: GameBrief): Banner => ({
-  id: Number(game?.id || 0),
-  imageUrl: game?.coverUrl || '',
-  title: game?.title || '',
-  subtitle: game?.descrBrief || '',
-  link: `/game/${game?.id}`,
-});
+const normalizeBanner = (game: GameBrief): Banner => {
+  const cover = toAbsoluteUrl((game as any)?.coverBannerUrl || game?.coverUrl || '');
+  return {
+    id: Number(game?.id || 0),
+    imageUrl: cover,
+    title: game?.title || '',
+    subtitle: game?.descrBrief || '',
+    link: `/game/${game?.id}`,
+  };
+};
 
 const normalizeMonthlyHighlight = (payload: any): MonthlyHighlight | null => {
   const game = payload?.highlightGame;
@@ -262,7 +266,7 @@ const normalizeMonthlyHighlight = (payload: any): MonthlyHighlight | null => {
     id: Number(game.id),
     title: game.title || '',
     subtitle: payload?.summary || game.descrBrief || '',
-    coverUrl: game.coverUrl || '',
+    coverUrl: toAbsoluteUrl(game.coverUrl || ''),
     link: `/game/${game.id}`,
   };
 };

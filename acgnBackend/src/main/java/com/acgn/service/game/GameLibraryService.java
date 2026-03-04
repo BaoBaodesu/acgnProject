@@ -3,6 +3,8 @@ package com.acgn.service.game;
 import com.acgn.dto.MyGameItemVO;
 import com.acgn.dto.MyGameQuery;
 import com.acgn.dto.PageResult;
+import com.acgn.dto.game.GamePlatformVO;
+import java.util.List;
 
 public interface GameLibraryService {
 
@@ -13,4 +15,6 @@ public interface GameLibraryService {
     void toggleFavorite(Long userId, Long gameId, boolean favorite);
 
     void removeFromLibrary(Long userId, Long gameId);
+
+    List<GamePlatformVO> listUserPlatforms(Long userId);
 }

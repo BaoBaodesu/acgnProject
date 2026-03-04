@@ -139,7 +139,11 @@ async function handleClick(item: any) {
     return;
   }
   if (item.bizType === "CONTENT_UPDATE") {
-    const typeMap: any = { 2: "/comic", 3: "/novel", 6: "/anime" };
+    if (payload.route) {
+      router.push(payload.route);
+      return;
+    }
+    const typeMap: any = { 1: "/anime", 3: "/comic", 4: "/novel", 5: "/game", 6: "/music" };
     const base = typeMap[payload.contentType] || "/";
     router.push(base + "/" + payload.contentId);
     return;

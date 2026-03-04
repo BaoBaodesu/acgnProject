@@ -29,6 +29,9 @@ public class Music {
     @TableField("album_id")
     private Long albumId;
 
+    @TableField("album_sort_order")
+    private Integer albumSortOrder;
+
     private String album;
 
     @TableField("duration_seconds")
@@ -104,6 +107,14 @@ public class Music {
 
     public void setAlbum(String album) {
         this.album = album;
+    }
+
+    public Integer getAlbumSortOrder() {
+        return albumSortOrder;
+    }
+
+    public void setAlbumSortOrder(Integer albumSortOrder) {
+        this.albumSortOrder = albumSortOrder;
     }
 
     public Integer getDurationSeconds() {

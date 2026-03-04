@@ -50,6 +50,7 @@
             <div class="novel-item-actions admin-action-buttons">
               <el-button class="admin-action-btn" type="primary" @click="openChapterDrawer(row)">卷管理</el-button>
               <el-button class="admin-action-btn" type="primary" @click="openEditDialog(row)">编辑信息</el-button>
+              <el-button class="admin-action-btn" @click="openRelationDialog(row)">关联内容</el-button>
               <el-button class="admin-stats-btn" type="primary" @click="openStats(row)">查看统计</el-button>
               <el-button
                 class="admin-action-btn"
@@ -142,6 +143,12 @@
       :content-title="statsTargetTitle"
     />
 
+    <ContentRelationDialog
+      v-model:visible="relationDialogVisible"
+      :content-id="relationTargetId"
+      :content-type="4"
+    />
+
     <el-drawer v-model="chapterDrawerVisible" title="卷管理" direction="rtl" size="800px" :destroy-on-close="true">
       <NovelVolumePanel
         v-if="currentNovel?.id"
@@ -208,6 +215,7 @@ import {
 import { toIdString } from '@/js/id'
 import { listTags } from '@/api/tag.js'
 import ContentStatsDrawer from '@/components/admin/stats/ContentStatsDrawer.vue'
+import ContentRelationDialog from '@/components/admin/ContentRelationDialog.vue'
 import NovelVolumePanel from '@/components/novel/NovelVolumePanel.vue'
 
 const keyword = ref('')
@@ -222,6 +230,8 @@ const statusUpdatingId = ref(null)
 const statsDrawerVisible = ref(false)
 const statsTargetId = ref(null)
 const statsTargetTitle = ref('')
+const relationDialogVisible = ref(false)
+const relationTargetId = ref(null)
 
 const statusOptions = [
   { label: '连载', value: 0 },
@@ -281,6 +291,11 @@ function openStats(row) {
   statsTargetId.value = row.id
   statsTargetTitle.value = row.title ?? ''
   statsDrawerVisible.value = true
+}
+
+function openRelationDialog(row) {
+  relationTargetId.value = row.id
+  relationDialogVisible.value = true
 }
 function formatDate(val) {
   if (!val) return '-'

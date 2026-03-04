@@ -9,6 +9,7 @@ export const CommentTargetType = {
   NOVEL: 5,
   NOVEL_CHAPTER: 6,
   GAME: 7,
+  GAME_NEWS: 8,
 } as const;
 
 export function fetchComments(params: {

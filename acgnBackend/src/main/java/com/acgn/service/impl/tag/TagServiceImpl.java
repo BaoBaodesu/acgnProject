@@ -10,17 +10,30 @@ import org.springframework.stereotype.Service;
 import org.springframework.util.CollectionUtils;
 import org.springframework.util.StringUtils;
 
-import java.util.*;
+import java.util.ArrayList;
+import java.util.Collections;
+import java.util.HashMap;
+import java.util.LinkedHashSet;
+import java.util.List;
+import java.util.Locale;
+import java.util.Map;
+import java.util.Objects;
+import java.util.Set;
 import java.util.stream.Collectors;
 
 @Service
 @RequiredArgsConstructor
 public class TagServiceImpl extends ServiceImpl<TagMapper, Tag> implements TagService {
 
-    private static final int MAX_TAGS_PER_CONTENT = 3;
+    private static final int DEFAULT_MAX_TAGS_PER_CONTENT = 3;
 
     @Override
     public List<Tag> ensureTags(List<Tag> candidates) {
+        return ensureTags(candidates, DEFAULT_MAX_TAGS_PER_CONTENT);
+    }
+
+    @Override
+    public List<Tag> ensureTags(List<Tag> candidates, int maxTags) {
         if (CollectionUtils.isEmpty(candidates)) {
             return Collections.emptyList();
         }
@@ -61,8 +74,8 @@ public class TagServiceImpl extends ServiceImpl<TagMapper, Tag> implements TagSe
         if (normalized.isEmpty()) {
             return Collections.emptyList();
         }
-        if (normalized.size() > MAX_TAGS_PER_CONTENT) {
-            throw new IllegalArgumentException("最多仅允许关联 3 个标签");
+        if (normalized.size() > maxTags) {
+            throw new IllegalArgumentException("最多仅允许关联 " + maxTags + " 个标签");
         }
 
         List<Long> idList = normalized.stream()

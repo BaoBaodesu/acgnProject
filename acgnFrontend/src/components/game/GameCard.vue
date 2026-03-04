@@ -8,7 +8,7 @@
   >
     <div class="relative w-full" :class="imageWrapperClass">
       <img
-          :src="game.coverUrl"
+          :src="coverSrc"
           :alt="game.title"
           class="h-full w-full object-cover transition duration-200 group-hover:scale-105"
       />
@@ -97,6 +97,7 @@
 
 <script setup lang="ts">
 import { computed, ref, watch } from 'vue'
+import { toAbsoluteUrl } from '@/api/animeApi'
 import type { GameBrief, GameLayout } from '@/types/game'
 import {
   HeartIcon as HeartOutlineIcon,
@@ -123,6 +124,11 @@ const layoutClass = computed(() => (isList.value ? 'flex gap-3' : 'flex flex-col
 const imageWrapperClass = computed(() =>
     isList.value ? 'w-40 shrink-0 aspect-[3/4]' : 'aspect-[3/4]',
 )
+
+const coverSrc = computed(() => {
+  const url = props.game?.coverUrl || ''
+  return toAbsoluteUrl(url)
+})
 
 // 默认未收藏；如果你后面在 GameBrief 里加 isFavorited，可以在这里同步
 const favoriteActive = ref(false)

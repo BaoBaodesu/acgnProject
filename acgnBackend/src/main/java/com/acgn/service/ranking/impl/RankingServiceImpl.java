@@ -96,7 +96,6 @@ public class RankingServiceImpl implements RankingService {
     }
 
     private String buildRankingSourceSql(String table, int ctNum, String rankType) {
-        String subFilter = buildSubscribeFilter(rankType);
         String numerator = buildNumerator(table);
         double[] decayParams = getDecayParams(table);
         double base = decayParams[0];
@@ -104,32 +103,76 @@ public class RankingServiceImpl implements RankingService {
 
         return "SELECT" +
                 " t.id AS content_id," +
-                " COALESCE(cs.view_count, 0) AS view_count," +
-                " COALESCE(cs.like_count, 0) AS like_count," +
-                " COALESCE(cs.collect_count, 0) AS collect_count," +
-                " COALESCE(cs.comment_count, 0) AS comment_count," +
-                " COALESCE(cs.share_count, 0) AS share_count," +
-                " COALESCE(sub.subscribe_count, 0) AS subscribe_count," +
+                " COALESCE(metric.view_count, 0) AS view_count," +
+                " COALESCE(metric.like_count, 0) AS like_count," +
+                " COALESCE(metric.collect_count, 0) AS collect_count," +
+                " COALESCE(comment_metric.comment_count, COALESCE(metric.comment_count, 0)) AS comment_count," +
+                " COALESCE(metric.share_count, 0) AS share_count," +
+                " COALESCE(metric.subscribe_count, COALESCE(sub.subscribe_count, 0)) AS subscribe_count," +
                 " GREATEST(TIMESTAMPDIFF(HOUR, c.create_time, NOW()), 1) AS hours_since_release," +
                 " (" + numerator + ")" +
                 " / POWER(GREATEST(TIMESTAMPDIFF(HOUR, c.create_time, NOW()), 1)" +
                 " + " + base + ", " + decay + ") AS score" +
                 " FROM " + table + " t" +
                 " JOIN content c ON c.id = t.id" +
-                " LEFT JOIN content_stats cs ON cs.content_id = t.id AND cs.content_type = " + ctNum +
-                " LEFT JOIN (SELECT content_id, COUNT(*) AS subscribe_count" +
-                " FROM user_action WHERE content_type = " + ctNum + " AND action = 4" + subFilter +
-                " GROUP BY content_id) sub ON sub.content_id = t.id" +
+                buildMetricSourceSql(ctNum, rankType) +
                 " WHERE c.is_deleted = 0" +
                 " ORDER BY score DESC LIMIT " + SNAPSHOT_LIMIT;
     }
 
-    private String buildSubscribeFilter(String rankType) {
+    private String buildMetricSourceSql(int ctNum, String rankType) {
+        if (isWindowedRankType(rankType)) {
+            String actionTimeFilter = buildTimeFilter(rankType, "created_at");
+            String commentTimeFilter = buildTimeFilter(rankType, "create_time");
+            return " LEFT JOIN (" +
+                    " SELECT content_id," +
+                    " SUM(CASE WHEN action = 1 THEN 1 ELSE 0 END) AS view_count," +
+                    " SUM(CASE WHEN action = 2 THEN 1 ELSE 0 END) AS like_count," +
+                    " SUM(CASE WHEN action = 3 THEN 1 ELSE 0 END) AS collect_count," +
+                    " SUM(CASE WHEN action = 4 THEN 1 ELSE 0 END) AS subscribe_count," +
+                    " SUM(CASE WHEN action = 6 THEN 1 ELSE 0 END) AS share_count," +
+                    " 0 AS comment_count" +
+                    " FROM user_action" +
+                    " WHERE content_type = " + ctNum +
+                    " AND action IN (1, 2, 3, 4, 6)" +
+                    actionTimeFilter +
+                    " GROUP BY content_id) metric ON metric.content_id = t.id" +
+                    " LEFT JOIN (" +
+                    " SELECT target_id AS content_id, COUNT(*) AS comment_count" +
+                    " FROM comment" +
+                    " WHERE target_type = " + ctNum +
+                    " AND status = 0 AND is_deleted = 0" +
+                    commentTimeFilter +
+                    " GROUP BY target_id) comment_metric ON comment_metric.content_id = t.id" +
+                    " LEFT JOIN (SELECT NULL AS content_id, 0 AS subscribe_count) sub ON 1 = 0";
+        }
+        return " LEFT JOIN (" +
+                " SELECT content_id, view_count, like_count, collect_count, comment_count, share_count, 0 AS subscribe_count" +
+                " FROM content_stats WHERE content_type = " + ctNum +
+                " ) metric ON metric.content_id = t.id" +
+                " LEFT JOIN (SELECT content_id, COUNT(*) AS subscribe_count" +
+                " FROM user_action WHERE content_type = " + ctNum + " AND action = 4" +
+                " GROUP BY content_id) sub ON sub.content_id = t.id" +
+                " LEFT JOIN (SELECT NULL AS content_id, 0 AS comment_count) comment_metric ON 1 = 0";
+    }
+
+    private boolean isWindowedRankType(String rankType) {
+        return "daily".equals(rankType)
+                || "weekly".equals(rankType)
+                || "monthly".equals(rankType)
+                || "semiannual".equals(rankType);
+    }
+
+    private String buildTimeFilter(String rankType, String column) {
         switch (rankType) {
             case "daily":
-                return " AND DATE(created_at) = CURDATE()";
+                return " AND DATE(" + column + ") = CURDATE()";
             case "weekly":
-                return " AND created_at >= DATE_SUB(NOW(), INTERVAL 7 DAY)";
+                return " AND " + column + " >= DATE_SUB(NOW(), INTERVAL 7 DAY)";
+            case "monthly":
+                return " AND " + column + " >= DATE_SUB(NOW(), INTERVAL 30 DAY)";
+            case "semiannual":
+                return " AND " + column + " >= DATE_SUB(NOW(), INTERVAL 180 DAY)";
             default:
                 return "";
         }
@@ -201,6 +244,7 @@ public class RankingServiceImpl implements RankingService {
         List<RankingOverride> overrides = overrideMapper.selectActive(contentType, rankType, LocalDateTime.now());
         List<RankingSnapshot> merged = mergeWithOverrides(snapshot, overrides);
         enrichSnapshotWithContent(merged);
+        normalizeRankPositions(merged);
 
         int start = (page - 1) * size;
         if (start >= merged.size()) {
@@ -307,10 +351,7 @@ public class RankingServiceImpl implements RankingService {
         List<Long> pinTopIds = pinTops.stream().map(RankingOverride::getContentId).collect(Collectors.toList());
         List<RankingSnapshot> tops = new ArrayList<>();
         for (RankingOverride o : pinTops) {
-            RankingSnapshot snap = contentMap.getOrDefault(o.getContentId(), new RankingSnapshot());
-            snap.setContentId(o.getContentId());
-            snap.setManualPinned(true);
-            snap.setOverrideType("pin_top");
+            RankingSnapshot snap = prepareOverrideSnapshot(contentMap.get(o.getContentId()), o);
             tops.add(snap);
         }
         filtered.removeIf(s -> pinTopIds.contains(s.getContentId()));
@@ -323,15 +364,38 @@ public class RankingServiceImpl implements RankingService {
             if (o.getTargetPosition() == null) {
                 continue;
             }
-            RankingSnapshot snap = contentMap.getOrDefault(o.getContentId(), new RankingSnapshot());
-            snap.setContentId(o.getContentId());
-            snap.setManualPinned(true);
-            snap.setOverrideType(o.getOverrideType());
+            RankingSnapshot snap = prepareOverrideSnapshot(contentMap.get(o.getContentId()), o);
             result.removeIf(s -> s.getContentId() != null && s.getContentId().equals(o.getContentId()));
             int idx = Math.min(o.getTargetPosition() - 1, result.size());
             result.add(idx, snap);
         }
         return result;
+    }
+
+    private RankingSnapshot prepareOverrideSnapshot(RankingSnapshot existing, RankingOverride override) {
+        RankingSnapshot snap = existing == null ? new RankingSnapshot() : existing;
+        snap.setContentId(override.getContentId());
+        if (snap.getContentType() == null) {
+            snap.setContentType(override.getContentType());
+        }
+        if (snap.getRankType() == null) {
+            snap.setRankType(override.getRankType());
+        }
+        if (snap.getHotScore() == null) {
+            snap.setHotScore(BigDecimal.ZERO);
+        }
+        snap.setManualPinned(true);
+        snap.setOverrideType(override.getOverrideType());
+        return snap;
+    }
+
+    private void normalizeRankPositions(List<RankingSnapshot> snapshots) {
+        if (snapshots == null || snapshots.isEmpty()) {
+            return;
+        }
+        for (int i = 0; i < snapshots.size(); i++) {
+            snapshots.get(i).setRankPosition(i + 1);
+        }
     }
 
     @Override
@@ -409,6 +473,8 @@ public class RankingServiceImpl implements RankingService {
             snap.setContentId(toLong(row.get("content_id")));
             snap.setHotScore(toBigDecimal(row.get("score")));
             snap.setRankPosition(position++);
+            snap.setCalcDate(LocalDate.now());
+            snap.setScoreDetail(buildScoreDetailJson(row));
             snapshotList.add(snap);
         }
         return snapshotList;

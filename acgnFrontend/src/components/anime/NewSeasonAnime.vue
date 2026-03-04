@@ -1,4 +1,4 @@
-<!-- src/components/anime/NewSeasonNovel.vue -->
+<!-- src/components/anime/NewSeasonAnime.vue -->
 <template>
   <section class="content-section anime-section">
     <div class="section-header">
@@ -28,10 +28,23 @@
         >
           {{ anime.badge }}
         </div>
+        <div v-if="anime.weekdayLabel || anime.timeOfDay" class="badge-top-left">
+          <span>{{ anime.weekdayLabel || "放送待定" }}</span>
+          <span v-if="anime.timeOfDay" class="time-text">{{ anime.timeOfDay }}</span>
+        </div>
+        <div v-if="anime.broadcastStatusLabel" class="badge-top-right" :class="anime.broadcastStatusClass">
+          {{ anime.broadcastStatusLabel }}
+        </div>
         <img :src="anime.cover" alt="cover" class="anime-cover" />
         <div class="anime-info">
           <h3 class="anime-title">{{ anime.title }}</h3>
-          <p class="anime-date">{{ anime.date }}</p>
+          <p class="anime-meta">
+            <span v-if="anime.episodeText">{{ anime.episodeText }}</span>
+            <span v-if="anime.region" class="dot-separator">·</span>
+            <span v-if="anime.region">{{ anime.region }}</span>
+            <span v-if="anime.date" class="dot-separator">·</span>
+            <span v-if="anime.date">{{ anime.date }}</span>
+          </p>
           <p class="anime-desc">{{ anime.desc }}</p>
         </div>
       </div>
@@ -43,7 +56,7 @@
 /**
  * Prop 说明：
  * - title：标题，支持父组件动态传入
- * - list：番剧数据，沿用你现有的 animeList 数据结构（id/tag/tagClass/title/date/cover/desc）
+ * - list：番剧数据，沿用你现有的 animeList / 新番卡片数据结构
  */
 defineProps({
   title: { type: String, default: "本季新番" },

@@ -30,6 +30,18 @@
         <select v-model="activeType">
           <option v-for="type in typeOptions" :key="type" :value="type">{{ type === "all" ? "全部" : type }}</option>
         </select>
+        <label>放送日</label>
+        <div class="weekday-filter">
+          <button
+              v-for="day in weekdayOptions"
+              :key="day.value"
+              type="button"
+              :class="{ active: activeWeekday === day.value }"
+              @click="activeWeekday = day.value"
+          >
+            {{ day.label }}
+          </button>
+        </div>
       </div>
 
       <div v-if="isLoading" class="status-tip">正在加载新番数据...</div>
@@ -87,6 +99,17 @@ const activeTitle = computed(() => activeSeason.value?.title || fallbackTitle.va
 const activeDescription = computed(() => activeSeason.value?.description || "")
 const activeRegion = ref("all")
 const activeType = ref("all")
+const activeWeekday = ref("all")
+const weekdayOptions = [
+  { value: "all", label: "全部" },
+  { value: 0, label: "周一" },
+  { value: 1, label: "周二" },
+  { value: 2, label: "周三" },
+  { value: 3, label: "周四" },
+  { value: 4, label: "周五" },
+  { value: 5, label: "周六" },
+  { value: 6, label: "周日" },
+]
 
 const regionOptions = computed(() => {
   const set = new Set(["all"])
@@ -111,9 +134,13 @@ const typeOptions = computed(() => {
 const activeList = computed(() => {
   const list = activeSeason.value?.list ?? []
   return list.filter((item) => {
-    const regionMatch = activeRegion.value === "all" || item?.raw?.region === activeRegion.value
-    const typeMatch = activeType.value === "all" || item?.raw?.type === activeType.value
-    return regionMatch && typeMatch
+    const regionMatch = activeRegion.value === "all" || item.region === activeRegion.value || item?.raw?.region === activeRegion.value
+    const typeMatch = activeType.value === "all" || item.type === activeType.value || item?.raw?.type === activeType.value
+    const weekdayMatch =
+        activeWeekday.value === "all"
+        || item.weekday === activeWeekday.value
+        || item?.raw?.weekday === activeWeekday.value
+    return regionMatch && typeMatch && weekdayMatch
   })
 })
 const historySeasons = computed(() =>

@@ -4,7 +4,10 @@
     <div class="main-container page-container">
       <!-- 左侧容器 -->
       <div class="left-container">
-        <div class="module-box section-card">
+        <div
+            v-if="isLoggedIn"
+            class="module-box section-card"
+        >
           <FollowComic :list="myFollowList" @enter="goDetail" />
         </div>
 
@@ -95,9 +98,14 @@ import FollowComic from "@/components/comic/FollowComic.vue"
 import ComicRankList from "@/components/comic/ComicRankList.vue"
 import NewComicStrip from "@/components/comic/NewComicStrip.vue"
 import ComicList from "@/views/comic/ComicList.vue"
-import { getComicList, getComicChapters } from "@/api/comicApi.js"
+import { getComicList, getComicChapters, toAbsoluteUrl } from "@/api/comicApi.js"
+import { fetchMyFollowComic } from "@/api/comicInteraction"
+import { useUserStore } from "@/js/user.js"
+import { isTokenValid } from "@/js/auth.js"
 
 const router = useRouter()
+const userStore = useUserStore()
+const isLoggedIn = computed(() => userStore.isLoggedIn || isTokenValid())
 const goDetail = (idOrItem) => {
   const id = typeof idOrItem === 'object' ? idOrItem.id : idOrItem
   const title = typeof idOrItem === 'object' ? (idOrItem.title || '') : ''
@@ -141,9 +149,7 @@ function formatDayLabel(day) {
 }
 
 function getSeasonTitleByMonth(d = new Date()) {
-  const y = d.getFullYear()
-  const m = d.getMonth() + 1
-  return `${y}年${m.toString().padStart(2, "0")}月新作漫画`
+  return "新作漫画"
 }
 const seasonTitle = ref(getSeasonTitleByMonth())
 
@@ -159,9 +165,6 @@ function inferScheduleDay(item) {
   if (!Number.isFinite(date.getTime())) return UNKNOWN_DAY
   return WEEK_MAP[date.getDay()] ?? UNKNOWN_DAY
 }
-
-const buildFollowList = (items) =>
-    items.slice(0, 8).map(i => ({ id: i.id, title: i.title, cover: i.cover }))
 
 const buildRankList = (items) =>
     items.map((i, idx) => ({
@@ -191,16 +194,37 @@ function getComicStatusClass(i) {
   return code === 2 ? "tag-finished" : "tag-continue"
 }
 
-const buildSeasonCards = (items) =>
-    items.slice(0, 8).map(i => ({
+function parseTime(value) {
+  if (!value) return 0
+  const d = new Date(value)
+  return Number.isFinite(d.getTime()) ? d.getTime() : 0
+}
+
+const buildSeasonCards = (items) => {
+  const cards = items.map(i => {
+    const publishTime = i.publishTime || ""
+    let desc = ""
+    const latestChapterNo = Number(i.latestChapterIndex ?? i.latestChapterNo ?? 0)
+    if (latestChapterNo > 0) {
+      desc = `更新到第${latestChapterNo}话`
+    } else {
+      desc = "敬请期待"
+    }
+    return {
       id: i.id,
       tag: getComicStatusText(i),
       tagClass: getComicStatusClass(i),
       title: i.title,
-      date: i.publishTime || "待定",
+      date: publishTime || "待定",
       cover: i.cover,
-      desc: i.summary || "暂无简介",
-    }))
+      desc,
+      publishTime,
+    }
+  })
+  return cards
+      .sort((a, b) => parseTime(b.publishTime) - parseTime(a.publishTime))
+      .slice(0, 8)
+}
 
 // 首屏快速渲染用的简化更新表：只依赖列表本身，不额外发章节请求
 function buildQuickSchedule(items) {
@@ -239,7 +263,13 @@ async function buildSchedule(items) {
       })),
     }
   })
-  return Promise.all(tasks)
+  const list = await Promise.all(tasks)
+  return list.sort((a, b) => {
+    const tb = parseTime(b.latestChapter?.publishTime)
+    const ta = parseTime(a.latestChapter?.publishTime)
+    if (tb !== ta) return tb - ta
+    return (b.latestChapter?.chapterNo ?? 0) - (a.latestChapter?.chapterNo ?? 0)
+  })
 }
 
 async function loadData() {
@@ -250,7 +280,6 @@ async function loadData() {
 
     // 1）先用列表数据快速生成一版更新表，让封面和标题尽快渲染出来
     scheduleList.value = buildQuickSchedule(items)
-    myFollowList.value = buildFollowList(items)
     newRank.value = buildRankList(items.slice(0, 10))
     hotRank.value = buildRankList([...items].reverse().slice(0, 10))
 
@@ -270,7 +299,35 @@ async function loadData() {
   }
 }
 
-onMounted(loadData)
+async function loadMyFollowComic() {
+  try {
+    const res = await fetchMyFollowComic(1, 20)
+    if (res && res.code === 200 && res.data && Array.isArray(res.data.items)) {
+      myFollowList.value = res.data.items
+          .map(item => ({
+            id: item.contentId || item.comicId,
+            title: item.title || "",
+            cover: toAbsoluteUrl(item.coverUrl || ""),
+          }))
+          .filter(it => it.id && it.title && it.cover)
+    } else {
+      myFollowList.value = []
+    }
+  } catch (error) {
+    const status = error && error.response && error.response.status
+    if (status === 401) {
+      myFollowList.value = []
+      return
+    }
+    console.warn("加载我的追漫失败", error)
+    myFollowList.value = []
+  }
+}
+
+onMounted(() => {
+  loadData()
+  loadMyFollowComic()
+})
 </script>
 
 <style scoped>

@@ -9,6 +9,8 @@ public interface TagService extends IService<Tag> {
 
     List<Tag> ensureTags(List<Tag> candidates);
 
+    List<Tag> ensureTags(List<Tag> candidates, int maxTags);
+
     Tag createTag(String name);
 
     Tag updateTagName(Long id, String name);

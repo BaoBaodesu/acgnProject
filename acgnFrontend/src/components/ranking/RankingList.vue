@@ -1,21 +1,20 @@
 <template>
   <div class="space-y-3">
     <article
-        v-for="item in items"
-        :key="item.contentId"
-        class="p-3 rounded-lg border border-gray-200 dark:border-gray-700 bg-white dark:bg-gray-900
-       hover:bg-gray-50 dark:hover:bg-gray-800 transition cursor-pointer"
-        role="button"
-        tabindex="0"
-        @click="emitItemClick(item)"
-        @keydown.enter.prevent="emitItemClick(item)"
-        @keydown.space.prevent="emitItemClick(item)"
+      v-for="item in items"
+      :key="item.contentId"
+      class="cursor-pointer rounded-lg border border-gray-200 bg-white p-3 transition hover:bg-gray-50 dark:border-gray-700 dark:bg-gray-900 dark:hover:bg-gray-800"
+      role="button"
+      tabindex="0"
+      @click="emitItemClick(item)"
+      @keydown.enter.prevent="emitItemClick(item)"
+      @keydown.space.prevent="emitItemClick(item)"
     >
-      <div class="flex gap-3 items-center">
-        <div class="flex items-center justify-center w-8 h-8 flex-shrink-0">
+      <div class="flex items-center gap-3">
+        <div class="flex h-8 w-8 flex-shrink-0 items-center justify-center">
           <span
-              class="text-lg font-bold"
-              :class="{
+            class="text-lg font-bold"
+            :class="{
               'text-yellow-500': item.rank === 1,
               'text-gray-400': item.rank === 2,
               'text-orange-600': item.rank === 3,
@@ -26,18 +25,18 @@
           </span>
         </div>
 
-        <div class="w-28 h-16 rounded overflow-hidden bg-gray-100 dark:bg-gray-800 flex-shrink-0">
+        <div class="h-16 w-28 flex-shrink-0 overflow-hidden rounded bg-gray-100 dark:bg-gray-800">
           <img
-              :src="resolveCoverUrl(item.coverUrl)"
-              :alt="item.title"
-              class="w-full h-full object-cover"
+            :src="resolveCoverUrl(item.coverUrl)"
+            :alt="item.title"
+            class="h-full w-full object-cover"
           />
         </div>
 
-        <div class="flex-1 min-w-0">
-          <p class="text-base font-medium text-gray-900 dark:text-gray-100 truncate">{{ item.title }}</p>
-          <p class="text-sm text-gray-500 mt-1">{{ item.subTitle || '点击查看详情' }}</p>
-          <div class="flex gap-3 mt-1 text-xs text-gray-500">
+        <div class="min-w-0 flex-1">
+          <p class="truncate text-base font-medium text-gray-900 dark:text-gray-100">{{ item.title }}</p>
+          <p class="mt-1 text-sm text-gray-500">{{ item.subTitle || '点击查看详情' }}</p>
+          <div class="mt-1 flex gap-3 text-xs text-gray-500">
             <span v-if="item.stat.view">播放 {{ formatNumber(item.stat.view) }}</span>
             <span v-if="item.stat.like">点赞 {{ formatNumber(item.stat.like) }}</span>
             <span v-if="item.stat.collect">收藏 {{ formatNumber(item.stat.collect) }}</span>
@@ -45,9 +44,13 @@
           </div>
         </div>
 
-        <div class="flex flex-col items-end gap-1 flex-shrink-0">
-          <span class="text-sm font-semibold text-blue-600">{{ formatNumber(getHighlightValue(item)) }}</span>
-          <span v-if="item.deltaRank !== 0" class="text-xs" :class="item.deltaRank > 0 ? 'text-green-600' : 'text-red-600'">
+        <div class="flex flex-shrink-0 flex-col items-end gap-1">
+          <span class="text-sm font-semibold text-blue-600">{{ formatHighlightValue(item) }}</span>
+          <span
+            v-if="item.deltaRank !== 0"
+            class="text-xs"
+            :class="item.deltaRank > 0 ? 'text-green-600' : 'text-red-600'"
+          >
             {{ item.deltaRank > 0 ? `↑${item.deltaRank}` : `↓${Math.abs(item.deltaRank)}` }}
           </span>
         </div>
@@ -57,7 +60,7 @@
 </template>
 
 <script setup lang="ts">
-import { defineProps, defineEmits, toRefs } from 'vue'
+import { defineEmits, defineProps, toRefs } from 'vue'
 import { BASE_URL } from '@/api/request'
 
 interface RankingStat {
@@ -92,6 +95,8 @@ const formatNumber = (num: number): string => {
   return num.toString()
 }
 
+const formatInteger = (num: number): string => Math.round(Number(num) || 0).toString()
+
 const getHighlightValue = (item: RankingItem): number => {
   if (metric.value === 'score') return item.score
   if (metric.value === 'view') return item.stat.view
@@ -102,7 +107,11 @@ const getHighlightValue = (item: RankingItem): number => {
   return item.score
 }
 
-// 封面完整地址：支持 http/https 或相对路径拼接 BASE_URL
+const formatHighlightValue = (item: RankingItem): string => {
+  const value = getHighlightValue(item)
+  return metric.value === 'score' ? formatInteger(value) : formatNumber(value)
+}
+
 const resolveCoverUrl = (url: string): string => {
   if (!url) return '/cover/demo.jpg'
   return /^https?:\/\//i.test(url) ? url : `${BASE_URL}${url}`

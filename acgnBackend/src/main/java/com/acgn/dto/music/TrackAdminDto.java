@@ -22,6 +22,7 @@ public class TrackAdminDto {
     private String artistName;
     private Integer durationSeconds;
     private Integer status;
+    private String lyricFileName;
     private List<Long> tagIds;
     private List<String> tagNames;
 }

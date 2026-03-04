@@ -1,7 +1,9 @@
 package com.acgn.dto;
 
+import com.acgn.dto.game.GamePlatformVO;
 import java.time.LocalDate;
 import java.time.LocalDateTime;
+import java.util.List;
 import lombok.Data;
 import lombok.experimental.Accessors;
 
@@ -24,4 +26,6 @@ public class MyGameItemVO {
     private LocalDateTime addedDate;
 
     private Boolean isFavorited;
+
+    private List<GamePlatformVO> platforms;
 }

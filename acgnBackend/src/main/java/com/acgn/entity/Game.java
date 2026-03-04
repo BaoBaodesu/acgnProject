@@ -41,6 +41,9 @@ public class Game {
     private String coverBannerUrl;
 
     @TableField(exist = false)
+    private String platformCodes;
+
+    @TableField(exist = false)
     private String heroImage;
 
     private LocalDate releaseDate;
@@ -72,6 +75,9 @@ public class Game {
     @TableField(exist = false)
     private List<String> supportLangList;
 
+    @TableField(exist = false)
+    private List<String> platformCodeList;
+
     public List<String> getSupportLangList() {
         if (supportLangList != null) {
             return supportLangList;
@@ -80,6 +86,19 @@ public class Game {
             return Collections.emptyList();
         }
         return Arrays.stream(supportLang.split(","))
+                .map(String::trim)
+                .filter(s -> !s.isEmpty())
+                .collect(Collectors.toList());
+    }
+
+    public List<String> getPlatformCodeList() {
+        if (platformCodeList != null) {
+            return platformCodeList;
+        }
+        if (platformCodes == null || platformCodes.trim().isEmpty()) {
+            return Collections.emptyList();
+        }
+        return Arrays.stream(platformCodes.split(","))
                 .map(String::trim)
                 .filter(s -> !s.isEmpty())
                 .collect(Collectors.toList());

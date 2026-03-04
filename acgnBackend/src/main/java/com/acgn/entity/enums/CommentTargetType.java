@@ -11,7 +11,8 @@ public enum CommentTargetType {
     COMIC_CHAPTER(4),
     NOVEL(5),
     NOVEL_CHAPTER(6),
-    GAME(7);
+    GAME(7),
+    GAME_NEWS(8);
 
     private final int code;
 

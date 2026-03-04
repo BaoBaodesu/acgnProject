@@ -110,9 +110,13 @@ const isAtEnd = ref(false);
 let observer = null;
 
 const visibleCount = computed(() => {
-  if (containerWidth.value > 1440) return 6;
-  if (containerWidth.value > 1200) return 5;
-  return 4;
+  const width = containerWidth.value || window.innerWidth;
+  if (width >= 1536) return 7;
+  if (width >= 1280) return 6;
+  if (width >= 1024) return 5;
+  if (width >= 768) return 4;
+  if (width >= 640) return 3;
+  return 2;
 });
 
 const gapPx = 20; // gap-5
@@ -122,7 +126,7 @@ const cardWidthNumber = computed(() => {
   const wrapperWidth = containerWidth.value || window.innerWidth;
   const available = Math.max(wrapperWidth - horizontalPadding.value * 2 - gapPx * (visibleCount.value - 1), 0);
   const width = available / visibleCount.value;
-  return Math.min(Math.max(width, 160), 220);
+  return Math.min(Math.max(width, 150), 220);
 });
 
 const cardWidthStyle = computed(() => `${cardWidthNumber.value}px`);

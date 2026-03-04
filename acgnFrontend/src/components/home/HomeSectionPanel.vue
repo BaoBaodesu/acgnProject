@@ -195,7 +195,8 @@ const normalizeItems = (source) => {
       ...item,
       contentId: toIdString(item?.contentId ?? item?.id),
       sort: item.sort ?? index + 1,
-      enabled: Number(item?.enabled ?? 1) === 1 ? 1 : 0
+      enabled: Number(item?.enabled ?? 1) === 1 ? 1 : 0,
+      sourceType: item?.sourceType || 'manual'
     }
     if (isTodayAlbum.value) {
       delete normalizedItem.albumId
@@ -420,6 +421,7 @@ const addItem = (row) => {
     title: row.title,
     coverUrl: row.coverUrl,
     contentType: row.contentType,
+    sourceType: 'manual',
     status: row.status,
     sort: nextSort,
     updatedAt: row.updateTime,

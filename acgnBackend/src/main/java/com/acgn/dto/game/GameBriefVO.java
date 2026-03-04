@@ -20,6 +20,8 @@ public class GameBriefVO {
 
     private String descrBrief;
 
+    private List<GamePlatformVO> platforms;
+
     private List<String> tags;
 
     private GameStatsVO stats;

@@ -13,6 +13,8 @@ public interface AlbumMapper extends BaseMapper<Album> {
 
     List<AlbumCardDto> selectNewAlbums(@Param("limit") int limit);
 
+    List<AlbumCardDto> selectHotAlbums(@Param("limit") int limit);
+
     List<AlbumCardDto> selectAlbumsByArtist(@Param("artistId") Long artistId);
 
     List<AlbumCardDto> selectAlbumsByArtistIdInMusicArtist(@Param("artistId") Long artistId);

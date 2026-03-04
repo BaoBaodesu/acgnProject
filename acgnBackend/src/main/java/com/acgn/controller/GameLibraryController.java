@@ -5,7 +5,9 @@ import com.acgn.common.LoginUserProvider;
 import com.acgn.dto.MyGameItemVO;
 import com.acgn.dto.MyGameQuery;
 import com.acgn.dto.PageResult;
+import com.acgn.dto.game.GamePlatformVO;
 import com.acgn.service.game.GameLibraryService;
+import java.util.List;
 import lombok.RequiredArgsConstructor;
 import org.springframework.web.bind.annotation.DeleteMapping;
 import org.springframework.web.bind.annotation.GetMapping;
@@ -25,6 +27,12 @@ public class GameLibraryController {
     public CustomResponse<PageResult<MyGameItemVO>> pageMyGames(MyGameQuery query) {
         Long userId = loginUserProvider.getCurrentUserId();
         return CustomResponse.success(gameLibraryService.pageMyGames(userId, query));
+    }
+
+    @GetMapping("/games/platforms")
+    public CustomResponse<List<GamePlatformVO>> listMyGamePlatforms() {
+        Long userId = loginUserProvider.getCurrentUserId();
+        return CustomResponse.success(gameLibraryService.listUserPlatforms(userId));
     }
 
     @DeleteMapping("/games/{id:\\d+}")

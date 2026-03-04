@@ -515,7 +515,6 @@
 import { computed, onMounted, watch } from 'vue'
 import { useRouter } from 'vue-router'
 import { storeToRefs } from 'pinia'
-import { ElMessage } from 'element-plus'
 import { useHomeStore } from '@/stores/home'
 
 // Heroicons
@@ -561,7 +560,7 @@ const {
 const { setActiveTab, drawFortune, shuffleRecommend, loadHomeData, refreshHomeData } = homeStore
 
 onMounted(async () => {
-  await loadHomeData()
+  await loadHomeData(true)
 })
 
 watch(error, (newError) => {
@@ -664,7 +663,7 @@ const goToContent = (item) => {
           query: { episodeId: String(episodeId) }
         })
       } else {
-        ElMessage.warning?.('该番剧暂时没有可播放的资源')
+        router.push(`/anime/${contentId}`)
       }
       break
     }
@@ -683,7 +682,7 @@ const goToContent = (item) => {
           query: { chapterId: String(chapterId) }
         })
       } else {
-        ElMessage.warning?.('该漫画暂时没有可阅读的章节')
+        router.push(`/comic/${contentId}`)
       }
       break
     }

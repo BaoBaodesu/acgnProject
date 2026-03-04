@@ -86,4 +86,13 @@ public interface MusicAdminService {
     void updateArtist(Long id, ArtistAdminSaveRequest request);
 
     boolean deleteArtist(Long id);
+
+    /**
+     * 上传歌曲歌词（LRC），按歌曲 ID 归档到对应音频目录下。
+     *
+     * @param trackId 歌曲内容 ID
+     * @param file    LRC 歌词文件
+     * @return 实际保存的文件名或相对路径
+     */
+    String uploadTrackLyrics(Long trackId, MultipartFile file);
 }

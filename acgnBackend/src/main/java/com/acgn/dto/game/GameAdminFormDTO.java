@@ -1,13 +1,13 @@
 package com.acgn.dto.game;
 
-import lombok.Data;
-
 import java.time.LocalDate;
+import java.util.List;
+import lombok.Data;
 
 @Data
 public class GameAdminFormDTO {
 
-    private Long id;                    // 编辑时使用
+    private Long id;
     private String title;
     private String coverUrl;
     private String coverBannerUrl;
@@ -15,6 +15,7 @@ public class GameAdminFormDTO {
     private String publisher;
     private LocalDate releaseDate;
     private String descrBrief;
-    private Integer status;            // 0草稿 1发布 2下架
-    private java.util.List<Long> tagIds;
+    private Integer status;
+    private List<Long> tagIds;
+    private List<String> platformCodes;
 }

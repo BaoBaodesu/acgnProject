@@ -905,8 +905,11 @@ public class NovelController {
                     + ",\"data\":" + dataJson
                     + ",\"timestamp\":" + System.currentTimeMillis()
                     + "}";
+            java.nio.file.Path debugDir = java.nio.file.Paths.get("debugLog");
+            java.nio.file.Files.createDirectories(debugDir);
+            java.nio.file.Path debugFile = debugDir.resolve("debug-d8611c.log");
             java.nio.file.Files.write(
-                    java.nio.file.Paths.get("debug-d8611c.log"),
+                    debugFile,
                     (json + System.lineSeparator()).getBytes(java.nio.charset.StandardCharsets.UTF_8),
                     java.nio.file.StandardOpenOption.CREATE,
                     java.nio.file.StandardOpenOption.APPEND
@@ -927,8 +930,11 @@ public class NovelController {
                     + ",\"data\":" + dataJson
                     + ",\"timestamp\":" + System.currentTimeMillis()
                     + "}";
+            java.nio.file.Path debugDir = java.nio.file.Paths.get("debugLog");
+            java.nio.file.Files.createDirectories(debugDir);
+            java.nio.file.Path debugFile = debugDir.resolve("debug-835301.log");
             java.nio.file.Files.write(
-                    java.nio.file.Paths.get("e:\\\\springBootProject\\\\acgnProject\\\\debug-835301.log"),
+                    debugFile,
                     (json + System.lineSeparator()).getBytes(java.nio.charset.StandardCharsets.UTF_8),
                     java.nio.file.StandardOpenOption.CREATE,
                     java.nio.file.StandardOpenOption.APPEND

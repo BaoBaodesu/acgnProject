@@ -15,6 +15,7 @@ import com.acgn.mapper.ContentStatsMapper;
 import com.acgn.mapper.ContentTagMapper;
 import com.acgn.mapper.GameMapper;
 import com.acgn.mapper.TagMapper;
+import com.acgn.util.FileUploadUtil;
 import com.acgn.service.game.GameAdminService;
 import com.baomidou.mybatisplus.core.conditions.query.LambdaQueryWrapper;
 import com.baomidou.mybatisplus.core.metadata.IPage;
@@ -45,6 +46,8 @@ public class GameAdminServiceImpl implements GameAdminService {
     private final TagMapper tagMapper;
     private final ContentTagMapper contentTagMapper;
     private final ContentStatsMapper contentStatsMapper;
+    private final FileUploadUtil fileUploadUtil;
+    private final GamePlatformPersistenceSupport gamePlatformPersistenceSupport;
 
     @Override
     public IPage<GameAdminVO> pageGames(GameAdminQuery query) {
@@ -81,7 +84,7 @@ public class GameAdminServiceImpl implements GameAdminService {
         }
 
         List<Long> contentIds = records.stream().map(Content::getId).collect(Collectors.toList());
-        Map<Long, Game> gameMap = gameMapper.selectBatchIds(contentIds).stream()
+        Map<Long, Game> gameMap = gamePlatformPersistenceSupport.populatePlatformCodes(gameMapper.selectBatchIds(contentIds)).stream()
                 .filter(Objects::nonNull)
                 .collect(Collectors.toMap(Game::getId, Function.identity(), (a, b) -> a));
         Map<Long, List<String>> tagNamesMap = buildTagNames(contentIds);
@@ -104,6 +107,9 @@ public class GameAdminServiceImpl implements GameAdminService {
                 vo.setPublisher(game.getPublisher());
                 LocalDate releaseDate = game.getReleaseDate();
                 vo.setReleaseDate(releaseDate == null ? null : releaseDate.toString());
+                vo.setPlatformNames(GamePlatformCatalog.resolve(game.getPlatformCodeList()).stream()
+                        .map(com.acgn.dto.game.GamePlatformVO::getName)
+                        .collect(Collectors.toList()));
                 vo.setUploadTime(game.getUploadTime());
                 vo.setUpdateTime(game.getUpdateTime());
             }
@@ -123,7 +129,7 @@ public class GameAdminServiceImpl implements GameAdminService {
             throw new IllegalArgumentException("缺少游戏ID");
         }
         Content content = requireGameContent(id);
-        Game game = gameMapper.selectById(id);
+        Game game = gamePlatformPersistenceSupport.populatePlatformCodes(gameMapper.selectById(id));
 
         GameAdminDetailVO vo = new GameAdminDetailVO();
         vo.setId(content.getId());
@@ -137,6 +143,7 @@ public class GameAdminServiceImpl implements GameAdminService {
             vo.setPublisher(game.getPublisher());
             vo.setReleaseDate(game.getReleaseDate());
             vo.setDescrBrief(game.getDescrBrief());
+            vo.setPlatformCodes(GamePlatformCatalog.normalizeCodes(game.getPlatformCodeList()));
         }
 
         List<Long> tagIds = contentTagMapper.selectList(new LambdaQueryWrapper<ContentTag>()
@@ -172,6 +179,7 @@ public class GameAdminServiceImpl implements GameAdminService {
         game.setDescrBrief(form.getDescrBrief());
         game.setStatus(form.getStatus());
         gameMapper.insert(game);
+        gamePlatformPersistenceSupport.savePlatformCodes(content.getId(), form.getPlatformCodes());
         bindTags(content.getId(), form.getTagIds());
 
         ContentStats stats = new ContentStats();
@@ -190,7 +198,10 @@ public class GameAdminServiceImpl implements GameAdminService {
         if (form == null || form.getId() == null) {
             throw new IllegalArgumentException("缺少游戏ID");
         }
-        requireGameContent(form.getId());
+        Content existingContent = requireGameContent(form.getId());
+        Game existingGame = gamePlatformPersistenceSupport.populatePlatformCodes(gameMapper.selectById(form.getId()));
+        String oldCover = existingContent != null ? existingContent.getCoverUrl() : null;
+        String oldBanner = existingGame != null ? existingGame.getCoverBannerUrl() : null;
 
         Content content = new Content();
         content.setId(form.getId());
@@ -208,6 +219,10 @@ public class GameAdminServiceImpl implements GameAdminService {
         game.setDescrBrief(form.getDescrBrief());
         game.setStatus(form.getStatus());
         gameMapper.updateById(game);
+        gamePlatformPersistenceSupport.savePlatformCodes(form.getId(), form.getPlatformCodes());
+
+        cleanupOldImage(oldCover, form.getCoverUrl());
+        cleanupOldImage(oldBanner, form.getCoverBannerUrl());
 
         contentTagMapper.delete(new LambdaQueryWrapper<ContentTag>()
                 .eq(ContentTag::getContentId, form.getId())
@@ -241,14 +256,20 @@ public class GameAdminServiceImpl implements GameAdminService {
             return;
         }
         Content content = requireGameContent(id);
+        Game game = gamePlatformPersistenceSupport.populatePlatformCodes(gameMapper.selectById(id));
+        String oldCover = content.getCoverUrl();
+        String oldBanner = game != null ? game.getCoverBannerUrl() : null;
+
         content.setIsDeleted(1);
         contentMapper.updateById(content);
 
-        Game game = gameMapper.selectById(id);
         if (game != null) {
             game.setIsDeleted(1);
             gameMapper.updateById(game);
         }
+
+        cleanupOldImage(oldCover, null);
+        cleanupOldImage(oldBanner, null);
     }
 
     private Map<Long, List<String>> buildTagNames(List<Long> contentIds) {
@@ -272,6 +293,18 @@ public class GameAdminServiceImpl implements GameAdminService {
         });
         result.replaceAll((k, v) -> v.stream().distinct().collect(Collectors.toList()));
         return result;
+    }
+
+    private void cleanupOldImage(String oldUrl, String newUrl) {
+        if (!StringUtils.hasText(oldUrl)) {
+            return;
+        }
+        if (StringUtils.hasText(newUrl) && Objects.equals(oldUrl, newUrl)) {
+            return;
+        }
+        if (fileUploadUtil.isManagedUrl(oldUrl)) {
+            fileUploadUtil.deleteFile(oldUrl);
+        }
     }
 
     private void bindTags(Long contentId, List<Long> tagIds) {

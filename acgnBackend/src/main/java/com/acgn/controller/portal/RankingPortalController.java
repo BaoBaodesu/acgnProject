@@ -49,7 +49,7 @@ public class RankingPortalController {
             @RequestParam(defaultValue = "7d") String period,
             @RequestParam(defaultValue = "score") String metric,
             @RequestParam(defaultValue = "100") int limit) {
-        String rankType = "24h".equalsIgnoreCase(period) ? "daily" : "weekly";
+        String rankType = mapPeriodToRankType(period);
         int safeLimit = Math.max(1, Math.min(limit, 100));
 
         List<RankingSnapshot> snapshots;
@@ -78,6 +78,19 @@ public class RankingPortalController {
                 .map(this::toLegacyItem)
                 .collect(Collectors.toList());
         return Result.success(new LegacyRankingResponse(metric, items));
+    }
+
+    private String mapPeriodToRankType(String period) {
+        if ("24h".equalsIgnoreCase(period)) {
+            return "daily";
+        }
+        if ("30d".equalsIgnoreCase(period)) {
+            return "monthly";
+        }
+        if ("180d".equalsIgnoreCase(period)) {
+            return "semiannual";
+        }
+        return "weekly";
     }
 
     /**

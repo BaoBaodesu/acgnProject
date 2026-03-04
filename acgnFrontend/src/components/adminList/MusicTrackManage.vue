@@ -38,6 +38,11 @@
           {{ row.albumName || row.albumTitle || row.album || '-' }}
         </template>
       </el-table-column>
+      <el-table-column label="歌词文件" min-width="220" show-overflow-tooltip>
+        <template #default="{ row }">
+          {{ row.lyricFileName || '-' }}
+        </template>
+      </el-table-column>
       <el-table-column label="标签" min-width="180" show-overflow-tooltip>
         <template #default="{ row }">
           {{ (row.tagNames || []).join('、') || '-' }}
@@ -55,11 +60,12 @@
           </el-tag>
         </template>
       </el-table-column>
-      <el-table-column label="操作" width="360" fixed="right">
+      <el-table-column label="操作" width="440" fixed="right">
         <template #default="{ row }">
           <el-space :size="8" wrap>
             <el-button type="primary" size="small" @click="openTrackDialog(row)">编辑</el-button>
             <el-button type="info" size="small" @click="openSourceDialog(row)">音源管理</el-button>
+            <el-button type="info" size="small" @click="openLyricsDialog(row)">歌词上传</el-button>
             <el-button type="warning" size="small" @click="toggleTrackStatus(row)">
               {{ row.status === 1 ? '下架' : '上架' }}
             </el-button>
@@ -75,9 +81,11 @@
       <el-pagination
           v-model:current-page="trackPage"
           v-model:page-size="trackPageSize"
-          layout="prev, pager, next, jumper"
+          layout="total, sizes, prev, pager, next, jumper"
+          :page-sizes="[20, 40, 60, 100]"
           :total="trackTotal"
           @current-change="fetchTracks"
+          @size-change="handleTrackPageSizeChange"
       />
     </div>
 
@@ -187,6 +195,40 @@
       </template>
     </el-dialog>
 
+    <el-dialog
+        v-model="lyricsDialogVisible"
+        title="上传歌曲歌词"
+        width="520px"
+        destroy-on-close
+    >
+      <div class="upload-hint">
+        <div>歌曲：{{ lyricsUploadTarget?.title || lyricsUploadTarget?.name || '-' }}</div>
+        <div class="upload-hint-text">仅支持标准 LRC 歌词文件，建议使用 UTF-8 编码。</div>
+      </div>
+      <el-form label-width="110px" class="music-form">
+        <el-form-item label="歌词文件">
+          <el-upload
+              ref="lyricsUploadRef"
+              drag
+              :auto-upload="false"
+              :file-list="lyricsUploadFileList"
+              :http-request="performLyricsUploadRequest"
+              :on-change="handleLyricsUploadChange"
+              :on-remove="handleLyricsUploadRemove"
+              :disabled="lyricsUploadLoading"
+              accept=".lrc"
+          >
+            <el-icon><UploadFilled /></el-icon>
+            <div class="el-upload__text">拖拽或点击上传歌词 (.lrc)</div>
+          </el-upload>
+        </el-form-item>
+      </el-form>
+      <template #footer>
+        <el-button @click="lyricsDialogVisible = false" :disabled="lyricsUploadLoading">取消</el-button>
+        <el-button type="primary" :loading="lyricsUploadLoading" :disabled="lyricsUploadLoading" @click="submitLyricsUpload">开始上传</el-button>
+      </template>
+    </el-dialog>
+
     <TrackSourceManageDialog
         v-model="sourceDialogVisible"
         :track-id="sourceDialogTrackId"
@@ -211,6 +253,7 @@ import {
   getTrackSourceUploadTaskStatus,
   startTrackSourceUploadTask,
   updateAdminTrack,
+  uploadTrackLyrics,
   uploadTrackSource,
 } from '@/api/adminMusicApi'
 import TrackSourceManageDialog from '@/components/music/TrackSourceManageDialog.vue'
@@ -231,7 +274,7 @@ const trackKeyword = ref('')
 const trackList = ref([])
 const trackTotal = ref(0)
 const trackPage = ref(1)
-const trackPageSize = ref(10)
+const trackPageSize = ref(20)
 const trackLoading = ref(false)
 const trackSaving = ref(false)
 
@@ -272,6 +315,11 @@ const uploadProgress = ref(0)
 const uploadStatusText = ref('')
 const uploadPolling = ref(false)
 let uploadCancelled = false
+const lyricsDialogVisible = ref(false)
+const lyricsUploadTarget = ref(null)
+const lyricsUploadLoading = ref(false)
+const lyricsUploadFileList = ref([])
+const lyricsUploadRef = ref(null)
 
 const uploadProgressStatusType = computed(() => {
   if (uploadStatusText.value && /failed|error|失败|错误/i.test(uploadStatusText.value)) return 'exception'
@@ -406,6 +454,10 @@ function resetTrackFilters() {
   trackPage.value = 1
   fetchTracks()
 }
+function handleTrackPageSizeChange() {
+  trackPage.value = 1
+  fetchTracks()
+}
 async function refreshAlbumOptions() {
   try {
     const { items } = await fetchAdminAlbums({ page: 1, pageSize: 200 })
@@ -504,13 +556,14 @@ async function saveTrack() {
     }
     if (trackDialogMode.value === 'create') {
       await createAdminTrack(payload)
+      trackPage.value = 1
       ElMessage.success('歌曲已创建')
     } else {
       await updateAdminTrack(trackForm.id, payload)
       ElMessage.success('歌曲已更新')
     }
     trackDialogVisible.value = false
-    fetchTracks()
+    await fetchTracks()
   } catch (error) {
     ElMessage.error(error?.message || '保存歌曲失败')
   } finally {
@@ -542,6 +595,11 @@ function openUploadDialog(row) {
   uploadStatusText.value = ''
   uploadPolling.value = false
   uploadDialogVisible.value = true
+}
+function openLyricsDialog(row) {
+  lyricsUploadTarget.value = row || null
+  lyricsUploadFileList.value = []
+  lyricsDialogVisible.value = true
 }
 function handleUploadChange(file, fileList) {
   uploadFileList.value = fileList.slice(-1)
@@ -609,6 +667,40 @@ async function performUploadRequest(options) {
 function submitUpload() {
   if (!uploadFileList.value.length) return ElMessage.warning('请先选择文件')
   uploadRef.value?.submit()
+}
+
+function handleLyricsUploadChange(file, fileList) {
+  lyricsUploadFileList.value = fileList.slice(-1)
+}
+
+function handleLyricsUploadRemove() {
+  lyricsUploadFileList.value = []
+}
+
+async function performLyricsUploadRequest(options) {
+  if (!lyricsUploadTarget.value?.id) {
+    ElMessage.error('缺少歌曲 ID')
+    return
+  }
+  lyricsUploadLoading.value = true
+  try {
+    const savedFileName = await uploadTrackLyrics(lyricsUploadTarget.value.id, options.file)
+    await fetchTracks()
+    ElMessage.success(savedFileName ? `歌词上传成功：${savedFileName}` : '歌词上传成功')
+    lyricsDialogVisible.value = false
+  } catch (error) {
+    ElMessage.error(error?.message || '歌词上传失败')
+  } finally {
+    lyricsUploadLoading.value = false
+  }
+}
+
+function submitLyricsUpload() {
+  if (!lyricsUploadFileList.value.length) {
+    ElMessage.warning('请先选择歌词文件')
+    return
+  }
+  lyricsUploadRef.value?.submit()
 }
 
 watch(() => uploadDialogVisible.value, (visible) => {

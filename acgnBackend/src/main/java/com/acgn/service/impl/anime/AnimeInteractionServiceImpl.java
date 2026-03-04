@@ -25,6 +25,7 @@ import com.fasterxml.jackson.databind.JsonNode;
 import com.fasterxml.jackson.databind.ObjectMapper;
 import lombok.RequiredArgsConstructor;
 import org.springframework.stereotype.Service;
+import org.springframework.transaction.annotation.Transactional;
 import org.springframework.util.CollectionUtils;
 import org.springframework.util.StringUtils;
 
@@ -39,6 +40,7 @@ import java.util.List;
 import java.util.Map;
 import java.util.Objects;
 import java.util.Optional;
+import java.util.LinkedHashSet;
 import java.util.stream.Collectors;
 import java.util.Set;
 
@@ -57,7 +59,9 @@ public class AnimeInteractionServiceImpl implements AnimeInteractionService {
     private final HistoryService historyService;
 
     @Override
+    @Transactional
     public boolean toggleLike(long uid, long contentId) {
+        validateAnimeContent(contentId);
         boolean liked = toggleAction(uid, contentId, ANIME_TYPE, UserActionType.LIKE);
         if (liked) {
             ensureContentStatsExists(contentId);
@@ -70,7 +74,9 @@ public class AnimeInteractionServiceImpl implements AnimeInteractionService {
     }
 
     @Override
+    @Transactional
     public boolean toggleDislike(long uid, long contentId) {
+        validateAnimeContent(contentId);
         boolean disliked = toggleAction(uid, contentId, ANIME_TYPE, UserActionType.DISLIKE);
         if (disliked) {
             UserAction likeRecord = userActionMapper.selectOneByUidAndContent(
@@ -84,30 +90,21 @@ public class AnimeInteractionServiceImpl implements AnimeInteractionService {
     }
 
     @Override
+    @Transactional
     public boolean toggleFavoriteSeries(long uid, long contentId) {
-        boolean favorited = toggleAction(uid, contentId, ANIME_TYPE, UserActionType.FAVORITE);
-        if (favorited) {
-            ensureContentStatsExists(contentId);
-            contentStatsMapper.increaseCollectCount(contentId, 1);
-        } else {
-            contentStatsMapper.increaseCollectCount(contentId, -1);
-        }
-        return favorited;
+        // Anime has no series-level favorite. Keep this endpoint aligned with follow
+        // so it cannot collide with episode favorites that also use FAVORITE.
+        return toggleFollow(uid, contentId);
     }
 
     @Override
+    @Transactional
     public boolean toggleFollow(long uid, long contentId) {
+        validateAnimeContent(contentId);
         UserAction existing = userActionMapper.selectOneByUidAndContent(
                 uid, contentId, ANIME_TYPE, UserActionType.SUBSCRIBE.getCode());
         if (existing == null) {
-            UserAction record = new UserAction();
-            record.setUid(uid);
-            record.setContentId(contentId);
-            record.setContentType(ANIME_TYPE);
-            record.setAction(UserActionType.SUBSCRIBE.getCode());
-            record.setValue(0L);
-            record.setExtra(buildFollowExtra(0));
-            record.setCreatedAt(LocalDateTime.now());
+            UserAction record = buildFollowRecord(uid, contentId);
             userActionMapper.insert(record);
             return true;
         }
@@ -116,6 +113,7 @@ public class AnimeInteractionServiceImpl implements AnimeInteractionService {
     }
 
     @Override
+    @Transactional
     public boolean toggleFavoriteEpisode(long uid, long contentId, long episodeId, int epNo) {
         validateAnimeContent(contentId);
         validateEpisodeBelongsToContent(episodeId, contentId, epNo);
@@ -144,6 +142,7 @@ public class AnimeInteractionServiceImpl implements AnimeInteractionService {
     }
 
     @Override
+    @Transactional
     public void saveEpisodeProgress(long uid, long contentId, long episodeId, int epNo, long positionSeconds) {
         if (historyService.isPaused(uid)) {
             return;
@@ -220,7 +219,9 @@ public class AnimeInteractionServiceImpl implements AnimeInteractionService {
             } else if (actionCode == UserActionType.DISLIKE.getCode()) {
                 dto.setDisliked(true);
             } else if (actionCode == UserActionType.FAVORITE.getCode()) {
-                hasFavorite = true;
+                if (parseEpisodeInfo(action).getEpisodeId() != null) {
+                    hasFavorite = true;
+                }
             } else if (actionCode == UserActionType.SUBSCRIBE.getCode()) {
                 dto.setFollowed(true);
                 if (action.getValue() != null) {
@@ -404,6 +405,18 @@ public class AnimeInteractionServiceImpl implements AnimeInteractionService {
         }
     }
 
+    private UserAction buildFollowRecord(long uid, long contentId) {
+        UserAction record = new UserAction();
+        record.setUid(uid);
+        record.setContentId(contentId);
+        record.setContentType(ANIME_TYPE);
+        record.setAction(UserActionType.SUBSCRIBE.getCode());
+        record.setValue(0L);
+        record.setExtra(buildFollowExtra(0));
+        record.setCreatedAt(LocalDateTime.now());
+        return record;
+    }
+
     private String buildFollowExtra(int lastNotifiedEpNo) {
         Map<String, Object> map = new LinkedHashMap<>(2);
         map.put("notifyEnabled", true);
@@ -468,18 +481,25 @@ public class AnimeInteractionServiceImpl implements AnimeInteractionService {
             return Collections.emptyList();
         }
 
+        Set<Long> contentIds = followRecords.stream()
+                .map(UserAction::getContentId)
+                .filter(Objects::nonNull)
+                .collect(Collectors.toCollection(LinkedHashSet::new));
+        Map<Long, Content> contentMap = contentIds.isEmpty()
+                ? Collections.emptyMap()
+                : contentMapper.selectBatchIds(contentIds).stream()
+                .collect(Collectors.toMap(Content::getId, content -> content));
+        Map<Long, VideoEpisode> latestEpisodeMap = buildLatestEpisodeMap(contentIds);
+        Map<Long, UserAction> progressMap = buildProgressMap(uid, contentIds);
+
         return followRecords.stream().map(record -> {
             long contentId = record.getContentId();
-            Content content = contentMapper.selectById(contentId);
-            VideoEpisode latestEpisode = videoEpisodeMapper.selectOne(new LambdaQueryWrapper<VideoEpisode>()
-                    .eq(VideoEpisode::getContentId, contentId)
-                    .orderByDesc(VideoEpisode::getEpNo)
-                    .last("LIMIT 1"));
+            Content content = contentMap.get(contentId);
+            VideoEpisode latestEpisode = latestEpisodeMap.get(contentId);
 
             int watchedEpNo = Optional.ofNullable(record.getValue()).map(Long::intValue).orElse(0);
             Long watchedEpisodeId = null;
-            UserAction progress = userActionMapper.selectOneByUidAndContent(
-                    uid, contentId, ANIME_TYPE, UserActionType.PROGRESS.getCode());
+            UserAction progress = progressMap.get(contentId);
             if (progress != null) {
                 EpisodeInfo info = parseEpisodeInfo(progress);
                 if (info.getEpNo() != null) {
@@ -511,6 +531,45 @@ public class AnimeInteractionServiceImpl implements AnimeInteractionService {
             }
             return dto;
         }).collect(Collectors.toList());
+    }
+
+    private Map<Long, VideoEpisode> buildLatestEpisodeMap(Set<Long> contentIds) {
+        if (CollectionUtils.isEmpty(contentIds)) {
+            return Collections.emptyMap();
+        }
+        List<VideoEpisode> episodes = videoEpisodeMapper.selectList(new QueryWrapper<VideoEpisode>()
+                .in("content_id", contentIds)
+                .orderByAsc("content_id")
+                .orderByDesc("ep_no")
+                .orderByDesc("id"));
+        Map<Long, VideoEpisode> latestMap = new HashMap<>();
+        for (VideoEpisode episode : episodes) {
+            if (episode == null || episode.getContentId() == null || latestMap.containsKey(episode.getContentId())) {
+                continue;
+            }
+            latestMap.put(episode.getContentId(), episode);
+        }
+        return latestMap;
+    }
+
+    private Map<Long, UserAction> buildProgressMap(long uid, Set<Long> contentIds) {
+        if (CollectionUtils.isEmpty(contentIds)) {
+            return Collections.emptyMap();
+        }
+        List<UserAction> progressActions = userActionMapper.selectList(new QueryWrapper<UserAction>()
+                .eq("uid", uid)
+                .eq("content_type", ANIME_TYPE)
+                .eq("action", UserActionType.PROGRESS.getCode())
+                .in("content_id", contentIds)
+                .orderByDesc("id"));
+        Map<Long, UserAction> progressMap = new HashMap<>();
+        for (UserAction action : progressActions) {
+            if (action == null || action.getContentId() == null || progressMap.containsKey(action.getContentId())) {
+                continue;
+            }
+            progressMap.put(action.getContentId(), action);
+        }
+        return progressMap;
     }
 
     private static class EpisodeInfo {

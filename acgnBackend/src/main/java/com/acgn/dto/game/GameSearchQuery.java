@@ -1,6 +1,7 @@
 package com.acgn.dto.game;
 
 import java.time.LocalDate;
+import java.util.List;
 import lombok.Data;
 import lombok.experimental.Accessors;
 
@@ -10,7 +11,7 @@ public class GameSearchQuery {
 
     private String keyword;
 
-    private String platform;
+    private List<String> platform;
 
     private String tag;
 

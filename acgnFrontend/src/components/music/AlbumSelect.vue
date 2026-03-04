@@ -47,8 +47,7 @@
                 :src="toAbsoluteUrl(album.coverUrl)"
                 fit="cover"
                 class="cover"
-                :preview-src-list="[toAbsoluteUrl(album.coverUrl)]"
-                :preview-teleported="true"
+                @click.stop="selectAlbum(album)"
             />
             <div v-else class="cover placeholder">暂无封面</div>
           </div>
@@ -64,9 +63,9 @@
       </div>
 
       <!-- 分页 -->
-      <div class="pagination" v-if="total > pageSize">
+      <div class="pagination" v-if="total > 0">
         <el-pagination
-            layout="prev, pager, next, jumper"
+            layout="total, prev, pager, next, jumper"
             background
             :total="total"
             :current-page="currentPage"
@@ -168,6 +167,7 @@ async function fetchAlbumList() {
   loading.value = true
   try {
     const { items, total: totalCount } = await fetchAdminAlbums({
+      pageNo: currentPage.value,
       page: currentPage.value,
       pageSize: pageSize.value,
       keyword: keyword.value || undefined,

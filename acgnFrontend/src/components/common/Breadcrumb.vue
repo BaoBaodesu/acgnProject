@@ -113,6 +113,14 @@ const resolveLabel = (record, activeRoute, fallbackLabel) => {
     const title = breadcrumbTitles.getComicTitle(id);
     if (title) return title;
   }
+  if (record.name === "GameDetail" && id) {
+    const title = breadcrumbTitles.getGameTitle(id);
+    if (title) return title;
+  }
+  if (record.name === "GameNewsDetail" && id) {
+    const title = breadcrumbTitles.getGameNewsTitle(id);
+    if (title) return title;
+  }
   const metaValue = record.meta?.breadcrumb;
   if (metaValue === false) return false;
   if (typeof metaValue === "function") {

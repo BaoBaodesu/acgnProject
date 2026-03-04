@@ -29,6 +29,16 @@
                 开始阅读
               </button>
             </div>
+            <div v-if="relationButtons.length" class="flex flex-wrap gap-2 mt-2">
+              <button
+                v-for="rel in relationButtons"
+                :key="rel.type"
+                class="rounded-full border border-gray-300 px-4 py-2 text-sm text-gray-700 transition hover:bg-gray-50"
+                @click="$router.push(rel.route)"
+              >
+                {{ rel.label }}
+              </button>
+            </div>
           </div>
         </div>
       </section>
@@ -118,6 +128,7 @@ import { useRoute, useRouter } from 'vue-router'
 import { ChevronDownIcon, ChevronRightIcon } from '@heroicons/vue/24/solid'
 import { getNovelDetail, getNovelVolumes, resolveCoverUrl } from '@/api/novelApi'
 import { getRelatedNovel } from '@/api/portal/recommendApi'
+import { getContentRelations, CONTENT_TYPE_LABEL, CONTENT_TYPE_ROUTE } from '@/api/contentRelationApi'
 import { fetchNovelInteraction, toggleNovelSubscribe } from '@/api/novelInteraction'
 import { useBreadcrumbTitlesStore } from '@/stores/breadcrumbTitles'
 import { toIdString } from '@/js/id'
@@ -147,6 +158,14 @@ const chaptersLoading = ref(false)
 const shelfSubscribed = ref(false)
 const shelfLoading = ref(false)
 const relatedList = ref([])
+const relations = ref([])
+const relationButtons = computed(() =>
+  relations.value.map(r => ({
+    type: r.target_type,
+    label: '相关' + (CONTENT_TYPE_LABEL[r.target_type] || ''),
+    route: (CONTENT_TYPE_ROUTE[r.target_type] || '/') + r.target_id,
+  }))
+)
 
 const isLoggedIn = computed(() => isTokenValid())
 
@@ -251,6 +270,16 @@ const loadRelated = async () => {
   }
 }
 
+const loadRelations = async () => {
+  if (!novelId.value) return
+  try {
+    const res = await getContentRelations(novelId.value)
+    relations.value = Array.isArray(res?.data) ? res.data : (Array.isArray(res) ? res : [])
+  } catch (e) {
+    relations.value = []
+  }
+}
+
 const startReading = () => {
   const volumeSorted = [...volumes.value].sort((a, b) => (a.volumeIndex ?? 0) - (b.volumeIndex ?? 0))
   const firstVolume = volumeSorted.find(v => Array.isArray(v.chapters) && v.chapters.length > 0)
@@ -264,7 +293,7 @@ const startReading = () => {
 
 onMounted(async () => {
   await loadNovelDetail()
-  await Promise.all([loadVolumes(), loadInteraction(), loadRelated()])
+  await Promise.all([loadVolumes(), loadInteraction(), loadRelated(), loadRelations()])
 })
 
 watch(
@@ -272,7 +301,7 @@ watch(
   async (id) => {
     novelId.value = toIdString(id)
     await loadNovelDetail()
-    await Promise.all([loadVolumes(), loadInteraction(), loadRelated()])
+    await Promise.all([loadVolumes(), loadInteraction(), loadRelated(), loadRelations()])
   },
 )
 </script>

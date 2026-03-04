@@ -1047,8 +1047,12 @@ const saveTrack = async () => {
     fetchTracks()
     refreshTrackOptions()
   } catch (error) {
+    // 优先展示后端返回的业务错误信息
+    const backendMessage = error?.response?.data?.message
+      || error?.message
+      || (typeof error?.message === 'string' ? error.message : '')
     console.error('保存歌曲失败', error)
-    ElMessage.error(error?.message || '保存歌曲失败')
+    ElMessage.error(backendMessage || '保存歌曲失败')
   } finally {
     trackSaving.value = false
   }

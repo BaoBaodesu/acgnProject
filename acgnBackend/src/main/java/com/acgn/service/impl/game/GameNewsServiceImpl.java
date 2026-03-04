@@ -21,7 +21,6 @@ import java.time.LocalDate;
 import java.util.Collection;
 import java.util.Collections;
 import java.util.Comparator;
-import java.util.HashMap;
 import java.util.List;
 import java.util.Map;
 import java.util.NoSuchElementException;
@@ -67,6 +66,7 @@ public class GameNewsServiceImpl implements GameNewsService {
     @Override
     public List<GameNewsItemVO> listTopNews(String category) {
         return loadNewsAggregates(null, null, null).stream()
+                .filter(aggregate -> matchesCategory(aggregate.getNews(), category))
                 .limit(3)
                 .map(this::toItem)
                 .collect(Collectors.toList());
@@ -222,6 +222,14 @@ public class GameNewsServiceImpl implements GameNewsService {
             return false;
         }
         return true;
+    }
+
+    private boolean matchesCategory(GameNews news, String category) {
+        String normalized = trimToNull(category);
+        if (!StringUtils.hasText(normalized) || "all".equalsIgnoreCase(normalized)) {
+            return true;
+        }
+        return normalized.equalsIgnoreCase(resolveCategory(news));
     }
 
     private Map<Long, ContentStats> buildStatsMap(Collection<Long> contentIds, int contentType) {

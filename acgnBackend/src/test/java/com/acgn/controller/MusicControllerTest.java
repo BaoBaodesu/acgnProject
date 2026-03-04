@@ -503,6 +503,34 @@ class MusicControllerTest {
         print("shouldDeleteAlbum", res);
     }
 
+    @Test
+    @DisplayName("更新专辑歌曲顺序（后台）")
+    void shouldUpdateAlbumTrackOrder() throws Exception {
+        List<String> trackIds = Arrays.asList("501", "502", "503");
+
+        doNothing().when(musicAdminService).updateAlbumTrackOrder(eq(350L), any(List.class));
+
+        MvcResult res = mockMvc.perform(put("/admin/music/albums/{id}/tracks/order", 350L)
+                        .contentType(MediaType.APPLICATION_JSON)
+                        .content(objectMapper.writeValueAsString(trackIds)))
+                .andExpect(status().isOk())
+                .andReturn();
+
+        print("shouldUpdateAlbumTrackOrder", res);
+    }
+
+    @Test
+    @DisplayName("移除专辑歌曲（后台）")
+    void shouldRemoveAlbumTrack() throws Exception {
+        doNothing().when(musicAdminService).removeAlbumTrack(360L, 361L);
+
+        MvcResult res = mockMvc.perform(delete("/admin/music/albums/{albumId}/tracks/{trackId}", 360L, 361L))
+                .andExpect(status().isOk())
+                .andReturn();
+
+        print("shouldRemoveAlbumTrack", res);
+    }
+
     private TrackDto sampleTrackDto(Long id) {
         return TrackDto.builder()
                 .contentId(id)

@@ -4,8 +4,11 @@ import com.acgn.dto.game.GameAdminDetailVO;
 import com.acgn.dto.game.GameAdminFormDTO;
 import com.acgn.dto.game.GameAdminQuery;
 import com.acgn.dto.game.GameAdminVO;
+import com.acgn.dto.game.GamePlatformVO;
+import com.acgn.service.impl.game.GamePlatformCatalog;
 import com.acgn.service.game.GameAdminService;
 import com.baomidou.mybatisplus.core.metadata.IPage;
+import java.util.List;
 import lombok.Getter;
 import lombok.RequiredArgsConstructor;
 import lombok.Setter;
@@ -29,6 +32,11 @@ public class GameAdminController {
     @GetMapping("/list")
     public IPage<GameAdminVO> list(GameAdminQuery query) {
         return gameAdminService.pageGames(query);
+    }
+
+    @GetMapping("/platform/list")
+    public List<GamePlatformVO> listPlatforms() {
+        return GamePlatformCatalog.all();
     }
 
     @GetMapping("/{id:\\d+}")

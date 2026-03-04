@@ -33,6 +33,7 @@ import org.springframework.util.CollectionUtils;
 public class LatestUpdateServiceImpl implements LatestUpdateService {
 
     private static final int FETCH_PER_SOURCE = 150;
+    private static final int FETCH_RECENT_CONTENT = 60;
 
     private final VideoEpisodeMapper videoEpisodeMapper;
     private final ComicChapterMapper comicChapterMapper;
@@ -70,16 +71,39 @@ public class LatestUpdateServiceImpl implements LatestUpdateService {
     }
 
     private List<LatestUpdateItemDTO> collectAndMerge() {
-        List<LatestUpdateItemDTO> result = new ArrayList<>();
+        Map<String, LatestUpdateItemDTO> merged = new java.util.LinkedHashMap<>();
 
-        result.addAll(collectFromVideoEpisodes());
-        result.addAll(collectFromComicChapters());
-        result.addAll(collectFromNovelChapters());
+        mergeItems(merged, collectFromVideoEpisodes());
+        mergeItems(merged, collectFromComicChapters());
+        mergeItems(merged, collectFromNovelChapters());
+        mergeItems(merged, collectFromRecentContentsWithoutSubItems());
 
+        List<LatestUpdateItemDTO> result = new ArrayList<>(merged.values());
         result.sort(Comparator.comparing(LatestUpdateItemDTO::getUpdateTime,
                 Comparator.nullsLast(Comparator.reverseOrder())));
-
         return result;
+    }
+
+    private void mergeItems(Map<String, LatestUpdateItemDTO> merged, List<LatestUpdateItemDTO> items) {
+        if (CollectionUtils.isEmpty(items)) {
+            return;
+        }
+        for (LatestUpdateItemDTO item : items) {
+            if (item == null || item.getContentId() == null || item.getContentType() == null) {
+                continue;
+            }
+            String key = item.getContentType() + ":" + item.getContentId();
+            LatestUpdateItemDTO current = merged.get(key);
+            if (current == null) {
+                merged.put(key, item);
+                continue;
+            }
+            LocalDateTime currentTime = current.getUpdateTime();
+            LocalDateTime nextTime = item.getUpdateTime();
+            if (currentTime == null || (nextTime != null && nextTime.isAfter(currentTime))) {
+                merged.put(key, item);
+            }
+        }
     }
 
     private List<LatestUpdateItemDTO> collectFromVideoEpisodes() {
@@ -116,7 +140,8 @@ public class LatestUpdateServiceImpl implements LatestUpdateService {
             dto.setTitle(content.getTitle());
             dto.setCoverUrl(content.getCoverUrl());
             dto.setUpdateLabel("第 " + (ep.getEpNo() != null ? ep.getEpNo() : 0) + " 集");
-            dto.setUpdateTime(ep.getPublishTime() != null ? ep.getPublishTime() : ep.getCreateTime());
+            dto.setUpdateTime(resolveEffectiveUpdateTime(content.getUpdateTime(), content.getCreateTime(),
+                    ep.getPublishTime(), ep.getCreateTime()));
             dto.setEpisodeId(ep.getId());
             list.add(dto);
         }
@@ -157,7 +182,8 @@ public class LatestUpdateServiceImpl implements LatestUpdateService {
             dto.setTitle(content.getTitle());
             dto.setCoverUrl(content.getCoverUrl());
             dto.setUpdateLabel("第 " + (ch.getChapterNo() != null ? ch.getChapterNo() : 0) + " 话");
-            dto.setUpdateTime(ch.getPublishTime() != null ? ch.getPublishTime() : ch.getCreateTime());
+            dto.setUpdateTime(resolveEffectiveUpdateTime(content.getUpdateTime(), content.getCreateTime(),
+                    ch.getPublishTime(), ch.getCreateTime()));
             dto.setChapterId(ch.getId());
             list.add(dto);
         }
@@ -199,10 +225,128 @@ public class LatestUpdateServiceImpl implements LatestUpdateService {
             dto.setTitle(content.getTitle());
             dto.setCoverUrl(content.getCoverUrl());
             dto.setUpdateLabel("第 " + (ch.getChapterIndex() != null ? ch.getChapterIndex() : 0) + " 章");
-            dto.setUpdateTime(ch.getPublishTime() != null ? ch.getPublishTime() : ch.getCreateTime());
+            dto.setUpdateTime(resolveEffectiveUpdateTime(content.getUpdateTime(), content.getCreateTime(),
+                    ch.getPublishTime(), ch.getCreateTime()));
             dto.setChapterId(ch.getId());
             list.add(dto);
         }
         return list;
+    }
+
+    private List<LatestUpdateItemDTO> collectFromRecentContentsWithoutSubItems() {
+        List<Content> contents = contentService.lambdaQuery()
+                .eq(Content::getIsDeleted, 0)
+                .in(Content::getContentType,
+                        ContentType.ANIME.getCode(),
+                        ContentType.VIDEO.getCode(),
+                        ContentType.COMIC.getCode(),
+                        ContentType.NOVEL.getCode())
+                .ne(Content::getStatus, NovelStatusEnum.OFF_SHELF.getCode())
+                .orderByDesc(Content::getUpdateTime)
+                .orderByDesc(Content::getCreateTime)
+                .last("LIMIT " + FETCH_RECENT_CONTENT)
+                .list();
+        if (CollectionUtils.isEmpty(contents)) {
+            return Collections.emptyList();
+        }
+
+        List<Long> contentIds = contents.stream()
+                .map(Content::getId)
+                .filter(Objects::nonNull)
+                .collect(Collectors.toList());
+        if (contentIds.isEmpty()) {
+            return Collections.emptyList();
+        }
+
+        Map<Long, VideoEpisode> latestEpisodeMap = videoEpisodeMapper.selectList(
+                        new LambdaQueryWrapper<VideoEpisode>()
+                                .in(VideoEpisode::getContentId, contentIds)
+                                .orderByDesc(VideoEpisode::getPublishTime)
+                                .orderByDesc(VideoEpisode::getCreateTime))
+                .stream()
+                .filter(ep -> ep.getContentId() != null)
+                .collect(Collectors.toMap(
+                        VideoEpisode::getContentId,
+                        ep -> ep,
+                        (a, b) -> a
+                ));
+
+        Map<Long, ComicChapter> latestComicChapterMap = comicChapterMapper.selectList(
+                        new LambdaQueryWrapper<ComicChapter>()
+                                .in(ComicChapter::getContentId, contentIds)
+                                .orderByDesc(ComicChapter::getPublishTime)
+                                .orderByDesc(ComicChapter::getCreateTime))
+                .stream()
+                .filter(chapter -> chapter.getContentId() != null)
+                .collect(Collectors.toMap(
+                        ComicChapter::getContentId,
+                        chapter -> chapter,
+                        (a, b) -> a
+                ));
+
+        Map<Long, NovelChapter> latestNovelChapterMap = novelChapterMapper.selectList(
+                        new LambdaQueryWrapper<NovelChapter>()
+                                .eq(NovelChapter::getIsDeleted, 0)
+                                .in(NovelChapter::getNovelId, contentIds)
+                                .orderByDesc(NovelChapter::getPublishTime)
+                                .orderByDesc(NovelChapter::getCreateTime))
+                .stream()
+                .filter(chapter -> chapter.getNovelId() != null)
+                .collect(Collectors.toMap(
+                        NovelChapter::getNovelId,
+                        chapter -> chapter,
+                        (a, b) -> a
+                ));
+
+        List<LatestUpdateItemDTO> list = new ArrayList<>();
+        for (Content content : contents) {
+            if (hasPublishedSubItem(content, latestEpisodeMap, latestComicChapterMap, latestNovelChapterMap)) {
+                continue;
+            }
+
+            LatestUpdateItemDTO dto = new LatestUpdateItemDTO();
+            dto.setContentId(content.getId());
+            dto.setContentType(content.getContentType());
+            dto.setTitle(content.getTitle());
+            dto.setCoverUrl(content.getCoverUrl());
+            dto.setUpdateLabel("新内容");
+            dto.setUpdateTime(content.getUpdateTime() != null ? content.getUpdateTime() : content.getCreateTime());
+            list.add(dto);
+        }
+        return list;
+    }
+
+    private LocalDateTime resolveEffectiveUpdateTime(LocalDateTime contentUpdateTime,
+                                                     LocalDateTime contentCreateTime,
+                                                     LocalDateTime subItemPublishTime,
+                                                     LocalDateTime subItemCreateTime) {
+        LocalDateTime contentTime = contentUpdateTime != null ? contentUpdateTime : contentCreateTime;
+        LocalDateTime subItemTime = subItemPublishTime != null ? subItemPublishTime : subItemCreateTime;
+        if (contentTime == null) {
+            return subItemTime;
+        }
+        if (subItemTime == null) {
+            return contentTime;
+        }
+        return contentTime.isAfter(subItemTime) ? contentTime : subItemTime;
+    }
+
+    private boolean hasPublishedSubItem(Content content,
+                                        Map<Long, VideoEpisode> latestEpisodeMap,
+                                        Map<Long, ComicChapter> latestComicChapterMap,
+                                        Map<Long, NovelChapter> latestNovelChapterMap) {
+        if (content == null || content.getId() == null) {
+            return false;
+        }
+        if (ContentType.isAnyOf(content.getContentType(), ContentType.ANIME, ContentType.VIDEO)) {
+            return latestEpisodeMap.containsKey(content.getId());
+        }
+        if (ContentType.isAnyOf(content.getContentType(), ContentType.COMIC)) {
+            return latestComicChapterMap.containsKey(content.getId());
+        }
+        if (ContentType.isAnyOf(content.getContentType(), ContentType.NOVEL)) {
+            return latestNovelChapterMap.containsKey(content.getId());
+        }
+        return false;
     }
 }

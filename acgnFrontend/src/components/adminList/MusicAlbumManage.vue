@@ -95,6 +95,14 @@
 
                   <el-button
                       class="admin-card-action-btn"
+                      size="small"
+                      @click="openRelationDialog(row)"
+                  >
+                    关联内容
+                  </el-button>
+
+                  <el-button
+                      class="admin-card-action-btn"
                       type="primary"
                       size="small"
                       @click="toggleAlbumStatus(row)"
@@ -233,7 +241,11 @@
         @changed="handleAlbumTracksChanged"
     />
 
-
+    <ContentRelationDialog
+      v-model:visible="relationDialogVisible"
+      :content-id="relationTargetId"
+      :content-type="7"
+    />
   </div>
 </template>
 
@@ -241,6 +253,7 @@
 import { computed, onMounted, reactive, ref } from 'vue'
 import { ElMessage, ElMessageBox } from 'element-plus'
 import { useAdminSettings } from '@/js/adminSettings.js'
+import ContentRelationDialog from '@/components/admin/ContentRelationDialog.vue'
 import { toAbsoluteUrl } from '@/api/animeApi.js'
 import {
   createAdminAlbum,
@@ -261,6 +274,13 @@ const adminSettings = getSettings()
 const albumTrackDialogVisible = ref(false)
 const albumTrackDialogAlbumId = ref(null)
 const albumTrackDialogAlbumTitle = ref('')
+const relationDialogVisible = ref(false)
+const relationTargetId = ref(null)
+
+function openRelationDialog(row) {
+  relationTargetId.value = row?.id != null ? String(row.id) : null
+  relationDialogVisible.value = true
+}
 
 function openAlbumTrackDialog(row) {
   albumTrackDialogAlbumId.value = row?.id != null ? String(row.id) : null
