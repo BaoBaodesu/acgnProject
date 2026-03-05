@@ -72,7 +72,7 @@
 </template>
 
 <script setup>
-import { computed, ref } from 'vue'
+import { computed, ref, watch, onBeforeUnmount } from 'vue'
 import { ElMessage, ElMessageBox } from 'element-plus'
 import {
   fetchAdminTrackSources,
@@ -119,6 +119,41 @@ function stopTranscodeProgressTimer() {
   }
 }
 
+function resetUploadState() {
+  fileList.value = []
+  uploadProgress.value = 0
+  uploadStatusText.value = ''
+  uploadDone.value = false
+  transcodeProgress.value = 0
+  stopTranscodeProgressTimer()
+}
+
+watch(
+  () => props.modelValue,
+  (visibleNow) => {
+    if (visibleNow) {
+      // 每次打开对话框时重置上传区域，避免沿用上一首歌曲的状态
+      resetUploadState()
+    } else {
+      stopTranscodeProgressTimer()
+    }
+  }
+)
+
+watch(
+  () => props.trackId,
+  () => {
+    // 同一个对话框在不同歌曲之间切换时，清空上一次的上传状态
+    if (visible.value) {
+      resetUploadState()
+    }
+  }
+)
+
+onBeforeUnmount(() => {
+  stopTranscodeProgressTimer()
+})
+
 async function loadSources() {
   if (!props.trackId) return
   loading.value = true
@@ -144,21 +179,11 @@ function onFileChange(file, files) {
   fileList.value = files.slice(-1)
 }
 function onFileRemove() {
-  fileList.value = []
-  uploadProgress.value = 0
-  uploadStatusText.value = ''
-  uploadDone.value = false
-  transcodeProgress.value = 0
-  stopTranscodeProgressTimer()
+  resetUploadState()
 }
 function clearFile() {
   if (uploading.value) return
-  fileList.value = []
-  uploadProgress.value = 0
-  uploadStatusText.value = ''
-  uploadDone.value = false
-  transcodeProgress.value = 0
-  stopTranscodeProgressTimer()
+  resetUploadState()
 }
 
 async function doUpload(options) {

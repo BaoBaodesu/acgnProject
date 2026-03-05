@@ -76,6 +76,7 @@
     </div>
 
     <div class="novel-pagination">
+      <span class="pagination-label">Jump to</span>
       <el-pagination
         v-model:current-page="currentPage"
         v-model:page-size="pageSize"
@@ -344,7 +345,8 @@ async function fetchNovelList() {
       ...item,
       cover: toAbsoluteUrl(item.coverUrl || item.cover),
     }))
-    total.value = t || 0
+    const safeTotal = Number(t ?? items?.length ?? 0)
+    total.value = Number.isFinite(safeTotal) && safeTotal > 0 ? safeTotal : (items?.length || 0)
     // #region agent log
     fetch('http://127.0.0.1:7453/ingest/8f0bc176-cf04-4f80-a8fa-8c6115be3b69', {
       method: 'POST',
@@ -643,7 +645,17 @@ onMounted(() => {
 .novel-item-actions { margin-top: 10px; display: flex; gap: 10px; flex-wrap: wrap; }
 .novel-item-right { flex: 0 0 auto; padding-top: 2px; }
 .novel-empty { padding: 28px 0; }
-.novel-pagination { margin-top: 12px; display: flex; justify-content: flex-end; }
+.novel-pagination {
+  margin-top: 12px;
+  display: flex;
+  justify-content: center;
+  align-items: center;
+  gap: 10px;
+}
+.pagination-label {
+  font-size: 13px;
+  color: #909399;
+}
 .novel-form { display: grid; grid-template-columns: repeat(2, 1fr); gap: 12px 16px; }
 .novel-form .el-form-item { margin-bottom: 12px; }
 .novel-form-full { grid-column: span 2; }

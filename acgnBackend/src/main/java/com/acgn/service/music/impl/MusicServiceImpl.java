@@ -56,6 +56,7 @@ import org.springframework.util.CollectionUtils;
 
 import java.time.LocalDateTime;
 import java.util.ArrayList;
+import java.util.Comparator;
 import java.util.Collections;
 import java.util.LinkedHashMap;
 import java.util.List;
@@ -615,10 +616,10 @@ public class MusicServiceImpl implements MusicService {
         if (music != null) {
             sources = musicSourceMapper.selectList(new QueryWrapper<MusicSource>()
                             .eq("content_id", music.getId())
-                            .ne("status", 2)
-                            .orderByDesc("bitrate_kbps"))
+                            .ne("status", 2))
                     .stream()
                     .map(this::toSourceDto)
+                    .sorted(trackSourceComparator())
                     .collect(Collectors.toList());
         }
         return TrackDetailDto.builder()
@@ -699,10 +700,24 @@ public class MusicServiceImpl implements MusicService {
 
     @Override
     public AlbumDetailDto getAlbumDetail(Long contentId, Long currentUserId) {
-        Album album = albumMapper.selectOne(new QueryWrapper<Album>().eq("content_id", contentId).eq("is_deleted", 0));
         Content content = contentMapper.selectById(contentId);
-        if (album == null || Objects.equals(album.getIsDeleted(), 1) || content == null || !ContentType.isAnyOf(content.getContentType(), ContentType.ALBUM)) {
+        Album album = albumMapper.selectOne(new QueryWrapper<Album>()
+                .eq("content_id", contentId)
+                .eq("is_deleted", 0));
+
+        // 兼容历史数据：
+        // - content 记录存在且类型为 ALBUM，但 album 表中没有对应 content_id 的记录
+        // 此时不再直接抛出 404，而是用 content 信息构造一个“虚拟专辑”对象，保证详情页可以正常打开。
+        if (content == null || !ContentType.isAnyOf(content.getContentType(), ContentType.ALBUM)) {
             throw new NoSuchElementException("专辑不存在");
+        }
+        if (album == null || Objects.equals(album.getIsDeleted(), 1)) {
+            album = new Album();
+            album.setId(contentId);
+            album.setContentId(contentId);
+            album.setTitle(content.getTitle());
+            album.setCoverUrl(content.getCoverUrl());
+            // 其他字段保持默认值，主要用于保证后续查询和 DTO 构造不抛异常
         }
         List<Music> albumTracks = musicMapper.selectList(new QueryWrapper<Music>()
                 .eq("album_id", album.getId())
@@ -1211,6 +1226,43 @@ public class MusicServiceImpl implements MusicService {
             return AudioQualityLevel.HIRES.getCode();
         }
         return AudioQualityLevel.STANDARD.getCode();
+    }
+
+    private Comparator<MusicSourceDto> trackSourceComparator() {
+        return Comparator
+                .comparingInt((MusicSourceDto source) -> safeInt(source.getIsPrimary())).reversed()
+                .thenComparingInt((MusicSourceDto source) -> qualityPriority(source)).reversed()
+                .thenComparingInt((MusicSourceDto source) -> safeInt(source.getBitrateKbps())).reversed()
+                .thenComparing(source -> source.getId() == null ? Long.MAX_VALUE : source.getId());
+    }
+
+    private int qualityPriority(MusicSourceDto source) {
+        if (source == null) {
+            return 0;
+        }
+        if ("FLAC".equalsIgnoreCase(source.getFormat())) {
+            return 5;
+        }
+        Integer qualityLevel = source.getQualityLevel();
+        if (qualityLevel != null) {
+            if (qualityLevel.equals(AudioQualityLevel.HIGH.getCode())) {
+                return 4;
+            }
+            if (qualityLevel.equals(AudioQualityLevel.LOSSLESS.getCode())) {
+                return 3;
+            }
+            if (qualityLevel.equals(AudioQualityLevel.HIRES.getCode())) {
+                return 2;
+            }
+            if (qualityLevel.equals(AudioQualityLevel.STANDARD.getCode())) {
+                return 1;
+            }
+        }
+        return 0;
+    }
+
+    private int safeInt(Integer value) {
+        return value == null ? 0 : value;
     }
 
     private List<String> parseTags(String text) {

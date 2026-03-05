@@ -129,6 +129,7 @@
 
 
     <div class="pagination">
+      <span class="pagination-label">Jump to</span>
       <el-pagination
           v-model:current-page="albumPage"
           v-model:page-size="albumPageSize"
@@ -153,7 +154,6 @@
             <ArtistMultiSelect
                 v-model="albumForm.artistIds"
                 :initial-artists="selectedAlbumArtists"
-                :max="3"
                 @change="onAlbumArtistsChange"
             />
           </el-form-item>
@@ -403,8 +403,10 @@ async function fetchAlbums() {
       pageSize: albumPageSize.value,
       keyword: albumKeyword.value || undefined,
     })
-    albumList.value = items
-    albumTotal.value = total
+    const safeItems = Array.isArray(items) ? items : []
+    const safeTotal = Number(total ?? safeItems.length)
+    albumList.value = safeItems
+    albumTotal.value = Number.isFinite(safeTotal) && safeTotal > 0 ? safeTotal : safeItems.length
   } catch (e) {} finally { albumLoading.value = false }
 }
 function resetAlbumFilters() {
@@ -556,7 +558,17 @@ async function toggleAlbumStatus(row) {
 .music-title { font-size: 20px; font-weight: 600; margin-bottom: 12px; }
 .toolbar { display: flex; flex-wrap: wrap; gap: 12px; margin-bottom: 16px; align-items: center; }
 .toolbar-input { width: 220px; }
-.pagination { margin-top: 16px; display: flex; justify-content: flex-end; }
+.pagination {
+  margin-top: 16px;
+  display: flex;
+  justify-content: center;
+  align-items: center;
+  gap: 10px;
+}
+.pagination-label {
+  font-size: 13px;
+  color: #909399;
+}
 .music-form { padding-right: 12px; }
 .form-grid { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 12px 16px; }
 .form-grid .full { grid-column: 1 / -1; }

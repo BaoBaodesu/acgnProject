@@ -76,6 +76,7 @@ com\acgn\dto\comic\ComicInteractionStateDTO.class
 com\acgn\service\impl\comic\ComicPageServiceImpl.class
 com\acgn\service\impl\game\GameQueryServiceImpl$1.class
 com\acgn\entity\ComicPage.class
+com\acgn\entity\ContentRelation.class
 com\acgn\dto\MyGameQuery.class
 com\acgn\mapper\HomePageConfigMapper.class
 com\acgn\controller\ComicController$CreatePageRequest.class
@@ -85,6 +86,7 @@ com\acgn\controller\ComicController$ReorderPagesRequest.class
 com\acgn\service\video\VideoEpisodeService.class
 com\acgn\dto\IdListRequest.class
 com\acgn\service\user\UserAccountService.class
+com\acgn\dto\music\TrackLyricsDto$TrackLyricsDtoBuilder.class
 com\acgn\service\storage\cover\CoverStorageService.class
 com\acgn\entity\Comic.class
 com\acgn\mapper\GamePlayHistoryMapper.class
@@ -172,6 +174,7 @@ com\acgn\controller\admin\GameAdminController$StatusUpdateRequest.class
 com\acgn\dto\HomePageConfigDTO.class
 com\acgn\service\impl\comic\ComicInteractionServiceImpl$ChapterInfo.class
 com\acgn\dto\music\AlbumDetailVO.class
+com\acgn\controller\AdminContentController$RelationRequest.class
 com\acgn\service\game\GameNewsService.class
 com\acgn\service\impl\comic\ComicInteractionServiceImpl.class
 com\acgn\service\novel\dto\ChapterChunk.class
@@ -207,6 +210,7 @@ com\acgn\entity\Game.class
 com\acgn\controller\portal\LatestUpdatePortalController.class
 com\acgn\dto\search\ContentCardVO.class
 com\acgn\dto\game\GameAdminFormDTO.class
+com\acgn\service\impl\content\ContentRelationServiceImpl.class
 com\acgn\service\game\GameNewsImportService.class
 com\acgn\entity\AnimeDetail.class
 com\acgn\entity\Content.class
@@ -257,9 +261,11 @@ com\acgn\service\storage\comic\ComicStorageService.class
 com\acgn\service\storage\video\impl\VideoTranscodeServiceImpl$ProgressEntry.class
 com\acgn\controller\CommentController.class
 com\acgn\entity\GameTagRel.class
+com\acgn\mapper\ContentRelationMapper.class
 com\acgn\controller\ComicController$PageResponse.class
 com\acgn\dto\HomeConfigDTO.class
 com\acgn\dto\common\IdListStringRequest.class
+com\acgn\dto\music\TrackLyricLineDto.class
 com\acgn\service\novel\NovelChapterContentService.class
 com\acgn\service\storage\comic\impl\ComicStorageServiceImpl$1.class
 com\acgn\controller\SearchController.class
@@ -292,6 +298,7 @@ com\acgn\mapper\VideoMapper.class
 com\acgn\controller\ComicInteractionController.class
 com\acgn\controller\NovelController$NovelPayload.class
 com\acgn\config\CorsConfig.class
+com\acgn\controller\AdminContentController$SimpleContentSummary.class
 com\acgn\entity\Novel.class
 com\acgn\service\search\SearchService.class
 com\acgn\dto\anime\MyFollowAnimeDTO.class
@@ -371,6 +378,7 @@ com\acgn\mapper\NovelChapterSqlProvider.class
 com\acgn\service\portal\PortalNewAnimeService$SaveSeasonRequest.class
 com\acgn\util\EpubSanitizer.class
 com\acgn\entity\enums\CommentTargetType.class
+com\acgn\service\content\ContentRelationService.class
 com\acgn\service\impl\game\GameQueryServiceImpl.class
 com\acgn\dto\search\UserCardVO.class
 com\acgn\config\SecurityRoleHierarchyConfig.class
@@ -400,6 +408,7 @@ com\acgn\controller\AnimeController.class
 com\acgn\service\storage\dto\UploadStatus.class
 com\acgn\controller\portal\RankingPortalController$LegacyRankingItem.class
 com\acgn\service\notify\ContentUpdateNotifyService.class
+com\acgn\dto\music\TrackLyricsDto.class
 com\acgn\dto\music\IdListRequest.class
 com\acgn\dto\music\AlbumDetailDto.class
 com\acgn\service\game\GameAdminService.class
@@ -530,6 +539,7 @@ com\acgn\controller\MusicController$IdsRequest.class
 com\acgn\entity\Album.class
 com\acgn\mapper\NovelChapterContentMapper.class
 com\acgn\dto\novel\MyFollowNovelDTO.class
+com\acgn\service\music\support\LrcParser$1.class
 com\acgn\dto\game\GameTagVO.class
 com\acgn\dto\music\AlbumCardDto.class
 com\acgn\config\SevenZipInit.class
@@ -554,12 +564,15 @@ com\acgn\mapper\HomeBlacklistMapper.class
 com\acgn\dto\history\HistoryPageDTO.class
 com\acgn\dto\music\PersonalizedCardDto$PersonalizedCardDtoBuilder.class
 com\acgn\service\storage\StorageService.class
+com\acgn\dto\music\TrackLyricLineDto$TrackLyricLineDtoBuilder.class
 com\acgn\service\notify\impl\AnimeUpdateNotifyServiceImpl.class
 com\acgn\service\impl\novel\NovelImportServiceImpl.class
 com\acgn\service\music\impl\MusicServiceImpl.class
 com\acgn\controller\ComicController$UploadTaskResponse.class
 com\acgn\controller\NovelController$NovelImportTaskStatusResponse.class
 com\acgn\mapper\VideoEpisodeMapper.class
+com\acgn\controller\AdminContentController.class
 com\acgn\dto\music\MusicDiscoverDto.class
+com\acgn\service\music\support\LrcParser.class
 com\acgn\controller\AdminContentStatsController$SubItemStatsVO.class
 com\acgn\controller\admin\UserAdminController.class

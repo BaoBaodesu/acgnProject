@@ -378,8 +378,10 @@ async function fetchPlaylists() {
       ownerId: ownerId.value ? ownerId.value : undefined,
       type: playlistTypeFilter.value !== '' ? playlistTypeFilter.value : undefined,
     })
-    playlistList.value = items
-    playlistTotal.value = total
+    const safeItems = Array.isArray(items) ? items : []
+    const safeTotal = Number(total ?? safeItems.length)
+    playlistList.value = safeItems
+    playlistTotal.value = Number.isFinite(safeTotal) && safeTotal > 0 ? safeTotal : safeItems.length
   } catch (err) { ElMessage.error('获取列表失败') }
   finally { playlistLoading.value = false }
 }

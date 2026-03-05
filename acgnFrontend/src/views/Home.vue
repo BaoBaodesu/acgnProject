@@ -358,30 +358,6 @@
               <RocketLaunchIcon class="w-6 h-6 text-blue-600" />
               游戏中心
             </h2>
-            <div class="flex bg-gray-100 rounded-lg p-1">
-              <button
-                  @click="setActiveTab('hot')"
-                  :class="[
-                  'px-4 py-1.5 rounded-md text-sm font-medium transition-all',
-                  activeTab === 'hot'
-                    ? 'bg-white text-gray-900 shadow-sm'
-                    : 'text-gray-500 hover:text-gray-700',
-                ]"
-              >
-                热门发售
-              </button>
-              <button
-                  @click="setActiveTab('upcoming')"
-                  :class="[
-                  'px-4 py-1.5 rounded-md text-sm font-medium transition-all',
-                  activeTab === 'upcoming'
-                    ? 'bg-white text-gray-900 shadow-sm'
-                    : 'text-gray-500 hover:text-gray-700',
-                ]"
-              >
-                即将发售
-              </button>
-            </div>
             <button
                 @click="goToGames"
                 class="more-btn ml-auto"
@@ -537,7 +513,6 @@ const homeStore = useHomeStore()
 
 // 响应式状态
 const {
-  activeTab,
   carouselItems,
   todayAlbum,
   recommendList,
@@ -557,7 +532,7 @@ const {
 } = storeToRefs(homeStore)
 
 // actions
-const { setActiveTab, drawFortune, shuffleRecommend, loadHomeData, refreshHomeData } = homeStore
+const { drawFortune, shuffleRecommend, loadHomeData, refreshHomeData } = homeStore
 
 onMounted(async () => {
   await loadHomeData(true)

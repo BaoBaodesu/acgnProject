@@ -11,7 +11,7 @@ import lombok.experimental.Accessors;
 @TableName("game_news_content")
 public class GameNewsContent {
 
-    @TableId(type = IdType.AUTO)
+    @TableId(type = IdType.INPUT)
     private Long id;
 
     private String contentHtml;

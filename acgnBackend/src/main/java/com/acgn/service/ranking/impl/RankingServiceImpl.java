@@ -96,19 +96,25 @@ public class RankingServiceImpl implements RankingService {
     }
 
     private String buildRankingSourceSql(String table, int ctNum, String rankType) {
-        String numerator = buildNumerator(table);
+        String viewExpr = "COALESCE(metric.view_count, 0)";
+        String likeExpr = "COALESCE(metric.like_count, 0)";
+        String collectExpr = "COALESCE(metric.collect_count, 0)";
+        String commentExpr = "COALESCE(comment_metric.comment_count, COALESCE(metric.comment_count, 0))";
+        String shareExpr = "COALESCE(metric.share_count, 0)";
+        String subscribeExpr = "COALESCE(metric.subscribe_count, COALESCE(sub.subscribe_count, 0))";
+        String numerator = buildNumerator(table, viewExpr, likeExpr, collectExpr, commentExpr, shareExpr, subscribeExpr);
         double[] decayParams = getDecayParams(table);
         double base = decayParams[0];
         double decay = decayParams[1];
 
         return "SELECT" +
                 " t.id AS content_id," +
-                " COALESCE(metric.view_count, 0) AS view_count," +
-                " COALESCE(metric.like_count, 0) AS like_count," +
-                " COALESCE(metric.collect_count, 0) AS collect_count," +
-                " COALESCE(comment_metric.comment_count, COALESCE(metric.comment_count, 0)) AS comment_count," +
-                " COALESCE(metric.share_count, 0) AS share_count," +
-                " COALESCE(metric.subscribe_count, COALESCE(sub.subscribe_count, 0)) AS subscribe_count," +
+                " " + viewExpr + " AS view_count," +
+                " " + likeExpr + " AS like_count," +
+                " " + collectExpr + " AS collect_count," +
+                " " + commentExpr + " AS comment_count," +
+                " " + shareExpr + " AS share_count," +
+                " " + subscribeExpr + " AS subscribe_count," +
                 " GREATEST(TIMESTAMPDIFF(HOUR, c.create_time, NOW()), 1) AS hours_since_release," +
                 " (" + numerator + ")" +
                 " / POWER(GREATEST(TIMESTAMPDIFF(HOUR, c.create_time, NOW()), 1)" +
@@ -178,19 +184,20 @@ public class RankingServiceImpl implements RankingService {
         }
     }
 
-    private String buildNumerator(String table) {
+    private String buildNumerator(String table, String viewExpr, String likeExpr, String collectExpr,
+                                  String commentExpr, String shareExpr, String subscribeExpr) {
         switch (table) {
             case "anime":
-                return "COALESCE(subscribe_count, 0) * 5.0 + COALESCE(collect_count, 0) * 3.0 + COALESCE(view_count, 0) * 0.8 + COALESCE(like_count, 0) * 1.5 + COALESCE(comment_count, 0) * 1.2";
+                return subscribeExpr + " * 5.0 + " + collectExpr + " * 3.0 + " + viewExpr + " * 0.8 + " + likeExpr + " * 1.5 + " + commentExpr + " * 1.2";
             case "comic":
-                return "COALESCE(subscribe_count, 0) * 4.5 + COALESCE(view_count, 0) * 0.5 + COALESCE(collect_count, 0) * 2.5 + COALESCE(like_count, 0) * 1.5 + COALESCE(comment_count, 0) * 1.0";
+                return subscribeExpr + " * 4.5 + " + viewExpr + " * 0.5 + " + collectExpr + " * 2.5 + " + likeExpr + " * 1.5 + " + commentExpr + " * 1.0";
             case "novel":
-                return "COALESCE(subscribe_count, 0) * 5.0 + COALESCE(collect_count, 0) * 2.5 + COALESCE(view_count, 0) * 0.3 + COALESCE(like_count, 0) * 1.2 + COALESCE(comment_count, 0) * 1.0";
+                return subscribeExpr + " * 5.0 + " + collectExpr + " * 2.5 + " + viewExpr + " * 0.3 + " + likeExpr + " * 1.2 + " + commentExpr + " * 1.0";
             case "game":
-                return "COALESCE(subscribe_count, 0) * 4.0 + COALESCE(collect_count, 0) * 2.5 + COALESCE(like_count, 0) * 1.5 + COALESCE(comment_count, 0) * 1.2 + COALESCE(view_count, 0) * 0.2";
+                return subscribeExpr + " * 4.0 + " + collectExpr + " * 2.5 + " + likeExpr + " * 1.5 + " + commentExpr + " * 1.2 + " + viewExpr + " * 0.2";
             case "music":
             default:
-                return "COALESCE(collect_count, 0) * 4.0 + COALESCE(like_count, 0) * 2.0 + COALESCE(share_count, 0) * 1.5 + COALESCE(view_count, 0) * 0.8 + COALESCE(comment_count, 0) * 1.0";
+                return collectExpr + " * 4.0 + " + likeExpr + " * 2.0 + " + shareExpr + " * 1.5 + " + viewExpr + " * 0.8 + " + commentExpr + " * 1.0";
         }
     }
 

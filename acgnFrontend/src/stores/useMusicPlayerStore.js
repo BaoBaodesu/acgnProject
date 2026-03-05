@@ -13,15 +13,35 @@ const resolveAudioUrl = (url) => {
 };
 
 const pickBestSource = (sources, preferredQualityLevel = null) => {
-    if (!Array.isArray(sources) || sources.length === 0) return '';
-    if (preferredQualityLevel != null) {
-        const preferred = sources.find((item) => item?.qualityLevel === preferredQualityLevel && item?.url);
-        if (preferred?.url) return preferred.url;
-    }
-    const primary = sources.find((item) => (item?.isPrimary === 1 || item?.isPrimary === true) && item?.url);
-    if (primary?.url) return primary.url;
-    const sorted = [...sources].sort((a, b) => (b?.qualityLevel || 0) - (a?.qualityLevel || 0));
-    return sorted.find((item) => item?.url)?.url || '';
+  if (!Array.isArray(sources) || sources.length === 0) return '';
+  const withUrl = sources.filter((item) => item && item.url);
+  if (!withUrl.length) return '';
+
+  // 1) 用户显式选择的音质优先
+  if (preferredQualityLevel != null) {
+    const preferred = withUrl.find((item) => item.qualityLevel === preferredQualityLevel);
+    if (preferred?.url) return preferred.url;
+  }
+
+  // 2) 后台设置的主音源优先（忽略质量等级）
+  const primary = withUrl.find((item) => item.isPrimary === 1 || item.isPrimary === true);
+  if (primary?.url) return primary.url;
+
+  // 3) 无主音源时，优先选择无损 FLAC（qualityLevel >= 3）
+  const flacCandidate = withUrl.find((item) => {
+    const fmt = String(item.format || '').toLowerCase();
+    const level = item.qualityLevel != null ? item.qualityLevel : 0;
+    return fmt === 'flac' && level >= 3;
+  });
+  if (flacCandidate?.url) return flacCandidate.url;
+
+  // 4) 其余情况按质量等级从高到低选择（高品质 > 标准 > 其他）
+  const sorted = [...withUrl].sort((a, b) => {
+    const qa = a.qualityLevel != null ? a.qualityLevel : 0;
+    const qb = b.qualityLevel != null ? b.qualityLevel : 0;
+    return qb - qa;
+  });
+  return sorted[0]?.url || '';
 };
 
 const pickDurationFromSources = (sources) => {
@@ -350,37 +370,42 @@ export const useMusicPlayerStore = defineStore('musicPlayer', {
 
         /**
          * 播放下一首
+         * - 随机模式：随机选择一个非当前曲目
+         * - 其他模式：从队列中按顺序前进，最后一首手动“下一首”时回到第一首
          */
         playNext() {
             if (!this.ensureLoginForPlayback()) return;
             if (!this.queue.length) return;
             if (!this.currentTrack) {
-                this.play(this.queue[0]);
+                this.play(this.queue[0], this.queue);
                 return;
             }
 
+            const total = this.queue.length;
             const currentIndex = this.queue.findIndex(t => t.id === this.currentTrack?.id);
             let nextIndex = 0;
 
             if (this.playMode === 'shuffle') {
                 // 随机模式：随机取一个非当前的索引
-                if (this.queue.length > 1) {
+                if (total > 1) {
                     const availableIndices = this.queue
                         .map((_, idx) => idx)
-                        .filter(idx => idx !== currentIndex);
+                        .filter(idx => idx !== currentIndex && idx >= 0 && idx < total);
                     nextIndex = availableIndices[Math.floor(Math.random() * availableIndices.length)];
                 }
             } else {
-                // 顺序模式或循环模式（手动切歌时）
-                nextIndex = currentIndex + 1;
-                if (nextIndex >= this.queue.length) {
-                    // loop 和 sequence 模式下播放完最后一首停止
-                    // 手动切歌时保持在最后一首，不循环
-                    nextIndex = currentIndex;
+                // 顺序 / 列表循环 / 单曲循环：手动切歌时统一视为顺序前进，末尾回到第一首
+                if (currentIndex < 0) {
+                    nextIndex = 0;
+                } else {
+                    nextIndex = currentIndex + 1;
+                    if (nextIndex >= total) {
+                        nextIndex = 0;
+                    }
                 }
             }
 
-            this.play(this.queue[nextIndex]);
+            this.play(this.queue[nextIndex], this.queue);
         },
 
         /**

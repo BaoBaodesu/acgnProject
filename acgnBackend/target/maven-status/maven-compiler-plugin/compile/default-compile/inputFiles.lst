@@ -318,6 +318,7 @@ E:\springBootProject\acgnProject\acgnBackend\src\main\java\com\acgn\common\enums
 E:\springBootProject\acgnProject\acgnBackend\src\main\java\com\acgn\dto\game\GameNewsQuery.java
 E:\springBootProject\acgnProject\acgnBackend\src\main\java\com\acgn\dto\game\GameInteractionStateDTO.java
 E:\springBootProject\acgnProject\acgnBackend\src\main\java\com\acgn\service\impl\comic\ComicInteractionServiceImpl.java
+E:\springBootProject\acgnProject\acgnBackend\src\main\java\com\acgn\controller\AdminContentController.java
 E:\springBootProject\acgnProject\acgnBackend\src\main\java\com\acgn\service\video\VideoEpisodeService.java
 E:\springBootProject\acgnProject\acgnBackend\src\main\java\com\acgn\dto\schedule\WeeklyScheduleView.java
 E:\springBootProject\acgnProject\acgnBackend\src\main\java\com\acgn\controller\admin\HomeCarouselController.java

@@ -925,7 +925,8 @@ public class MusicAdminServiceImpl implements MusicAdminService {
 
         String safeTitle = StorageFileUtils.sanitizeForFileName(title, "track");
         String safeArtist = StorageFileUtils.sanitizeForFileName(artistSegment, "artist");
-        String baseName = trackId + "_" + safeTitle + "_" + safeArtist + "_歌词";
+        // 新命名规则：艺人 - 歌名_歌词.lrc，多艺人使用英文逗号分隔
+        String baseName = safeArtist + " - " + safeTitle + "_歌词";
         String fileName = baseName + ".lrc";
 
         Path dir = Paths.get(audioStoreDir, String.valueOf(trackId));
@@ -1803,7 +1804,7 @@ public class MusicAdminServiceImpl implements MusicAdminService {
     }
 
     /**
-     * 构建用于歌词文件名中的艺人段，多个艺人之间使用 & 连接。
+     * 构建用于歌词文件名中的艺人段，多个艺人之间使用英文逗号分隔。
      */
     private String buildLyricsArtistSegment(Long trackId, Music music) {
         List<String> names = new ArrayList<>();
@@ -1837,7 +1838,8 @@ public class MusicAdminServiceImpl implements MusicAdminService {
         if (names.size() == 1) {
             return names.get(0);
         }
-        return String.join(" & ", names);
+        // 多个艺人之间使用英文逗号分隔
+        return String.join(", ", names);
     }
 
     private void bindAlbumTracks(Album album, String previousTitle, List<Long> trackIds) {

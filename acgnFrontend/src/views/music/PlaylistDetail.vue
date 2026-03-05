@@ -436,7 +436,7 @@ const albumRelationButtons = computed(() =>
   albumRelations.value.map(r => ({
     type: r.target_type,
     label: '相关' + (CONTENT_TYPE_LABEL[r.target_type] || ''),
-    route: (CONTENT_TYPE_ROUTE[r.target_type] || '/') + r.target_id,
+    route: (CONTENT_TYPE_ROUTE[r.target_type] || '/') + String(r.target_id ?? ''),
   }))
 );
 

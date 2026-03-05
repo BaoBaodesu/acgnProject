@@ -2,43 +2,38 @@
   <Transition name="fullscreen-fade">
     <div
         v-if="visible"
-        class="fixed inset-0 z-50 bg-gradient-to-br from-slate-900 via-gray-900 to-black flex items-center justify-center text-white overflow-hidden"
+        class="fixed inset-0 z-50 bg-black flex items-center justify-center text-white overflow-hidden"
         @click.self="handleClose"
     >
-      <!-- 背景模糊封面 -->
-      <div class="absolute inset-0 overflow-hidden opacity-20">
+      <div class="absolute inset-0 overflow-hidden opacity-60">
         <img
             v-if="trackCoverUrl"
             :src="trackCoverUrl"
-            class="w-full h-full object-cover scale-110 blur-3xl"
+            class="w-full h-full object-cover scale-125 blur-[80px] saturate-[1.5]"
             alt="background"
         />
       </div>
 
-      <!-- 关闭按钮 -->
       <button
           @click="handleClose"
-          class="absolute top-6 right-6 z-10 p-2 text-white/70 hover:text-white hover:bg-white/10 rounded-full transition-all"
+          class="absolute top-6 right-6 z-10 p-2 text-white/50 hover:text-white hover:bg-white/10 rounded-full transition-all"
           title="退出全屏"
       >
-        <X class="w-7 h-7" />
+        <X class="w-8 h-8" />
       </button>
 
-      <!-- 主内容区 -->
       <div
-        class="relative z-10 w-full h-full max-w-7xl mx-auto px-8 py-12 flex flex-col items-center justify-center gap-12"
-        :class="showLyrics ? 'md:flex-row' : 'md:flex-col'"
+          class="relative z-10 w-full h-full max-w-[90rem] mx-auto px-8 py-12 flex flex-col items-center justify-center gap-16"
+          :class="showLyrics ? 'md:flex-row md:items-stretch' : 'md:flex-col'"
       >
 
-        <!-- 左侧：封面 + 播放器 -->
-        <div class="flex flex-col items-center space-y-8 md:w-1/2 max-w-lg">
+        <div class="flex flex-col justify-center space-y-10 md:w-5/12 max-w-lg transition-all duration-500" :class="showLyrics ? 'items-start' : 'items-center'">
 
-          <!-- 封面 -->
-          <div class="relative w-full aspect-square max-w-md rounded-2xl overflow-hidden shadow-2xl bg-gray-800 group">
+          <div class="relative w-full aspect-square rounded-2xl overflow-hidden shadow-[0_20px_50px_rgba(0,0,0,0.5)] bg-gray-900 group">
             <img
                 v-if="trackCoverUrl"
                 :src="trackCoverUrl"
-                :alt="track.title"
+                :alt="track?.title"
                 class="w-full h-full object-cover transition-transform duration-700 group-hover:scale-105"
             />
             <div v-else class="w-full h-full flex items-center justify-center text-gray-500">
@@ -46,127 +41,121 @@
             </div>
           </div>
 
-          <!-- 歌曲信息 -->
-          <div class="text-center space-y-2 w-full px-4">
-            <h2 class="text-3xl font-bold truncate">{{ track?.title || '未知歌曲' }}</h2>
-            <p class="text-lg text-gray-400 truncate">{{ track?.artistName || '未知艺人' }}</p>
-            <p class="text-sm text-gray-500 truncate">{{ track?.albumName || '' }}</p>
+          <div class="space-y-2 w-full px-2" :class="showLyrics ? 'text-left' : 'text-center'">
+            <h2 class="text-3xl font-extrabold truncate tracking-tight">{{ track?.title || '未知歌曲' }}</h2>
+            <p class="text-xl text-white/70 truncate font-medium">{{ track?.artistName || '未知艺人' }}</p>
           </div>
 
-          <!-- 播放器控制 -->
-          <div class="w-full px-4 space-y-6">
-
-            <!-- 进度条 -->
-            <div class="flex items-center space-x-3">
-              <span class="text-xs text-gray-400 font-mono w-12 text-right">{{ formatTime(currentTime) }}</span>
-              <div class="relative flex-1 h-2">
+          <div class="w-full px-2 space-y-6">
+            <div class="flex items-center space-x-4">
+              <span class="text-xs text-white/50 font-medium w-10">{{ formatTime(currentTime) }}</span>
+              <div class="relative flex-1 h-1.5 group cursor-pointer">
                 <input
                     type="range"
                     min="0"
                     max="100"
                     step="0.1"
                     v-model="progressPercent"
-                    class="w-full h-2 bg-gray-700 rounded-full appearance-none cursor-pointer [&::-webkit-slider-thumb]:appearance-none [&::-webkit-slider-thumb]:w-4 [&::-webkit-slider-thumb]:h-4 [&::-webkit-slider-thumb]:bg-white [&::-webkit-slider-thumb]:rounded-full [&::-webkit-slider-thumb]:shadow-lg hover:[&::-webkit-slider-thumb]:scale-110 transition-all"
-                    :style="`background: linear-gradient(to right, #ef4444 ${progressPercent}%, #374151 ${progressPercent}%)`"
+                    class="absolute inset-0 w-full h-full opacity-0 z-10 cursor-pointer"
                 />
+                <div class="absolute inset-0 bg-white/20 rounded-full overflow-hidden">
+                  <div class="h-full bg-white/80 transition-all duration-150" :style="`width: ${progressPercent}%`"></div>
+                </div>
               </div>
-              <span class="text-xs text-gray-400 font-mono w-12">{{ formatTime(duration) }}</span>
+              <span class="text-xs text-white/50 font-medium w-10 text-right">{{ formatTime(duration) }}</span>
             </div>
 
-            <!-- 控制按钮 -->
-            <div class="flex items-center justify-center space-x-6">
-              <button @click="emit('prev')" class="p-2 text-gray-300 hover:text-white transition-colors" title="上一首">
-                <SkipBack class="w-7 h-7 fill-current" />
+            <div class="flex items-center justify-between px-4">
+              <button @click="emit('prev')" class="p-2 text-white/70 hover:text-white transition-colors">
+                <SkipBack class="w-8 h-8 fill-current" />
               </button>
-
               <button
                   @click="emit('toggle-play')"
-                  class="p-4 bg-white text-gray-900 rounded-full hover:scale-105 transition-transform shadow-xl"
-                  title="播放/暂停"
+                  class="p-4 bg-white/20 backdrop-blur-md text-white rounded-full hover:scale-105 hover:bg-white/30 transition-all shadow-lg"
               >
-                <component :is="isPlaying ? Pause : Play" class="w-8 h-8 fill-current" />
+                <component :is="isPlaying ? Pause : Play" class="w-10 h-10 fill-current" />
               </button>
-
-              <button @click="emit('next')" class="p-2 text-gray-300 hover:text-white transition-colors" title="下一首">
-                <SkipForward class="w-7 h-7 fill-current" />
+              <button @click="emit('next')" class="p-2 text-white/70 hover:text-white transition-colors">
+                <SkipForward class="w-8 h-8 fill-current" />
               </button>
             </div>
 
-            <!-- 底部辅助控制：左播放模式，中间音量，右歌词开关 -->
-            <div class="flex items-center justify-between pt-4">
-              <button @click="handleToggleMode" class="p-2 rounded-full hover:bg-white/10 transition-colors" :title="playMode">
-                <Repeat1 v-if="playMode === 'repeat-one'" class="w-5 h-5 text-red-500" />
-                <Shuffle v-else-if="playMode === 'shuffle'" class="w-5 h-5 text-red-500" />
-                <Repeat v-else-if="playMode === 'loop'" class="w-5 h-5 text-red-500" />
-                <Repeat v-else class="w-5 h-5 text-gray-400" />
+            <div class="flex items-center justify-between pt-4 opacity-80 hover:opacity-100 transition-opacity">
+              <button @click="handleToggleMode" class="p-2 rounded-full hover:bg-white/10 transition-colors">
+                <Repeat1 v-if="playMode === 'repeat-one'" class="w-5 h-5 text-white" />
+                <Shuffle v-else-if="playMode === 'shuffle'" class="w-5 h-5 text-white" />
+                <Repeat v-else-if="playMode === 'loop'" class="w-5 h-5 text-white" />
+                <Repeat v-else class="w-5 h-5 text-white/40" />
               </button>
 
-              <div class="flex-1 flex items-center justify-center space-x-2">
+              <div class="flex-1 flex items-center justify-center space-x-3 max-w-[150px] mx-auto">
                 <button @click="emit('change-volume', volume === 0 ? 0.5 : 0)">
-                  <component :is="volumeIcon" class="w-5 h-5 text-gray-400 hover:text-white transition-colors" />
+                  <component :is="volumeIcon" class="w-5 h-5 text-white/70 hover:text-white transition-colors" />
                 </button>
-                <input
-                    type="range"
-                    min="0"
-                    max="100"
-                    v-model="volumePercent"
-                    class="w-24 h-1 bg-gray-700 rounded-full appearance-none cursor-pointer [&::-webkit-slider-thumb]:appearance-none [&::-webkit-slider-thumb]:w-3 [&::-webkit-slider-thumb]:h-3 [&::-webkit-slider-thumb]:bg-gray-300 [&::-webkit-slider-thumb]:rounded-full"
-                    :style="`background: linear-gradient(to right, #9ca3af ${volumePercent}%, #374151 ${volumePercent}%)`"
-                />
+                <div class="relative flex-1 h-1.5 group cursor-pointer">
+                  <input
+                      type="range"
+                      min="0"
+                      max="100"
+                      v-model="volumePercent"
+                      class="absolute inset-0 w-full h-full opacity-0 z-10 cursor-pointer"
+                  />
+                  <div class="absolute inset-0 bg-white/20 rounded-full overflow-hidden">
+                    <div class="h-full bg-white/70" :style="`width: ${volumePercent}%`"></div>
+                  </div>
+                </div>
               </div>
 
               <button
-                class="p-2 rounded-full transition-all hover:bg-white/10 flex items-center justify-center ml-4"
-                :class="showLyrics ? 'text-white bg-white/15' : 'text-white/70'"
-                @click.stop="toggleLyricsLayout"
-                title="切换歌词视图"
+                  class="p-2 rounded-full transition-all flex items-center justify-center"
+                  :class="showLyrics ? 'bg-white/20 text-white' : 'text-white/60 hover:bg-white/10'"
+                  @click.stop="toggleLyricsLayout"
               >
-                <ChatBubbleLeftRightIcon class="w-5 h-5" />
+                <ChatBubbleLeftRightIcon class="w-6 h-6" />
               </button>
             </div>
           </div>
         </div>
 
-        <!-- 右侧：歌词区域（可切换显示） -->
         <div
-          v-if="showLyrics"
-          class="flex-1 md:w-1/2 h-full max-h-[600px] overflow-hidden"
+            v-if="showLyrics"
+            class="flex-1 md:w-7/12 h-full overflow-hidden relative"
         >
           <div
-            ref="lyricsScrollRef"
-            class="h-full flex flex-col overflow-y-auto custom-scrollbar px-6 py-8"
+              ref="lyricsScrollRef"
+              class="h-full flex flex-col overflow-y-auto hide-scrollbar px-6"
+              style="scroll-behavior: smooth;"
           >
-            <div
-              v-if="lyricsLoading"
-              class="flex flex-col items-center justify-center text-gray-400 space-y-4"
-            >
-              <Music class="w-10 h-10 mx-auto opacity-40" />
-              <p class="text-base">歌词加载中...</p>
-            </div>
-            <div
-              v-else-if="!hasLyrics"
-              class="flex flex-col items-center justify-center text-gray-500 space-y-4"
-            >
-              <Music class="w-10 h-10 mx-auto opacity-30" />
-              <p class="text-base">暂无歌词</p>
-            </div>
-            <div
-              v-else
-              class="flex-1 flex flex-col items-stretch justify-center space-y-2"
-            >
-              <div
-                v-for="(line, index) in lyrics"
-                :key="index"
-                :ref="setLyricLineRef"
-                class="transition-all duration-300 ease-out text-center px-2"
-                :class="index === activeLineIndex
-                  ? 'text-xl font-semibold text-white tracking-wide'
-                  : 'text-base text-gray-400'"
-              >
-                <span class="inline-block leading-relaxed">
-                  {{ line.text }}
-                </span>
+            <div class="flex-1 flex flex-col items-start justify-start w-full max-w-2xl pt-[35vh] pb-[40vh]">
+
+              <div v-if="lyricsLoading" class="text-white/40 text-2xl font-bold">
+                歌词加载中...
               </div>
+              <div v-else-if="!hasLyrics" class="text-white/40 text-2xl font-bold">
+                暂无歌词
+              </div>
+
+              <template v-else>
+                <div v-if="credits.length" class="mb-12 text-sm text-white/40 space-y-2 text-left font-medium">
+                  <div v-for="(line, cIndex) in credits" :key="`c-${cIndex}`">
+                    {{ line.text }}
+                  </div>
+                </div>
+
+                <div class="space-y-8 w-full">
+                  <div
+                      v-for="(line, index) in lyrics"
+                      :key="index"
+                      :ref="setLyricLineRef"
+                      class="transition-all duration-500 ease-out text-left w-full origin-left"
+                      :class="getLyricLineClass(index)"
+                  >
+                    <span class="inline-block leading-normal break-words">
+                      {{ line.text }}
+                    </span>
+                  </div>
+                </div>
+              </template>
             </div>
           </div>
         </div>
@@ -177,7 +166,7 @@
 </template>
 
 <script setup>
-import { computed, onMounted, onBeforeUnmount, ref, watch } from 'vue';
+import { computed, onMounted, onBeforeUnmount, ref, watch, nextTick } from 'vue';
 import {
   X,
   Music,
@@ -195,6 +184,7 @@ import {
 import { ChatBubbleLeftRightIcon } from '@heroicons/vue/24/outline';
 import { toAbsoluteUrl } from '@/api/animeApi.js';
 import { fetchTrackLyrics } from '@/api/musicApi.js';
+import { useUserStore } from '@/js/user.js';
 
 const props = defineProps({
   visible: { type: Boolean, default: false },
@@ -216,14 +206,26 @@ const emit = defineEmits([
   'change-play-mode'
 ]);
 
+const userStore = useUserStore();
+
 const showLyrics = ref(false);
 const lyrics = ref([]);
+const credits = ref([]);
 const lyricsLoading = ref(false);
 const activeLineIndex = ref(-1);
 const lyricsScrollRef = ref(null);
 const lyricLineEls = ref([]);
 
 const hasLyrics = computed(() => Array.isArray(lyrics.value) && lyrics.value.length > 0);
+const isLoggedIn = computed(() => !!userStore.user?.uid);
+
+const LYRICS_PREF_KEY_PREFIX = 'music_fullscreen_lyrics_';
+
+const currentUserPrefKey = computed(() => {
+  if (!isLoggedIn.value) return null;
+  const uid = String(userStore.user.uid);
+  return `${LYRICS_PREF_KEY_PREFIX}${uid}`;
+});
 
 // 将相对路径转换为完整访问路径
 const trackCoverUrl = computed(() => toAbsoluteUrl(props.track?.coverUrl));
@@ -261,8 +263,18 @@ const handleClose = () => {
   emit('close');
 };
 
+const saveLyricsPreference = () => {
+  if (!isLoggedIn.value || !currentUserPrefKey.value) return;
+  try {
+    localStorage.setItem(currentUserPrefKey.value, showLyrics.value ? '1' : '0');
+  } catch (_) {
+    // ignore storage error
+  }
+};
+
 const toggleLyricsLayout = () => {
   showLyrics.value = !showLyrics.value;
+  saveLyricsPreference();
 };
 
 const setLyricLineRef = (el) => {
@@ -312,6 +324,7 @@ const updateActiveLyric = () => {
 
 const fetchLyricsForTrack = async (trackId) => {
   lyrics.value = [];
+  credits.value = [];
   activeLineIndex.value = -1;
   resetLyricsRefs();
   if (!trackId) {
@@ -322,19 +335,78 @@ const fetchLyricsForTrack = async (trackId) => {
     const res = await fetchTrackLyrics(trackId);
     const data = res?.data?.data ?? res?.data ?? res;
     const list = Array.isArray(data?.lines) ? data.lines : [];
-    lyrics.value = list.map((item) => ({
+    const allLines = list.map((item) => ({
       timeSeconds: typeof item.timeSeconds === 'number' ? item.timeSeconds : null,
-      text: item.text || '',
+      text: (item.text || '').trim(),
     })).filter((item) => item.text);
+
+    const headerKeywords = ['作词', '作曲', '编曲', '制作人', 'Producer', 'Arranger'];
+    const creditLines = [];
+    const lyricLines = [];
+
+    for (const line of allLines) {
+      const text = line.text;
+      const isHeader = (line.timeSeconds == null || line.timeSeconds <= 5)
+        && headerKeywords.some((kw) => text.includes(kw));
+      if (isHeader) {
+        creditLines.push(line);
+      } else {
+        lyricLines.push(line);
+      }
+    }
+
+    credits.value = creditLines;
+    lyrics.value = lyricLines;
+
     activeLineIndex.value = -1;
+    // 歌词加载完成后，根据当前播放进度主动对齐一次高亮行，避免暂停状态下不同步
+    updateActiveLyric();
   } catch (e) {
     lyrics.value = [];
+    credits.value = [];
     activeLineIndex.value = -1;
   } finally {
     lyricsLoading.value = false;
   }
 };
 
+
+// 修改点：增强歌词选中与未选中状态的对比度与排版风格
+const getLyricLineClass = (index) => {
+  const active = activeLineIndex.value;
+  // 无匹配进度时
+  if (active === -1) {
+    return 'text-3xl md:text-4xl font-bold text-white/50';
+  }
+  // 当前高亮行：超大字重、纯白、无模糊、略微放大
+  if (index === active) {
+    return 'text-4xl md:text-5xl font-extrabold text-white tracking-wide scale-[1.02] py-2 drop-shadow-lg';
+  }
+  // 紧邻的上下行：稍微清晰
+  const distance = Math.abs(index - active);
+  if (distance === 1) {
+    return 'text-3xl md:text-4xl font-bold text-white/40 blur-[0.5px]';
+  }
+  // 更远的行：增加透明度和模糊度，缩小视觉干扰
+  return 'text-3xl md:text-4xl font-bold text-white/20 blur-[1px] hover:text-white/40 transition-all';
+};
+
+const loadLyricsPreference = () => {
+  if (!isLoggedIn.value || !currentUserPrefKey.value) {
+    showLyrics.value = false;
+    return;
+  }
+  try {
+    const stored = localStorage.getItem(currentUserPrefKey.value);
+    if (stored === '1') {
+      showLyrics.value = true;
+    } else {
+      showLyrics.value = false;
+    }
+  } catch (_) {
+    showLyrics.value = false;
+  }
+};
 
 const onKeydown = (event) => {
   if (event.key === 'Escape' && props.visible) {
@@ -343,6 +415,7 @@ const onKeydown = (event) => {
 };
 
 onMounted(() => {
+  loadLyricsPreference();
   window.addEventListener('keydown', onKeydown);
 });
 
@@ -358,6 +431,7 @@ watch(
       fetchLyricsForTrack(trackId);
     } else {
       lyrics.value = [];
+      credits.value = [];
       activeLineIndex.value = -1;
       resetLyricsRefs();
     }
@@ -369,6 +443,26 @@ watch(
   () => props.currentTime,
   () => {
     updateActiveLyric();
+  }
+);
+
+// 当全屏可见且歌词面板打开时，等待 DOM 渲染完毕后主动滚动到当前行
+watch(
+  () => props.visible && showLyrics.value,
+  (v) => {
+    if (v) {
+      nextTick(() => {
+        updateActiveLyric();
+      });
+    }
+  }
+);
+
+watch(
+  () => userStore.user && userStore.user.uid,
+  () => {
+    // 用户切换或退出时，重新加载歌词开关偏好；未登录则恢复默认关闭
+    loadLyricsPreference();
   }
 );
 </script>
@@ -383,17 +477,12 @@ watch(
   opacity: 0;
 }
 
-.custom-scrollbar::-webkit-scrollbar {
-  width: 6px;
+/* 隐藏滚动条，保留滚动功能 */
+.hide-scrollbar {
+  -ms-overflow-style: none; /* IE and Edge */
+  scrollbar-width: none; /* Firefox */
 }
-.custom-scrollbar::-webkit-scrollbar-track {
-  background: transparent;
-}
-.custom-scrollbar::-webkit-scrollbar-thumb {
-  background-color: rgba(255, 255, 255, 0.2);
-  border-radius: 20px;
-}
-.custom-scrollbar::-webkit-scrollbar-thumb:hover {
-  background-color: rgba(255, 255, 255, 0.4);
+.hide-scrollbar::-webkit-scrollbar {
+  display: none; /* Chrome, Safari and Opera */
 }
 </style>

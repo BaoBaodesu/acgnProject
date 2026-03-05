@@ -5,7 +5,10 @@
   >
     <!-- 顶部：LOGO + 折叠按钮 + 搜索框 -->
     <div class="border-b border-gray-100 px-2 pt-3 pb-2">
-      <div class="flex h-10 items-center justify-between">
+      <div
+          class="flex h-10 items-center"
+          :class="isSidebarCollapsed ? 'justify-center' : 'justify-between'"
+      >
         <router-link
             to="/"
             class="flex items-center gap-2 rounded-xl px-2 py-1 hover:bg-gray-50"
@@ -23,7 +26,9 @@
           </span>
         </router-link>
 
+        <!-- 展开状态下显示折叠按钮 -->
         <button
+            v-if="!isSidebarCollapsed"
             type="button"
             class="flex h-8 w-8 items-center justify-center rounded-full text-gray-500 hover:bg-gray-100"
             @click="toggleSidebar"
@@ -32,6 +37,16 @@
           <ChevronLeftIcon v-else class="h-5 w-5" />
         </button>
       </div>
+
+      <!-- 折叠状态下，单独居中显示展开按钮，避免超出侧边栏宽度 -->
+      <button
+          v-if="isSidebarCollapsed"
+          type="button"
+          class="mt-2 flex h-8 w-8 items-center justify-center rounded-full text-gray-500 hover:bg-gray-100 mx-auto"
+          @click="toggleSidebar"
+      >
+        <Bars3Icon class="h-5 w-5" />
+      </button>
 
       <!-- 搜索框：靠上 -->
       <div class="mt-3">
@@ -57,7 +72,7 @@
         <button
             v-else
             type="button"
-            class="flex h-9 w-9 items-center justify-center rounded-full bg-slate-50 text-gray-500 hover:bg-slate-100 hover:text-red-500"
+            class="mx-auto flex h-9 w-9 items-center justify-center rounded-full bg-slate-50 text-gray-500 hover:bg-slate-100 hover:text-red-500"
             @click.stop="handleSearch"
         >
           <SearchIcon class="h-5 w-5" />

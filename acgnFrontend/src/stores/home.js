@@ -39,9 +39,7 @@ export const useHomeStore = defineStore('home', {
   }),
 
   getters: {
-    showGames: (state) => {
-      return state.activeTab === 'hot' ? state.hotGames : state.upcomingGames
-    }
+    showGames: (state) => state.hotGames
   },
 
   actions: {
@@ -117,8 +115,8 @@ export const useHomeStore = defineStore('home', {
 
           const gameCenterSection = sections['game-center'] || {}
           const gameCenter = this.filterEnabledItems(gameCenterSection.items || []).map(item => this.normalizeItem(item))
-          this.hotGames = gameCenter.filter(g => g.category === 'hot')
-          this.upcomingGames = gameCenter.filter(g => g.category === 'upcoming')
+          this.hotGames = gameCenter
+          this.upcomingGames = []
           this.gameCenterEntryRoute = gameCenterSection.entryRoute || '/game/news'
 
           const gameCenterTopNews = (gameCenterSection.topGameNews || []).map(item => this.normalizeItem(item))

@@ -2,48 +2,73 @@
   <div class="editor-shell">
     <div class="editor-toolbar">
       <div class="toolbar-group">
-        <button type="button" class="tool-btn" :class="{ active: mode === 'edit' }" @click="mode = 'edit'">
-          编辑
-        </button>
-        <button type="button" class="tool-btn" :class="{ active: mode === 'preview' }" @click="openPreview">
-          预览
-        </button>
-        <button type="button" class="tool-btn" :disabled="mode !== 'edit'" @click="exec('bold')">
+        <span class="tool-label">编辑正文</span>
+        <button
+          type="button"
+          class="tool-btn"
+          :class="{ active: activeFormats.bold }"
+          @click="exec('bold')"
+        >
           <BoldIcon class="tool-icon" />
           粗体
         </button>
-        <button type="button" class="tool-btn" :disabled="mode !== 'edit'" @click="exec('italic')">
+        <button
+          type="button"
+          class="tool-btn"
+          :class="{ active: activeFormats.italic }"
+          @click="exec('italic')"
+        >
           <ItalicIcon class="tool-icon" />
           斜体
         </button>
-        <button type="button" class="tool-btn" :disabled="mode !== 'edit'" @click="insertHeading('h1')">
+        <button
+          type="button"
+          class="tool-btn"
+          :class="{ active: activeFormats.h1 }"
+          @click="insertHeading('h1')"
+        >
           <HashtagIcon class="tool-icon" />
           H1
         </button>
-        <button type="button" class="tool-btn" :disabled="mode !== 'edit'" @click="insertHeading('h2')">
+        <button
+          type="button"
+          class="tool-btn"
+          :class="{ active: activeFormats.h2 }"
+          @click="insertHeading('h2')"
+        >
           <HashtagIcon class="tool-icon" />
           H2
         </button>
-        <button type="button" class="tool-btn" :disabled="mode !== 'edit'" @click="insertList('ul')">
+        <button
+          type="button"
+          class="tool-btn"
+          :class="{ active: activeFormats.ul }"
+          @click="insertList('ul')"
+        >
           <ListBulletIcon class="tool-icon" />
           无序列表
         </button>
-        <button type="button" class="tool-btn" :disabled="mode !== 'edit'" @click="insertList('ol')">
+        <button
+          type="button"
+          class="tool-btn"
+          :class="{ active: activeFormats.ol }"
+          @click="insertList('ol')"
+        >
           <ListBulletIcon class="tool-icon ordered-icon" />
           有序列表
         </button>
-        <button type="button" class="tool-btn" :disabled="mode !== 'edit'" @click="triggerInsertImage">
+        <button type="button" class="tool-btn" @click="triggerInsertImage">
           <PhotoIcon class="tool-icon" />
           插入图片
         </button>
-        <button type="button" class="tool-btn" :disabled="mode !== 'edit'" @click="triggerImportFile">
+        <button type="button" class="tool-btn" @click="triggerImportFile">
           <ArrowUpTrayIcon class="tool-icon" />
           导入 Word/文本
         </button>
         <button
           type="button"
           class="tool-btn tool-danger"
-          :disabled="mode !== 'edit' || !selectedImage"
+          :disabled="!selectedImage"
           @click="removeSelectedImage"
         >
           <TrashIcon class="tool-icon" />
@@ -55,7 +80,7 @@
       </div>
     </div>
 
-    <div v-if="mode === 'edit'" class="editor-stage">
+    <div class="editor-stage">
       <div
         ref="editorRef"
         class="editor-area"
@@ -71,8 +96,6 @@
         已选中图片，按 Delete / Backspace 或点击“删除图片”可移除
       </div>
     </div>
-
-    <div v-else class="preview-area" v-html="previewHtml"></div>
 
     <input
       ref="imageInputRef"
@@ -106,7 +129,7 @@ import {
 import { ElMessage } from 'element-plus'
 import DOMPurify from 'dompurify'
 import { adminRequest } from '@/api/adminRequest.js'
-import { uploadCover } from '@/api/animeApi.js'
+import { toAbsoluteUrl, uploadCover } from '@/api/animeApi.js'
 
 const props = defineProps({
   modelValue: {
@@ -117,6 +140,16 @@ const props = defineProps({
     type: String,
     default: '',
   },
+  // 当前新闻 ID，用于图片上传时传递给后端
+  newsId: {
+    type: [String, Number],
+    default: null,
+  },
+  // 当前新闻标题，用于图片重命名
+  newsTitle: {
+    type: String,
+    default: '',
+  },
 })
 
 const emit = defineEmits(['update:modelValue', 'update:textValue'])
@@ -124,8 +157,17 @@ const emit = defineEmits(['update:modelValue', 'update:textValue'])
 const editorRef = ref(null)
 const imageInputRef = ref(null)
 const importInputRef = ref(null)
-const mode = ref('edit')
 const selectedImage = ref(null)
+
+// 当前光标所在位置的格式激活状态（用于按钮高亮）
+const activeFormats = ref({
+  bold: false,
+  italic: false,
+  h1: false,
+  h2: false,
+  ul: false,
+  ol: false,
+})
 
 let savedRange = null
 let isSyncingEditor = false
@@ -151,13 +193,6 @@ watch(
   }
 )
 
-function openPreview() {
-  clearImageSelection()
-  // 切换到预览前先同步一次内容，避免预览时内容“跳变”
-  handleInput()
-  mode.value = 'preview'
-}
-
 async function syncEditorHtml(value) {
   if (!editorRef.value) return
   const nextHtml = value || ''
@@ -173,7 +208,6 @@ async function syncEditorHtml(value) {
 
 function focusEditor() {
   if (!editorRef.value) return
-  mode.value = 'edit'
   editorRef.value.focus()
 }
 
@@ -238,16 +272,31 @@ function decorateImages() {
 }
 
 function handleSelectionChange() {
-  if (mode.value !== 'edit') return
   const selection = window.getSelection()
   if (!selection || selection.rangeCount === 0) return
   const range = selection.getRangeAt(0)
   if (!isRangeInsideEditor(range)) return
   saveCurrentRange(range)
+  refreshActiveFormats()
+}
+
+function refreshActiveFormats() {
+  try {
+    const blockValue = (document.queryCommandValue('formatBlock') || '').toLowerCase()
+    activeFormats.value = {
+      bold: document.queryCommandState('bold'),
+      italic: document.queryCommandState('italic'),
+      h1: blockValue === 'h1',
+      h2: blockValue === 'h2',
+      ul: document.queryCommandState('insertUnorderedList'),
+      ol: document.queryCommandState('insertOrderedList'),
+    }
+  } catch (_) {
+    // 部分浏览器在无焦点时 queryCommandState 会抛异常，忽略即可
+  }
 }
 
 function exec(command) {
-  if (mode.value !== 'edit') return
   focusEditor()
   restoreSavedRange()
   document.execCommand(command, false)
@@ -255,7 +304,7 @@ function exec(command) {
 }
 
 function insertHeading(tag) {
-  if (mode.value !== 'edit' || !editorRef.value) return
+  if (!editorRef.value) return
   focusEditor()
   restoreSavedRange()
   const blockTag = String(tag || 'h1').toUpperCase()
@@ -265,7 +314,7 @@ function insertHeading(tag) {
 }
 
 function insertList(type) {
-  if (mode.value !== 'edit' || !editorRef.value) return
+  if (!editorRef.value) return
   focusEditor()
   restoreSavedRange()
   const cmd = type === 'ol' ? 'insertOrderedList' : 'insertUnorderedList'
@@ -299,6 +348,7 @@ function handleInput() {
   decorateImages()
   emit('update:modelValue', editorRef.value.innerHTML || '')
   syncTextFromHtml()
+  refreshActiveFormats()
 }
 
 function syncTextFromHtml() {
@@ -313,9 +363,6 @@ function syncTextFromHtml() {
 }
 
 function triggerInsertImage() {
-  if (mode.value !== 'edit') {
-    mode.value = 'edit'
-  }
   imageInputRef.value?.click()
 }
 
@@ -325,7 +372,13 @@ async function handleImageChange(event) {
   focusEditor()
   for (const file of files) {
     try {
-      const res = await uploadCover({ file, type: 'game-news', title: file.name || 'image' })
+      const title = (props.newsTitle && props.newsTitle.trim()) || file.name || 'image'
+      const res = await uploadCover({
+        file,
+        type: 'game-news',
+        refId: props.newsId || undefined,
+        title,
+      })
       const url = res?.data || ''
       if (url) {
         insertImage(url)
@@ -341,7 +394,7 @@ async function handleImageChange(event) {
 function insertImage(url) {
   if (!editorRef.value || !url) return
   const img = document.createElement('img')
-  img.src = url
+  img.src = toAbsoluteUrl(url)
   img.alt = 'news-image'
   img.className = 'editor-image'
   img.setAttribute('contenteditable', 'false')
@@ -406,9 +459,6 @@ function removeSelectedImage() {
 }
 
 function triggerImportFile() {
-  if (mode.value !== 'edit') {
-    mode.value = 'edit'
-  }
   importInputRef.value?.click()
 }
 
@@ -466,6 +516,13 @@ async function handleImportChange(event) {
   display: flex;
   flex-wrap: wrap;
   gap: 6px;
+}
+
+.tool-label {
+  font-size: 12px;
+  font-weight: 600;
+  color: #4b5563;
+  margin-right: 4px;
 }
 
 .tool-btn {
@@ -552,20 +609,47 @@ async function handleImportChange(event) {
   color: #909399;
 }
 
-.preview-area {
-  min-height: 260px;
-  border: 1px solid #dcdfe6;
-  border-radius: 8px;
-  padding: 12px;
-  background: #fff;
-  line-height: 1.8;
-  font-size: 14px;
+/* 编辑器内标题与列表的实时样式 —— 不加这段，格式化虽生效但无视觉变化 */
+.editor-area :deep(h1) {
+  font-size: 1.75em;
+  font-weight: 700;
+  line-height: 1.3;
+  margin: 0.6em 0 0.3em;
+  color: #111827;
 }
 
-.preview-area :deep(img) {
-  max-width: 100%;
-  height: auto;
-  display: block;
-  margin: 8px 0;
+.editor-area :deep(h2) {
+  font-size: 1.35em;
+  font-weight: 700;
+  line-height: 1.35;
+  margin: 0.5em 0 0.25em;
+  color: #1f2937;
+}
+
+.editor-area :deep(ul) {
+  list-style: disc;
+  padding-left: 1.6em;
+  margin: 0.4em 0;
+}
+
+.editor-area :deep(ol) {
+  list-style: decimal;
+  padding-left: 1.6em;
+  margin: 0.4em 0;
+}
+
+.editor-area :deep(li) {
+  margin: 0.2em 0;
+  line-height: 1.7;
+}
+
+.editor-area :deep(strong),
+.editor-area :deep(b) {
+  font-weight: 700;
+}
+
+.editor-area :deep(em),
+.editor-area :deep(i) {
+  font-style: italic;
 }
 </style>

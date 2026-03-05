@@ -29,7 +29,7 @@
             :prefix-icon="Search"
             @keyup.enter="handleSearch"
         />
-        <el-button style="margin-left: 8px" type="primary" @click="handleSearch">搜索</el-button>
+        <el-button type="primary" @click="handleSearch">搜索</el-button>
       </div>
 
       <!-- 卡片展示区 -->
@@ -64,8 +64,9 @@
 
       <!-- 分页 -->
       <div class="pagination" v-if="total > 0">
+        <span class="pagination-label">Jump to</span>
         <el-pagination
-            layout="total, prev, pager, next, jumper"
+            layout="prev, pager, next, jumper"
             background
             :total="total"
             :current-page="currentPage"
@@ -172,14 +173,17 @@ async function fetchAlbumList() {
       pageSize: pageSize.value,
       keyword: keyword.value || undefined,
     })
-    albumList.value = (items || []).map(a => ({
+    const rawItems = Array.isArray(items) ? items : []
+    const mappedItems = rawItems.map(a => ({
       id: a.albumId != null ? String(a.albumId) : (a.id != null ? String(a.id) : ''),
       title: a.title || a.name || '',
       coverUrl: a.coverUrl || a.cover || '',
       artistName: a.artistName || a.artist || '',
       tags: Array.isArray(a.tags) ? a.tags : [],
     })).filter(a => a.id && a.title)
-    total.value = totalCount || albumList.value.length
+    albumList.value = mappedItems
+    const safeTotal = Number(totalCount ?? mappedItems.length)
+    total.value = Number.isFinite(safeTotal) && safeTotal > 0 ? safeTotal : mappedItems.length
   } catch (err) {
     console.error('加载专辑列表失败', err)
     ElMessage.error('加载专辑失败')
@@ -226,15 +230,33 @@ function resetState() {
   text-overflow: ellipsis;
   white-space: nowrap;
 }
-.dialog-header { display: flex; justify-content: space-between; align-items: center; padding: 0 8px; }
-.search-bar { display: flex; align-items: center; margin: 10px 0 20px; }
+.dialog-header {
+  display: flex;
+  justify-content: space-between;
+  align-items: center;
+  padding: 4px 8px 8px;
+}
+.dialog-header h3 {
+  margin: 0;
+  font-size: 16px;
+  font-weight: 600;
+}
+.search-bar {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  margin: 10px 0 20px;
+}
+.search-bar :deep(.el-input) {
+  flex: 1 1 auto;
+}
 
 .album-grid {
   padding: 10px;
   display: grid;
   grid-template-columns: repeat(4, 1fr);
   gap: 16px;
-  min-height: 320px;
+  min-height: 360px;
   max-height: 520px;
   overflow-y: auto;
 }
@@ -289,5 +311,17 @@ function resetState() {
 .sub { margin-top: 6px; color: #909399; font-size: 12px; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
 
 .empty { grid-column: 1 / -1; text-align: center; color: #999; padding: 40px 0; }
-.pagination { display: flex; justify-content: center; margin-top: 16px; }
+.pagination {
+  display: flex;
+  justify-content: center;
+  margin-top: 20px;
+  padding-top: 16px;
+  border-top: 1px solid #ebeef5;
+  gap: 10px;
+  align-items: center;
+}
+.pagination-label {
+  font-size: 13px;
+  color: #909399;
+}
 </style>

@@ -32,10 +32,19 @@ public class CoverStorageServiceImpl implements CoverStorageService {
         String ext = StorageFileUtils.getExt(file.getOriginalFilename());
         if (!StringUtils.hasText(ext)) ext = "jpg";
         String stamp = DateTimeFormatter.ofPattern("yyyyMMddHHmmss").format(LocalDateTime.now());
-        String safe = stamp + "_" + StorageFileUtils.sanitizeForFileName(hint, "cover") + "." + ext;
 
+        String safeName = StorageFileUtils.sanitizeForFileName(hint, "cover");
         String idSegment = contentId == null ? "0" : String.valueOf(contentId);
-        String relativePath = localStorageService.saveWithoutDate(file, "cover/" + categoryDir + "/" + idSegment, safe);
+
+        String safeFileName;
+        // game-news: 统一放在 cover/game-news/{id} 目录下，文件名保持时间戳+安全名，后续由业务层按 id_名称_图片N 规则重命名
+        if ("game-news".equals(categoryDir)) {
+            safeFileName = stamp + "_" + safeName + "." + ext;
+        } else {
+            safeFileName = stamp + "_" + safeName + "." + ext;
+        }
+
+        String relativePath = localStorageService.saveWithoutDate(file, "cover/" + categoryDir + "/" + idSegment, safeFileName);
 
         return StoragePathUtils.normalizeUrl(storageProperties.getPublicPrefix(), relativePath);
     }

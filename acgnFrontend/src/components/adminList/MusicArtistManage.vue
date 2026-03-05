@@ -104,6 +104,7 @@
     </el-table>
 
     <div class="pagination">
+      <span class="pagination-label">Jump to</span>
       <el-pagination
         v-model:current-page="artistPage"
         v-model:page-size="artistPageSize"
@@ -258,10 +259,11 @@ const fetchArtists = async () => {
       keyword: artistKeyword.value || undefined,
       type: artistType.value || undefined,
     })
-    const items = response?.items ?? []
-    const total = response?.total ?? 0
+    const items = Array.isArray(response?.items) ? response.items : []
+    const totalFromApi = response?.total
+    const safeTotal = Number(totalFromApi ?? items.length)
     artistList.value = items
-    artistTotal.value = total
+    artistTotal.value = Number.isFinite(safeTotal) && safeTotal > 0 ? safeTotal : items.length
   } catch (error) {
     ElMessage.error(error?.message || '获取艺人列表失败')
   } finally {
@@ -374,7 +376,17 @@ onMounted(() => {
 /* 关键：补上这一句，艺人管理才会像专辑管理那样紧凑一排 */
 .toolbar-input { width: 220px; }
 
-.pagination { margin-top: 16px; display: flex; justify-content: flex-end; }
+.pagination {
+  margin-top: 16px;
+  display: flex;
+  justify-content: center;
+  align-items: center;
+  gap: 10px;
+}
+.pagination-label {
+  font-size: 13px;
+  color: #909399;
+}
 
 .music-form { padding-right: 12px; }
 .form-grid { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 12px 16px; }

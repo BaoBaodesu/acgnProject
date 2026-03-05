@@ -50,6 +50,7 @@ import lombok.RequiredArgsConstructor;
 import lombok.extern.slf4j.Slf4j;
 import org.springframework.jdbc.BadSqlGrammarException;
 import org.springframework.stereotype.Service;
+import org.springframework.transaction.annotation.Transactional;
 import org.springframework.util.CollectionUtils;
 import org.springframework.util.StringUtils;
 
@@ -136,6 +137,7 @@ public class HomePageConfigServiceImpl implements HomePageConfigService {
                 config.setCreatedAt(now);
                 config.setVersion(nextVersion());
             }
+            validatePinnedItemLimits(dto.getPayload(), config.getId());
             config.setUpdatedAt(now);
             config.setRemark(dto.getRemark());
             config.setPayloadJson(resolvePayloadJson(dto.getPayload(), true));
@@ -162,6 +164,7 @@ public class HomePageConfigServiceImpl implements HomePageConfigService {
                 config = new HomePageConfig();
                 config.setCreatedAt(now);
             }
+            validatePinnedItemLimits(dto.getPayload(), config.getId());
             config.setStatus(STATUS_PUBLISHED);
             config.setVersion(nextVersion());
             config.setUpdatedAt(now);
@@ -184,6 +187,7 @@ public class HomePageConfigServiceImpl implements HomePageConfigService {
     }
 
     @Override
+    @Transactional(rollbackFor = Exception.class)
     public void toggleSectionItemEnabled(Long configId, String sectionKey, Long contentId, Integer enabled) {
         if (contentId == null || !StringUtils.hasText(sectionKey)) {
             return;
@@ -241,6 +245,7 @@ public class HomePageConfigServiceImpl implements HomePageConfigService {
         sectionMap.put("items", items);
         sections.put(sectionKey, sectionMap);
         payload.put("sections", sections);
+        validatePinnedItemLimits(payload, config.getId());
         config.setPayloadJson(writePayload(payload));
         config.setUpdatedAt(LocalDateTime.now());
         configMapper.updateById(config);
@@ -288,6 +293,7 @@ public class HomePageConfigServiceImpl implements HomePageConfigService {
                 sectionMap.put("items", items);
                 sections.put(sectionKey, sectionMap);
                 payload.put("sections", sections);
+                validatePinnedItemLimits(payload, config.getId());
                 config.setPayloadJson(writePayload(payload));
                 config.setUpdatedAt(LocalDateTime.now());
                 configMapper.updateById(config);
@@ -567,20 +573,63 @@ public class HomePageConfigServiceImpl implements HomePageConfigService {
     }
 
     private int resolveSectionSlots(Long configId, String sectionKey, Map<String, Object> section) {
-        HomeSectionConfig cfg = homeSectionConfigMapper.selectOne(
-                Wrappers.<HomeSectionConfig>lambdaQuery()
-                        .eq(HomeSectionConfig::getConfigId, configId)
-                        .eq(HomeSectionConfig::getSectionKey, sectionKey)
-                        .last("LIMIT 1")
-        );
-        if (cfg != null && cfg.getMaxItems() != null && cfg.getMaxItems() > 0) {
-            return cfg.getMaxItems();
+        if (configId != null) {
+            HomeSectionConfig cfg = homeSectionConfigMapper.selectOne(
+                    Wrappers.<HomeSectionConfig>lambdaQuery()
+                            .eq(HomeSectionConfig::getConfigId, configId)
+                            .eq(HomeSectionConfig::getSectionKey, sectionKey)
+                            .last("LIMIT 1")
+            );
+            if (cfg != null && cfg.getMaxItems() != null && cfg.getMaxItems() > 0) {
+                return cfg.getMaxItems();
+            }
         }
         Object maxItemsObj = section != null ? section.get("maxItems") : null;
         if (maxItemsObj instanceof Number) {
             return Math.max(1, ((Number) maxItemsObj).intValue());
         }
         return 8;
+    }
+
+    @SuppressWarnings("unchecked")
+    private void validatePinnedItemLimits(Object payload, Long configId) {
+        Map<String, Object> payloadMap = payloadAsMap(payload);
+        Object sectionsObj = payloadMap.get("sections");
+        if (!(sectionsObj instanceof Map)) {
+            return;
+        }
+        Map<String, Object> sections = (Map<String, Object>) sectionsObj;
+        for (String sectionKey : RECOMMEND_SECTION_KEYS) {
+            Object sectionObj = sections.get(sectionKey);
+            if (!(sectionObj instanceof Map)) {
+                continue;
+            }
+            Map<String, Object> section = copyToStringKeyMap((Map<?, ?>) sectionObj);
+            Object itemsObj = section.get("items");
+            if (!(itemsObj instanceof List)) {
+                continue;
+            }
+            int pinnedEnabledCount = 0;
+            for (Object itemObj : (List<?>) itemsObj) {
+                if (!(itemObj instanceof Map)) {
+                    continue;
+                }
+                Map<String, Object> item = copyToStringKeyMap((Map<?, ?>) itemObj);
+                String sourceType = asString(item.get("sourceType"));
+                boolean manualItem = !StringUtils.hasText(sourceType) || "manual".equalsIgnoreCase(sourceType);
+                if (!manualItem) {
+                    continue;
+                }
+                if (isEnabledValue(item.get("enabled"))) {
+                    pinnedEnabledCount++;
+                }
+            }
+            int maxItems = resolveSectionSlots(configId, sectionKey, section);
+            if (pinnedEnabledCount > maxItems) {
+                throw new IllegalArgumentException("模块[" + sectionKey + "]固定上架数量(" + pinnedEnabledCount
+                        + ")超过展示上限(" + maxItems + ")");
+            }
+        }
     }
 
     private Long getCurrentUserId() {

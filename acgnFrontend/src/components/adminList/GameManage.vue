@@ -6,45 +6,94 @@
       <el-button type="success" @click="openCreateDialog">新增游戏</el-button>
     </div>
 
-    <el-table :data="tableData" v-loading="loading" border stripe row-key="id">
-      <el-table-column prop="id" label="ID" width="180" class-name="game-id-column" />
-      <el-table-column label="封面" width="120" align="center">
+    <el-table :data="tableData" v-loading="loading" border row-key="id" style="width: 100%">
+      <el-table-column label="游戏信息" min-width="640">
         <template #default="{ row }">
-          <el-image
-            v-if="resolveGameCover(row)"
-            :src="resolveGameCover(row)"
-            fit="cover"
-            style="width: 80px; height: 80px; border-radius: 8px"
-            :preview-src-list="[resolveGameCover(row)]"
-            :preview-teleported="true"
-          />
-          <div v-else class="thumb-placeholder">暂无</div>
-        </template>
-      </el-table-column>
-      <el-table-column prop="title" label="游戏名称" min-width="180" show-overflow-tooltip />
-      <el-table-column prop="releaseDate" label="发售日期" width="140" />
-      <el-table-column label="平台" min-width="180" show-overflow-tooltip>
-        <template #default="{ row }">
-          <span>{{ Array.isArray(row.platformNames) ? row.platformNames.join(' / ') : '' }}</span>
-        </template>
-      </el-table-column>
-      <el-table-column label="状态" width="100">
-        <template #default="{ row }">
-          <el-tag :type="statusTagType(row.status)">{{ statusLabelMap[row.status] || '未知' }}</el-tag>
-        </template>
-      </el-table-column>
-      <el-table-column prop="viewCount" label="浏览" width="100" />
-      <el-table-column prop="uploadTime" label="创建时间" min-width="170" />
-      <el-table-column label="操作" width="220" fixed="right">
-        <template #default="{ row }">
-          <el-space :size="8" wrap>
-            <el-button size="small" type="primary" @click="openEditDialog(row)">编辑</el-button>
-            <el-button size="small" @click="openRelationDialog(row)">关联内容</el-button>
-            <el-button size="small" type="warning" @click="toggleStatus(row)">
-              {{ Number(row.status) === 1 ? '下架' : '上架' }}
-            </el-button>
-            <el-button size="small" type="danger" @click="deleteRow(row)">删除</el-button>
-          </el-space>
+          <div
+            class="admin-card-row"
+            :class="{ 'is-hover': hoverRowId === row.id }"
+            @mouseenter="hoverRowId = row.id"
+            @mouseleave="hoverRowId = null"
+          >
+            <div class="admin-card-thumb admin-card-thumb-a5">
+              <el-image
+                :src="resolveGameCover(row)"
+                fit="cover"
+                :preview-src-list="resolveGameCover(row) ? [resolveGameCover(row)] : []"
+                :preview-teleported="true"
+              >
+                <template #error>
+                  <div class="admin-thumb-placeholder">无封面</div>
+                </template>
+              </el-image>
+            </div>
+
+            <div class="admin-card-info">
+              <div class="admin-card-title-row">
+                <div class="admin-card-title" :title="row.title">
+                  {{ row.title || '未命名游戏' }}
+                </div>
+                <el-tag size="small" :type="statusTagType(row.status)">
+                  {{ statusLabelMap[row.status] || '未知' }}
+                </el-tag>
+              </div>
+
+              <div class="admin-card-meta">
+                <span>游戏 ID：{{ row.id }}</span>
+              </div>
+              <div class="admin-card-meta">
+                <span>平台：{{ Array.isArray(row.platformNames) ? row.platformNames.join(' / ') : '-' }}</span>
+              </div>
+              <div class="admin-card-meta">
+                <span>发售日期：{{ row.releaseDate || '-' }}</span>
+                <span>浏览：{{ row.viewCount ?? 0 }}</span>
+              </div>
+              <div class="admin-card-meta">
+                <span>创建时间：{{ row.uploadTime || '-' }}</span>
+              </div>
+
+              <div
+                class="admin-card-action-bar"
+                :class="{
+                  'is-visible': adminSettings.actionButtonMode === 'always' || hoverRowId === row.id,
+                }"
+              >
+                <div class="admin-card-action-buttons">
+                  <el-button
+                    class="admin-card-action-btn"
+                    type="primary"
+                    size="small"
+                    @click="openEditDialog(row)"
+                  >
+                    编辑信息
+                  </el-button>
+                  <el-button
+                    class="admin-card-action-btn"
+                    size="small"
+                    @click="openRelationDialog(row)"
+                  >
+                    关联内容
+                  </el-button>
+                  <el-button
+                    class="admin-card-action-btn"
+                    type="warning"
+                    size="small"
+                    @click="toggleStatus(row)"
+                  >
+                    {{ Number(row.status) === 1 ? '下架' : '上架' }}
+                  </el-button>
+                  <el-button
+                    class="admin-card-delete-btn"
+                    type="danger"
+                    size="small"
+                    @click="deleteRow(row)"
+                  >
+                    删除
+                  </el-button>
+                </div>
+              </div>
+            </div>
+          </div>
         </template>
       </el-table-column>
     </el-table>
@@ -144,9 +193,15 @@ import { listTags } from '@/api/tag.js'
 import CoverUploadCropper from '@/components/music/CoverUploadCropper.vue'
 import ContentRelationDialog from '@/components/admin/ContentRelationDialog.vue'
 import { toAbsoluteUrl, uploadCover } from '@/api/animeApi.js'
+import { useAdminSettings } from '@/js/adminSettings.js'
+import '@/assets/styles/admin-card.css'
 
 const tableData = ref([])
 const loading = ref(false)
+const hoverRowId = ref(null)
+
+const { getSettings } = useAdminSettings()
+const adminSettings = getSettings()
 
 const pagination = reactive({
   pageNum: 1,

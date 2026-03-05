@@ -118,6 +118,7 @@
     </el-table>
 
     <div class="pagination">
+      <span class="pagination-label">Jump to</span>
       <el-pagination
           v-model:current-page="currentPage"
           v-model:page-size="pageSize"
@@ -1814,6 +1815,18 @@ onBeforeUnmount(() => {
   align-items: center;
   margin-bottom: 16px;
   flex-wrap: wrap;
+}
+.
+.pagination {
+  margin-top: 16px;
+  display: flex;
+  justify-content: center;
+  align-items: center;
+  gap: 10px;
+}
+.pagination-label {
+  font-size: 13px;
+  color: #909399;
 }
 .comic-manage .thumb-placeholder {
   display: flex;

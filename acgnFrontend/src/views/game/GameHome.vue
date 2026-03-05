@@ -197,6 +197,7 @@ import { ChevronLeftIcon, ChevronRightIcon } from '@heroicons/vue/24/solid';
 import GameSection from '@/components/game/GameSection.vue';
 import gameApi from '@/api/gameApi';
 import { toAbsoluteUrl } from '@/api/animeApi';
+import { toIdString } from '@/js/id';
 
 interface Banner {
   id: number;
@@ -215,7 +216,7 @@ interface MonthlyHighlight {
 }
 
 interface NewsItem {
-  id: number;
+  id: string;
   title: string;
   publishDate: string;
   associatedGame: {
@@ -274,7 +275,7 @@ const normalizeMonthlyHighlight = (payload: any): MonthlyHighlight | null => {
 const normalizeNewsItem = (item: any): NewsItem => {
   const firstGame = Array.isArray(item?.associatedGames) ? item.associatedGames[0] : null;
   return {
-    id: Number(item?.id || 0),
+    id: toIdString(item?.id),
     title: item?.title || '',
     publishDate: item?.publishDate || '',
     associatedGame: {

@@ -20,6 +20,10 @@ import com.acgn.service.game.GameAdminService;
 import com.baomidou.mybatisplus.core.conditions.query.LambdaQueryWrapper;
 import com.baomidou.mybatisplus.core.metadata.IPage;
 import com.baomidou.mybatisplus.extension.plugins.pagination.Page;
+import java.nio.charset.StandardCharsets;
+import java.nio.file.Files;
+import java.nio.file.Paths;
+import java.nio.file.StandardOpenOption;
 import java.time.LocalDate;
 import java.util.Collections;
 import java.util.HashMap;
@@ -255,21 +259,23 @@ public class GameAdminServiceImpl implements GameAdminService {
         if (id == null) {
             return;
         }
+        logJson("{\"sessionId\":\"875ada\",\"runId\":\"game-delete-pre\",\"hypothesisId\":\"G1\",\"location\":\"GameAdminServiceImpl.java:254\",\"message\":\"delete_game_enter\",\"data\":{\"id\":" 
+                + (id == null ? "null" : String.valueOf(id)) + "},\"timestamp\":" + System.currentTimeMillis() + "}");
         Content content = requireGameContent(id);
         Game game = gamePlatformPersistenceSupport.populatePlatformCodes(gameMapper.selectById(id));
         String oldCover = content.getCoverUrl();
         String oldBanner = game != null ? game.getCoverBannerUrl() : null;
 
-        content.setIsDeleted(1);
-        contentMapper.updateById(content);
-
+        // 使用逻辑删除，确保与 @TableLogic 配置一致
+        contentMapper.deleteById(id);
         if (game != null) {
-            game.setIsDeleted(1);
-            gameMapper.updateById(game);
+            gameMapper.deleteById(id);
         }
 
         cleanupOldImage(oldCover, null);
         cleanupOldImage(oldBanner, null);
+        logJson("{\"sessionId\":\"875ada\",\"runId\":\"game-delete-pre\",\"hypothesisId\":\"G1\",\"location\":\"GameAdminServiceImpl.java:271\",\"message\":\"delete_game_done\",\"data\":{\"id\":" 
+                + String.valueOf(id) + "},\"timestamp\":" + System.currentTimeMillis() + "}");
     }
 
     private Map<Long, List<String>> buildTagNames(List<Long> contentIds) {
@@ -322,11 +328,30 @@ public class GameAdminServiceImpl implements GameAdminService {
 
     private Content requireGameContent(Long id) {
         Content content = contentMapper.selectById(id);
+        logJson("{\"sessionId\":\"875ada\",\"runId\":\"game-delete-pre\",\"hypothesisId\":\"G2\",\"location\":\"GameAdminServiceImpl.java:323\",\"message\":\"require_game_content\",\"data\":{\"id\":" 
+                + (id == null ? "null" : String.valueOf(id)) 
+                + ",\"exists\":" + (content != null) 
+                + ",\"contentType\":" + (content == null ? "null" : String.valueOf(content.getContentType())) 
+                + ",\"isDeleted\":" + (content == null ? "null" : String.valueOf(content.getIsDeleted())) 
+                + "},\"timestamp\":" + System.currentTimeMillis() + "}");
         if (content == null
                 || !Objects.equals(content.getContentType(), CONTENT_TYPE_GAME)
                 || Objects.equals(content.getIsDeleted(), 1)) {
             throw new IllegalArgumentException("游戏不存在");
         }
         return content;
+    }
+
+    private void logJson(String json) {
+        // #region agent log
+        try {
+            Files.write(
+                    Paths.get("e:/springBootProject/acgnProject/debug-875ada.log"),
+                    (json + System.lineSeparator()).getBytes(StandardCharsets.UTF_8),
+                    StandardOpenOption.CREATE,
+                    StandardOpenOption.APPEND);
+        } catch (Exception ignored) {
+        }
+        // #endregion
     }
 }

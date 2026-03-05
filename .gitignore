@@ -13,3 +13,9 @@ target/
 *.jar
 *.jar.original
 .debugLog/
+*.log
+logs/
+debugLog/
+*.tmp
+*.temp
+FileData/

@@ -96,6 +96,7 @@
     </el-table>
 
     <div class="pagination">
+      <span class="pagination-label">Jump to</span>
       <el-pagination
           v-model:current-page="currentPage"
           v-model:page-size="pageSize"
@@ -702,7 +703,8 @@ async function fetchAnimes() {
       region: regionFilter.value || undefined,
     })
     tableData.value = items
-    total.value = totalCount
+    const safeTotal = Number(totalCount ?? items.length)
+    total.value = Number.isFinite(safeTotal) && safeTotal > 0 ? safeTotal : items.length
   } catch (error) {
     console.error('获取番剧列表失败', error)
     ElMessage.error(error?.message || '获取番剧列表失败')
@@ -1050,7 +1052,14 @@ fetchAnimes()
 
 .pagination {
   margin-top: 16px;
-  text-align: right;
+  display: flex;
+  justify-content: center;
+  align-items: center;
+  gap: 10px;
+}
+.pagination-label {
+  font-size: 13px;
+  color: #909399;
 }
 
 .form-grid {

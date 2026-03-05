@@ -29,61 +29,107 @@
       <el-button type="success" @click="openCreateDialog">新增</el-button>
     </div>
 
-    <el-table :data="tableData" border stripe row-key="id" v-loading="loading">
-      <el-table-column prop="id" label="ID" width="180" class-name="news-id-column" />
-      <el-table-column label="封面" width="120">
+    <el-table :data="tableData" border row-key="id" v-loading="loading" style="width: 100%">
+      <el-table-column label="新闻信息" min-width="640">
         <template #default="{ row }">
-          <template v-if="resolveNewsCover(row)">
-            <el-image
-              :src="resolveNewsCover(row)"
-              fit="cover"
-              style="width: 80px; height: 45px; border-radius: 4px"
-              lazy
-            />
-          </template>
-          <span v-else>暂无封面</span>
-        </template>
-      </el-table-column>
-      <el-table-column label="标题" min-width="220" show-overflow-tooltip>
-        <template #default="{ row }">
-          {{ row.title || '-' }}
-        </template>
-      </el-table-column>
-      <el-table-column label="状态" width="100">
-        <template #default="{ row }">
-          <el-tag :type="statusTagType(row.status)">{{ statusLabel(row.status) }}</el-tag>
-        </template>
-      </el-table-column>
-      <el-table-column label="关联游戏" min-width="160" show-overflow-tooltip>
-        <template #default="{ row }">
-          {{ row.gameTitle || '-' }}
-        </template>
-      </el-table-column>
-      <el-table-column prop="publishTime" label="发布时间" min-width="170" />
-      <el-table-column prop="updateTime" label="更新时间" min-width="170" />
-      <el-table-column label="操作" width="320" fixed="right">
-        <template #default="{ row }">
-          <el-space :size="8" wrap>
-            <el-button type="primary" size="small" @click="openEditDialog(row)">编辑</el-button>
-            <el-button type="primary" size="small" plain @click="openContentDialog(row)">编辑正文</el-button>
-            <el-button
-              v-if="row.status !== 1"
-              size="small"
-              type="success"
-              @click="changeStatus(row, 1)"
-            >
-              发布
-            </el-button>
-            <el-button
-              v-else
-              size="small"
-              type="warning"
-              @click="changeStatus(row, 2)"
-            >
-              下架
-            </el-button>
-            <el-button type="danger" size="small" @click="deleteRow(row)">删除</el-button>
-          </el-space>
+          <div
+            class="admin-card-row"
+            :class="{ 'is-hover': hoverRowId === row.id }"
+            @mouseenter="hoverRowId = row.id"
+            @mouseleave="hoverRowId = null"
+          >
+            <div class="admin-card-thumb admin-card-thumb-16x9">
+              <el-image
+                :src="resolveNewsCover(row)"
+                fit="cover"
+                :preview-src-list="resolveNewsCover(row) ? [resolveNewsCover(row)] : []"
+                :preview-teleported="true"
+              >
+                <template #error>
+                  <div class="admin-thumb-placeholder">无封面</div>
+                </template>
+              </el-image>
+            </div>
+
+            <div class="admin-card-info">
+              <div class="admin-card-title-row">
+                <div class="admin-card-title" :title="row.title">
+                  {{ row.title || '未命名新闻' }}
+                </div>
+                <el-tag size="small" :type="statusTagType(row.status)">
+                  {{ statusLabel(row.status) }}
+                </el-tag>
+              </div>
+
+              <div class="admin-card-meta">
+                <span>新闻 ID：{{ row.id }}</span>
+              </div>
+              <div class="admin-card-meta">
+                <span>关联游戏：{{ row.gameTitle || '-' }}</span>
+              </div>
+              <div class="admin-card-meta">
+                <span>发布时间：{{ row.publishTime || '-' }}</span>
+                <span>更新时间：{{ row.updateTime || '-' }}</span>
+              </div>
+              <div class="admin-card-meta">
+                <span>来源：{{ row.sourceName || '-' }}</span>
+                <span>作者：{{ row.author || '-' }}</span>
+              </div>
+
+              <div
+                class="admin-card-action-bar"
+                :class="{
+                  'is-visible': adminSettings.actionButtonMode === 'always' || hoverRowId === row.id,
+                }"
+              >
+                <div class="admin-card-action-buttons">
+                  <el-button
+                    class="admin-card-action-btn"
+                    type="primary"
+                    size="small"
+                    @click="openEditDialog(row)"
+                  >
+                    编辑信息
+                  </el-button>
+                  <el-button
+                    class="admin-card-action-btn"
+                    type="primary"
+                    size="small"
+                    plain
+                    @click="openContentDialog(row)"
+                  >
+                    编辑正文
+                  </el-button>
+                  <el-button
+                    v-if="row.status !== 1"
+                    class="admin-card-action-btn"
+                    type="success"
+                    size="small"
+                    @click="changeStatus(row, 1)"
+                  >
+                    发布
+                  </el-button>
+                  <el-button
+                    v-else
+                    class="admin-card-action-btn"
+                    type="warning"
+                    size="small"
+                    @click="changeStatus(row, 2)"
+                  >
+                    下架
+                  </el-button>
+                  <el-button
+                    class="admin-card-delete-btn"
+                    type="danger"
+                    size="small"
+                    @click="deleteRow(row)"
+                  >
+                    删除
+                  </el-button>
+                </div>
+              </div>
+            </div>
+          </div>
         </template>
       </el-table-column>
     </el-table>
@@ -159,7 +205,12 @@
       destroy-on-close
       :before-close="handleContentDialogBeforeClose"
     >
-      <GameNewsContentEditor v-model="contentForm.contentHtml" v-model:textValue="contentForm.contentText" />
+      <GameNewsContentEditor
+        v-model="contentForm.contentHtml"
+        v-model:textValue="contentForm.contentText"
+        :news-id="contentEditId"
+        :news-title="form.title"
+      />
       <template #footer>
         <el-button @click="handleContentDialogCloseClick">关闭</el-button>
         <el-button type="primary" @click="submitContent">保存正文</el-button>
@@ -184,6 +235,8 @@ import { adminRequest } from '@/api/adminRequest'
 import CoverUploadCropper from '@/components/music/CoverUploadCropper.vue'
 import { toAbsoluteUrl, uploadCover } from '@/api/animeApi.js'
 import GameNewsContentEditor from '@/components/game/GameNewsContentEditor.vue'
+import { useAdminSettings } from '@/js/adminSettings.js'
+import '@/assets/styles/admin-card.css'
 
 function unwrapData(resp) {
   if (resp && typeof resp === 'object' && resp.data != null && !Array.isArray(resp.data)) {
@@ -195,6 +248,10 @@ function unwrapData(resp) {
 const loading = ref(false)
 const gameOptions = ref([])
 const tableData = ref([])
+const hoverRowId = ref(null)
+
+const { getSettings } = useAdminSettings()
+const adminSettings = getSettings()
 
 const filters = reactive({ keyword: '', status: null, gameId: null })
 const pagination = reactive({ page: 1, size: 10, total: 0 })
@@ -252,7 +309,12 @@ const statusLabel = (status) => ({ 0: '草稿', 1: '发布', 2: '下架' }[statu
 const statusTagType = (status) => ({ 0: 'info', 1: 'success', 2: 'warning' }[status] || 'info')
 
 async function uploadGameNewsCover(file) {
-  const res = await uploadCover({ file, type: 'game-news', title: form.title || 'game-news-cover' })
+  const res = await uploadCover({
+    file,
+    type: 'game-news',
+    refId: currentId.value || undefined,
+    title: form.title || 'game-news-cover',
+  })
   return res?.data || ''
 }
 

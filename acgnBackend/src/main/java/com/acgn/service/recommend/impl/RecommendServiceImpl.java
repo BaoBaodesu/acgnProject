@@ -33,6 +33,9 @@ public class RecommendServiceImpl implements RecommendService {
     private static final String SOURCE_MANUAL = "manual";
     private static final String SOURCE_GENERATED = "generated";
     private static final int DEFAULT_LOW_DATA_THRESHOLD = 16;
+    private static final double DEFAULT_HOT_WEIGHT = 0.75;
+    private static final double DEFAULT_FRESH_WEIGHT = 0.25;
+    private static final double DEFAULT_EXPLORE_RATIO = 0.1;
 
     private static final Map<String, Integer> TYPE_NUM_MAP = new HashMap<>();
 
@@ -79,7 +82,7 @@ public class RecommendServiceImpl implements RecommendService {
     public List<RecommendItemVO> getRecommendSection(Long userId, Long configId, int slots) {
         SectionDisplayPolicy displayPolicy = resolveSectionDisplayPolicy(configId, "recommend");
         List<Map<String, Object>> adminItems = queryAdminItems("recommend", configId);
-        List<RecommendItemVO> adminCandidates = new ArrayList<>();
+        List<RecommendItemVO> pinnedCandidates = new ArrayList<>();
         Set<Long> adminIds = new HashSet<>();
 
         for (Map<String, Object> item : adminItems) {
@@ -91,7 +94,8 @@ public class RecommendServiceImpl implements RecommendService {
             vo.setBoosted(true);
             vo.setFinalScore(ADMIN_BOOST_FACTOR);
             vo.setSourceType(SOURCE_MANUAL);
-            adminCandidates.add(vo);
+            vo.setManualPinned(true);
+            pinnedCandidates.add(vo);
             adminIds.add(cid);
         }
 
@@ -107,50 +111,35 @@ public class RecommendServiceImpl implements RecommendService {
             candidates.addAll(getSnapshotCandidates(type, slots * 3));
         }
         candidates.removeIf(c -> adminIds.contains(c.getContentId()));
+        candidates = deduplicateByContentId(candidates);
 
         boolean personalized = userId != null && actionCnt >= coldStartThreshold;
-        double personalW = actionCnt >= lightUserThreshold ? personalWeightActive : personalWeightLight;
-        double hotW = 1.0 - personalW;
-        double maxHot = candidates.stream()
-                .mapToDouble(c -> c.getHotScore() != null ? c.getHotScore().doubleValue() : 0)
-                .max().orElse(1.0);
-        if (maxHot == 0) {
-            maxHot = 1.0;
+        double personalW = clamp01(displayPolicy.getPersonalWeight());
+        if (personalW <= 0) {
+            personalW = clamp01(actionCnt >= lightUserThreshold ? personalWeightActive : personalWeightLight);
         }
 
         for (RecommendItemVO c : candidates) {
-            double hotNorm = (c.getHotScore() != null ? c.getHotScore().doubleValue() : 0) / maxHot;
-            double freshness = c.getFreshnessScore() != null ? c.getFreshnessScore() : 0.0;
-            double finalScore = Math.max(hotNorm, freshness);
+            double finalScore = scoreByPolicy(c, displayPolicy);
             if (personalized) {
                 double personalScore = calcPersonalScore(c.getContentId(), c.getContentType(), userId);
-                finalScore = personalScore * personalW + Math.max(hotNorm, freshness) * hotW;
+                finalScore = personalScore * personalW + finalScore * (1.0 - personalW);
             }
             c.setFinalScore(finalScore);
             c.setSlotType("main");
             c.setStrategyId(personalized ? "hot_personalized" : "hot");
             c.setSourceType(SOURCE_GENERATED);
+            c.setManualPinned(false);
         }
-
-        List<RecommendItemVO> allCandidates = new ArrayList<>(adminCandidates);
-        allCandidates.addAll(candidates);
-        allCandidates.sort(Comparator.comparingDouble(RecommendItemVO::getFinalScore).reversed());
-
-        if (shouldShowAllCandidates(displayPolicy, null, allCandidates.size())) {
-            return new ArrayList<>(allCandidates);
-        }
-
-        List<RecommendItemVO> base = new ArrayList<>(
-                allCandidates.subList(0, Math.min(slots, allCandidates.size())));
-
-        return injectExploreSlots(null, base, slots);
+        candidates.sort(Comparator.comparingDouble(RecommendItemVO::getFinalScore).reversed());
+        return composeSectionWithPinned(null, slots, displayPolicy, pinnedCandidates, candidates);
     }
 
     @Override
     public List<RecommendItemVO> getHotSection(String contentType, String sectionKey, Long configId, int slots) {
         SectionDisplayPolicy displayPolicy = resolveSectionDisplayPolicy(configId, sectionKey);
         List<Map<String, Object>> adminItems = queryAdminItems(sectionKey, configId);
-        List<RecommendItemVO> adminCandidates = new ArrayList<>();
+        List<RecommendItemVO> pinnedCandidates = new ArrayList<>();
         Set<Long> adminIds = new HashSet<>();
 
         for (Map<String, Object> item : adminItems) {
@@ -160,38 +149,107 @@ public class RecommendServiceImpl implements RecommendService {
             vo.setBoosted(true);
             vo.setFinalScore(ADMIN_BOOST_FACTOR);
             vo.setSourceType(SOURCE_MANUAL);
-            adminCandidates.add(vo);
+            vo.setManualPinned(true);
+            pinnedCandidates.add(vo);
             adminIds.add(toLong(item.get("content_id")));
         }
 
         List<RecommendItemVO> hotItems = getSnapshotCandidates(contentType, slots * 2);
         hotItems.removeIf(c -> adminIds.contains(c.getContentId()));
-        double maxHot = hotItems.stream()
-                .mapToDouble(c -> c.getHotScore() != null ? c.getHotScore().doubleValue() : 0)
-                .max().orElse(1.0);
-        if (maxHot == 0) {
-            maxHot = 1.0;
-        }
+        hotItems = deduplicateByContentId(hotItems);
         for (RecommendItemVO item : hotItems) {
-            double hotNorm = (item.getHotScore() != null ? item.getHotScore().doubleValue() : 0) / maxHot;
-            double freshness = item.getFreshnessScore() != null ? item.getFreshnessScore() : 0.0;
-            item.setFinalScore(Math.max(hotNorm, freshness));
+            item.setFinalScore(scoreByPolicy(item, displayPolicy));
             item.setSlotType("main");
             item.setStrategyId("hot");
             item.setSourceType(SOURCE_GENERATED);
+            item.setManualPinned(false);
+        }
+        hotItems.sort(Comparator.comparingDouble(RecommendItemVO::getFinalScore).reversed());
+        return composeSectionWithPinned(contentType, slots, displayPolicy, pinnedCandidates, hotItems);
+    }
+
+    private List<RecommendItemVO> composeSectionWithPinned(String contentType,
+                                                           int slots,
+                                                           SectionDisplayPolicy displayPolicy,
+                                                           List<RecommendItemVO> pinnedCandidates,
+                                                           List<RecommendItemVO> rankedCandidates) {
+        List<RecommendItemVO> pinned = pinnedCandidates == null ? new ArrayList<>() : new ArrayList<>(pinnedCandidates);
+        List<RecommendItemVO> generated = rankedCandidates == null ? new ArrayList<>() : new ArrayList<>(rankedCandidates);
+        Set<Long> pinnedIds = pinned.stream()
+                .map(RecommendItemVO::getContentId)
+                .filter(id -> id != null && id > 0)
+                .collect(Collectors.toSet());
+        generated.removeIf(item -> pinnedIds.contains(item.getContentId()));
+
+        List<RecommendItemVO> merged = new ArrayList<>(pinned);
+        merged.addAll(generated);
+        if (shouldShowAllCandidates(displayPolicy, contentType, merged.size())) {
+            return merged;
         }
 
-        List<RecommendItemVO> allCandidates = new ArrayList<>(adminCandidates);
-        allCandidates.addAll(hotItems);
-        allCandidates.sort(Comparator.comparingDouble(RecommendItemVO::getFinalScore).reversed());
-
-        if (shouldShowAllCandidates(displayPolicy, contentType, allCandidates.size())) {
-            return new ArrayList<>(allCandidates);
+        int safeSlots = Math.max(slots, 0);
+        if (safeSlots == 0) {
+            return Collections.emptyList();
         }
 
-        List<RecommendItemVO> base = new ArrayList<>(
-                allCandidates.subList(0, Math.min(slots, allCandidates.size())));
-        return injectExploreSlots(contentType, base, slots);
+        List<RecommendItemVO> result = new ArrayList<>();
+        int pinnedKeep = Math.min(safeSlots, pinned.size());
+        if (pinnedKeep > 0) {
+            result.addAll(pinned.subList(0, pinnedKeep));
+        }
+        int remainSlots = safeSlots - result.size();
+        if (remainSlots <= 0) {
+            return result;
+        }
+
+        List<RecommendItemVO> base = new ArrayList<>(generated.subList(0, Math.min(remainSlots, generated.size())));
+        Set<Long> externalExcludeIds = result.stream()
+                .map(RecommendItemVO::getContentId)
+                .filter(id -> id != null && id > 0)
+                .collect(Collectors.toSet());
+        List<RecommendItemVO> mergedGenerated = injectExploreSlots(contentType, base, remainSlots, externalExcludeIds, displayPolicy);
+        result.addAll(mergedGenerated);
+        if (result.size() > safeSlots) {
+            return new ArrayList<>(result.subList(0, safeSlots));
+        }
+        return result;
+    }
+
+    private double scoreByPolicy(RecommendItemVO item, SectionDisplayPolicy policy) {
+        double hotNorm = normalizeHotScore(item);
+        double freshNorm = normalizeFreshnessScore(item);
+        double hotWeight = policy != null && policy.getHotWeight() > 0 ? policy.getHotWeight() : DEFAULT_HOT_WEIGHT;
+        double freshWeight = policy != null && policy.getFreshWeight() > 0 ? policy.getFreshWeight() : DEFAULT_FRESH_WEIGHT;
+        double sum = hotWeight + freshWeight;
+        if (sum <= 0) {
+            hotWeight = DEFAULT_HOT_WEIGHT;
+            freshWeight = DEFAULT_FRESH_WEIGHT;
+            sum = hotWeight + freshWeight;
+        }
+        return (hotNorm * hotWeight + freshNorm * freshWeight) / sum;
+    }
+
+    private double normalizeHotScore(RecommendItemVO item) {
+        if (item == null || item.getHotScore() == null) {
+            return 0.0;
+        }
+        double score = item.getHotScore().doubleValue();
+        if (score <= 0) {
+            return 0.0;
+        }
+        return score / (score + 100.0);
+    }
+
+    private double normalizeFreshnessScore(RecommendItemVO item) {
+        if (item == null || item.getFreshnessScore() == null) {
+            return 0.0;
+        }
+        double freshness = item.getFreshnessScore();
+        if (freshness <= 0) {
+            return 0.0;
+        }
+        double base = FRESH_CONTENT_SCORE > 0 ? FRESH_CONTENT_SCORE : 1.0;
+        return Math.min(freshness / base, 1.0);
     }
 
     @Override
@@ -672,6 +730,10 @@ public class RecommendServiceImpl implements RecommendService {
             Map<String, Object> config = objectMapper.readValue((String) raw, new TypeReference<Map<String, Object>>() {});
             policy.setShowAllWhenLowData(toBoolean(config.get("showAllWhenLowData")));
             policy.setLowDataThreshold(toInt(config.get("lowDataThreshold"), DEFAULT_LOW_DATA_THRESHOLD));
+            policy.setHotWeight(toDouble(config.get("hotWeight"), DEFAULT_HOT_WEIGHT));
+            policy.setFreshWeight(toDouble(config.get("freshWeight"), DEFAULT_FRESH_WEIGHT));
+            policy.setPersonalWeight(toDouble(config.get("personalWeight"), 0.0));
+            policy.setExploreRatio(toDouble(config.get("exploreRatio"), DEFAULT_EXPLORE_RATIO));
         } catch (Exception e) {
             log.debug("解析分区展示策略失败 configId={} sectionKey={}", configId, sectionKey, e);
         }
@@ -741,6 +803,7 @@ public class RecommendServiceImpl implements RecommendService {
         vo.setBadgeText((String) item.get("badge_text"));
         vo.setHotScore(BigDecimal.ZERO);
         vo.setSourceType(SOURCE_MANUAL);
+        vo.setManualPinned(toInt(item.get("is_pinned")) == 1);
         return vo;
     }
 
@@ -795,7 +858,30 @@ public class RecommendServiceImpl implements RecommendService {
         if (v == null) {
             return 0;
         }
-        return ((Number) v).intValue();
+        if (v instanceof Number) {
+            return ((Number) v).intValue();
+        }
+        if (v instanceof Boolean) {
+            return (Boolean) v ? 1 : 0;
+        }
+        if (v instanceof String) {
+            String text = ((String) v).trim();
+            if (text.isEmpty()) {
+                return 0;
+            }
+            if ("true".equalsIgnoreCase(text)) {
+                return 1;
+            }
+            if ("false".equalsIgnoreCase(text)) {
+                return 0;
+            }
+            try {
+                return Integer.parseInt(text);
+            } catch (NumberFormatException ignore) {
+                return 0;
+            }
+        }
+        return 0;
     }
 
     private int toInt(Object v, int def) {
@@ -805,10 +891,19 @@ public class RecommendServiceImpl implements RecommendService {
         if (v instanceof Number) {
             return ((Number) v).intValue();
         }
+        if (v instanceof Boolean) {
+            return (Boolean) v ? 1 : 0;
+        }
         if (v instanceof String) {
             String text = ((String) v).trim();
             if (text.isEmpty()) {
                 return def;
+            }
+            if ("true".equalsIgnoreCase(text)) {
+                return 1;
+            }
+            if ("false".equalsIgnoreCase(text)) {
+                return 0;
             }
             try {
                 return Integer.parseInt(text);
@@ -839,7 +934,48 @@ public class RecommendServiceImpl implements RecommendService {
         if (v instanceof BigDecimal) {
             return ((BigDecimal) v).doubleValue();
         }
-        return ((Number) v).doubleValue();
+        if (v instanceof Number) {
+            return ((Number) v).doubleValue();
+        }
+        if (v instanceof String) {
+            String text = ((String) v).trim();
+            if (text.isEmpty()) {
+                return def;
+            }
+            try {
+                return Double.parseDouble(text);
+            } catch (NumberFormatException ignore) {
+                return def;
+            }
+        }
+        return def;
+    }
+
+    private static double clamp01(double value) {
+        if (Double.isNaN(value)) {
+            return 0.0;
+        }
+        if (value < 0.0) {
+            return 0.0;
+        }
+        if (value > 1.0) {
+            return 1.0;
+        }
+        return value;
+    }
+
+    private List<RecommendItemVO> deduplicateByContentId(List<RecommendItemVO> list) {
+        if (list == null || list.isEmpty()) {
+            return Collections.emptyList();
+        }
+        Map<Long, RecommendItemVO> map = new HashMap<>();
+        for (RecommendItemVO item : list) {
+            if (item == null || item.getContentId() == null || item.getContentId() <= 0) {
+                continue;
+            }
+            map.putIfAbsent(item.getContentId(), item);
+        }
+        return new ArrayList<>(map.values());
     }
 
     /**
@@ -847,29 +983,30 @@ public class RecommendServiceImpl implements RecommendService {
      *
      * @param contentType 限定探索内容的类型，null 表示不限（跨类型，如"今日推荐"）
      */
-    private List<RecommendItemVO> injectExploreSlots(String contentType, List<RecommendItemVO> base, int slots) {
+    private List<RecommendItemVO> injectExploreSlots(String contentType,
+                                                     List<RecommendItemVO> base,
+                                                     int slots,
+                                                     Set<Long> externalExcludeIds,
+                                                     SectionDisplayPolicy policy) {
         if (slots <= 0) {
             return Collections.emptyList();
         }
         if (base == null) {
             base = Collections.emptyList();
         }
+        Set<Long> preExcluded = externalExcludeIds == null ? new HashSet<>() : new HashSet<>(externalExcludeIds);
+        double ratio = policy != null && policy.getExploreRatio() > 0 ? policy.getExploreRatio() : DEFAULT_EXPLORE_RATIO;
+        int exploreSlots = Math.min(2, Math.max(1, (int) Math.ceil(slots * ratio)));
         if (base.isEmpty()) {
-            Set<Long> existedIds = Collections.emptySet();
             String armId = banditStrategyService.chooseArm(
                     "home_explore",
                     Arrays.asList("explore_random", "explore_hot")
             );
-            List<RecommendItemVO> explorePool = buildExplorePoolByArm(contentType, armId, slots, existedIds);
+            List<RecommendItemVO> explorePool = buildExplorePoolByArm(contentType, armId, slots, preExcluded);
             if (explorePool.isEmpty()) {
                 return Collections.emptyList();
             }
             return new ArrayList<>(explorePool.subList(0, Math.min(slots, explorePool.size())));
-        }
-
-        int exploreSlots = Math.min(2, Math.max(1, slots / 10));
-        if (exploreSlots <= 0) {
-            return new ArrayList<>(base.subList(0, Math.min(slots, base.size())));
         }
 
         int mainSlots = Math.max(slots - exploreSlots, 1);
@@ -878,6 +1015,7 @@ public class RecommendServiceImpl implements RecommendService {
         Set<Long> existedIds = main.stream()
                 .map(RecommendItemVO::getContentId)
                 .collect(Collectors.toSet());
+        existedIds.addAll(preExcluded);
 
         String armId = banditStrategyService.chooseArm(
                 "home_explore",
@@ -898,6 +1036,10 @@ public class RecommendServiceImpl implements RecommendService {
             return new ArrayList<>(main.subList(0, slots));
         }
         return main;
+    }
+
+    private List<RecommendItemVO> injectExploreSlots(String contentType, List<RecommendItemVO> base, int slots) {
+        return injectExploreSlots(contentType, base, slots, Collections.emptySet(), new SectionDisplayPolicy());
     }
 
     /**
@@ -948,6 +1090,10 @@ public class RecommendServiceImpl implements RecommendService {
     private static class SectionDisplayPolicy {
         private boolean showAllWhenLowData;
         private int lowDataThreshold = DEFAULT_LOW_DATA_THRESHOLD;
+        private double hotWeight = DEFAULT_HOT_WEIGHT;
+        private double freshWeight = DEFAULT_FRESH_WEIGHT;
+        private double personalWeight;
+        private double exploreRatio = DEFAULT_EXPLORE_RATIO;
 
         public boolean isShowAllWhenLowData() {
             return showAllWhenLowData;
@@ -963,6 +1109,38 @@ public class RecommendServiceImpl implements RecommendService {
 
         public void setLowDataThreshold(int lowDataThreshold) {
             this.lowDataThreshold = lowDataThreshold;
+        }
+
+        public double getHotWeight() {
+            return hotWeight;
+        }
+
+        public void setHotWeight(double hotWeight) {
+            this.hotWeight = hotWeight;
+        }
+
+        public double getFreshWeight() {
+            return freshWeight;
+        }
+
+        public void setFreshWeight(double freshWeight) {
+            this.freshWeight = freshWeight;
+        }
+
+        public double getPersonalWeight() {
+            return personalWeight;
+        }
+
+        public void setPersonalWeight(double personalWeight) {
+            this.personalWeight = clamp01(personalWeight);
+        }
+
+        public double getExploreRatio() {
+            return exploreRatio;
+        }
+
+        public void setExploreRatio(double exploreRatio) {
+            this.exploreRatio = exploreRatio;
         }
     }
 

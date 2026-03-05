@@ -123,6 +123,7 @@
     </el-table>
 
     <div class="pagination">
+      <span class="pagination-label">Jump to</span>
       <el-pagination
           v-model:current-page="currentPage"
           v-model:page-size="pageSize"
@@ -712,7 +713,8 @@ async function fetchVideos() {
     }))
     tableData.value = rows
     await hydrateSeriesDurations(rows)
-    total.value = totalCount
+    const safeTotal = Number(totalCount ?? rows.length)
+    total.value = Number.isFinite(safeTotal) && safeTotal > 0 ? safeTotal : rows.length
   } catch (e) {
     console.error('获取视频列表失败', e)
     ElMessage.error(e?.message || '获取视频列表失败')
@@ -1511,7 +1513,14 @@ fetchVideos()
 
 .pagination {
   margin-top: 16px;
-  text-align: right;
+  display: flex;
+  justify-content: center;
+  align-items: center;
+  gap: 10px;
+}
+.pagination-label {
+  font-size: 13px;
+  color: #909399;
 }
 
 .episode-toolbar {

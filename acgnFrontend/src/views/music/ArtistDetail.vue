@@ -214,7 +214,20 @@ const fetchArtistDetail = async (id) => {
     const response = await fetchArtistDetailApi(id);
     const data = response?.data ?? response;
     const hotTracks = (data?.hotTracks || []).map(mapTrack);
-    const albums = (data?.albums || []).map(mapAlbumCard);
+
+    // 对专辑列表做前端去重，避免后端多种关联查询导致的重复专辑展示
+    const rawAlbums = Array.isArray(data?.albums) ? data.albums : [];
+    const albumMap = new Map();
+    rawAlbums.forEach((album) => {
+      const mapped = mapAlbumCard(album);
+      const key = mapped.id != null
+        ? String(mapped.id)
+        : `${mapped.title || ''}|${mapped.coverUrl || ''}|${mapped.description || ''}`;
+      if (!albumMap.has(key)) {
+        albumMap.set(key, mapped);
+      }
+    });
+    const albums = Array.from(albumMap.values());
     artistData.value = {
       artist: {
         id: data?.artist?.id,

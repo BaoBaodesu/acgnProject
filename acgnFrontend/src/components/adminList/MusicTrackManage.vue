@@ -81,11 +81,9 @@
       <el-pagination
           v-model:current-page="trackPage"
           v-model:page-size="trackPageSize"
-          layout="total, sizes, prev, pager, next, jumper"
-          :page-sizes="[20, 40, 60, 100]"
+          layout="total, prev, pager, next, jumper"
           :total="trackTotal"
           @current-change="fetchTracks"
-          @size-change="handleTrackPageSizeChange"
       />
     </div>
 
@@ -105,7 +103,6 @@
             <ArtistMultiSelect
                 v-model="trackForm.artistIds"
                 :initial-artists="selectedArtists"
-                :max="3"
                 @change="onArtistsChange"
             />
           </el-form-item>
@@ -203,6 +200,8 @@
     >
       <div class="upload-hint">
         <div>歌曲：{{ lyricsUploadTarget?.title || lyricsUploadTarget?.name || '-' }}</div>
+        <div>艺人：{{ formatArtistNames(lyricsUploadTarget?.artistName || lyricsUploadTarget?.artistNames || lyricsUploadTarget?.artist) || '-' }}</div>
+        <div>当前歌词文件：{{ lyricsUploadTarget?.lyricFileName || '暂无歌词文件' }}</div>
         <div class="upload-hint-text">仅支持标准 LRC 歌词文件，建议使用 UTF-8 编码。</div>
       </div>
       <el-form label-width="110px" class="music-form">
@@ -441,8 +440,10 @@ async function fetchTracks() {
       pageSize: trackPageSize.value,
       keyword: trackKeyword.value || undefined,
     })
-    trackList.value = items
-    trackTotal.value = total
+    const safeItems = Array.isArray(items) ? items : []
+    const safeTotal = Number(total ?? safeItems.length)
+    trackList.value = safeItems
+    trackTotal.value = Number.isFinite(safeTotal) && safeTotal > 0 ? safeTotal : safeItems.length
   } catch (error) {
     ElMessage.error(error?.message || '获取歌曲列表失败')
   } finally {
@@ -451,10 +452,6 @@ async function fetchTracks() {
 }
 function resetTrackFilters() {
   trackKeyword.value = ''
-  trackPage.value = 1
-  fetchTracks()
-}
-function handleTrackPageSizeChange() {
   trackPage.value = 1
   fetchTracks()
 }
@@ -686,8 +683,9 @@ async function performLyricsUploadRequest(options) {
   try {
     const savedFileName = await uploadTrackLyrics(lyricsUploadTarget.value.id, options.file)
     await fetchTracks()
+    // 保留弹窗不关闭，便于继续查看/更新歌词；仅刷新当前列表与文件名展示
+    lyricsUploadFileList.value = []
     ElMessage.success(savedFileName ? `歌词上传成功：${savedFileName}` : '歌词上传成功')
-    lyricsDialogVisible.value = false
   } catch (error) {
     ElMessage.error(error?.message || '歌词上传失败')
   } finally {
