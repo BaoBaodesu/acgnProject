@@ -21,6 +21,11 @@ public interface RankingService {
 
     List<RankingSnapshot> getSnapshotByVersion(String contentType, String rankType, Long version);
 
+    /**
+     * 基于当前时间窗口实时计算榜单，而不是依赖已生成的快照。
+     */
+    List<RankingSnapshot> getRealtimeRanking(String contentType, String rankType, int limit);
+
     void addOverride(RankingOverride override);
 
     void updateOverride(RankingOverride override);

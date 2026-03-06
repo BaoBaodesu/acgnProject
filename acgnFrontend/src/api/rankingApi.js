@@ -16,10 +16,22 @@ const unwrap = (res) => {
  * @param {String} params.type - all | anime | comic | novel | music
  * @param {String} params.period - 24h | 7d | 30d | 180d
  * @param {String} params.metric - score | view | like | collect | comment | share
- * @param {Number} params.limit - 默认100
+ * @param {Number} params.page - 页码，默认 1
+ * @param {Number} params.size - 每页大小，默认 10
+ * @param {Number} params.limit - 参与排序的最大条数，默认 100
  */
 export const fetchRankings = (params = {}) => {
-    return request.get('/rankings', { params }).then(unwrap)
+    const {
+        page = 1,
+        size = 10,
+        ...rest
+    } = params
+    const requestParams = {
+        page,
+        size,
+        ...rest,
+    }
+    return request.get('/rankings', { params: requestParams }).then(unwrap)
 }
 
 export default {

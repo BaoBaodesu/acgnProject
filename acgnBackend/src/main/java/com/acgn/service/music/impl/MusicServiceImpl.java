@@ -628,6 +628,7 @@ public class MusicServiceImpl implements MusicService {
                 .coverUrl(track.getCoverUrl())
                 .primaryArtistName(track.getPrimaryArtistName())
                 .albumId(track.getAlbumId())
+                .albumContentId(track.getAlbumContentId())
                 .albumTitle(track.getAlbumTitle())
                 .durationSeconds(track.getDurationSeconds())
                 .playCount(track.getPlayCount())

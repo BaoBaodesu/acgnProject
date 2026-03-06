@@ -1,4 +1,4 @@
-<template>
+﻿<template>
   <div class="space-y-3">
     <article
       v-for="item in items"
@@ -62,6 +62,7 @@
 <script setup lang="ts">
 import { defineEmits, defineProps, toRefs } from 'vue'
 import { BASE_URL } from '@/api/request'
+import { formatHotScoreInt } from '@/utils/hotScore'
 
 interface RankingStat {
   view: number
@@ -95,8 +96,6 @@ const formatNumber = (num: number): string => {
   return num.toString()
 }
 
-const formatInteger = (num: number): string => Math.round(Number(num) || 0).toString()
-
 const getHighlightValue = (item: RankingItem): number => {
   if (metric.value === 'score') return item.score
   if (metric.value === 'view') return item.stat.view
@@ -109,7 +108,7 @@ const getHighlightValue = (item: RankingItem): number => {
 
 const formatHighlightValue = (item: RankingItem): string => {
   const value = getHighlightValue(item)
-  return metric.value === 'score' ? formatInteger(value) : formatNumber(value)
+  return metric.value === 'score' ? formatHotScoreInt(value) : formatNumber(value)
 }
 
 const resolveCoverUrl = (url: string): string => {

@@ -49,6 +49,7 @@ public class RankingServiceImpl implements RankingService {
     }
 
     private static final int SNAPSHOT_LIMIT = 100;
+    private static final int HOT_SCORE_SCALE = 1;
 
     @Autowired
     private RankingSnapshotMapper snapshotMapper;
@@ -96,6 +97,10 @@ public class RankingServiceImpl implements RankingService {
     }
 
     private String buildRankingSourceSql(String table, int ctNum, String rankType) {
+        return buildRankingSourceSql(table, ctNum, rankType, SNAPSHOT_LIMIT);
+    }
+
+    private String buildRankingSourceSql(String table, int ctNum, String rankType, int limit) {
         String viewExpr = "COALESCE(metric.view_count, 0)";
         String likeExpr = "COALESCE(metric.like_count, 0)";
         String collectExpr = "COALESCE(metric.collect_count, 0)";
@@ -123,7 +128,7 @@ public class RankingServiceImpl implements RankingService {
                 " JOIN content c ON c.id = t.id" +
                 buildMetricSourceSql(ctNum, rankType) +
                 " WHERE c.is_deleted = 0" +
-                " ORDER BY score DESC LIMIT " + SNAPSHOT_LIMIT;
+                " ORDER BY score DESC LIMIT " + Math.max(1, Math.min(limit, SNAPSHOT_LIMIT));
     }
 
     private String buildMetricSourceSql(int ctNum, String rankType) {
@@ -172,7 +177,7 @@ public class RankingServiceImpl implements RankingService {
     private String buildTimeFilter(String rankType, String column) {
         switch (rankType) {
             case "daily":
-                return " AND DATE(" + column + ") = CURDATE()";
+                return " AND " + column + " >= DATE_SUB(NOW(), INTERVAL 24 HOUR)";
             case "weekly":
                 return " AND " + column + " >= DATE_SUB(NOW(), INTERVAL 7 DAY)";
             case "monthly":
@@ -236,7 +241,53 @@ public class RankingServiceImpl implements RankingService {
     }
 
     @Override
+    public List<RankingSnapshot> getRealtimeRanking(String contentType, String rankType, int limit) {
+        int safeLimit = Math.max(1, Math.min(limit, SNAPSHOT_LIMIT));
+        Integer ctNum = TYPE_NUM_MAP.get(contentType);
+        String table = TYPE_TABLE_MAP.get(contentType);
+        if (ctNum == null || table == null) {
+            log.warn("[Ranking] realtime 未知内容类型: {}", contentType);
+            return Collections.emptyList();
+        }
+
+        String sql = buildRankingSourceSql(table, ctNum, rankType, safeLimit);
+        List<Map<String, Object>> rows;
+        try {
+            rows = jdbcTemplate.queryForList(sql);
+        } catch (Exception e) {
+            log.error("[Ranking] realtime 查询失败 type={} rankType={}", contentType, rankType, e);
+            return Collections.emptyList();
+        }
+        if (rows.isEmpty()) {
+            return Collections.emptyList();
+        }
+
+        List<RankingSnapshot> snapshotList = new ArrayList<>();
+        int position = 1;
+        for (Map<String, Object> row : rows) {
+            RankingSnapshot snap = new RankingSnapshot();
+            snap.setContentType(contentType);
+            snap.setRankType(rankType);
+            snap.setContentId(toLong(row.get("content_id")));
+            snap.setHotScore(toBigDecimal(row.get("score")));
+            snap.setRankPosition(position++);
+            snap.setCalcDate(LocalDate.now());
+            snap.setScoreDetail(buildScoreDetailJson(row));
+            snapshotList.add(snap);
+        }
+
+        normalizeSnapshotHotScores(snapshotList);
+        List<RankingOverride> overrides = overrideMapper.selectActive(contentType, rankType, LocalDateTime.now());
+        List<RankingSnapshot> merged = mergeWithOverrides(snapshotList, overrides);
+        enrichSnapshotWithContent(merged);
+        normalizeRankPositions(merged);
+        return merged;
+    }
+
+    @Override
     public List<RankingSnapshot> getRanking(String contentType, String rankType, int page, int size) {
+        int safePage = Math.max(page, 1);
+        int safeSize = Math.max(1, Math.min(size, SNAPSHOT_LIMIT));
         Long latestVersion = snapshotMapper.selectLatestVersion(contentType, rankType);
         List<RankingSnapshot> snapshot;
         if (latestVersion == null) {
@@ -248,16 +299,18 @@ public class RankingServiceImpl implements RankingService {
         if (snapshot == null || snapshot.isEmpty()) {
             return Collections.emptyList();
         }
+        normalizeSnapshotHotScores(snapshot);
         List<RankingOverride> overrides = overrideMapper.selectActive(contentType, rankType, LocalDateTime.now());
         List<RankingSnapshot> merged = mergeWithOverrides(snapshot, overrides);
         enrichSnapshotWithContent(merged);
         normalizeRankPositions(merged);
 
-        int start = (page - 1) * size;
-        if (start >= merged.size()) {
+        long startLong = (long) (safePage - 1) * safeSize;
+        if (startLong >= merged.size()) {
             return Collections.emptyList();
         }
-        return merged.subList(start, Math.min(start + size, merged.size()));
+        int start = (int) startLong;
+        return merged.subList(start, Math.min(start + safeSize, merged.size()));
     }
 
     @Override
@@ -389,7 +442,7 @@ public class RankingServiceImpl implements RankingService {
             snap.setRankType(override.getRankType());
         }
         if (snap.getHotScore() == null) {
-            snap.setHotScore(BigDecimal.ZERO);
+            snap.setHotScore(normalizeHotScore(BigDecimal.ZERO));
         }
         snap.setManualPinned(true);
         snap.setOverrideType(override.getOverrideType());
@@ -417,7 +470,9 @@ public class RankingServiceImpl implements RankingService {
 
     @Override
     public List<RankingSnapshot> getSnapshotByVersion(String contentType, String rankType, Long version) {
-        return snapshotMapper.selectByVersion(contentType, rankType, version, SNAPSHOT_LIMIT);
+        List<RankingSnapshot> snapshots = snapshotMapper.selectByVersion(contentType, rankType, version, SNAPSHOT_LIMIT);
+        normalizeSnapshotHotScores(snapshots);
+        return snapshots;
     }
 
     @Override
@@ -499,12 +554,26 @@ public class RankingServiceImpl implements RankingService {
 
     private BigDecimal toBigDecimal(Object val) {
         if (val == null) {
-            return BigDecimal.ZERO;
+            return normalizeHotScore(BigDecimal.ZERO);
         }
         if (val instanceof BigDecimal) {
-            return (BigDecimal) val;
+            return normalizeHotScore((BigDecimal) val);
         }
-        return new BigDecimal(val.toString()).setScale(4, RoundingMode.HALF_UP);
+        return normalizeHotScore(new BigDecimal(val.toString()));
+    }
+
+    private BigDecimal normalizeHotScore(BigDecimal value) {
+        return value.setScale(HOT_SCORE_SCALE, RoundingMode.HALF_UP);
+    }
+
+    private void normalizeSnapshotHotScores(List<RankingSnapshot> snapshots) {
+        if (snapshots == null || snapshots.isEmpty()) {
+            return;
+        }
+        for (RankingSnapshot snapshot : snapshots) {
+            BigDecimal score = snapshot.getHotScore() == null ? BigDecimal.ZERO : snapshot.getHotScore();
+            snapshot.setHotScore(normalizeHotScore(score));
+        }
     }
 
     private long num(Map<String, Object> row, String key) {

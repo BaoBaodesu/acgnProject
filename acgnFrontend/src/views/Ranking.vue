@@ -17,10 +17,10 @@
           </div>
           <div class="w-72 lg:hidden">
             <RankingToolbar
-                :period="activePeriod"
-                :metric="activeMetric"
-                @update:period="handlePeriodChange"
-                @update:metric="handleMetricChange"
+              :period="activePeriod"
+              :metric="activeMetric"
+              @update:period="handlePeriodChange"
+              @update:metric="handleMetricChange"
             />
           </div>
         </div>
@@ -31,23 +31,23 @@
           <div v-if="loading" class="text-center text-gray-500 py-8">正在加载...</div>
 
           <div
-              v-else-if="error"
-              class="rounded-xl border border-dashed border-gray-200 dark:border-gray-700 bg-white dark:bg-gray-900 p-8 text-center space-y-3"
+            v-else-if="error"
+            class="rounded-xl border border-dashed border-gray-200 dark:border-gray-700 bg-white dark:bg-gray-900 p-8 text-center space-y-3"
           >
             <p class="text-lg font-medium text-gray-900 dark:text-gray-100">加载失败</p>
             <p class="text-sm text-gray-500">{{ error }}</p>
             <button
-                type="button"
-                class="px-4 py-2 text-sm font-medium text-white bg-blue-600 rounded-lg hover:bg-blue-700"
-                @click="fetchData"
+              type="button"
+              class="px-4 py-2 text-sm font-medium text-white bg-blue-600 rounded-lg hover:bg-blue-700"
+              @click="fetchData"
             >
               重试
             </button>
           </div>
 
           <div
-              v-else-if="isEmpty"
-              class="rounded-xl border border-dashed border-gray-200 dark:border-gray-700 bg-white dark:bg-gray-900 p-8 text-center space-y-3"
+            v-else-if="isEmpty"
+            class="rounded-xl border border-dashed border-gray-200 dark:border-gray-700 bg-white dark:bg-gray-900 p-8 text-center space-y-3"
           >
             <p class="text-lg font-medium text-gray-900 dark:text-gray-100">暂无排行数据</p>
             <p class="text-sm text-gray-500">该时间段内还没有足够的数据生成排行榜</p>
@@ -55,15 +55,36 @@
 
           <template v-else>
             <RankingList :items="items" :metric="activeMetric" @itemClick="handleItemClick" />
+            <div class="mt-4 flex items-center justify-between text-sm text-gray-600 dark:text-gray-300">
+              <button
+                type="button"
+                class="px-3 py-1 rounded border border-gray-300 dark:border-gray-600 hover:bg-gray-100 dark:hover:bg-gray-800 disabled:opacity-50 disabled:cursor-not-allowed"
+                :disabled="currentPage <= 1 || loading"
+                @click="goPrevPage"
+              >
+                上一页
+              </button>
+              <p>
+                第 {{ currentPage }} / {{ totalPages }} 页 · 共 {{ total }} 条
+              </p>
+              <button
+                type="button"
+                class="px-3 py-1 rounded border border-gray-300 dark:border-gray-600 hover:bg-gray-100 dark:hover:bg-gray-800 disabled:opacity-50 disabled:cursor-not-allowed"
+                :disabled="currentPage >= totalPages || loading"
+                @click="goNextPage"
+              >
+                下一页
+              </button>
+            </div>
           </template>
         </div>
 
         <div class="w-72 shrink-0 hidden lg:block">
           <RankingToolbar
-              :period="activePeriod"
-              :metric="activeMetric"
-              @update:period="handlePeriodChange"
-              @update:metric="handleMetricChange"
+            :period="activePeriod"
+            :metric="activeMetric"
+            @update:period="handlePeriodChange"
+            @update:metric="handleMetricChange"
           />
         </div>
       </div>
@@ -75,6 +96,7 @@
 import { computed, onMounted, ref } from 'vue'
 import { useRoute, useRouter } from 'vue-router'
 import { fetchRankings } from '@/api/rankingApi'
+import { fetchTrackDetail } from '@/api/musicApi'
 import RankingFilterTabs from '@/components/ranking/RankingFilterTabs.vue'
 import RankingToolbar from '@/components/ranking/RankingToolbar.vue'
 import RankingList from '@/components/ranking/RankingList.vue'
@@ -98,6 +120,8 @@ interface RankingItem {
   stat: RankingStat
   score: number
   deltaRank: number
+  albumId?: number | string
+  albumContentId?: number | string
 }
 
 const router = useRouter()
@@ -109,6 +133,9 @@ const activeMetric = ref<string>('score')
 const items = ref<RankingItem[]>([])
 const loading = ref<boolean>(false)
 const error = ref<string>('')
+const currentPage = ref<number>(1)
+const pageSize = ref<number>(10)
+const total = ref<number>(0)
 
 const periodLabel = computed(() => {
   const map: Record<string, string> = {
@@ -134,12 +161,17 @@ const metricLabel = computed(() => {
 
 const isEmpty = computed(() => !loading.value && !error.value && items.value.length === 0)
 
+const totalPages = computed(() => {
+  if (total.value <= 0 || pageSize.value <= 0) return 1
+  return Math.max(1, Math.ceil(total.value / pageSize.value))
+})
+
 onMounted(() => {
   const typeFromQuery = (route.query.type as string) || 'all'
   const periodFromQuery = (route.query.period as string) || '7d'
   const metricFromQuery = (route.query.metric as string) || 'score'
 
-  if (['all', 'anime', 'comic', 'novel', 'music'].includes(typeFromQuery)) {
+  if (['all', 'anime', 'comic', 'novel', 'game', 'music'].includes(typeFromQuery)) {
     activeType.value = typeFromQuery
   }
   if (['24h', '7d', '30d', '180d'].includes(periodFromQuery)) {
@@ -171,7 +203,8 @@ const fetchData = async () => {
       type: activeType.value,
       period: activePeriod.value,
       metric: activeMetric.value,
-      limit: 100,
+      page: currentPage.value,
+      size: pageSize.value,
     })
 
     if (resp?.code && resp.code !== 200) {
@@ -182,9 +215,21 @@ const fetchData = async () => {
 
     const payload = resp?.data ?? resp
     items.value = payload?.items || []
+    if (typeof payload?.page === 'number') {
+      currentPage.value = payload.page
+    }
+    if (typeof payload?.size === 'number') {
+      pageSize.value = payload.size
+    }
+    if (typeof payload?.total === 'number') {
+      total.value = payload.total
+    } else {
+      total.value = items.value.length
+    }
   } catch (err: any) {
     error.value = err?.message || '网络请求失败'
     items.value = []
+    total.value = 0
   } finally {
     loading.value = false
   }
@@ -192,32 +237,65 @@ const fetchData = async () => {
 
 const handleTypeChange = (value: string) => {
   activeType.value = value
+  currentPage.value = 1
   syncQuery()
   fetchData()
 }
 
 const handlePeriodChange = (value: string) => {
   activePeriod.value = value
+  currentPage.value = 1
   syncQuery()
   fetchData()
 }
 
 const handleMetricChange = (value: string) => {
   activeMetric.value = value
+  currentPage.value = 1
   syncQuery()
   fetchData()
 }
 
-const handleItemClick = (item: RankingItem) => {
+const goPrevPage = () => {
+  if (currentPage.value <= 1 || loading.value) return
+  currentPage.value -= 1
+  fetchData()
+}
+
+const goNextPage = () => {
+  if (currentPage.value >= totalPages.value || loading.value) return
+  currentPage.value += 1
+  fetchData()
+}
+
+const resolvePayload = (response: any) => response?.data?.data ?? response?.data ?? response
+
+const resolveMusicAlbumId = async (item: RankingItem): Promise<string> => {
+  const fromItem = toIdString(item.albumContentId ?? item.albumId)
+  if (fromItem) return fromItem
+
+  const trackId = toIdString(item.contentId)
+  if (!trackId) return ''
+
+  try {
+    const response = await fetchTrackDetail(trackId)
+    const detail = resolvePayload(response)
+    return toIdString(detail?.albumContentId ?? detail?.albumId) || trackId
+  } catch {
+    return trackId
+  }
+}
+
+const handleItemClick = async (item: RankingItem) => {
   const id = toIdString(item.contentId)
   if (!id) return
 
-  // 音乐：统一跳转到专辑详情页
   if (item.contentType === 'music') {
+    const albumId = await resolveMusicAlbumId(item)
+    if (!albumId) return
     router.push({
       name: 'musicAlbumDetail',
-      params: { id },
-      query: item.title ? { title: item.title } : undefined,
+      params: { id: albumId },
     })
     return
   }
@@ -226,6 +304,7 @@ const handleItemClick = (item: RankingItem) => {
     anime: '/player',
     comic: '/comic',
     novel: '/novel',
+    game: '/game',
   }
   const basePath = typeMap[item.contentType] || '/player'
   router.push(`${basePath}/${id}`)

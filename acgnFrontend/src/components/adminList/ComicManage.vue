@@ -889,7 +889,8 @@ async function fetchComics() {
       ...item,
       cover: item.cover || toAbsoluteUrl(item.coverUrl),
     }))
-    total.value = totalCount ?? items.length
+    const safeTotal = Number(totalCount ?? items.length)
+    total.value = Number.isFinite(safeTotal) && safeTotal > 0 ? safeTotal : items.length
   } catch (e) {
     console.error('获取漫画列表失败', e)
     ElMessage.error(e?.message || '获取漫画列表失败')

@@ -7,6 +7,7 @@ import {
 } from '@/api/admin/rankingAdminApi'
 import { ElMessage, ElMessageBox } from 'element-plus'
 import { BASE_URL } from '@/api/request.js'
+import { formatHotScoreInt } from '@/utils/hotScore'
 
 const contentType = ref('anime')
 const rankType = ref('weekly')
@@ -70,7 +71,7 @@ function resolveCoverUrl(row) {
 
 function formatHotScore(value) {
   if (value == null || value === '') return '-'
-  return String(Math.round(Number(value) || 0))
+  return formatHotScoreInt(value)
 }
 
 async function loadRanking() {

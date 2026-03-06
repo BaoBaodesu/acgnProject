@@ -126,9 +126,9 @@ export async function getComicList(params = {}) {
     }))
     return {
         items,
-        total: body?.total ?? res?.total ?? items.length,
-        page: body?.current ?? res?.current ?? page,
-        pageSize: body?.size ?? res?.size ?? pageSize,
+        total: body?.total ?? res?.total ?? res?.data?.total ?? items.length,
+        page: body?.current ?? res?.current ?? res?.data?.current ?? page,
+        pageSize: body?.size ?? res?.size ?? res?.data?.size ?? pageSize,
     }
 }
 
@@ -263,9 +263,9 @@ export async function getComicChapters(comicId, params = {}) {
     }))
     return {
         items,
-        total: body?.total ?? res?.total ?? items.length,
-        page: body?.current ?? res?.current ?? page,
-        pageSize: body?.size ?? res?.size ?? pageSize,
+        total: body?.total ?? res?.total ?? res?.data?.total ?? items.length,
+        page: body?.current ?? res?.current ?? res?.data?.current ?? page,
+        pageSize: body?.size ?? res?.size ?? res?.data?.size ?? pageSize,
     }
 }
 

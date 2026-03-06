@@ -57,9 +57,9 @@ class RankingServiceImplTest {
         String sql = sqlCaptor.getValue();
 
         assertTrue(sql.contains("FROM user_action"));
-        assertTrue(sql.contains("DATE(created_at) = CURDATE()"));
+        assertTrue(sql.contains("created_at >= DATE_SUB(NOW(), INTERVAL 24 HOUR)"));
         assertTrue(sql.contains("FROM comment"));
-        assertTrue(sql.contains("DATE(create_time) = CURDATE()"));
+        assertTrue(sql.contains("create_time >= DATE_SUB(NOW(), INTERVAL 24 HOUR)"));
         assertFalse(sql.contains("LEFT JOIN content_stats metric"));
     }
 
@@ -88,6 +88,7 @@ class RankingServiceImplTest {
         assertEquals(Long.valueOf(33L), result.get(0).getContentId());
         assertEquals(Long.valueOf(44L), result.get(1).getContentId());
         assertEquals(Long.valueOf(22L), result.get(2).getContentId());
+        assertEquals(new BigDecimal("97.0"), result.get(0).getHotScore());
         assertTrue(Boolean.TRUE.equals(result.get(0).getManualPinned()));
         assertTrue(Boolean.TRUE.equals(result.get(1).getManualPinned()));
     }
@@ -106,6 +107,61 @@ class RankingServiceImplTest {
         assertTrue(result.get(0).getScoreDetail().contains("\"viewCount\":12"));
         assertTrue(result.get(0).getScoreDetail().contains("\"commentCount\":2"));
         assertEquals(Integer.valueOf(1), result.get(0).getRankPosition());
+        assertEquals(new BigDecimal("88.1"), result.get(0).getHotScore());
+    }
+
+    @Test
+    void generateSnapshotShouldRoundHotScoreToOneDecimalForBigDecimalInput() {
+        when(jdbcTemplate.queryForList(anyString())).thenReturn(Collections.singletonList(snapshotRow("0.0001")));
+
+        service.generateSnapshot("anime", "weekly", 101L);
+
+        ArgumentCaptor<List<RankingSnapshot>> listCaptor = ArgumentCaptor.forClass(List.class);
+        verify(snapshotMapper).batchInsert(listCaptor.capture());
+        List<RankingSnapshot> snapshots = listCaptor.getValue();
+        assertEquals(1, snapshots.size());
+        assertEquals(new BigDecimal("0.0"), snapshots.get(0).getHotScore());
+    }
+
+    @Test
+    void generateSnapshotShouldRoundHotScoreHalfUp() {
+        when(jdbcTemplate.queryForList(anyString())).thenReturn(Collections.singletonList(snapshotRow("1.25")));
+
+        service.generateSnapshot("anime", "weekly", 102L);
+
+        ArgumentCaptor<List<RankingSnapshot>> listCaptor = ArgumentCaptor.forClass(List.class);
+        verify(snapshotMapper).batchInsert(listCaptor.capture());
+        List<RankingSnapshot> snapshots = listCaptor.getValue();
+        assertEquals(1, snapshots.size());
+        assertEquals(new BigDecimal("1.3"), snapshots.get(0).getHotScore());
+    }
+
+    @Test
+    void getSnapshotByVersionShouldNormalizeHistoricalScale() {
+        RankingSnapshot historical = snapshot(11L, 1);
+        historical.setHotScore(new BigDecimal("12.3456"));
+        when(snapshotMapper.selectByVersion("anime", "weekly", 200L, 100)).thenReturn(Collections.singletonList(historical));
+
+        List<RankingSnapshot> result = service.getSnapshotByVersion("anime", "weekly", 200L);
+
+        assertEquals(1, result.size());
+        assertEquals(new BigDecimal("12.3"), result.get(0).getHotScore());
+    }
+
+    @Test
+    void getRankingShouldGuardInvalidPageAndSize() {
+        List<RankingSnapshot> snapshots = new ArrayList<>();
+        snapshots.add(snapshot(11L, 1));
+        snapshots.add(snapshot(22L, 2));
+        when(snapshotMapper.selectLatestVersion("anime", "weekly")).thenReturn(100L);
+        when(snapshotMapper.selectByVersion("anime", "weekly", 100L, 100)).thenReturn(snapshots);
+        when(overrideMapper.selectActive(anyString(), anyString(), any())).thenReturn(Collections.emptyList());
+        when(jdbcTemplate.queryForList(anyString(), any(Object[].class))).thenReturn(contentRows(11L, 22L));
+
+        List<RankingSnapshot> result = service.getRanking("anime", "weekly", 0, 0);
+
+        assertEquals(1, result.size());
+        assertEquals(Long.valueOf(11L), result.get(0).getContentId());
     }
 
     private RankingSnapshot snapshot(Long contentId, int rankPosition) {
@@ -150,6 +206,20 @@ class RankingServiceImplTest {
         Map<String, Object> row = new HashMap<>();
         row.put("content_id", 1001L);
         row.put("score", BigDecimal.valueOf(88.1234));
+        row.put("view_count", 12L);
+        row.put("like_count", 5L);
+        row.put("collect_count", 3L);
+        row.put("comment_count", 2L);
+        row.put("share_count", 1L);
+        row.put("subscribe_count", 4L);
+        row.put("hours_since_release", 6L);
+        return row;
+    }
+
+    private Map<String, Object> snapshotRow(String score) {
+        Map<String, Object> row = new HashMap<>();
+        row.put("content_id", 1001L);
+        row.put("score", new BigDecimal(score));
         row.put("view_count", 12L);
         row.put("like_count", 5L);
         row.put("collect_count", 3L);

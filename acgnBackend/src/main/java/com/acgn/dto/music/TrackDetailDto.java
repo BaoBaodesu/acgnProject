@@ -1,5 +1,7 @@
 package com.acgn.dto.music;
 
+import com.fasterxml.jackson.databind.annotation.JsonSerialize;
+import com.fasterxml.jackson.databind.ser.std.ToStringSerializer;
 import lombok.AllArgsConstructor;
 import lombok.Builder;
 import lombok.Data;
@@ -18,6 +20,8 @@ public class TrackDetailDto {
     private String coverUrl;
     private String primaryArtistName;
     private Long albumId;
+    @JsonSerialize(using = ToStringSerializer.class)
+    private Long albumContentId;
     private String albumTitle;
     private Integer durationSeconds;
     private Long playCount;
