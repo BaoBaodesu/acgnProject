@@ -5,11 +5,15 @@
         class="fixed inset-0 z-50 bg-black flex items-center justify-center text-white overflow-hidden"
         @click.self="handleClose"
     >
-      <div class="absolute inset-0 overflow-hidden opacity-60">
+      <!-- 动态渐变背景层 -->
+      <div class="absolute inset-0" :style="backgroundStyle">
+        <!-- 流动效果层 -->
+        <div class="absolute inset-0 animate-gradient" :style="gradientLayerStyle"></div>
+        <!-- 封面模糊层（增强氛围感） -->
         <img
             v-if="trackCoverUrl"
             :src="trackCoverUrl"
-            class="w-full h-full object-cover scale-125 blur-[80px] saturate-[1.5]"
+            class="w-full h-full object-cover scale-125 blur-[80px] saturate-[1.5] opacity-30"
             alt="background"
         />
       </div>
@@ -216,6 +220,15 @@ const activeLineIndex = ref(-1);
 const lyricsScrollRef = ref(null);
 const lyricLineEls = ref([]);
 
+// 动态背景颜色状态
+const extractedColors = ref({
+  primary: 'rgb(30, 30, 30)',
+  secondary: 'rgb(60, 60, 60)',
+  tertiary: 'rgb(90, 90, 90)'
+});
+const previousColors = ref(null);
+const isTransitioning = ref(false);
+
 const hasLyrics = computed(() => Array.isArray(lyrics.value) && lyrics.value.length > 0);
 const isLoggedIn = computed(() => !!userStore.user?.uid);
 
@@ -229,6 +242,118 @@ const currentUserPrefKey = computed(() => {
 
 // 将相对路径转换为完整访问路径
 const trackCoverUrl = computed(() => toAbsoluteUrl(props.track?.coverUrl));
+
+// 动态背景样式（纯色底层）
+const backgroundStyle = computed(() => {
+  const { primary } = extractedColors.value;
+  return {
+    backgroundColor: primary || 'rgb(30, 30, 30)',
+    transition: isTransitioning.value ? 'background-color 0.8s ease-in-out' : 'none'
+  };
+});
+
+// 流动渐变层样式
+const gradientLayerStyle = computed(() => {
+  const { primary, secondary, tertiary } = extractedColors.value;
+  return {
+    background: `radial-gradient(circle at 30% 30%, ${secondary || primary} 0%, transparent 50%),
+                  radial-gradient(circle at 70% 70%, ${tertiary || secondary || primary} 0%, transparent 50%),
+                  linear-gradient(135deg, ${primary} 0%, ${secondary || primary} 100%)`,
+    backgroundSize: '200% 200%',
+    transition: isTransitioning.value ? 'opacity 0.8s ease-in-out' : 'none'
+  };
+});
+
+// 使用 Canvas API 提取封面主色调
+const extractColors = (imageUrl) => {
+  return new Promise((resolve) => {
+    if (!imageUrl) {
+      resolve(null);
+      return;
+    }
+    const img = new Image();
+    img.crossOrigin = 'Anonymous';
+    img.onload = () => {
+      try {
+        const canvas = document.createElement('canvas');
+        const ctx = canvas.getContext('2d');
+
+        // 缩小图片以提高性能
+        const size = 50;
+        canvas.width = size;
+        canvas.height = size;
+        ctx.drawImage(img, 0, 0, size, size);
+
+        const imageData = ctx.getImageData(0, 0, size, size).data;
+        const colorCounts = {};
+
+        // 统计颜色出现次数（采样）
+        for (let i = 0; i < imageData.length; i += 4) {
+          const r = imageData[i];
+          const g = imageData[i + 1];
+          const b = imageData[i + 2];
+          const a = imageData[i + 3];
+
+          // 跳过透明像素
+          if (a < 128) continue;
+
+          // 量化颜色（减少到 32 级）
+          const qr = Math.floor(r / 32) * 32;
+          const qg = Math.floor(g / 32) * 32;
+          const qb = Math.floor(b / 32) * 32;
+          const key = `${qr},${qg},${qb}`;
+
+          colorCounts[key] = (colorCounts[key] || 0) + 1;
+        }
+
+        // 排序并获取主要颜色
+        const sortedColors = Object.entries(colorCounts)
+          .sort((a, b) => b[1] - a[1])
+          .map(([key]) => {
+            const [r, g, b] = key.split(',').map(Number);
+            return { r, g, b };
+          });
+
+        const primary = sortedColors[0];
+        const secondary = sortedColors[1];
+        const tertiary = sortedColors[2];
+
+        resolve({
+          primary: primary ? `rgb(${primary.r}, ${primary.g}, ${primary.b})` : null,
+          secondary: secondary ? `rgb(${secondary.r}, ${secondary.g}, ${secondary.b})` : null,
+          tertiary: tertiary ? `rgb(${tertiary.r}, ${tertiary.g}, ${tertiary.b})` : null
+        });
+      } catch (e) {
+        console.warn('Color extraction failed:', e);
+        resolve(null);
+      }
+    };
+    img.onerror = () => resolve(null);
+    img.src = imageUrl;
+  });
+};
+
+// 当封面变化时提取颜色
+const updateBackgroundColors = async (coverUrl) => {
+  if (!coverUrl) return;
+
+  // 保存当前颜色作为过渡起始点
+  previousColors.value = { ...extractedColors.value };
+
+  const colors = await extractColors(coverUrl);
+  if (colors) {
+    isTransitioning.value = true;
+    extractedColors.value = {
+      primary: colors.primary,
+      secondary: colors.secondary || colors.primary,
+      tertiary: colors.tertiary || colors.secondary || colors.primary
+    };
+    // 动画结束后关闭过渡标志
+    setTimeout(() => {
+      isTransitioning.value = false;
+    }, 800);
+  }
+};
 
 const progressPercent = computed({
   get() { return props.duration ? (props.currentTime / props.duration) * 100 : 0; },
@@ -432,8 +557,19 @@ watch(
     } else {
       lyrics.value = [];
       credits.value = [];
-      activeLineIndex.value = -1;
+      activeLineIndex.value = -1      ;
       resetLyricsRefs();
+    }
+  },
+  { immediate: true }
+);
+
+// 监听封面变化，提取颜色
+watch(
+  () => trackCoverUrl.value,
+  (newUrl, oldUrl) => {
+    if (newUrl && newUrl !== oldUrl) {
+      updateBackgroundColors(newUrl);
     }
   },
   { immediate: true }
@@ -475,6 +611,23 @@ watch(
 .fullscreen-fade-enter-from,
 .fullscreen-fade-leave-to {
   opacity: 0;
+}
+
+/* 动态渐变流动效果 */
+.animate-gradient {
+  animation: gradientFlow 10s ease infinite;
+}
+
+@keyframes gradientFlow {
+  0% {
+    background-position: 0% 50%;
+  }
+  50% {
+    background-position: 100% 50%;
+  }
+  100% {
+    background-position: 0% 50%;
+  }
 }
 
 /* 隐藏滚动条，保留滚动功能 */

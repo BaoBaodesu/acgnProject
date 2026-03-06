@@ -428,6 +428,11 @@ caniuse-lite@^1.0.30001702, caniuse-lite@^1.0.30001751:
   resolved "https://registry.npmmirror.com/caniuse-lite/-/caniuse-lite-1.0.30001754.tgz"
   integrity sha512-x6OeBXueoAceOmotzx3PO4Zpt4rzpeIFsSr6AAePTZxSkXiYDUmpypEl7e2+8NCd9bD7bXjqyef8CJYPC1jfxg==
 
+colorthief@^3.3.0:
+  version "3.3.0"
+  resolved "https://registry.npmmirror.com/colorthief/-/colorthief-3.3.0.tgz"
+  integrity sha512-0hMB8YKZjI5QqLjw2FwN2EQOA8A8GW32TNWUJMdxh+dL3fi6WM1Q1iJK25R4X9d2L6EhV+7ey25CQHTTvMik4Q==
+
 combined-stream@^1.0.8:
   version "1.0.8"
   resolved "https://mirrors.cloud.tencent.com/npm/combined-stream/-/combined-stream-1.0.8.tgz"
