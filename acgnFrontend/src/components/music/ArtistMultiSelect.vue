@@ -30,7 +30,11 @@
       </div>
 
       <div class="artist-list" v-loading="loading">
-        <el-checkbox-group v-model="tempSelectedIds" :max="max">
+        <el-checkbox-group
+          v-model="tempSelectedIds"
+          :max="max"
+          @change="handleGroupChange"
+        >
           <div
             v-for="artist in artistList"
             :key="artist.id"
@@ -84,6 +88,7 @@ const keyword = ref('');
 const artistList = ref([]);
 const loading = ref(false);
 const tempSelectedIds = ref([]);
+const selectionOrder = ref([]);
 const selectedArtists = ref([]);
 
 const selectedIds = computed({
@@ -124,6 +129,7 @@ function collectBoundIds() {
 const openDialog = async () => {
   const ids = collectBoundIds();
   tempSelectedIds.value = ids.length ? [...ids] : [];
+  selectionOrder.value = ids.length ? [...ids] : [];
   dialogVisible.value = true;
   await searchArtists();
   if (ids.length && artistList.value.length) {
@@ -137,6 +143,7 @@ const openDialog = async () => {
       .filter((id, idx, arr) => arr.findIndex(x => x === id || String(x) === String(id)) === idx);
     await nextTick();
     tempSelectedIds.value = normalized.length ? [...normalized] : [];
+    selectionOrder.value = normalized.length ? [...normalized] : [];
   }
 };
 
@@ -157,10 +164,34 @@ const searchArtists = async () => {
   }
 };
 
+const handleGroupChange = (value) => {
+  const newIds = Array.isArray(value) ? [...value] : [];
+  const prevOrder = selectionOrder.value.slice();
+
+  // 新勾选的放到末尾，保持第一次点击的顺序
+  newIds.forEach((id) => {
+    const exists = prevOrder.some(x => x === id || String(x) === String(id));
+    if (!exists) {
+      prevOrder.push(id);
+    }
+  });
+
+  // 已取消勾选的从顺序里移除
+  const filteredOrder = prevOrder.filter(id =>
+    newIds.some(x => x === id || String(x) === String(id))
+  );
+
+  selectionOrder.value = filteredOrder;
+  tempSelectedIds.value = [...filteredOrder];
+};
+
 const confirmSelect = () => {
-  const selected = artistList.value.filter(a => tempSelectedIds.value.includes(a.id));
+  const ids = tempSelectedIds.value || [];
+  const selected = ids
+    .map(id => artistList.value.find(a => a.id === id || String(a.id) === String(id)))
+    .filter(Boolean);
   selectedArtists.value = selected;
-  selectedIds.value = tempSelectedIds.value;
+  selectedIds.value = ids;
   emit('change', selected);
   dialogVisible.value = false;
 };

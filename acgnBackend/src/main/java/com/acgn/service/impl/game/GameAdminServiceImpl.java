@@ -143,6 +143,9 @@ public class GameAdminServiceImpl implements GameAdminService {
 
         if (game != null) {
             vo.setCoverBannerUrl(game.getCoverBannerUrl());
+            vo.setShowBanner(StringUtils.hasText(game.getCoverBannerUrl()));
+            vo.setOfficialUrl(game.getOfficialUrl());
+            vo.setDescription(game.getDescription());
             vo.setDeveloper(game.getDeveloper());
             vo.setPublisher(game.getPublisher());
             vo.setReleaseDate(game.getReleaseDate());
@@ -179,8 +182,10 @@ public class GameAdminServiceImpl implements GameAdminService {
         game.setDeveloper(form.getDeveloper());
         game.setPublisher(form.getPublisher());
         game.setReleaseDate(form.getReleaseDate());
-        game.setCoverBannerUrl(form.getCoverBannerUrl());
+        game.setCoverBannerUrl(Boolean.TRUE.equals(form.getShowBanner()) ? form.getCoverBannerUrl() : null);
         game.setDescrBrief(form.getDescrBrief());
+        game.setOfficialUrl(form.getOfficialUrl());
+        game.setDescription(form.getDescription());
         game.setStatus(form.getStatus());
         gameMapper.insert(game);
         gamePlatformPersistenceSupport.savePlatformCodes(content.getId(), form.getPlatformCodes());
@@ -214,19 +219,23 @@ public class GameAdminServiceImpl implements GameAdminService {
         content.setStatus(form.getStatus());
         contentMapper.updateById(content);
 
+        String newBannerUrl = Boolean.TRUE.equals(form.getShowBanner()) ? form.getCoverBannerUrl() : null;
+
         Game game = new Game();
         game.setId(form.getId());
         game.setDeveloper(form.getDeveloper());
         game.setPublisher(form.getPublisher());
         game.setReleaseDate(form.getReleaseDate());
-        game.setCoverBannerUrl(form.getCoverBannerUrl());
+        game.setCoverBannerUrl(newBannerUrl);
         game.setDescrBrief(form.getDescrBrief());
+        game.setOfficialUrl(form.getOfficialUrl());
+        game.setDescription(form.getDescription());
         game.setStatus(form.getStatus());
         gameMapper.updateById(game);
         gamePlatformPersistenceSupport.savePlatformCodes(form.getId(), form.getPlatformCodes());
 
         cleanupOldImage(oldCover, form.getCoverUrl());
-        cleanupOldImage(oldBanner, form.getCoverBannerUrl());
+        cleanupOldImage(oldBanner, newBannerUrl);
 
         contentTagMapper.delete(new LambdaQueryWrapper<ContentTag>()
                 .eq(ContentTag::getContentId, form.getId())

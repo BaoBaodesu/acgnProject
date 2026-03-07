@@ -477,18 +477,18 @@
     </main>
 
     <!-- 返回顶部 -->
-    <el-button
-        class="!fixed bottom-10 right-10 !w-12 !h-12 !rounded-full shadow-lg !border-0 !bg-blue-600 hover:!bg-blue-700 text-white z-50 flex items-center justify-center transition-transform hover:-translate-y-1"
-        circle
+    <button
+        v-show="showBackToTop"
         @click="scrollToTop"
+        class="fixed bottom-10 right-10 z-50 flex items-center justify-center w-10 h-10 bg-white hover:bg-gray-50 border border-gray-200 rounded-xl shadow-md transition-all duration-200 hover:-translate-y-0.5"
     >
-      <ArrowUpIcon class="w-6 h-6 text-white" />
-    </el-button>
+      <ArrowUpIcon class="w-5 h-5 text-gray-600" />
+    </button>
   </div>
 </template>
 
 <script setup>
-import { computed, onMounted, watch } from 'vue'
+import { computed, onMounted, onUnmounted, ref, watch } from 'vue'
 import { useRouter } from 'vue-router'
 import { storeToRefs } from 'pinia'
 import { useHomeStore } from '@/stores/home'
@@ -536,6 +536,7 @@ const { drawFortune, shuffleRecommend, loadHomeData, refreshHomeData } = homeSto
 
 onMounted(async () => {
   await loadHomeData(true)
+  window.addEventListener('scroll', handleScroll, { passive: true })
 })
 
 watch(error, (newError) => {
@@ -716,6 +717,16 @@ const formatNewsDate = (news) => {
 const goMore = (path) => router.push(path)
 
 // 返回顶部
+const showBackToTop = ref(false)
+
+const handleScroll = () => {
+  showBackToTop.value = window.scrollY > 0
+}
+
+onUnmounted(() => {
+  window.removeEventListener('scroll', handleScroll)
+})
+
 const scrollToTop = () => {
   window.scrollTo({ top: 0, behavior: 'smooth' })
 }

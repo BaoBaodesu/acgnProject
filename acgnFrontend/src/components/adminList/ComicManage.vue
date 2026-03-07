@@ -254,6 +254,9 @@
             <el-button size="small" @click="openTagSelectorDialog">选择标签</el-button>
           </div>
         </el-form-item>
+        <el-form-item label="简介" class="full">
+          <el-input v-model="comicForm.summary" type="textarea" :rows="4" placeholder="用于用户端漫画详情页展示的简介" />
+        </el-form-item>
       </el-form>
       <template #footer>
         <el-button @click="requestComicDialogClose">取消</el-button>
@@ -727,6 +730,7 @@ const comicForm = reactive({
   pageDisplayMode: 'SINGLE',
   tagIds: [],
   weeklySchedules: [],
+  summary: '',
 })
 
 const coverPreview = ref('')
@@ -934,6 +938,7 @@ function openCreateDialog() {
     pageDisplayMode: 'SINGLE',
     tagIds: [],
     weeklySchedules: [],
+    summary: '',
   })
   resetCoverState()
   dialogVisible.value = true
@@ -969,6 +974,7 @@ async function openEditDialog(row) {
       pageDisplayMode: detail.pageDisplayMode ?? row.pageDisplayMode ?? 'SINGLE',
       tagIds,
       weeklySchedules: normalizeWeeklySchedules(schedules),
+      summary: detail.summary || '',
     })
     setCoverPreview(comicForm.coverUrl)
   } catch (e) {
@@ -995,6 +1001,7 @@ async function saveComic() {
     readingMode: comicForm.readingMode,
     pageTurnDirection: showPageTurn.value ? comicForm.pageTurnDirection : null,
     pageDisplayMode: showPageDisplayMode.value ? comicForm.pageDisplayMode : 'SINGLE',
+    summary: comicForm.summary,
   }
   const selectedTags = resolveSelectedTags()
   payload.tags = selectedTags

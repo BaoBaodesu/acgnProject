@@ -15,17 +15,19 @@
             @mouseenter="hoverRowId = row.id"
             @mouseleave="hoverRowId = null"
           >
-            <div class="admin-card-thumb admin-card-thumb-a5">
+            <div :class="['admin-card-thumb', getCoverThumbClass(row)]">
               <el-image
                 :src="resolveGameCover(row)"
                 fit="cover"
                 :preview-src-list="resolveGameCover(row) ? [resolveGameCover(row)] : []"
                 :preview-teleported="true"
+                @load="(e) => onCoverLoad(row.id, e)"
               >
                 <template #error>
                   <div class="admin-thumb-placeholder">无封面</div>
                 </template>
               </el-image>
+              <span v-if="getCoverRatioLabel(row)" class="cover-ratio-label">{{ getCoverRatioLabel(row) }}</span>
             </div>
 
             <div class="admin-card-info">
@@ -136,8 +138,27 @@
           />
         </el-form-item>
 
-        <el-form-item label="横幅封面">
-          <el-input v-model="form.coverBannerUrl" placeholder="可选，横幅图链接" />
+        <el-form-item label="是否显示到横幅">
+          <el-switch v-model="form.showBanner" />
+        </el-form-item>
+
+        <el-form-item v-if="form.showBanner" label="横幅封面">
+          <CoverUploadCropper
+            v-model="bannerModel"
+            :pending-file="form.pendingBannerFile"
+            :uploader="uploadGameBanner"
+            :aspect-ratios="bannerAspectRatios"
+            defer-upload
+            @update:pending-file="val => form.pendingBannerFile = val"
+          />
+        </el-form-item>
+
+        <el-form-item label="官网地址">
+          <el-input v-model="form.officialUrl" placeholder="游戏官网链接" />
+        </el-form-item>
+
+        <el-form-item label="游戏介绍">
+          <el-input v-model="form.description" type="textarea" :rows="6" placeholder="游戏详细介绍" />
         </el-form-item>
 
         <el-form-item label="开发商">
@@ -159,21 +180,54 @@
         </el-form-item>
 
         <el-form-item label="支持平台">
-          <el-select v-model="form.platformCodes" multiple placeholder="选择支持平台" filterable clearable style="width: 100%">
-            <el-option v-for="item in platformOptions" :key="item.code" :label="item.name" :value="item.code" />
-          </el-select>
+          <el-button type="primary" plain @click="openPlatformDialog">选择平台</el-button>
+          <span v-if="form.platformCodes.length" class="selected-tags-text">{{ platformDisplayNames }}</span>
         </el-form-item>
 
         <el-form-item label="标签">
-          <el-select v-model="form.tagIds" multiple placeholder="选择标签" filterable clearable style="width: 100%">
-            <el-option v-for="item in tagOptions" :key="item.id" :label="item.name" :value="item.id" />
-          </el-select>
+          <el-button type="primary" plain @click="openTagDialog">选择标签</el-button>
+          <span v-if="form.tagIds.length" class="selected-tags-text">已选 {{ form.tagIds.length }} 个，最多 4 个</span>
         </el-form-item>
       </el-form>
 
       <template #footer>
         <el-button @click="requestDialogClose">取消</el-button>
         <el-button type="primary" @click="submitForm">确认</el-button>
+      </template>
+    </el-dialog>
+
+    <el-dialog v-model="tagDialogVisible" title="选择标签" width="560px" destroy-on-close>
+      <el-input v-model="tagSearchKeyword" placeholder="搜索标签名称" clearable class="dialog-search" />
+      <el-checkbox-group v-model="tagDialogSelectedIds" class="tag-grid">
+        <el-checkbox
+          v-for="item in filteredTagOptions"
+          :key="item.id"
+          :label="item.id"
+        >
+          {{ item.name }}
+        </el-checkbox>
+      </el-checkbox-group>
+      <template #footer>
+        <span class="dialog-footer-hint">最多选择 4 个标签</span>
+        <el-button @click="tagDialogVisible = false">取消</el-button>
+        <el-button type="primary" @click="confirmTagDialog">确定</el-button>
+      </template>
+    </el-dialog>
+
+    <el-dialog v-model="platformDialogVisible" title="选择平台" width="560px" destroy-on-close>
+      <el-input v-model="platformSearchKeyword" placeholder="搜索平台" clearable class="dialog-search" />
+      <el-checkbox-group v-model="platformDialogSelectedCodes" class="tag-grid">
+        <el-checkbox
+          v-for="item in filteredPlatformOptions"
+          :key="item.code"
+          :label="item.code"
+        >
+          {{ item.name }}
+        </el-checkbox>
+      </el-checkbox-group>
+      <template #footer>
+        <el-button @click="platformDialogVisible = false">取消</el-button>
+        <el-button type="primary" @click="confirmPlatformDialog">确定</el-button>
       </template>
     </el-dialog>
 
@@ -223,7 +277,11 @@ const form = reactive({
   coverUrl: '',
   pendingCoverFile: null,
   releaseDate: '',
+  showBanner: false,
   coverBannerUrl: '',
+  pendingBannerFile: null,
+  officialUrl: '',
+  description: '',
   developer: '',
   publisher: '',
   platformCodes: [],
@@ -245,8 +303,38 @@ const coverAspectRatios = [
   { label: '4:3', value: '4:3', ratio: 4 / 3, width: 1200, height: 900 },
 ]
 
+const bannerAspectRatios = [
+  { label: '21:9', value: '21:9', ratio: 21 / 9, width: 2100, height: 900 },
+]
+
 const tagOptions = ref([])
 const platformOptions = ref([])
+
+const tagDialogVisible = ref(false)
+const platformDialogVisible = ref(false)
+const tagDialogSelectedIds = ref([])
+const platformDialogSelectedCodes = ref([])
+const tagSearchKeyword = ref('')
+const platformSearchKeyword = ref('')
+
+const filteredTagOptions = computed(() => {
+  const list = tagOptions.value
+  const kw = (tagSearchKeyword.value || '').trim().toLowerCase()
+  let out = kw ? list.filter((it) => (it.name || '').toLowerCase().includes(kw)) : list
+  return out
+})
+
+const filteredPlatformOptions = computed(() => {
+  const list = platformOptions.value
+  const kw = (platformSearchKeyword.value || '').trim().toLowerCase()
+  let out = kw ? list.filter((it) => (it.name || '').toLowerCase().includes(kw) || (it.code || '').toLowerCase().includes(kw)) : list
+  return out
+})
+
+const platformDisplayNames = computed(() => {
+  const codes = form.platformCodes || []
+  return codes.map((code) => platformOptions.value.find((p) => p.code === code)?.name || code).join('、')
+})
 
 const coverModel = computed({
   get: () => {
@@ -256,6 +344,17 @@ const coverModel = computed({
   },
   set: (value) => {
     form.coverUrl = value
+  },
+})
+
+const bannerModel = computed({
+  get: () => {
+    if (!form.coverBannerUrl) return ''
+    if (form.coverBannerUrl.startsWith('blob:') || form.coverBannerUrl.startsWith('data:')) return form.coverBannerUrl
+    return toAbsoluteUrl(form.coverBannerUrl)
+  },
+  set: (value) => {
+    form.coverBannerUrl = value
   },
 })
 
@@ -270,6 +369,41 @@ const statusTagType = (status) => {
   if (n === 1) return 'success'
   if (n === 2) return 'info'
   return 'warning'
+}
+
+const coverRatioMap = ref({})
+
+function onCoverLoad(rowId, e) {
+  const img = e?.target
+  if (!img || !img.naturalWidth || !img.naturalHeight) return
+  const ratio = img.naturalWidth / img.naturalHeight
+  coverRatioMap.value[rowId] = ratio
+}
+
+const RATIO_A5 = 148 / 210
+const RATIO_16_9 = 16 / 9
+const RATIO_1_1 = 1
+const RATIO_TOLERANCE = 0.08
+
+function getCoverThumbClass(row) {
+  const r = coverRatioMap.value[row?.id]
+  if (r == null) return 'admin-card-thumb-a5'
+  if (Math.abs(r - RATIO_1_1) < RATIO_TOLERANCE) return 'admin-card-thumb-1x1'
+  if (Math.abs(r - RATIO_A5) < RATIO_TOLERANCE) return 'admin-card-thumb-a5'
+  if (Math.abs(r - RATIO_16_9) < RATIO_TOLERANCE) return 'admin-card-thumb-16x9'
+  if (Math.abs(r - 1 / RATIO_16_9) < RATIO_TOLERANCE) return 'admin-card-thumb-a5'
+  return 'admin-card-thumb-a5'
+}
+
+function getCoverRatioLabel(row) {
+  const r = coverRatioMap.value[row?.id]
+  if (r == null) return ''
+  if (Math.abs(r - RATIO_1_1) < RATIO_TOLERANCE) return '1:1'
+  if (Math.abs(r - RATIO_A5) < RATIO_TOLERANCE) return 'A5'
+  if (Math.abs(r - RATIO_16_9) < RATIO_TOLERANCE) return '16:9'
+  if (Math.abs(r - 4 / 3) < RATIO_TOLERANCE) return '4:3'
+  if (Math.abs(r - 3 / 4) < RATIO_TOLERANCE) return '3:4'
+  return ''
 }
 
 const resolveGameCover = (row) => {
@@ -287,6 +421,34 @@ function unwrapData(resp) {
 async function uploadGameCover(file) {
   const res = await uploadCover({ file, type: 'game', title: form.title || 'game-cover' })
   return res?.data || ''
+}
+
+async function uploadGameBanner(file) {
+  const res = await uploadCover({ file, type: 'game', title: (form.title || 'game') + '-banner' })
+  return res?.data || ''
+}
+
+function openTagDialog() {
+  tagDialogSelectedIds.value = [...(form.tagIds || [])]
+  tagSearchKeyword.value = ''
+  tagDialogVisible.value = true
+}
+
+function openPlatformDialog() {
+  platformDialogSelectedCodes.value = [...(form.platformCodes || [])]
+  platformSearchKeyword.value = ''
+  platformDialogVisible.value = true
+}
+
+function confirmTagDialog() {
+  const ids = tagDialogSelectedIds.value
+  form.tagIds = ids.length > 4 ? ids.slice(0, 4) : ids
+  tagDialogVisible.value = false
+}
+
+function confirmPlatformDialog() {
+  form.platformCodes = [...platformDialogSelectedCodes.value]
+  platformDialogVisible.value = false
 }
 
 const fetchList = async () => {
@@ -347,7 +509,11 @@ const resetForm = () => {
     coverUrl: '',
     pendingCoverFile: null,
     releaseDate: '',
+    showBanner: false,
     coverBannerUrl: '',
+    pendingBannerFile: null,
+    officialUrl: '',
+    description: '',
     developer: '',
     publisher: '',
     platformCodes: [],
@@ -386,7 +552,11 @@ const openEditDialog = async (row) => {
       descrBrief: detail?.descrBrief || row.descrBrief || '',
       coverUrl: detail?.coverUrl || row.coverUrl || '',
       pendingCoverFile: null,
+      showBanner: !!detail?.showBanner || !!detail?.coverBannerUrl,
       coverBannerUrl: detail?.coverBannerUrl || '',
+      pendingBannerFile: null,
+      officialUrl: detail?.officialUrl || '',
+      description: detail?.description || '',
       developer: detail?.developer || '',
       publisher: detail?.publisher || '',
       platformCodes: Array.isArray(detail?.platformCodes) ? detail.platformCodes : [],
@@ -437,11 +607,21 @@ const submitForm = () => {
         form.pendingCoverFile = null
       }
 
+      let coverBannerUrl = form.showBanner ? form.coverBannerUrl : ''
+      if (form.showBanner && form.pendingBannerFile) {
+        coverBannerUrl = await uploadGameBanner(form.pendingBannerFile)
+        form.coverBannerUrl = coverBannerUrl
+        form.pendingBannerFile = null
+      }
+
       const payload = {
         ...form,
         coverUrl: coverUrl || '',
+        showBanner: !!form.showBanner,
+        coverBannerUrl: form.showBanner ? (coverBannerUrl || '') : '',
       }
       delete payload.pendingCoverFile
+      delete payload.pendingBannerFile
 
       if (isEdit.value && currentId.value) {
         await adminRequest.put(`/game/${currentId.value}`, payload)
@@ -541,5 +721,40 @@ watch(() => dialogVisible.value, (visible) => {
 .game-manage :deep(.game-id-column .cell) {
   white-space: nowrap;
   word-break: keep-all;
+}
+
+.cover-ratio-label {
+  position: absolute;
+  right: 4px;
+  bottom: 4px;
+  font-size: 11px;
+  color: #fff;
+  background: rgba(0, 0, 0, 0.6);
+  padding: 2px 6px;
+  border-radius: 4px;
+}
+
+.dialog-search {
+  margin-bottom: 12px;
+}
+
+.tag-grid {
+  display: grid;
+  grid-template-columns: repeat(5, 1fr);
+  gap: 8px 12px;
+  max-height: 320px;
+  overflow-y: auto;
+}
+
+.dialog-footer-hint {
+  font-size: 12px;
+  color: #909399;
+  margin-right: 12px;
+}
+
+.selected-tags-text {
+  margin-left: 8px;
+  font-size: 12px;
+  color: #606266;
 }
 </style>

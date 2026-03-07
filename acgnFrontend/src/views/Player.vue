@@ -139,6 +139,7 @@ import { ref, computed, nextTick, onMounted, watch } from 'vue'
 import { useRoute, useRouter } from 'vue-router'
 import { ElMessage } from 'element-plus'
 import { useUserStore } from '@/js/user.js'
+import { useMusicPlayerStore } from '@/stores/useMusicPlayerStore'
 import { isTokenValid } from '@/js/auth'
 import ContentState from '@/components/ContentState.vue'
 import ArtNicoPlayer from '@/components/ArtNicoPlayer.vue'
@@ -1023,6 +1024,7 @@ function openRecommend(v){
 }
 
 onMounted(() => {
+  useMusicPlayerStore().pause()
   loadEpisode()
   loadInteraction()
   loadComments(true)

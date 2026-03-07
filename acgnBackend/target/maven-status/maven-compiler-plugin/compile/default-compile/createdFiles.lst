@@ -281,6 +281,7 @@ com\acgn\controller\ComicController$UploadTask.class
 com\acgn\dto\music\MusicHomeDto.class
 com\acgn\service\impl\game\GameNewsServiceImpl$1.class
 com\acgn\service\novel\NovelImportService.class
+com\acgn\service\impl\search\SearchServiceImpl$KeywordProfile.class
 com\acgn\entity\HomeBlacklist.class
 com\acgn\service\portal\PortalNewAnimeService.class
 com\acgn\controller\NotificationStreamController.class

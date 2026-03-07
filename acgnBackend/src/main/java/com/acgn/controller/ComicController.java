@@ -99,15 +99,16 @@ public class ComicController {
         comic.setSeriesType(request.getSeriesType());
         comic.setTotalChapters(request.getTotalChapters());
         comic.setStatus(request.getStatus());
+        comic.setSummary(request.getSummary());
         applyReadingSettings(comic, request.getReadingMode(), request.getPageTurnDirection());
         comic.setPageDisplayMode(request.getPageDisplayMode());
         Long comicId = comicService.createWithContent(
-                comic,
-                request.getContentId(),
-                request.getTitle(),
-                request.getCoverUrl(),
-                request.getStatus(),
-                toTagEntities(request.getTags())
+            comic,
+            request.getContentId(),
+            request.getTitle(),
+            request.getCoverUrl(),
+            request.getStatus(),
+            toTagEntities(request.getTags())
         );
         return CustomResponse.success("创建成功", buildComicDetail(comicId));
     }
@@ -127,6 +128,9 @@ public class ComicController {
         if (request.getTotalChapters() != null) {
             update.setTotalChapters(request.getTotalChapters());
         }
+        if (request.getSummary() != null) {
+            update.setSummary(request.getSummary());
+        }
         applyReadingSettings(update, request.getReadingMode(), request.getPageTurnDirection());
         if (request.getPageDisplayMode() != null) {
             update.setPageDisplayMode(request.getPageDisplayMode());
@@ -135,12 +139,12 @@ public class ComicController {
             update.setStatus(request.getStatus());
         }
         boolean success = comicService.updateWithContent(
-                update,
-                null,
-                request.getTitle(),
-                request.getCoverUrl(),
-                request.getStatus(),
-                toTagEntities(request.getTags())
+            update,
+            null,
+            request.getTitle(),
+            request.getCoverUrl(),
+            request.getStatus(),
+            toTagEntities(request.getTags())
         );
         if (!success) {
             throw new IllegalArgumentException("漫画更新失败");
@@ -699,6 +703,7 @@ public class ComicController {
         response.setTitle(content != null ? content.getTitle() : null);
         response.setCoverUrl(content != null ? content.getCoverUrl() : null);
         response.setStatus(content != null ? content.getStatus() : comic.getStatus());
+        response.setSummary(comic.getSummary());
         response.setSourceType(comic.getSourceType());
         response.setSeriesType(comic.getSeriesType());
         response.setTotalChapters(comic.getTotalChapters());
@@ -740,6 +745,7 @@ public class ComicController {
         summary.setTitle(content != null ? content.getTitle() : null);
         summary.setCoverUrl(content != null ? content.getCoverUrl() : null);
         summary.setStatus(content != null ? content.getStatus() : comic.getStatus());
+        summary.setSummary(comic.getSummary());
         summary.setSourceType(comic.getSourceType());
         summary.setSeriesType(comic.getSeriesType());
         summary.setTotalChapters(comic.getTotalChapters());
@@ -869,6 +875,9 @@ public class ComicController {
         @Schema(description = "标签列表")
         private List<TagPayload> tags;
 
+        @Schema(description = "简介 / 摘要，用于前台详情页展示")
+        private String summary;
+
         @AssertTrue(message = "左右翻页模式下必须提供翻页方向")
         public boolean isFlipDirectionValid() {
             return readingMode != ReadingMode.HORIZONTAL_FLIP || pageTurnDirection != null;
@@ -906,6 +915,9 @@ public class ComicController {
 
         @Schema(description = "标签列表")
         private List<TagPayload> tags;
+
+        @Schema(description = "简介 / 摘要，用于前台详情页展示")
+        private String summary;
 
         @AssertTrue(message = "左右翻页模式下必须提供翻页方向")
         public boolean isFlipDirectionValid() {
@@ -1057,6 +1069,7 @@ public class ComicController {
         private String title;
         private String coverUrl;
         private Integer status;
+        private String summary;
         private Integer sourceType;
         private Integer seriesType;
         private Integer totalChapters;
@@ -1073,6 +1086,7 @@ public class ComicController {
         private String title;
         private String coverUrl;
         private Integer status;
+        private String summary;
         private Integer sourceType;
         private Integer seriesType;
         private Integer totalChapters;

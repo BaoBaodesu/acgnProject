@@ -5,12 +5,54 @@
 <mapper namespace="com.acgn.mapper.SearchMapper">
 
     <sql id="contentWhere">
-        c.status = 1
-        AND c.is_deleted = 0
+        c.is_deleted = 0
         <if test="q != null and q != ''">
             AND (
             MATCH(c.title) AGAINST(#{q} IN BOOLEAN MODE)
             OR c.title LIKE CONCAT('%', #{q}, '%')
+            OR EXISTS (
+                SELECT 1
+                FROM anime a
+                WHERE a.id = c.id
+                  AND (
+                    a.title_cn LIKE CONCAT('%', #{q}, '%')
+                    OR a.title_jp LIKE CONCAT('%', #{q}, '%')
+                    OR a.title_en LIKE CONCAT('%', #{q}, '%')
+                  )
+            )
+            OR EXISTS (
+                SELECT 1
+                FROM novel n
+                WHERE n.id = c.id
+                  AND n.is_deleted = 0
+                  AND (
+                    n.title LIKE CONCAT('%', #{q}, '%')
+                    OR n.author LIKE CONCAT('%', #{q}, '%')
+                    OR n.description LIKE CONCAT('%', #{q}, '%')
+                  )
+            )
+            OR EXISTS (
+                SELECT 1
+                FROM game g
+                WHERE g.id = c.id
+                  AND g.is_deleted = 0
+                  AND (
+                    g.developer LIKE CONCAT('%', #{q}, '%')
+                    OR g.descr_brief LIKE CONCAT('%', #{q}, '%')
+                  )
+            )
+            OR EXISTS (
+                SELECT 1
+                FROM music m
+                WHERE m.id = c.id
+                  AND m.is_deleted = 0
+                  AND (
+                    m.artist LIKE CONCAT('%', #{q}, '%')
+                    OR m.composer LIKE CONCAT('%', #{q}, '%')
+                    OR m.lyricist LIKE CONCAT('%', #{q}, '%')
+                    OR m.album LIKE CONCAT('%', #{q}, '%')
+                  )
+            )
             )
         </if>
         <if test="contentType != null">

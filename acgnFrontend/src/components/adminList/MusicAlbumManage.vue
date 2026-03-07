@@ -422,26 +422,26 @@ function openAlbumDialog(row) {
   selectedAlbumArtists.value = []
   if (row) {
     albumDialogMode.value = 'edit'
-    let artistIds = Array.isArray(row.artistIds) && row.artistIds.length
+    const rawArtistIds = Array.isArray(row.artistIds) && row.artistIds.length
       ? row.artistIds.map(id => (id != null ? Number(id) : id)).filter(id => id != null)
       : (row.primaryArtistId != null ? [row.primaryArtistId] : [])
-    artistIds = [...new Set(artistIds)]
+    const artistIds = [...new Set(rawArtistIds)]
     const artistNames = normalizeArtistList(row.artistName || row.artist || '')
-    const artistListWithNames = artistIds.map((id, index) => ({
-      id,
-      name: artistNames[index] || artistNames[0] || '',
-    })).filter(item => item.id != null)
-    const seenIds = new Set()
-    selectedAlbumArtists.value = artistListWithNames.filter(item => {
-      if (seenIds.has(item.id)) return false
-      seenIds.add(item.id)
-      return true
+    // 使用名称列表还原展示顺序，优先使用真实 ID，数量不够时使用临时 ID 仅用于前端展示
+    selectedAlbumArtists.value = artistNames.map((name, index) => {
+      const realId = artistIds[index] != null ? artistIds[index] : artistIds[0]
+      const displayId = realId != null ? realId : `album-${row.id || 'unknown'}-artist-${index}`
+      return {
+        id: displayId,
+        name,
+      }
     })
     Object.assign(albumForm, {
       id: String(row.id),
       title: row.title || row.name || '',
       artistName: formatArtistNames(row.artistName || row.artist || ''),
-      artistIds: selectedAlbumArtists.value.map(a => a.id),
+      // 仅向后端提交真实的艺人 ID，避免临时 ID 导致解析失败
+      artistIds: artistIds,
       description: row.description || row.summary || '',
       coverUrl: row.coverUrl || row.cover || '',
       pendingCoverFile: null,

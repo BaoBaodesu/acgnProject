@@ -23,6 +23,11 @@ public class Comic {
 
     private Integer status;
 
+    /**
+     * 漫画简介 / 摘要
+     */
+    private String summary;
+
     @TableField("reading_direction")
     private String readingDirection;
 
@@ -83,6 +88,14 @@ public class Comic {
 
     public void setStatus(Integer status) {
         this.status = status;
+    }
+
+    public String getSummary() {
+        return summary;
+    }
+
+    public void setSummary(String summary) {
+        this.summary = summary;
     }
 
     public LocalDateTime getUploadTime() {

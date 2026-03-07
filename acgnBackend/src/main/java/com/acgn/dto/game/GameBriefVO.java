@@ -16,6 +16,8 @@ public class GameBriefVO {
 
     private String coverUrl;
 
+    private String coverBannerUrl;
+
     private LocalDate releaseDate;
 
     private String descrBrief;

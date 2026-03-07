@@ -1,4 +1,4 @@
-<template>
+﻿<template>
   <main class="w-full flex justify-center pt-6 pb-12 bg-gray-50 dark:bg-gray-950">
     <div class="max-w-6xl w-full px-4 lg:px-6 xl:px-8">
       <div class="flex flex-col gap-2">
@@ -27,56 +27,62 @@
       </div>
 
       <div class="mt-6 flex flex-col lg:flex-row gap-8">
-        <div class="flex-1 min-w-0 space-y-6">
-          <div v-if="loading" class="text-center text-gray-500 py-8">正在加载...</div>
-
-          <div
-            v-else-if="error"
-            class="rounded-xl border border-dashed border-gray-200 dark:border-gray-700 bg-white dark:bg-gray-900 p-8 text-center space-y-3"
-          >
-            <p class="text-lg font-medium text-gray-900 dark:text-gray-100">加载失败</p>
-            <p class="text-sm text-gray-500">{{ error }}</p>
-            <button
-              type="button"
-              class="px-4 py-2 text-sm font-medium text-white bg-blue-600 rounded-lg hover:bg-blue-700"
-              @click="fetchData"
+        <div class="flex-1 min-w-0">
+          <div class="relative min-h-[1000px]">
+            <div
+              v-if="error"
+              class="rounded-xl border border-dashed border-gray-200 dark:border-gray-700 bg-white dark:bg-gray-900 p-8 text-center space-y-3"
             >
-              重试
-            </button>
-          </div>
-
-          <div
-            v-else-if="isEmpty"
-            class="rounded-xl border border-dashed border-gray-200 dark:border-gray-700 bg-white dark:bg-gray-900 p-8 text-center space-y-3"
-          >
-            <p class="text-lg font-medium text-gray-900 dark:text-gray-100">暂无排行数据</p>
-            <p class="text-sm text-gray-500">该时间段内还没有足够的数据生成排行榜</p>
-          </div>
-
-          <template v-else>
-            <RankingList :items="items" :metric="activeMetric" @itemClick="handleItemClick" />
-            <div class="mt-4 flex items-center justify-between text-sm text-gray-600 dark:text-gray-300">
+              <p class="text-lg font-medium text-gray-900 dark:text-gray-100">加载失败</p>
+              <p class="text-sm text-gray-500">{{ error }}</p>
               <button
                 type="button"
-                class="px-3 py-1 rounded border border-gray-300 dark:border-gray-600 hover:bg-gray-100 dark:hover:bg-gray-800 disabled:opacity-50 disabled:cursor-not-allowed"
-                :disabled="currentPage <= 1 || loading"
-                @click="goPrevPage"
+                class="px-4 py-2 text-sm font-medium text-white bg-blue-600 rounded-lg hover:bg-blue-700"
+                @click="fetchData"
               >
-                上一页
-              </button>
-              <p>
-                第 {{ currentPage }} / {{ totalPages }} 页 · 共 {{ total }} 条
-              </p>
-              <button
-                type="button"
-                class="px-3 py-1 rounded border border-gray-300 dark:border-gray-600 hover:bg-gray-100 dark:hover:bg-gray-800 disabled:opacity-50 disabled:cursor-not-allowed"
-                :disabled="currentPage >= totalPages || loading"
-                @click="goNextPage"
-              >
-                下一页
+                重试
               </button>
             </div>
-          </template>
+
+            <div
+              v-else-if="isEmpty"
+              class="rounded-xl border border-dashed border-gray-200 dark:border-gray-700 bg-white dark:bg-gray-900 p-8 text-center space-y-3"
+            >
+              <p class="text-lg font-medium text-gray-900 dark:text-gray-100">暂无排行数据</p>
+              <p class="text-sm text-gray-500">该时间段内还没有足够的数据生成排行榜</p>
+            </div>
+
+            <template v-else>
+              <RankingList :items="items" :metric="activeMetric" @itemClick="handleItemClick" />
+              <div class="mt-4 flex items-center justify-between text-sm text-gray-600 dark:text-gray-300">
+                <button
+                  type="button"
+                  class="px-3 py-1 rounded border border-gray-300 dark:border-gray-600 hover:bg-gray-100 dark:hover:bg-gray-800 disabled:opacity-50 disabled:cursor-not-allowed"
+                  :disabled="currentPage <= 1 || loading"
+                  @click="goPrevPage"
+                >
+                  上一页
+                </button>
+                <p>第 {{ currentPage }} / {{ totalPages }} 页 · 共 {{ total }} 条</p>
+                <button
+                  type="button"
+                  class="px-3 py-1 rounded border border-gray-300 dark:border-gray-600 hover:bg-gray-100 dark:hover:bg-gray-800 disabled:opacity-50 disabled:cursor-not-allowed"
+                  :disabled="currentPage >= totalPages || loading"
+                  @click="goNextPage"
+                >
+                  下一页
+                </button>
+              </div>
+            </template>
+
+            <div
+              v-if="loading"
+              class="absolute inset-0 flex items-center justify-center rounded-xl bg-white/70 dark:bg-gray-900/60 backdrop-blur-[1px] text-gray-500"
+              aria-live="polite"
+            >
+              正在加载...
+            </div>
+          </div>
         </div>
 
         <div class="w-72 shrink-0 hidden lg:block">
@@ -210,6 +216,7 @@ const fetchData = async () => {
     if (resp?.code && resp.code !== 200) {
       error.value = resp?.message || '获取排行榜失败'
       items.value = []
+      total.value = 0
       return
     }
 

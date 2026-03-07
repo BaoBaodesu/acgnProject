@@ -13,6 +13,25 @@ const getRouteRecordByName = (name) => {
   return router.getRoutes().find((record) => record.name === name) || null;
 };
 
+/** 将默认子路由规范为布局路由，避免面包屑出现重复「番剧/漫画」且链接错误 */
+const normalizeToLayoutRecord = (record) => {
+  if (!record?.name) return record;
+  if (record.name === "AnimeHome") return getRouteRecordByName("Anime") || record;
+  if (record.name === "ComicHome") return getRouteRecordByName("Comic") || record;
+  return record;
+};
+
+/** 解析 location 为 path 字符串，用于按路径去重 */
+const resolveToPath = (location) => {
+  if (!location) return "";
+  try {
+    const resolved = router.resolve(location);
+    return resolved?.path ?? "";
+  } catch {
+    return "";
+  }
+};
+
 const getRouteRecordByPath = (path) => {
   if (!path) return null;
   return router.getRoutes().find((record) => record.path === path) || null;
@@ -237,20 +256,20 @@ const breadcrumbs = computed(() => {
   const refInfo = queryRef || cachedRef || null;
 
   const ancestors = [];
-  const seen = new Set();
+  const seenPaths = new Set();
   const pushChain = (chain) => {
     chain.forEach((item) => {
-      const signature = item.recordKey || `${item.label}__${JSON.stringify(item.to ?? null)}`;
-      if (!seen.has(signature)) {
-        seen.add(signature);
-        ancestors.push(item);
-      }
+      const path = resolveToPath(item.to);
+      if (path && seenPaths.has(path)) return;
+      if (path) seenPaths.add(path);
+      ancestors.push(item);
     });
   };
 
   if (refInfo) {
-    const refRecord = resolveRefRecord(refInfo);
+    let refRecord = resolveRefRecord(refInfo);
     if (refRecord && refRecord !== currentRecord) {
+      refRecord = normalizeToLayoutRecord(refRecord);
       pushChain(
         collectAncestry(refRecord, route, {
           label: refInfo.label,
@@ -272,10 +291,7 @@ const breadcrumbs = computed(() => {
   if (parentName) {
     const parentRecord = getRouteRecordByName(parentName);
     if (parentRecord && parentRecord !== currentRecord) {
-      const parentKey = parentRecord.name || parentRecord.path;
-      if (!parentKey || !seen.has(parentKey)) {
-        pushChain(collectAncestry(parentRecord, route));
-      }
+      pushChain(collectAncestry(parentRecord, route));
     }
   }
 

@@ -116,6 +116,7 @@ import { useRoute, useRouter } from "vue-router";
 import request, { BASE_URL } from "@/api/request.js"
 import { ElMessageBox, ElMessage } from "element-plus"
 import { useUserStore } from "@/js/user.js"
+import { useMusicPlayerStore } from "@/stores/useMusicPlayerStore"
 import { getToken, clearAuth } from "@/js/auth.js"
 import NotifyBell from "./notify/NotifyBell.vue"
 import { MagnifyingGlassIcon } from "@heroicons/vue/24/outline"
@@ -187,6 +188,7 @@ const goUserProfile = () => {
 const handleCommand = async (command) => {
   switch (command) {
     case "goManage":
+      useMusicPlayerStore().pause()
       router.push("/admin/home")
       break
     case "logout":

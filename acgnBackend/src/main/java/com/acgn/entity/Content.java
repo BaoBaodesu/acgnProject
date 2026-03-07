@@ -8,7 +8,6 @@ import java.time.LocalDateTime;
 @Data
 @TableName("`content`")
 public class Content {
-
     @TableId(value = "id", type = IdType.ASSIGN_ID)
     private Long id;
 

@@ -23,6 +23,8 @@ public class GameDetailVO {
 
     private String heroImage;
 
+    private String officialUrl;
+
     private LocalDate releaseDate;
 
     private String description;

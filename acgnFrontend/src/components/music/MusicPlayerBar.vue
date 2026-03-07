@@ -258,12 +258,26 @@ const qualityOptions = computed(() => {
       .sort((a, b) => a.value - b.value);
 });
 
+// 根据当前播放的 audioUrl 从 sources 中反推实际音质等级，使下拉展示与真实播放一致
+const currentSourceQualityLevel = computed(() => {
+  const sources = props.track?.sources || [];
+  const audioUrl = props.track?.audioUrl;
+  if (!audioUrl || !sources.length) return null;
+  const matched = sources.find((s) => s?.url && (s.url === audioUrl || audioUrl.endsWith(s.url) || s.url.endsWith(audioUrl)));
+  return matched?.qualityLevel != null ? matched.qualityLevel : null;
+});
+
 const effectiveQualityLevel = computed(() => {
-  const level = props.qualityLevel;
   const opts = qualityOptions.value;
   if (!opts.length) return null;
-  const hasCurrent = opts.some((o) => o.value === level);
-  return hasCurrent ? level : (opts[0]?.value ?? null);
+  const inOpts = (val) => opts.some((o) => o.value === val);
+  if (currentSourceQualityLevel.value != null && inOpts(currentSourceQualityLevel.value)) {
+    return currentSourceQualityLevel.value;
+  }
+  if (props.qualityLevel != null && inOpts(props.qualityLevel)) {
+    return props.qualityLevel;
+  }
+  return opts[opts.length - 1]?.value ?? opts[0]?.value ?? null;
 });
 
 const handleCoverClick = () => {

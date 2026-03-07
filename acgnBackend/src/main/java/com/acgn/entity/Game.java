@@ -32,13 +32,15 @@ public class Game {
 
     private String descrBrief;
 
-    @TableField(exist = false)
-    private String description;
 
     @TableField(exist = false)
     private String coverUrl;
 
     private String coverBannerUrl;
+
+    private String officialUrl;
+
+    private String description;
 
     @TableField(exist = false)
     private String platformCodes;

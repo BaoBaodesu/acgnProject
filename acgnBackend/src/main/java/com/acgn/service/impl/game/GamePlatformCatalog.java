@@ -20,6 +20,8 @@ public final class GamePlatformCatalog {
         map.put("ps", "PlayStation");
         map.put("xbox", "Xbox");
         map.put("switch", "Nintendo Switch");
+        map.put("android", "安卓");
+        map.put("ios", "iOS");
         PLATFORM_MAP = Collections.unmodifiableMap(map);
     }
 

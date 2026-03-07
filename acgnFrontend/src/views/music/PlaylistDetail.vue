@@ -56,15 +56,29 @@
                 {{ playlistData.playlist.title }}
               </h1>
 
-              <div v-if="isAlbumPage" class="text-xl md:text-2xl font-medium text-red-600 mt-2">
-                <button
-                    v-if="playlistData.playlist.artistId"
-                    @click="handleArtistClick"
-                    class="hover:underline focus:outline-none"
-                >
-                  {{ playlistData.playlist.artistName }}
-                </button>
-                <span v-else>{{ playlistData.playlist.artistName }}</span>
+              <!-- 专辑页：响应式多艺人展示 -->
+              <div
+                  v-if="isAlbumPage && albumHeaderArtists.length"
+                  class="mt-2 text-base sm:text-lg md:text-2xl font-medium text-red-600"
+              >
+                <div class="flex flex-wrap items-center gap-x-1 gap-y-1">
+                  <template v-for="(artist, index) in albumHeaderArtists" :key="artist.id ?? index">
+                    <button
+                        v-if="artist.id"
+                        class="hover:underline focus:outline-none cursor-pointer"
+                        @click="router.push({ name: 'artist-detail', params: { id: String(artist.id) } })"
+                    >
+                      {{ artist.name }}
+                    </button>
+                    <span v-else>{{ artist.name }}</span>
+                    <span
+                        v-if="index < albumHeaderArtists.length - 1"
+                        class="mx-0.5 text-red-600/80 select-none"
+                    >
+                      、<!-- 分隔符仿主流音乐 App 样式 -->
+                    </span>
+                  </template>
+                </div>
               </div>
 
               <p v-else-if="playlistData.playlist.description" class="text-gray-600 text-sm md:text-base line-clamp-2 mt-2 max-w-2xl font-medium">
@@ -432,6 +446,37 @@ const emptyStateLabel = computed(() => (isAlbumPage.value ? '暂无专辑内容'
 
 const albumRelations = ref([]);
 const albumRelatedArtists = ref([]);
+const albumHeaderArtists = computed(() => {
+  if (!isAlbumPage.value) return [];
+
+  // 1）优先使用后端返回的关联艺人（有完整 id）
+  const related = (albumRelatedArtists.value || [])
+    .map((a) => ({
+      id: a?.id,
+      name: (a?.name || '').trim()
+    }))
+    .filter((a) => a.name);
+  if (related.length) {
+    return related;
+  }
+
+  // 2）兜底使用专辑上的 artistName 字符串，按常见分隔符拆分
+  const rawName = (playlistData.value?.playlist?.artistName || '').trim();
+  if (!rawName) return [];
+  const primaryId = playlistData.value?.playlist?.artistId;
+
+  // 兼容 “ / ”、“、”、“,” 等分隔形式
+  const parts = rawName.includes(' / ')
+    ? rawName.split(' / ')
+    : rawName.split(/[、,，]/);
+
+  return parts
+    .map((part, index) => ({
+      id: index === 0 ? (primaryId ?? null) : null,
+      name: part.trim()
+    }))
+    .filter((a) => a.name);
+});
 const albumRelationButtons = computed(() =>
   albumRelations.value.map(r => ({
     type: r.target_type,

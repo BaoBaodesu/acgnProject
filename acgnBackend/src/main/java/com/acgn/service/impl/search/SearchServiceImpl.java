@@ -67,18 +67,20 @@ public class SearchServiceImpl implements SearchService {
         }
 
         String keyword = normalized.getQ();
+        KeywordProfile keywordProfile = analyzeKeyword(keyword);
         String sort = defaultSort(normalized.getSort());
         String timeRange = defaultTimeRange(normalized.getTimeRange());
 
         com.acgn.dto.search.SearchResultVO vo = new com.acgn.dto.search.SearchResultVO();
         vo.setQ(keyword);
-        vo.setTopResult(firstOrNull(searchMapper.searchContent(keyword, null, sort, timeRange, 0, 1)));
-        vo.setAnimeList(fetchContentSlice(keyword, ContentType.ANIME.getCode(), sort, timeRange));
-        vo.setComicList(fetchContentSlice(keyword, ContentType.COMIC.getCode(), sort, timeRange));
-        vo.setNovelList(fetchContentSlice(keyword, ContentType.NOVEL.getCode(), sort, timeRange));
-        vo.setGameList(fetchContentSlice(keyword, ContentType.GAME.getCode(), sort, timeRange));
-        vo.setMusicList(fetchContentSlice(keyword, ContentType.MUSIC.getCode(), sort, timeRange));
+        vo.setTopResult(firstOrNull(fetchContentSlice(keyword, null, sort, timeRange, 0, 1, keywordProfile)));
+        vo.setAnimeList(fetchContentSlice(keyword, ContentType.ANIME.getCode(), sort, timeRange, 0, 6, keywordProfile));
+        vo.setComicList(fetchContentSlice(keyword, ContentType.COMIC.getCode(), sort, timeRange, 0, 6, keywordProfile));
+        vo.setNovelList(fetchContentSlice(keyword, ContentType.NOVEL.getCode(), sort, timeRange, 0, 6, keywordProfile));
+        vo.setGameList(fetchContentSlice(keyword, ContentType.GAME.getCode(), sort, timeRange, 0, 6, keywordProfile));
+        vo.setMusicList(fetchContentSlice(keyword, ContentType.MUSIC.getCode(), sort, timeRange, 0, 6, keywordProfile));
         vo.setUserList(fetchUserSlice(keyword));
+        fillEmptySlicesByRecall(vo, keyword);
         return vo;
     }
 
@@ -95,14 +97,27 @@ public class SearchServiceImpl implements SearchService {
         String sort = defaultSort(normalized.getSort());
         String timeRange = defaultTimeRange(normalized.getTimeRange());
         int offset = (page - 1) * size;
+        KeywordProfile keywordProfile = analyzeKeyword(normalized.getQ());
 
         List<ContentCardVO> items = searchMapper.searchContent(normalized.getQ(), contentType, sort, timeRange, offset, size);
         Long total = searchMapper.countContent(normalized.getQ(), contentType, timeRange);
+        if ((total == null || total <= 0) && keywordProfile.shouldFallbackToChinese()) {
+            String fallbackKeyword = keywordProfile.getChineseKeyword();
+            items = searchMapper.searchContent(fallbackKeyword, contentType, sort, timeRange, offset, size);
+            total = searchMapper.countContent(fallbackKeyword, contentType, timeRange);
+        }
         if (items == null) {
             items = Collections.emptyList();
         }
         if (total == null) {
             total = 0L;
+        }
+        if (items.isEmpty()) {
+            List<ContentCardVO> recalled = recallContentCards(normalized.getQ(), contentType, page, size);
+            if (!recalled.isEmpty()) {
+                items = recalled;
+                total = Math.max(total, (long) ((page - 1) * size + recalled.size()));
+            }
         }
         return new PageResult<ContentCardVO>().setTotal(total).setPage(page).setPageSize(size).setItems(items);
     }
@@ -143,6 +158,7 @@ public class SearchServiceImpl implements SearchService {
         }
         String kw = keyword.trim();
         String[] types = StringUtils.hasText(contentType) ? new String[] {contentType} : new String[] {"anime", "comic", "novel", "game", "music"};
+        KeywordProfile keywordProfile = analyzeKeyword(kw);
 
         List<com.acgn.service.search.SearchResultVO> candidates = new ArrayList<>();
         for (String type : types) {
@@ -153,8 +169,8 @@ public class SearchServiceImpl implements SearchService {
             }
         }
 
-        if (candidates.size() < rankingProperties.getRecall().getFuzzyTriggerThreshold() && isAllLatin(kw)) {
-            mergeIntoCandidates(candidates, recallByPinyin(kw, types));
+        if (candidates.size() < rankingProperties.getRecall().getFuzzyTriggerThreshold() && keywordProfile.hasLatin()) {
+            mergeIntoCandidates(candidates, recallByPinyin(keywordProfile.getPinyinKeyword(), types));
         }
 
         String suggestKeyword = null;
@@ -378,8 +394,12 @@ public class SearchServiceImpl implements SearchService {
     }
 
     private List<com.acgn.service.search.SearchResultVO> recallByPinyin(String kw, String[] types) {
+        String normalizedKw = normalizePinyinKeyword(kw);
+        if (!StringUtils.hasText(normalizedKw)) {
+            return Collections.emptyList();
+        }
         int maxLen = rankingProperties.getRecall().getMaxEditKeywordLength();
-        if (kw.length() > maxLen) {
+        if (normalizedKw.length() > maxLen) {
             return Collections.emptyList();
         }
         int maxCandidates = rankingProperties.getRecall().getFuzzyMaxCandidates();
@@ -388,7 +408,6 @@ public class SearchServiceImpl implements SearchService {
             + " ORDER BY update_time DESC LIMIT " + maxCandidates;
         List<Map<String, Object>> allTitles = jdbcTemplate.queryForList(sql);
         List<com.acgn.service.search.SearchResultVO> matched = new ArrayList<>();
-        String kwLower = kw.toLowerCase();
         for (Map<String, Object> row : allTitles) {
             String title = (String) row.get("title");
             if (!StringUtils.hasText(title)) {
@@ -396,9 +415,9 @@ public class SearchServiceImpl implements SearchService {
             }
             String full = toFullPinyin(title);
             String initials = toInitials(title);
-            boolean hit = full.contains(kwLower)
-                || initials.equals(kwLower)
-                || initials.startsWith(kwLower);
+            boolean hit = full.contains(normalizedKw)
+                || initials.equals(normalizedKw)
+                || initials.startsWith(normalizedKw);
             if (!hit) {
                 continue;
             }
@@ -411,7 +430,7 @@ public class SearchServiceImpl implements SearchService {
             vo.setCoverUrl((String) row.get("cover_url"));
             vo.setFuzzyMatched(true);
             vo.setTags(getTagNames(cid, ctNum));
-            double score = full.equals(kwLower) ? 8.0 : full.startsWith(kwLower) ? 6.0 : full.contains(kwLower) ? 4.0 : 3.0;
+            double score = full.equals(normalizedKw) ? 8.0 : full.startsWith(normalizedKw) ? 6.0 : full.contains(normalizedKw) ? 4.0 : 3.0;
             vo.setRelevanceScore(score);
             matched.add(vo);
         }
@@ -740,8 +759,11 @@ public class SearchServiceImpl implements SearchService {
         return sb.toString();
     }
 
-    private boolean isAllLatin(String kw) {
-        return kw.matches("[a-zA-Z]+");
+    private String normalizePinyinKeyword(String kw) {
+        if (!StringUtils.hasText(kw)) {
+            return "";
+        }
+        return toFullPinyin(kw);
     }
 
     private int levenshtein(String a, String b) {
@@ -860,8 +882,17 @@ public class SearchServiceImpl implements SearchService {
         return v == null ? 0D : (v instanceof BigDecimal ? ((BigDecimal) v).doubleValue() : ((Number) v).doubleValue());
     }
 
-    private List<ContentCardVO> fetchContentSlice(String keyword, Integer contentType, String sort, String timeRange) {
-        List<ContentCardVO> list = searchMapper.searchContent(keyword, contentType, sort, timeRange, 0, 6);
+    private List<ContentCardVO> fetchContentSlice(String keyword,
+                                                  Integer contentType,
+                                                  String sort,
+                                                  String timeRange,
+                                                  int offset,
+                                                  int size,
+                                                  KeywordProfile keywordProfile) {
+        List<ContentCardVO> list = searchMapper.searchContent(keyword, contentType, sort, timeRange, offset, size);
+        if ((list == null || list.isEmpty()) && keywordProfile.shouldFallbackToChinese()) {
+            list = searchMapper.searchContent(keywordProfile.getChineseKeyword(), contentType, sort, timeRange, offset, size);
+        }
         return list == null ? Collections.emptyList() : list;
     }
 
@@ -912,8 +943,117 @@ public class SearchServiceImpl implements SearchService {
         return list == null || list.isEmpty() ? null : list.get(0);
     }
 
+    private void fillEmptySlicesByRecall(com.acgn.dto.search.SearchResultVO vo, String keyword) {
+        if (!StringUtils.hasText(keyword) || vo == null) {
+            return;
+        }
+        if (vo.getTopResult() == null) {
+            vo.setTopResult(firstOrNull(recallContentCards(keyword, null, 1, 1)));
+        }
+        if (vo.getAnimeList() == null || vo.getAnimeList().isEmpty()) {
+            vo.setAnimeList(recallContentCards(keyword, ContentType.ANIME.getCode(), 1, 6));
+        }
+        if (vo.getComicList() == null || vo.getComicList().isEmpty()) {
+            vo.setComicList(recallContentCards(keyword, ContentType.COMIC.getCode(), 1, 6));
+        }
+        if (vo.getNovelList() == null || vo.getNovelList().isEmpty()) {
+            vo.setNovelList(recallContentCards(keyword, ContentType.NOVEL.getCode(), 1, 6));
+        }
+        if (vo.getGameList() == null || vo.getGameList().isEmpty()) {
+            vo.setGameList(recallContentCards(keyword, ContentType.GAME.getCode(), 1, 6));
+        }
+        if (vo.getMusicList() == null || vo.getMusicList().isEmpty()) {
+            vo.setMusicList(recallContentCards(keyword, ContentType.MUSIC.getCode(), 1, 6));
+        }
+    }
+
+    private List<ContentCardVO> recallContentCards(String keyword, Integer contentTypeCode, int page, int size) {
+        if (!StringUtils.hasText(keyword)) {
+            return Collections.emptyList();
+        }
+        String typeKey = contentTypeCode == null ? null : ContentTypeMappings.codeToKey(contentTypeCode);
+        List<com.acgn.service.search.SearchResultVO> recalled = search(keyword, typeKey, page, size);
+        if (recalled == null || recalled.isEmpty()) {
+            return Collections.emptyList();
+        }
+        List<ContentCardVO> cards = new ArrayList<>(recalled.size());
+        for (com.acgn.service.search.SearchResultVO item : recalled) {
+            if (item == null || item.getContentId() == null) {
+                continue;
+            }
+            Integer mappedType = ContentTypeMappings.keyToContentCode(item.getContentType());
+            if (mappedType == null) {
+                mappedType = contentTypeCode;
+            }
+            ContentCardVO card = new ContentCardVO()
+                .setId(item.getContentId())
+                .setTitle(item.getTitle())
+                .setContentType(mappedType)
+                .setCoverUrl(item.getCoverUrl())
+                .setScore(item.getRelevanceScore());
+            cards.add(card);
+        }
+        return cards;
+    }
+
+    private KeywordProfile analyzeKeyword(String keyword) {
+        if (!StringUtils.hasText(keyword)) {
+            return KeywordProfile.empty();
+        }
+        String source = keyword.trim();
+        StringBuilder chinese = new StringBuilder();
+        StringBuilder latin = new StringBuilder();
+        for (char c : source.toCharArray()) {
+            if (isChineseChar(c)) {
+                chinese.append(c);
+            } else if (Character.isLetter(c)) {
+                latin.append(Character.toLowerCase(c));
+            }
+        }
+        return new KeywordProfile(source, chinese.toString(), latin.toString(), normalizePinyinKeyword(source));
+    }
+
+    private boolean isChineseChar(char c) {
+        Character.UnicodeScript script = Character.UnicodeScript.of(c);
+        return script == Character.UnicodeScript.HAN;
+    }
+
     private static class FuzzyResult {
         private final List<com.acgn.service.search.SearchResultVO> items = new ArrayList<>();
         private String suggestKeyword;
+    }
+
+    private static class KeywordProfile {
+        private final String source;
+        private final String chineseKeyword;
+        private final String latinKeyword;
+        private final String pinyinKeyword;
+
+        private KeywordProfile(String source, String chineseKeyword, String latinKeyword, String pinyinKeyword) {
+            this.source = source;
+            this.chineseKeyword = chineseKeyword;
+            this.latinKeyword = latinKeyword;
+            this.pinyinKeyword = pinyinKeyword;
+        }
+
+        private static KeywordProfile empty() {
+            return new KeywordProfile("", "", "", "");
+        }
+
+        private boolean hasLatin() {
+            return StringUtils.hasText(latinKeyword);
+        }
+
+        private boolean shouldFallbackToChinese() {
+            return StringUtils.hasText(chineseKeyword) && hasLatin();
+        }
+
+        private String getChineseKeyword() {
+            return chineseKeyword;
+        }
+
+        private String getPinyinKeyword() {
+            return StringUtils.hasText(pinyinKeyword) ? pinyinKeyword : source.toLowerCase();
+        }
     }
 }

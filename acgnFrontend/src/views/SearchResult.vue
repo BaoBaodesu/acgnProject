@@ -195,7 +195,8 @@ function buildReq(): SearchRequest {
 
 function mapMusicTrackToSearchItem(track: any) {
   const id = track?.contentId ?? track?.id;
-  const albumId = track?.albumContentId ?? track?.albumId;
+  const albumContentId = track?.albumContentId;
+  const albumId = track?.albumId;
   return {
     id,
     title: track?.title,
@@ -206,8 +207,8 @@ function mapMusicTrackToSearchItem(track: any) {
     createTime: null,
     artistName: track?.primaryArtistName ?? track?.artistName ?? "",
     albumTitle: track?.albumTitle ?? track?.albumName ?? "",
-    albumContentId: albumId,
-    albumId: albumId,
+    albumContentId,
+    albumId,
     subTitle: [track?.primaryArtistName ?? track?.artistName, track?.albumTitle ?? track?.albumName].filter(Boolean).join(" · "),
   };
 }
@@ -238,6 +239,20 @@ function mergeUsers(users: any[], musicArtists: any[]) {
   return dedupeBy([...(users || []), ...(musicArtists || [])], (item) => String(item?.uid ?? `artist-${item?.artistId ?? ""}`));
 }
 
+function normalizeContentRecords(records: any[]) {
+  if (!Array.isArray(records)) return [];
+  const typeKeyToCode: Record<string, number> = { anime: 1, comic: 3, novel: 4, game: 5, music: 6 };
+  return records.map((item) => {
+    const rawType = item?.contentType;
+    const typeCode = typeof rawType === "string" ? typeKeyToCode[rawType.toLowerCase()] : Number(rawType);
+    return {
+      ...item,
+      id: item?.id ?? item?.contentId,
+      contentType: Number.isFinite(typeCode) && typeCode > 0 ? typeCode : rawType,
+    };
+  });
+}
+
 async function loadMusicExtra(keyword: string, musicPageNo = 1, musicPageSize = 20) {
   try {
     const res = await searchMusic({ keyword, pageNo: musicPageNo, pageSize: musicPageSize });
@@ -263,10 +278,16 @@ async function loadAll() {
     ]);
     resultAll.value = allRes?.data ?? allRes;
     if (!resultAll.value) resultAll.value = {};
+    resultAll.value.animeList = normalizeContentRecords(resultAll.value.animeList || []);
+    resultAll.value.comicList = normalizeContentRecords(resultAll.value.comicList || []);
+    resultAll.value.novelList = normalizeContentRecords(resultAll.value.novelList || []);
+    resultAll.value.gameList = normalizeContentRecords(resultAll.value.gameList || []);
     resultAll.value.musicList = musicExtra.tracks.slice(0, 6);
     if (Number(resultAll.value?.topResult?.contentType) === 6) {
       const topId = String(resultAll.value.topResult?.id ?? "");
-      const matched = musicExtra.tracks.find((item: any) => String(item?.id ?? "") === topId);
+      const topTitle = String(resultAll.value.topResult?.title ?? "").trim().toLowerCase();
+      const matched = musicExtra.tracks.find((item: any) => String(item?.id ?? "") === topId)
+        || musicExtra.tracks.find((item: any) => String(item?.title ?? "").trim().toLowerCase() === topTitle);
       if (matched) {
         resultAll.value.topResult = { ...resultAll.value.topResult, ...matched };
       }
@@ -291,7 +312,8 @@ async function loadList(reset = true) {
         searchUser(buildReq()),
         loadMusicExtra(q.value.trim(), 1, 20),
       ]);
-      const records = userRes?.data?.items || [];
+      const userPayload = (userRes?.data && Array.isArray(userRes?.data?.items)) ? userRes.data : (userRes ?? {});
+      const records = Array.isArray(userPayload?.items) ? userPayload.items : [];
       const merged = mergeUsers(records, musicExtra.artists);
       userList.value = reset ? merged : mergeUsers(userList.value.concat(records), musicExtra.artists);
       hasMore.value = records.length === 20;
@@ -307,7 +329,8 @@ async function loadList(reset = true) {
     }
 
     const res = await searchContent(buildReq());
-    const records = res?.data?.items || [];
+    const contentPayload = (res?.data && Array.isArray(res?.data?.items)) ? res.data : (res ?? {});
+    const records = normalizeContentRecords(Array.isArray(contentPayload?.items) ? contentPayload.items : []);
     list.value = reset ? records : list.value.concat(records);
     hasMore.value = records.length === 20;
   } finally {

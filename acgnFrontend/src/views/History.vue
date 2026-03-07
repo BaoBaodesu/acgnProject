@@ -1,12 +1,12 @@
-<template>
+﻿<template>
   <main class="w-full flex justify-center pt-6 pb-12 bg-gray-50 dark:bg-gray-950">
     <div class="max-w-6xl w-full px-4 lg:px-6 xl:px-8">
       <div class="flex flex-col gap-2">
         <div class="flex items-start justify-between gap-4">
           <div class="flex-1 min-w-0">
-            <h1 class="text-3xl font-bold tracking-tight text-gray-900 dark:text-gray-100">观看记录</h1>
+            <h1 class="text-3xl font-bold tracking-tight text-gray-900 dark:text-gray-100">瑙傜湅璁板綍</h1>
             <p v-if="activeType !== 'all'" class="mt-1 text-sm text-gray-500">
-              当前筛选：{{ activeTypeLabel }}
+              褰撳墠绛涢€夛細{{ activeTypeLabel }}
             </p>
           </div>
         </div>
@@ -27,26 +27,25 @@
       </div>
 
       <div class="mt-6 flex flex-col lg:flex-row gap-8">
-        <div class="flex-1 min-w-0 space-y-6">
-          <div v-if="loading" class="text-center text-gray-500 py-8">正在加载...</div>
-
-          <div
-              v-else-if="isEmpty"
+        <div class="flex-1 min-w-0">
+          <div class="relative min-h-[1000px]">
+            <div
+              v-if="isEmpty"
               class="rounded-xl border border-dashed border-gray-200 dark:border-gray-700 bg-white dark:bg-gray-900 p-8 text-center space-y-3"
-          >
-            <p class="text-lg font-medium text-gray-900 dark:text-gray-100">还没有任何观看记录</p>
-            <p class="text-sm text-gray-500">去首页或推荐页看看，开始你的探索</p>
-            <button
+            >
+              <p class="text-lg font-medium text-gray-900 dark:text-gray-100">还没有任何观看记录</p>
+              <p class="text-sm text-gray-500">去首页或推荐页看看，开始你的探索</p>
+              <button
                 type="button"
                 class="px-4 py-2 text-sm font-medium text-white bg-blue-600 rounded-lg hover:bg-blue-700"
                 @click="goHome"
-            >
-              返回首页
-            </button>
-          </div>
+              >
+                返回首页
+              </button>
+            </div>
 
-          <template v-else>
-            <HistoryDateGroup
+            <template v-else>
+              <HistoryDateGroup
                 v-for="group in groups"
                 :key="group.date"
                 :date="group.date"
@@ -54,21 +53,30 @@
                 :items="group.items"
                 @itemClick="handleItemClick"
                 @removeItem="handleRemoveItem"
-            />
+              />
 
-            <div class="flex justify-center">
-              <button
+              <div class="flex justify-center">
+                <button
                   v-if="hasMore"
                   type="button"
                   class="px-5 py-2 rounded-lg bg-blue-600 text-white font-medium hover:bg-blue-700 disabled:opacity-60"
                   :disabled="loadingMore"
                   @click="handleLoadMore"
-              >
-                {{ loadingMore ? '正在加载…' : '加载更多' }}
-              </button>
-              <p v-else class="text-sm text-gray-500" v-if="initialized">没有更多了</p>
+                >
+                  {{ loadingMore ? '正在加载...' : '加载更多' }}
+                </button>
+                <p v-else class="text-sm text-gray-500" v-if="initialized">没有更多了</p>
+              </div>
+            </template>
+
+            <div
+              v-if="loading"
+              class="absolute inset-0 flex items-center justify-center rounded-xl bg-white/70 dark:bg-gray-900/60 backdrop-blur-[1px] text-gray-500"
+              aria-live="polite"
+            >
+              正在加载...
             </div>
-          </template>
+          </div>
         </div>
 
         <div class="w-72 shrink-0 hidden lg:block">
@@ -131,12 +139,12 @@ const fetchError = ref<boolean>(false)
 
 const activeTypeLabel = computed(() => {
   const map: Record<HistoryType, string> = {
-    all: '全部',
-    anime: '番剧',
-    comic: '漫画',
-    novel: '小说',
-    music: '音乐',
-    game: '游戏',
+    all: '鍏ㄩ儴',
+    anime: '鐣墽',
+    comic: '婕敾',
+    novel: '灏忚',
+    music: '闊充箰',
+    game: '娓告垙',
   }
   return map[activeType.value]
 })
@@ -332,3 +340,4 @@ const handleRemoveItem = async (record: HistoryRecord) => {
 
 const goHome = () => router.push('/home')
 </script>
+

@@ -1,6 +1,6 @@
-﻿<template>
+<template>
   <component
-    :is="detailPath ? 'RouterLink' : 'div'"
+    :is="detailPath ? RouterLink : 'div'"
     :to="detailPath || undefined"
     class="flex gap-4 bg-white border border-gray-200 rounded-xl p-4 transition-colors"
     :class="[
@@ -32,6 +32,7 @@
 
 <script setup lang="ts">
 import { computed } from "vue";
+import { RouterLink } from "vue-router";
 import { toAbsoluteUrl } from "@/api/animeApi.js";
 
 const props = defineProps<{
@@ -41,23 +42,41 @@ const props = defineProps<{
 }>();
 
 const detailPath = computed(() => {
-  const id = props.item?.id;
+  const id = props.item?.id ?? props.item?.contentId;
   if (!id) return "";
-  const type = Number(props.item?.contentType);
+  const rawType = props.item?.contentType;
+  const type = Number(rawType);
+  const typeKey = typeof rawType === "string" ? rawType.toLowerCase() : "";
 
-  if (type === 6) {
-    const albumId = props.item?.albumContentId ?? props.item?.albumId ?? id;
-    return { name: "musicAlbumDetail", params: { id: String(albumId) } };
+  if (type === 6 || typeKey === "music") {
+    const albumContentId = props.item?.albumContentId ?? props.item?.album_content_id;
+    if (!albumContentId) return "";
+    return { name: "musicAlbumDetail", params: { id: String(albumContentId) } };
   }
 
-  const map: Record<number, string> = {
-    1: `/anime/${id}`,
-    2: `/player/${id}`,
-    3: `/comic/${id}`,
-    4: `/novel/${id}`,
-    5: `/game/${id}`,
+  // 专辑内容（content_type = 7）直接按专辑内容 ID 跳转
+  if (type === 7 || typeKey === "album") {
+    return { name: "musicAlbumDetail", params: { id: String(id) } };
+  }
+
+  const map: Record<number, { name: string; params: { id: string } }> = {
+    1: { name: "AnimeDetail", params: { id: String(id) } },
+    2: { name: "Player", params: { id: String(id) } },
+    3: { name: "ComicDetail", params: { id: String(id) } },
+    4: { name: "NovelDetail", params: { id: String(id) } },
+    5: { name: "GameDetail", params: { id: String(id) } },
   };
-  return map[type] || "";
+  if (map[type]) {
+    return map[type];
+  }
+
+  const mapByKey: Record<string, { name: string; params: { id: string } }> = {
+    anime: { name: "AnimeDetail", params: { id: String(id) } },
+    comic: { name: "ComicDetail", params: { id: String(id) } },
+    novel: { name: "NovelDetail", params: { id: String(id) } },
+    game: { name: "GameDetail", params: { id: String(id) } },
+  };
+  return mapByKey[typeKey] || "";
 });
 
 const resolvedCover = computed(() => {
@@ -65,7 +84,7 @@ const resolvedCover = computed(() => {
   return toAbsoluteUrl(cover);
 });
 
-const formatType = (type?: number) => {
+const formatType = (type?: number | string) => {
   const map: Record<number, string> = {
     1: "番剧",
     2: "视频",
@@ -74,8 +93,19 @@ const formatType = (type?: number) => {
     5: "游戏",
     6: "音乐",
   };
-  if (!type) return "未知";
-  return map[type] || `类型 ${type}`;
+  const num = Number(type);
+  if (num) {
+    return map[num] || `类型 ${type}`;
+  }
+  const key = typeof type === "string" ? type.toLowerCase() : "";
+  const keyMap: Record<string, string> = {
+    anime: "番剧",
+    comic: "漫画",
+    novel: "轻小说",
+    game: "游戏",
+    music: "音乐",
+  };
+  return keyMap[key] || "未知";
 };
 
 const formatScore = (score: any) => {

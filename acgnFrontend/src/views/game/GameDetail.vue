@@ -6,8 +6,8 @@
         <div class="flex-shrink-0">
           <div class="relative h-64 w-48 overflow-hidden rounded-xl bg-slate-100 shadow">
             <img
-                v-if="detail?.game?.coverUrl"
-                :src="detail.game.coverUrl"
+                v-if="detail?.heroImage || detail?.game?.coverUrl"
+                :src="detail.heroImage || detail.game.coverUrl"
                 alt="cover"
                 class="h-full w-full object-cover"
             />
@@ -64,21 +64,13 @@
             </button>
 
             <button
-                class="inline-flex items-center rounded-full border px-3 py-1 text-sm transition hover:bg-slate-50"
-                :class="interaction.inLibrary ? 'border-emerald-500 text-emerald-600 bg-emerald-50' : 'border-slate-300 text-slate-700'"
-                :disabled="interactionLoading"
-                @click="onToggleGameLibrary"
+                v-if="detail?.game?.officialUrl"
+                type="button"
+                class="inline-flex items-center gap-1.5 rounded-full bg-blue-500 px-4 py-1.5 text-sm font-medium text-white transition hover:bg-blue-600"
+                @click="onGoToOfficial"
             >
-              {{ interaction.inLibrary ? "已在库中" : "加入库" }}
-            </button>
-
-            <button
-                class="inline-flex items-center rounded-full border px-3 py-1 text-sm transition hover:bg-slate-50"
-                :class="interaction.inWishlist ? 'border-amber-500 text-amber-600 bg-amber-50' : 'border-slate-300 text-slate-700'"
-                :disabled="interactionLoading"
-                @click="onToggleGameWishlist"
-            >
-              {{ interaction.inWishlist ? "已在愿望单" : "加入愿望单" }}
+              <ArrowTopRightOnSquareIcon class="h-4 w-4" />
+              前往官网
             </button>
 
             <select
@@ -301,15 +293,13 @@
 <script setup lang="ts">
 import { computed, nextTick, onMounted, ref, watch } from 'vue'
 import { useRoute, useRouter } from 'vue-router'
-import { ElMessage } from 'element-plus'
+import { ElMessage, ElMessageBox } from 'element-plus'
 import gameApi from '@/api/gameApi'
 import { getRelatedGame } from '@/api/portal/recommendApi'
 import {
   fetchGameInteraction,
   toggleGameDislike,
   toggleGameLike,
-  toggleGameLibrary,
-  toggleGameWishlist,
 } from '@/api/gameInteraction'
 import {
   CommentTargetType,
@@ -712,30 +702,19 @@ const onToggleGameDislike = async () => {
   }
 }
 
-const onToggleGameLibrary = async () => {
-  if (!contentId.value || interactionLoading.value) return
-  interactionLoading.value = true
-  try {
-    const res = await toggleGameLibrary(toIdString(contentId.value))
-    if (res.code === 200) {
-      interaction.value.inLibrary = res.data
-    }
-  } finally {
-    interactionLoading.value = false
-  }
-}
-
-const onToggleGameWishlist = async () => {
-  if (!contentId.value || interactionLoading.value) return
-  interactionLoading.value = true
-  try {
-    const res = await toggleGameWishlist(toIdString(contentId.value))
-    if (res.code === 200) {
-      interaction.value.inWishlist = res.data
-    }
-  } finally {
-    interactionLoading.value = false
-  }
+const onGoToOfficial = () => {
+  const url = detail.value?.game?.officialUrl
+  const title = detail.value?.game?.title || '该游戏'
+  if (!url) return
+  ElMessageBox.confirm(`是否前往「${title}」的官网？`, '提示', {
+    confirmButtonText: '确认',
+    cancelButtonText: '取消',
+    type: 'info',
+  })
+    .then(() => {
+      window.open(url, '_blank')
+    })
+    .catch(() => {})
 }
 
 const openMedia = (item: any) => {
@@ -764,6 +743,7 @@ const normalizeDetail = (raw: any) => {
       descrBrief: source.descrBrief || '',
       coverUrl: cover,
       description: source.description || '',
+      officialUrl: source.officialUrl || '',
       developer: source.developer || '',
       publisher: source.publisher || '',
       releaseDate: source.releaseDate || '',
