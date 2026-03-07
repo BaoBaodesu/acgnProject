@@ -296,6 +296,11 @@ export function publishChapter(chapterId) {
   return adminRequest.post(`/novel/chapter/${chapterId}/publish`)
 }
 
+export function resendNovelChapterNotify(chapterId) {
+  if (!chapterId) throw new Error("缺少章节ID")
+  return adminRequest.post(`/novel/chapter/${chapterId}/resend-notify`)
+}
+
 export function unpublishChapter(chapterId) {
   if (!chapterId) throw new Error("缺少章节ID")
   return adminRequest.post(`/novel/chapter/${chapterId}/unpublish`)

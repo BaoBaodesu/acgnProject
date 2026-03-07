@@ -386,11 +386,12 @@
             </el-tag>
           </template>
         </el-table-column>
-        <el-table-column label="操作" width="280" align="right">
+        <el-table-column label="操作" width="360" align="right">
           <template #default="{ row }">
             <el-button size="small" text type="primary" @click="openChapterUploadDialog(row)">上传压缩包</el-button>
             <el-button size="small" @click="openPageDrawer(row)">图片管理</el-button>
             <el-button size="small" type="primary" @click="openChapterDialog('edit', row)">编辑</el-button>
+            <el-button size="small" type="warning" @click="resendChapterNotify(row)">重发通知</el-button>
             <el-button size="small" type="danger" @click="deleteChapter(row)">删除</el-button>
           </template>
         </el-table-column>
@@ -406,9 +407,22 @@
           <el-input v-model="chapterForm.title" placeholder="请输入章节标题" />
         </el-form-item>
         <el-form-item label="章节状态">
-          <el-select v-model="chapterForm.status">
+          <el-select v-model="chapterForm.status" :disabled="chapterForm.schedulePublish">
             <el-option v-for="item in comicStatusOptions" :key="item.value" :label="item.label" :value="item.value" />
           </el-select>
+          <span v-if="chapterForm.schedulePublish" class="chapter-form-hint">定时发布时章节为下架，到点自动上架</span>
+        </el-form-item>
+        <el-form-item label="定时发布">
+          <el-switch v-model="chapterForm.schedulePublish" :active-value="true" :inactive-value="false" />
+        </el-form-item>
+        <el-form-item v-if="chapterForm.schedulePublish" label="定时上架时间">
+          <el-date-picker
+              v-model="chapterForm.scheduledPublishTime"
+              type="datetime"
+              placeholder="选择定时上架时间"
+              value-format="YYYY-MM-DDTHH:mm:ss"
+              style="width: 100%"
+          />
         </el-form-item>
         <el-form-item label="页数">
           <el-input-number v-model="chapterForm.pageCount" :min="0" />
@@ -611,6 +625,7 @@ import {
   createComicChapter,
   updateComicChapter,
   deleteComicChapter,
+  resendComicChapterNotify,
   reorderComicChapters,
   getChapterPages,
   createChapterPage,
@@ -1235,6 +1250,8 @@ const chapterForm = reactive({
   status: 1,
   pageCount: 0,
   publishTime: '',
+  schedulePublish: false,
+  scheduledPublishTime: '',
 })
 const chapterOrdering = ref(false)
 let chapterSortable = null
@@ -1297,6 +1314,8 @@ function openChapterDialog(mode, row) {
       status: row.status ?? 1,
       pageCount: row.pageCount ?? 0,
       publishTime: row.publishTime || '',
+      schedulePublish: !!(row.scheduledPublishTime),
+      scheduledPublishTime: row.scheduledPublishTime || '',
     })
   } else {
     Object.assign(chapterForm, {
@@ -1306,6 +1325,8 @@ function openChapterDialog(mode, row) {
       status: 1,
       pageCount: 0,
       publishTime: '',
+      schedulePublish: false,
+      scheduledPublishTime: '',
     })
   }
   chapterDialogVisible.value = true
@@ -1317,12 +1338,18 @@ async function saveChapter() {
     ElMessage.warning('请填写章节标题')
     return
   }
+  if (chapterForm.schedulePublish) {
+    chapterForm.status = 0
+  }
   const payload = {
     chapterNo: chapterForm.chapterNo,
     title: chapterForm.title,
     status: chapterForm.status,
     pageCount: chapterForm.pageCount,
     publishTime: chapterForm.publishTime || null,
+  }
+  if (chapterForm.schedulePublish && chapterForm.scheduledPublishTime) {
+    payload.scheduledPublishTime = chapterForm.scheduledPublishTime
   }
   try {
     if (chapterDialogMode.value === 'create') {
@@ -1337,6 +1364,17 @@ async function saveChapter() {
   } catch (e) {
     console.error('保存章节失败', e)
     ElMessage.error(e?.message || '保存章节失败')
+  }
+}
+
+async function resendChapterNotify(row) {
+  if (!chapterContext.value?.id || !row?.id) return
+  try {
+    await resendComicChapterNotify(chapterContext.value.id, row.id)
+    ElMessage.success('章节更新通知已重发')
+  } catch (e) {
+    console.error('重发章节通知失败', e)
+    ElMessage.error(e?.message || '重发通知失败')
   }
 }
 
@@ -2128,6 +2166,12 @@ onBeforeUnmount(() => {
 }
 .comic-manage .admin-card-thumb-a5{
 
+}
+
+.chapter-form-hint {
+  margin-left: 8px;
+  font-size: 12px;
+  color: #909399;
 }
 
 </style>

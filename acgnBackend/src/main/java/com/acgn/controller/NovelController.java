@@ -10,6 +10,7 @@ import com.acgn.entity.NovelChapter;
 import com.acgn.entity.NovelImportTaskRecord;
 import com.acgn.entity.NovelVolume;
 import com.acgn.entity.Tag;
+import com.acgn.mapper.NovelChapterMapper;
 import com.acgn.mapper.NovelImportTaskMapper;
 import com.acgn.mapper.NovelVolumeMapper;
 import com.acgn.service.content.ContentService;
@@ -81,6 +82,7 @@ public class NovelController {
     private final TagService tagService;
     private final ContentTagService contentTagService;
     private final NovelImportTaskMapper novelImportTaskMapper;
+    private final NovelChapterMapper novelChapterMapper;
     private final NovelVolumeMapper novelVolumeMapper;
     private final ObjectMapper objectMapper;
     private final ExecutorService importTaskExecutor = new ThreadPoolExecutor(
@@ -251,6 +253,10 @@ public class NovelController {
         if (chapter.getWordCount() == null) {
             chapter.setWordCount(0L);
         }
+        if (chapter.getScheduledPublishTime() != null) {
+            chapter.setIsDeleted(1);
+            chapter.setNotified(0);
+        }
         boolean saved = chapterService.save(chapter);
         if (!saved || chapter.getId() == null) {
             return CustomResponse.error("创建章节失败");
@@ -305,15 +311,41 @@ public class NovelController {
 
     @PostMapping("/chapter/{chapterId:\\d+}/publish")
     public CustomResponse<Boolean> publishChapter(@PathVariable Long chapterId) {
+        NovelChapter chapter = chapterService.getById(chapterId);
+        if (chapter == null) {
+            chapter = novelChapterMapper.selectByIdIgnoreLogic(chapterId);
+            if (chapter != null && Integer.valueOf(1).equals(chapter.getIsDeleted())) {
+                if (chapter.getNotified() == null || chapter.getNotified() == 0) {
+                    novelUpdateNotifyService.notifyChapterPublished(chapter.getNovelId(), chapter.getChapterIndex(), chapter.getTitle());
+                }
+                int rows = novelChapterMapper.publishScheduledById(chapterId);
+                return CustomResponse.success("上架成功", rows > 0);
+            }
+            return CustomResponse.error("上架失败：章节不存在");
+        }
         boolean updated = chapterService.publishChapter(chapterId);
         if (!updated) {
             return CustomResponse.error("上架失败：章节不存在");
         }
-        NovelChapter chapter = chapterService.getById(chapterId);
-        if (chapter != null) {
+        if (chapter.getNotified() == null || chapter.getNotified() == 0) {
             novelUpdateNotifyService.notifyChapterPublished(chapter.getNovelId(), chapter.getChapterIndex(), chapter.getTitle());
+            chapter.setNotified(1);
+            chapterService.updateById(chapter);
         }
         return CustomResponse.success("上架成功", updated);
+    }
+
+    @PostMapping("/chapter/{chapterId:\\d+}/resend-notify")
+    public CustomResponse<Boolean> resendChapterNotify(@PathVariable Long chapterId) {
+        NovelChapter chapter = chapterService.getById(chapterId);
+        if (chapter == null) {
+            chapter = novelChapterMapper.selectByIdIgnoreLogic(chapterId);
+        }
+        if (chapter == null) {
+            return CustomResponse.error("章节不存在");
+        }
+        novelUpdateNotifyService.notifyChapterPublished(chapter.getNovelId(), chapter.getChapterIndex(), chapter.getTitle());
+        return CustomResponse.success(true);
     }
 
     @PostMapping("/chapter/{chapterId:\\d+}/unpublish")

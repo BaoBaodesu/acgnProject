@@ -47,8 +47,14 @@ public class SseEmitterManager {
         for (SseEmitter emitter : set) {
             try {
                 emitter.send(SseEmitter.event().name("unread").data(data));
-            } catch (IOException e) {
-                log.warn("SSE push failed uid={}, removing emitter", uid);
+            } catch (IOException | IllegalStateException e) {
+                // Client may close tab or reconnect; treat as normal disconnect cleanup.
+                log.debug("SSE push failed uid={}, removing emitter", uid);
+                try {
+                    emitter.complete();
+                } catch (Exception ignore) {
+                    // No-op
+                }
                 removeEmitter(uid, emitter);
             }
         }

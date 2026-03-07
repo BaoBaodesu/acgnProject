@@ -231,7 +231,12 @@
             </div>
           </template>
         </el-table-column>
-        <el-table-column prop="title" label="标题" min-width="200" />
+        <el-table-column prop="title" label="标题" min-width="200">
+          <template #default="{ row }">
+            <span>{{ row.title }}</span>
+            <el-tag v-if="row.scheduledPublishTime" type="info" size="small" class="episode-schedule-tag">定时 {{ row.scheduledPublishTime }}</el-tag>
+          </template>
+        </el-table-column>
         <el-table-column label="时长" width="120">
           <template #default="{ row }">
             {{ formatVideoDuration(row) }}
@@ -266,16 +271,23 @@
         <el-form-item label="定时发布">
           <el-switch v-model="episodeForm.schedulePublish" :active-value="true" :inactive-value="false" />
         </el-form-item>
-        <el-form-item label="发布时间">
+        <el-form-item v-if="episodeForm.schedulePublish" label="定时上架时间">
           <el-date-picker
               v-model="episodeForm.publishTime"
               type="datetime"
               value-format="YYYY-MM-DDTHH:mm:ss"
-              :disabled="!episodeForm.schedulePublish"
+              placeholder="选择时间（可取自更新计划）"
+              style="width: 100%"
           />
         </el-form-item>
         <el-form-item label="状态">
-          <el-switch v-model="episodeForm.status" :active-value="1" :inactive-value="0" />
+          <el-switch
+              v-model="episodeForm.status"
+              :active-value="1"
+              :inactive-value="0"
+              :disabled="episodeForm.schedulePublish"
+          />
+          <span v-if="episodeForm.schedulePublish" class="episode-form-hint">定时发布时分集为下架，到点自动上架</span>
         </el-form-item>
         <el-form-item label="发布通知">
           <el-switch v-model="episodeForm.sendNotify" :active-value="true" :inactive-value="false" />
@@ -425,6 +437,7 @@ import {
   getTranscodeProgress,
   toAbsoluteUrl,
   getAnimeList,
+  getAnimeWeeklySchedule,
 } from '@/api/animeApi.js'
 import { useAvatarCropper } from '@/js/useAvatarCropper.js'
 import AnimeSelectDialog from "@/components/video/AnimeSelect.vue"
@@ -1057,15 +1070,17 @@ const episodeForm = reactive({
   sendNotify: true,
 })
 
-function openEpisodeDialog(mode, row) {
+const weeklyScheduleForEpisode = ref([])
+
+async function openEpisodeDialog(mode, row) {
   episodeDialogMode.value = mode
   if (mode === 'edit' && row) {
     Object.assign(episodeForm, {
       id: row.id,
       epNo: row.epNo,
       title: row.title,
-      publishTime: row.publishTime || '',
-      schedulePublish: !!row.publishTime,
+      publishTime: row.scheduledPublishTime || row.publishTime || '',
+      schedulePublish: !!(row.scheduledPublishTime || row.publishTime),
       status: row.status ?? 1,
       sendNotify: true,
     })
@@ -1079,12 +1094,54 @@ function openEpisodeDialog(mode, row) {
       status: 1,
       sendNotify: true,
     })
+    try {
+      const cid = episodeContext.value?.contentId ?? episodeContext.value?.id
+      weeklyScheduleForEpisode.value = cid ? await getAnimeWeeklySchedule(cid) : []
+    } catch (_) {
+      weeklyScheduleForEpisode.value = []
+    }
   }
   episodeDialogVisible.value = true
 }
 
+function fillNextScheduleTime() {
+  const schedules = weeklyScheduleForEpisode.value
+  if (!schedules?.length || episodeForm.publishTime) return
+  const now = new Date()
+  const today = now.getDay()
+  const currentMinutes = now.getHours() * 60 + now.getMinutes()
+  let next = null
+  for (const s of schedules) {
+    if (s.status === 0) continue
+    const w = s.weekday != null ? s.weekday : 0
+    const t = (s.timeOfDay || '').toString()
+    const [h, m] = t.split(':').map(Number)
+    const scheduleMinutes = (h || 0) * 60 + (m || 0)
+    let days = w - today
+    if (days < 0) days += 7
+    if (days === 0 && scheduleMinutes <= currentMinutes) days = 7
+    const d = new Date(now)
+    d.setDate(d.getDate() + days)
+    d.setHours(h || 0, m || 0, 0, 0)
+    if (!next || d.getTime() < next.getTime()) next = d
+  }
+  if (next) {
+    episodeForm.publishTime = next.toISOString().slice(0, 19).replace('T', 'T')
+  }
+}
+
+watch(() => episodeForm.schedulePublish, (on) => {
+  if (on) {
+    episodeForm.status = 0
+    fillNextScheduleTime()
+  }
+})
+
 async function saveEpisode() {
   if (!episodeContext.value) return
+  if (episodeForm.schedulePublish) {
+    episodeForm.status = 0
+  }
   const payload = {
     epNo: episodeForm.epNo,
     title: episodeForm.title,
@@ -1092,16 +1149,19 @@ async function saveEpisode() {
     status: episodeForm.status,
     sendNotify: episodeForm.sendNotify,
   }
+  if (episodeForm.schedulePublish && episodeForm.publishTime) {
+    payload.scheduledPublishTime = episodeForm.publishTime
+  }
   try {
     if (episodeDialogMode.value === 'create') {
       await addVideoEpisode(episodeContext.value.id, payload)
-      if (payload.sendNotify && payload.status === 1) {
+      if (!episodeForm.schedulePublish && payload.sendNotify && payload.status === 1) {
         await resendAnimeEpisodeNotify(episodeContext.value.id, payload.epNo, false)
       }
       ElMessage.success('添加成功')
     } else {
       await updateVideoEpisode(episodeForm.id, payload)
-      if (payload.sendNotify && payload.status === 1) {
+      if (!episodeForm.schedulePublish && payload.sendNotify && payload.status === 1) {
         await resendAnimeEpisodeNotify(episodeContext.value.id, payload.epNo, false)
       }
       ElMessage.success('更新成功')
@@ -1809,5 +1869,14 @@ fetchVideos()
   line-height: 1.6;
 }
 
+.episode-form-hint {
+  margin-left: 8px;
+  font-size: 12px;
+  color: #909399;
+}
+
+.episode-schedule-tag {
+  margin-left: 8px;
+}
 
 </style>

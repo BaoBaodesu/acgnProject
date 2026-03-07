@@ -305,6 +305,7 @@ public class GameQueryServiceImpl implements GameQueryService {
     private GameStatsVO toStats(ContentStats stats, Game game) {
         return new GameStatsVO()
                 .setViewCount(stats == null ? 0L : nullSafeLong(stats.getViewCount()))
+                .setLikeCount(stats == null ? 0L : nullSafeLong(stats.getLikeCount()))
                 .setFavoriteCount(stats == null ? 0L : nullSafeLong(stats.getCollectCount()))
                 .setPlayCount(game == null ? 0L : nullSafeLong(game.getDownloadCount()));
     }

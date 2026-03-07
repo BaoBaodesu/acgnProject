@@ -137,6 +137,7 @@ public class AnimeController {
     public List<EpisodeWithSources> listEpisodes(@PathVariable Long id) {
         List<VideoEpisode> episodes = episodeService.lambdaQuery()
                 .eq(VideoEpisode::getContentId, id)
+                .eq(VideoEpisode::getStatus, 1)
                 .orderByAsc(VideoEpisode::getEpNo)
                 .list();
         if (episodes.isEmpty()) return Collections.emptyList();

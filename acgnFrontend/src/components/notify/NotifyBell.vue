@@ -1,5 +1,5 @@
 <template>
-  <div class="relative" @keyup.esc="closePanel">
+  <div ref="rootRef" class="relative" @keyup.esc="closePanel">
     <button
       class="relative inline-flex items-center justify-center w-9 h-9 rounded-full hover:bg-gray-100 focus:outline-none cursor-pointer"
       @click="togglePanel"
@@ -57,12 +57,13 @@
 </template>
 
 <script setup lang="ts">
-import { onMounted, ref } from "vue";
+import { onBeforeUnmount, onMounted, ref } from "vue";
 import { RouterLink, useRouter } from "vue-router";
 import { BellIcon, ChatBubbleLeftRightIcon, HandThumbUpIcon, MegaphoneIcon } from "@heroicons/vue/24/outline";
 import { useNotifyStore } from "@/stores/notifyStore";
 
 const router = useRouter();
+const rootRef = ref<HTMLElement | null>(null);
 const open = ref(false);
 const notifyStore = useNotifyStore();
 const loading = ref(false);
@@ -83,6 +84,16 @@ function togglePanel() {
 
 function closePanel() {
   open.value = false;
+}
+
+function onDocumentPointerDown(event: MouseEvent) {
+  if (!open.value) return;
+  const root = rootRef.value;
+  const target = event.target as Node | null;
+  if (!root || !target) return;
+  if (!root.contains(target)) {
+    closePanel();
+  }
 }
 
 async function handleReadAll() {
@@ -114,6 +125,11 @@ onMounted(() => {
   loadData();
   notifyStore.fetchUnreadCount();
   notifyStore.connectSSE();
+  document.addEventListener("pointerdown", onDocumentPointerDown);
+});
+
+onBeforeUnmount(() => {
+  document.removeEventListener("pointerdown", onDocumentPointerDown);
 });
 </script>
 

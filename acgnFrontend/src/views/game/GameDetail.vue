@@ -6,8 +6,8 @@
         <div class="flex-shrink-0">
           <div class="relative h-64 w-48 overflow-hidden rounded-xl bg-slate-100 shadow">
             <img
-                v-if="detail?.heroImage || detail?.game?.coverUrl"
-                :src="detail.heroImage || detail.game.coverUrl"
+                v-if="detail?.game?.coverUrl"
+                :src="detail.game.coverUrl"
                 alt="cover"
                 class="h-full w-full object-cover"
             />
@@ -30,6 +30,19 @@
           <p class="text-sm text-slate-600">
             {{ detail?.game?.descrBrief }}
           </p>
+
+          <div
+              v-if="detail?.tags && detail.tags.length"
+              class="flex flex-wrap gap-2 text-xs"
+          >
+            <span
+                v-for="tag in detail.tags"
+                :key="tag"
+                class="rounded-full bg-slate-200 px-3 py-1 text-slate-700"
+            >
+              {{ tag }}
+            </span>
+          </div>
 
           <div
               v-if="detail?.platforms && detail.platforms.length"
@@ -90,7 +103,7 @@
               </span>
               <span class="inline-flex items-center gap-1">
                 <HeartIcon class="h-4 w-4 text-rose-500" />
-                {{ detail?.stats?.favorites || 0 }}
+                {{ detail?.stats?.likes ?? 0 }}
               </span>
               <span class="inline-flex items-center gap-1">
                 <ChatBubbleLeftEllipsisIcon class="h-4 w-4" />
@@ -682,6 +695,10 @@ const onToggleGameLike = async () => {
     if (res.code === 200) {
       interaction.value.liked = res.data
       if (res.data) interaction.value.disliked = false
+      if (detail.value?.stats) {
+        const likes = Number((detail.value.stats as any).likes) || 0
+        ;(detail.value.stats as any).likes = res.data ? likes + 1 : Math.max(0, likes - 1)
+      }
     }
   } finally {
     interactionLoading.value = false
@@ -726,14 +743,14 @@ const openMedia = (item: any) => {
 const normalizeDetail = (raw: any) => {
   const source = raw?.data || raw || {}
   const cover = toAbsoluteUrl(source.coverUrl || '')
-  const hero = toAbsoluteUrl(source.heroImage || source.coverUrl || '')
   return {
-    heroImage: hero,
     links: Array.isArray(source.links) ? source.links.filter((item: any) => item?.url) : [],
     media: Array.isArray(source.media) ? source.media : [],
+    tags: Array.isArray(source.tags) ? source.tags : [],
     platforms: Array.isArray(source.platforms) ? source.platforms : [],
     stats: {
       views: source?.stats?.viewCount ?? 0,
+      likes: source?.stats?.likeCount ?? 0,
       favorites: source?.stats?.favoriteCount ?? 0,
       comments: source?.stats?.commentCount ?? 0,
     },

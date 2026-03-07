@@ -38,6 +38,12 @@ public class ComicChapter {
     @TableField(value = "update_time", fill = FieldFill.INSERT_UPDATE)
     private LocalDateTime updateTime;
 
+    @TableField("scheduled_publish_time")
+    private LocalDateTime scheduledPublishTime;
+
+    @TableField("notified")
+    private Integer notified;
+
     public Long getId() {
         return id;
     }

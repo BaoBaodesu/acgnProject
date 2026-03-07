@@ -109,6 +109,7 @@ public class LatestUpdateServiceImpl implements LatestUpdateService {
     private List<LatestUpdateItemDTO> collectFromVideoEpisodes() {
         List<VideoEpisode> episodes = videoEpisodeMapper.selectList(
                 new LambdaQueryWrapper<VideoEpisode>()
+                        .eq(VideoEpisode::getStatus, 1)
                         .orderByDesc(VideoEpisode::getPublishTime)
                         .last("LIMIT " + FETCH_PER_SOURCE));
 
@@ -151,6 +152,7 @@ public class LatestUpdateServiceImpl implements LatestUpdateService {
     private List<LatestUpdateItemDTO> collectFromComicChapters() {
         List<ComicChapter> chapters = comicChapterMapper.selectList(
                 new LambdaQueryWrapper<ComicChapter>()
+                        .eq(ComicChapter::getStatus, 1)
                         .orderByDesc(ComicChapter::getPublishTime)
                         .last("LIMIT " + FETCH_PER_SOURCE));
 
@@ -260,6 +262,7 @@ public class LatestUpdateServiceImpl implements LatestUpdateService {
 
         Map<Long, VideoEpisode> latestEpisodeMap = videoEpisodeMapper.selectList(
                         new LambdaQueryWrapper<VideoEpisode>()
+                                .eq(VideoEpisode::getStatus, 1)
                                 .in(VideoEpisode::getContentId, contentIds)
                                 .orderByDesc(VideoEpisode::getPublishTime)
                                 .orderByDesc(VideoEpisode::getCreateTime))
@@ -273,6 +276,7 @@ public class LatestUpdateServiceImpl implements LatestUpdateService {
 
         Map<Long, ComicChapter> latestComicChapterMap = comicChapterMapper.selectList(
                         new LambdaQueryWrapper<ComicChapter>()
+                                .eq(ComicChapter::getStatus, 1)
                                 .in(ComicChapter::getContentId, contentIds)
                                 .orderByDesc(ComicChapter::getPublishTime)
                                 .orderByDesc(ComicChapter::getCreateTime))

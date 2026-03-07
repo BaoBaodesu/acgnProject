@@ -38,6 +38,12 @@ public class VideoEpisode {
     @TableField(value = "update_time", fill = FieldFill.UPDATE)
     private LocalDateTime updateTime;
 
+    @TableField("scheduled_publish_time")
+    private LocalDateTime scheduledPublishTime;
+
+    @TableField("notified")
+    private Integer notified;
+
     public Long getId() {
         return id;
     }
@@ -108,5 +114,15 @@ public class VideoEpisode {
 
     public void setUpdateTime(LocalDateTime updateTime) {
         this.updateTime = updateTime;
+    }
+
+    /** 与 scheduledPublishTime 同义，兼容定时任务等对 getScheduledPublishAt 的调用 */
+    public LocalDateTime getScheduledPublishAt() {
+        return scheduledPublishTime;
+    }
+
+    /** 与 scheduledPublishTime 同义 */
+    public void setScheduledPublishAt(LocalDateTime scheduledPublishAt) {
+        this.scheduledPublishTime = scheduledPublishAt;
     }
 }

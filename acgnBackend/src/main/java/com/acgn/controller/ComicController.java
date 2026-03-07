@@ -221,7 +221,13 @@ public class ComicController {
         chapter.setContentId(comic.getId());
         chapter.setChapterNo(request.getChapterNo());
         chapter.setTitle(request.getTitle());
-        chapter.setStatus(Optional.ofNullable(request.getStatus()).orElse(1));
+        if (request.getScheduledPublishTime() != null) {
+            chapter.setStatus(0);
+            chapter.setScheduledPublishTime(request.getScheduledPublishTime());
+            chapter.setNotified(0);
+        } else {
+            chapter.setStatus(Optional.ofNullable(request.getStatus()).orElse(1));
+        }
         chapter.setPublishTime(request.getPublishTime());
         chapter.setPageCount(request.getPageCount());
         ComicChapter created = chapterService.createChapter(chapter);
@@ -239,6 +245,8 @@ public class ComicController {
                     extra,
                     false
             );
+            created.setNotified(1);
+            chapterService.updateById(created);
         }
         return CustomResponse.success(toChapterResponse(created));
     }
@@ -263,27 +271,55 @@ public class ComicController {
         if (request.getPublishTime() != null) {
             update.setPublishTime(request.getPublishTime());
         }
+        if (request.getScheduledPublishTime() != null) {
+            update.setScheduledPublishTime(request.getScheduledPublishTime());
+        }
         if (request.getPageCount() != null) {
             update.setPageCount(request.getPageCount());
         }
         chapterService.updateChapter(update);
         ComicChapter after = requireChapter(comicId, chapterId);
-        if (after.getStatus() != null && after.getStatus() == 1) {
-            comicUpdateNotifyService.notifyChapterPublished(after.getContentId(), after.getChapterNo(), after.getTitle());
-            java.util.Map<String, Object> extra = new java.util.LinkedHashMap<String, Object>();
-            extra.put("chapterNo", after.getChapterNo());
-            extra.put("chapterTitle", after.getTitle());
-            contentUpdateNotifyService.notifyContentUpdated(
-                    ContentType.COMIC.getCode(),
-                    comicId,
-                    "CH_" + after.getId(),
-                    "第" + after.getChapterNo() + "话",
-                    "/comic/" + comicId + "?chapterId=" + after.getId(),
-                    extra,
-                    false
-            );
+        if (Integer.valueOf(0).equals(existing.getStatus()) && Integer.valueOf(1).equals(after.getStatus())) {
+            after.setScheduledPublishTime(null);
+            if (after.getNotified() == null || after.getNotified() == 0) {
+                comicUpdateNotifyService.notifyChapterPublished(after.getContentId(), after.getChapterNo(), after.getTitle());
+                java.util.Map<String, Object> extra = new java.util.LinkedHashMap<String, Object>();
+                extra.put("chapterNo", after.getChapterNo());
+                extra.put("chapterTitle", after.getTitle());
+                contentUpdateNotifyService.notifyContentUpdated(
+                        ContentType.COMIC.getCode(),
+                        comicId,
+                        "CH_" + after.getId(),
+                        "第" + after.getChapterNo() + "话",
+                        "/comic/" + comicId + "?chapterId=" + after.getId(),
+                        extra,
+                        false
+                );
+                after.setNotified(1);
+                chapterService.updateById(after);
+            }
         }
         return CustomResponse.success(toChapterResponse(after));
+    }
+
+    @Operation(summary = "重发章节更新通知")
+    @PostMapping("/{comicId}/chapters/{chapterId}/resend-notify")
+    public CustomResponse<Boolean> resendChapterNotify(@PathVariable Long comicId, @PathVariable Long chapterId) {
+        ComicChapter chapter = requireChapter(comicId, chapterId);
+        comicUpdateNotifyService.notifyChapterPublished(chapter.getContentId(), chapter.getChapterNo(), chapter.getTitle());
+        java.util.Map<String, Object> extra = new java.util.LinkedHashMap<String, Object>();
+        extra.put("chapterNo", chapter.getChapterNo());
+        extra.put("chapterTitle", chapter.getTitle());
+        contentUpdateNotifyService.notifyContentUpdated(
+                ContentType.COMIC.getCode(),
+                comicId,
+                "CH_" + chapter.getId(),
+                "第" + chapter.getChapterNo() + "话",
+                "/comic/" + comicId + "?chapterId=" + chapter.getId(),
+                extra,
+                true
+        );
+        return CustomResponse.success(true);
     }
 
     @Operation(summary = "删除章节")
@@ -766,6 +802,7 @@ public class ComicController {
         response.setStatus(chapter.getStatus());
         response.setPageCount(chapter.getPageCount());
         response.setPublishTime(chapter.getPublishTime());
+        response.setScheduledPublishTime(chapter.getScheduledPublishTime());
         response.setCreateTime(chapter.getCreateTime());
         response.setUpdateTime(chapter.getUpdateTime());
         return response;
@@ -940,6 +977,7 @@ public class ComicController {
         private Integer status;
         private Integer pageCount;
         private LocalDateTime publishTime;
+        private LocalDateTime scheduledPublishTime;
         private LocalDateTime createTime;
         private LocalDateTime updateTime;
     }
@@ -956,6 +994,7 @@ public class ComicController {
             this.setStatus(base.getStatus());
             this.setPageCount(base.getPageCount());
             this.setPublishTime(base.getPublishTime());
+            this.setScheduledPublishTime(base.getScheduledPublishTime());
             this.setCreateTime(base.getCreateTime());
             this.setUpdateTime(base.getUpdateTime());
         }
@@ -974,6 +1013,8 @@ public class ComicController {
         private Integer pageCount;
 
         private LocalDateTime publishTime;
+
+        private LocalDateTime scheduledPublishTime;
     }
 
     @Data
@@ -983,6 +1024,8 @@ public class ComicController {
         private Integer status;
         private Integer pageCount;
         private LocalDateTime publishTime;
+
+        private LocalDateTime scheduledPublishTime;
     }
 
     @Data

@@ -42,7 +42,7 @@
         <el-table-column label="发布时间" width="170">
           <template #default="{ row }">{{ row.publishTime || '-' }}</template>
         </el-table-column>
-        <el-table-column label="操作" width="180">
+        <el-table-column label="操作" width="260">
           <template #default="{ row }">
             <el-button
               size="small"
@@ -52,6 +52,7 @@
             >
               {{ row.publishTime ? '下架' : '上架' }}
             </el-button>
+            <el-button size="small" type="warning" text @click="resendChapterNotify(row)">重发通知</el-button>
             <el-popconfirm title="删除章节？" @confirm="removeChapter(row)">
               <template #reference><el-button size="small" type="danger" text>删除</el-button></template>
             </el-popconfirm>
@@ -104,6 +105,30 @@
       <el-progress :percentage="taskProgress" :status="taskStatus === 'FAILED' ? 'exception' : undefined" />
       <p class="mt-2 text-xs text-gray-500">{{ taskStatusText }}</p>
     </el-dialog>
+
+    <el-dialog v-model="chapterCreateVisible" title="新建章节" width="480px" destroy-on-close @closed="onChapterCreateClosed">
+      <el-form label-width="110px">
+        <el-form-item label="章节标题" required>
+          <el-input v-model="chapterCreateTitle" placeholder="例如：第一章" />
+        </el-form-item>
+        <el-form-item label="定时发布">
+          <el-switch v-model="chapterCreateSchedule" :active-value="true" :inactive-value="false" />
+        </el-form-item>
+        <el-form-item v-if="chapterCreateSchedule" label="定时上架时间">
+          <el-date-picker
+            v-model="chapterCreateScheduledTime"
+            type="datetime"
+            value-format="YYYY-MM-DDTHH:mm:ss"
+            placeholder="选择上架时间"
+            style="width: 100%"
+          />
+        </el-form-item>
+      </el-form>
+      <template #footer>
+        <el-button @click="chapterCreateVisible = false">取消</el-button>
+        <el-button type="primary" @click="confirmCreateChapter">确定</el-button>
+      </template>
+    </el-dialog>
   </div>
 </template>
 
@@ -120,6 +145,7 @@ import {
   refreshChapterWordCounts,
   publishChapter,
   unpublishChapter,
+  resendNovelChapterNotify,
   startNovelImportTask,
   toAbsoluteUrl,
   updateChapter,
@@ -145,6 +171,12 @@ const uploadDialogVisible = ref(false)
 const uploadTargetVolumeId = ref(null)
 const uploadFileList = ref([])
 const uploadFile = ref(null)
+
+const chapterCreateVisible = ref(false)
+const chapterCreateTitle = ref('')
+const chapterCreateSchedule = ref(false)
+const chapterCreateScheduledTime = ref('')
+const chapterCreateVolumeId = ref(null)
 
 const ALLOWED_EXT = ['.epub', '.txt', '.zip']
 
@@ -362,18 +394,66 @@ async function removeVolume(vol) {
   }
 }
 
-async function createChapterInVolume(vol) {
+function openChapterCreateDialog(vol) {
   const nextInVolume = (Array.isArray(vol.chapters) ? vol.chapters.length : 0) + 1
-  await updateChapter(props.novelId, null, {
-    title: `第${nextInVolume}章`,
+  chapterCreateVolumeId.value = vol.id
+  chapterCreateTitle.value = `第${nextInVolume}章`
+  chapterCreateSchedule.value = false
+  chapterCreateScheduledTime.value = ''
+  chapterCreateVisible.value = true
+}
+
+function onChapterCreateClosed() {
+  chapterCreateVolumeId.value = null
+  chapterCreateTitle.value = ''
+  chapterCreateSchedule.value = false
+  chapterCreateScheduledTime.value = ''
+}
+
+async function confirmCreateChapter() {
+  const title = (chapterCreateTitle.value || '').trim()
+  if (!title) {
+    ElMessage.warning('请填写章节标题')
+    return
+  }
+  const vol = volumeList.value.find(v => v.id === chapterCreateVolumeId.value)
+  if (!vol) {
+    ElMessage.warning('卷不存在')
+    return
+  }
+  const nextInVolume = (Array.isArray(vol.chapters) ? vol.chapters.length : 0) + 1
+  const payload = {
+    title,
     volumeId: vol.id,
     chapterInVolume: nextInVolume,
-    isVip: false,
+    isVip: 0,
     wordCount: 0,
-  })
-  ElMessage.success('章节已创建')
-  await loadData()
-  emit('change')
+  }
+  if (chapterCreateSchedule.value && chapterCreateScheduledTime.value) {
+    payload.scheduledPublishTime = chapterCreateScheduledTime.value
+  }
+  try {
+    await updateChapter(Number(props.novelId), null, payload)
+    chapterCreateVisible.value = false
+    ElMessage.success('章节已创建')
+    await loadData()
+    emit('change')
+  } catch (e) {
+    ElMessage.error(e?.message || '创建章节失败')
+  }
+}
+
+async function createChapterInVolume(vol) {
+  openChapterCreateDialog(vol)
+}
+
+async function resendChapterNotify(row) {
+  try {
+    await resendNovelChapterNotify(row.id)
+    ElMessage.success('章节更新通知已重发')
+  } catch (e) {
+    ElMessage.error(e?.message || '重发通知失败')
+  }
 }
 
 async function renameChapter(row) {

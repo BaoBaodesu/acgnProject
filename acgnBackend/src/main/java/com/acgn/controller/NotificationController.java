@@ -2,10 +2,9 @@ package com.acgn.controller;
 
 import com.acgn.common.CustomResponse;
 import com.acgn.common.LoginUserProvider;
-import com.acgn.common.UnauthorizedException;
+import com.acgn.common.notify.SseEmitterManager;
 import com.acgn.dto.IdListRequest;
 import com.acgn.dto.PageResult;
-import com.acgn.common.notify.SseEmitterManager;
 import com.acgn.service.notify.NotificationService;
 import com.acgn.service.notify.dto.NotifyDTO;
 import lombok.RequiredArgsConstructor;
@@ -17,6 +16,7 @@ import org.springframework.web.bind.annotation.RequestParam;
 import org.springframework.web.bind.annotation.RestController;
 import org.springframework.web.servlet.mvc.method.annotation.SseEmitter;
 
+import java.io.IOException;
 import java.util.List;
 
 @RestController
@@ -52,13 +52,19 @@ public class NotificationController {
         return CustomResponse.success(result);
     }
 
-
-
     @GetMapping(value = "/sse/subscribe", produces = "text/event-stream;charset=UTF-8")
     public SseEmitter subscribe() {
         Long uid = loginUserProvider.getCurrentUserIdOrNullFromHeaderOrQuery("token");
         if (uid == null) {
-            throw new UnauthorizedException("用户未登录或Token无效");
+            SseEmitter emitter = new SseEmitter(0L);
+            try {
+                emitter.send(SseEmitter.event().name("error").data("UNAUTHORIZED"));
+            } catch (IOException ignore) {
+                // Ignore write failure on unauthorized stream bootstrap.
+            } finally {
+                emitter.complete();
+            }
+            return emitter;
         }
         return sseEmitterManager.connect(uid);
     }

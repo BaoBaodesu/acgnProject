@@ -257,6 +257,7 @@ export async function getComicChapters(comicId, params = {}) {
         status: record.status ?? null,
         pageCount: record.pageCount ?? 0,
         publishTime: record.publishTime ?? null,
+        scheduledPublishTime: record.scheduledPublishTime ?? null,
         createTime: record.createTime ?? null,
         updateTime: record.updateTime ?? null,
         raw: record,
@@ -279,6 +280,10 @@ export function updateComicChapter(comicId, chapterId, payload) {
 
 export function deleteComicChapter(comicId, chapterId) {
     return request.delete(`/comics/${comicId}/chapters/${chapterId}`)
+}
+
+export function resendComicChapterNotify(comicId, chapterId) {
+    return request.post(`/comics/${comicId}/chapters/${chapterId}/resend-notify`)
 }
 
 export function reorderComicChapters(comicId, orderedChapterIds = []) {

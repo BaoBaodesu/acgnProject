@@ -9,6 +9,8 @@ public class GameStatsVO {
 
     private Long viewCount;
 
+    private Long likeCount;
+
     private Long favoriteCount;
 
     private Long playCount;

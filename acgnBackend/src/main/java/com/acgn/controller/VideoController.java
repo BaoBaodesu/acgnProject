@@ -87,16 +87,25 @@ public class VideoController {
     // -------- 分集 --------
     @GetMapping("/{contentId:\\d+}/episodes")
     public List<VideoEpisode> listEpisodes(@PathVariable Long contentId) {
-        return episodeService.lambdaQuery().eq(VideoEpisode::getContentId, contentId)
-                .orderByAsc(VideoEpisode::getEpNo).list();
+        return episodeService.lambdaQuery()
+                .eq(VideoEpisode::getContentId, contentId)
+                .eq(VideoEpisode::getStatus, 1)
+                .orderByAsc(VideoEpisode::getEpNo)
+                .list();
     }
 
     @PostMapping("/{contentId:\\d+}/episodes")
     public boolean addEpisode(@PathVariable Long contentId, @RequestBody VideoEpisode ep) {
         ep.setContentId(contentId);
+        if (ep.getScheduledPublishTime() != null) {
+            ep.setStatus(0);
+            ep.setNotified(0);
+        }
         boolean saved = episodeService.save(ep);
         if (saved && isEpisodePublished(ep)) {
             animeUpdateNotifyService.onEpisodePublished(ep, false);
+            ep.setNotified(1);
+            episodeService.updateById(ep);
         }
         return saved;
     }
@@ -110,8 +119,17 @@ public class VideoController {
             return false;
         }
         VideoEpisode after = episodeService.getById(episodeId);
-        if (shouldTriggerEpisodeNotify(before, after)) {
+        if (before != null && Integer.valueOf(0).equals(before.getStatus()) && Integer.valueOf(1).equals(after.getStatus())) {
+            after.setScheduledPublishTime(null);
+            if (after.getNotified() == null || after.getNotified() == 0) {
+                animeUpdateNotifyService.onEpisodePublished(after, false);
+                after.setNotified(1);
+            }
+            episodeService.updateById(after);
+        } else if (shouldTriggerEpisodeNotify(before, after)) {
             animeUpdateNotifyService.onEpisodePublished(after, false);
+            after.setNotified(1);
+            episodeService.updateById(after);
         }
         return true;
     }

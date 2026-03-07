@@ -195,6 +195,7 @@ public class GameAdminServiceImpl implements GameAdminService {
         stats.setContentId(content.getId());
         stats.setContentType(CONTENT_TYPE_GAME);
         stats.setViewCount(0L);
+        stats.setLikeCount(0L);
         stats.setCollectCount(0L);
         stats.setCommentCount(0L);
         contentStatsMapper.insert(stats);

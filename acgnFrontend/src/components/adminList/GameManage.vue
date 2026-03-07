@@ -186,7 +186,7 @@
 
         <el-form-item label="标签">
           <el-button type="primary" plain @click="openTagDialog">选择标签</el-button>
-          <span v-if="form.tagIds.length" class="selected-tags-text">已选 {{ form.tagIds.length }} 个，最多 4 个</span>
+          <span v-if="form.tagIds.length" class="selected-tags-text">{{ tagDisplayNames }}（已选 {{ form.tagIds.length }} 个，最多 4 个）</span>
         </el-form-item>
       </el-form>
 
@@ -334,6 +334,11 @@ const filteredPlatformOptions = computed(() => {
 const platformDisplayNames = computed(() => {
   const codes = form.platformCodes || []
   return codes.map((code) => platformOptions.value.find((p) => p.code === code)?.name || code).join('、')
+})
+
+const tagDisplayNames = computed(() => {
+  const ids = form.tagIds || []
+  return ids.map((id) => tagOptions.value.find((t) => t.id == id)?.name || String(id)).join('、')
 })
 
 const coverModel = computed({
