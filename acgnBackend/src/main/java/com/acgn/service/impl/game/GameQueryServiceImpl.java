@@ -19,6 +19,7 @@ import com.acgn.mapper.GameMapper;
 import com.acgn.mapper.TagMapper;
 import com.acgn.service.game.GameQueryService;
 import com.baomidou.mybatisplus.core.conditions.query.LambdaQueryWrapper;
+import com.baomidou.mybatisplus.core.conditions.update.UpdateWrapper;
 import java.time.LocalDate;
 import java.util.ArrayList;
 import java.util.Collection;
@@ -82,6 +83,37 @@ public class GameQueryServiceImpl implements GameQueryService {
     }
 
     @Override
+    public List<GameBriefVO> listBannerGames(int limit) {
+        List<Long> publishedIds = contentMapper.selectList(
+                        new LambdaQueryWrapper<Content>()
+                                .eq(Content::getContentType, GAME_TYPE)
+                                .eq(Content::getStatus, PUBLISHED_STATUS)
+                                .eq(Content::getIsDeleted, 0))
+                .stream()
+                .map(Content::getId)
+                .collect(Collectors.toList());
+        if (CollectionUtils.isEmpty(publishedIds)) {
+            return Collections.emptyList();
+        }
+        List<Game> games = gameMapper.selectList(
+                new LambdaQueryWrapper<Game>()
+                        .in(Game::getId, publishedIds)
+                        .eq(Game::getIsDeleted, 0)
+                        .isNotNull(Game::getCoverBannerUrl)
+                        .ne(Game::getCoverBannerUrl, "")
+                        .orderByDesc(Game::getUpdateTime)
+                        .last("LIMIT " + Math.min(Math.max(limit, 0), 20)));
+        List<GameBriefVO> result = new ArrayList<>();
+        for (Game g : games) {
+            GameAggregate agg = loadGameAggregate(g.getId());
+            if (agg != null) {
+                result.add(toBrief(agg));
+            }
+        }
+        return result;
+    }
+
+    @Override
     public List<GameBriefVO> listUpcomingGames(int limit) {
         GameSearchQuery query = new GameSearchQuery();
         query.setStatus("upcoming");
@@ -100,6 +132,24 @@ public class GameQueryServiceImpl implements GameQueryService {
                 .limit(Math.max(limit, 0))
                 .map(this::toBrief)
                 .collect(Collectors.toList());
+    }
+
+    @Override
+    public void recordGameView(Long gameId) {
+        if (gameId == null) {
+            return;
+        }
+        UpdateWrapper<ContentStats> update = new UpdateWrapper<>();
+        update.eq("content_id", gameId).eq("content_type", GAME_TYPE)
+                .setSql("view_count = IFNULL(view_count,0) + 1");
+        int rows = contentStatsMapper.update(null, update);
+        if (rows == 0) {
+            ContentStats stats = new ContentStats();
+            stats.setContentId(gameId);
+            stats.setContentType(GAME_TYPE);
+            stats.setViewCount(1L);
+            contentStatsMapper.insert(stats);
+        }
     }
 
     @Override

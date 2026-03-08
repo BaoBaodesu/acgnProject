@@ -13,8 +13,8 @@ server:
 spring:
   devtools:
     restart:
-      # 开启热更新
-      enabled: true
+      # 关闭自动重启，避免热重启时 ClassLoader 已停止导致 MyBatis 加载 mapper 报错；改代码后需手动停止再启动
+      enabled: false
   datasource:
     driver-class-name: com.mysql.cj.jdbc.Driver
     url: jdbc:mysql://localhost:3306/kirakira?serverTimezone=Asia/Shanghai&useUnicode=true&characterEncoding=UTF-8&connectionCollation=utf8mb4_unicode_ci&zeroDateTimeBehavior=convertToNull&useSSL=false&allowPublicKeyRetrieval=true

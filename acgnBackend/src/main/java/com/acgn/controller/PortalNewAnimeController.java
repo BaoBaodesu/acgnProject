@@ -2,6 +2,7 @@ package com.acgn.controller;
 
 import com.acgn.service.portal.PortalNewAnimeService;
 import lombok.RequiredArgsConstructor;
+import org.springframework.security.access.prepost.PreAuthorize;
 import org.springframework.validation.annotation.Validated;
 import org.springframework.web.bind.annotation.GetMapping;
 import org.springframework.web.bind.annotation.PutMapping;
@@ -20,11 +21,13 @@ public class PortalNewAnimeController {
     }
 
     @GetMapping("/admin/new-anime")
+    @PreAuthorize("hasAuthority('PERM_CONTENT_WRITE')")
     public PortalNewAnimeService.AdminNewAnimeResponse adminConfig() {
         return newAnimeService.getAdminResponse();
     }
 
     @PutMapping("/admin/new-anime")
+    @PreAuthorize("hasAuthority('PERM_CONTENT_WRITE')")
     public PortalNewAnimeService.AdminNewAnimeResponse saveSeason(@Validated @RequestBody PortalNewAnimeService.SaveSeasonRequest request) {
         return newAnimeService.saveSeason(request);
     }

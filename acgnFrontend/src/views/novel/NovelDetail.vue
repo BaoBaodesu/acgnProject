@@ -264,7 +264,16 @@ const loadRelated = async () => {
   try {
     const res = await getRelatedNovel(novelId.value, 6)
     const list = res?.data || res || []
-    relatedList.value = Array.isArray(list) ? list : []
+    relatedList.value = Array.isArray(list)
+      ? list
+        .map((item) => ({
+          contentId: item?.contentId ?? item?.id ?? item?.novelId ?? null,
+          title: item?.title ?? '',
+          coverUrl: resolveCoverUrl(item?.coverUrl ?? item?.cover ?? item?.cover_url ?? ''),
+          badgeText: item?.badgeText ?? '',
+        }))
+        .filter((item) => item.contentId != null)
+      : []
   } catch (e) {
     relatedList.value = []
   }

@@ -11,6 +11,7 @@ import com.acgn.vo.common.PageResponse;
 import com.acgn.vo.game.news.GameNewsAdminDetailVO;
 import com.acgn.vo.game.news.GameNewsAdminListItemVO;
 import lombok.RequiredArgsConstructor;
+import org.springframework.security.access.prepost.PreAuthorize;
 import org.springframework.web.bind.annotation.DeleteMapping;
 import org.springframework.web.bind.annotation.GetMapping;
 import org.springframework.web.bind.annotation.PathVariable;
@@ -26,6 +27,7 @@ import org.springframework.web.multipart.MultipartFile;
 @RestController
 @RequestMapping("/admin/game/news")
 @RequiredArgsConstructor
+@PreAuthorize("hasAuthority('PERM_CONTENT_WRITE')")
 public class GameNewsAdminController {
 
     private final GameNewsAdminService gameNewsAdminService;

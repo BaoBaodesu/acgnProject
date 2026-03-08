@@ -747,7 +747,7 @@ const scrollToTop = () => {
   background-color: #fff;
 }
 
-/* 通用“更多”按钮样式：和 Home2.vue 一致的胶囊 + 悬停变灰&放大 */
+/* 通用“更多”按钮样式：胶囊 + 悬停变灰&放大 */
 .more-btn {
   display: inline-flex;
   align-items: center;

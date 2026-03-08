@@ -65,7 +65,6 @@ com\acgn\service\notify\SystemAnnounceService.class
 com\acgn\controller\MusicController$FavoriteRequest.class
 com\acgn\config\JacksonConfig.class
 com\acgn\service\impl\search\SearchServiceImpl$1.class
-com\acgn\controller\GameLibraryController.class
 com\acgn\service\music\impl\MusicAdminServiceImpl.class
 com\acgn\service\impl\comment\CommentServiceImpl$TargetInfo.class
 com\acgn\mapper\GameTagMapper.class
@@ -403,6 +402,7 @@ com\acgn\service\impl\novel\NovelImportServiceImpl$1.class
 com\acgn\vo\game\news\GameNewsPortalDetailVO.class
 com\acgn\dto\LatestUpdateItemDTO.class
 com\acgn\config\security\AdminAuthenticationFilter.class
+com\acgn\dto\game\GameBannerItemVO.class
 com\acgn\service\impl\video\VideoMediaServiceImpl.class
 com\acgn\service\portal\PortalNewAnimeService$PortalNewAnimeResponse.class
 com\acgn\controller\AnimeController.class
@@ -551,6 +551,7 @@ com\acgn\mapper\UserActionMapper.class
 com\acgn\config\CorsConfig$1.class
 com\acgn\config\SearchRankingProperties$Recall.class
 com\acgn\controller\NovelInteractionController.class
+com\acgn\common\security\AdminPermissions.class
 com\acgn\common\security\RoleAuthorities.class
 com\acgn\dto\music\AlbumAdminSaveRequest.class
 com\acgn\dto\search\SearchResultVO.class

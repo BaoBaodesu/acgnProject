@@ -40,7 +40,7 @@ public class GamePortalController {
 
     @GetMapping("/featured-banners")
     public CustomResponse<List<GameBriefVO>> listFeaturedBanners() {
-        return CustomResponse.success(gameQueryService.listPopularGames(3));
+        return CustomResponse.success(gameQueryService.listBannerGames(5));
     }
 
     @GetMapping("/monthly-highlight")
@@ -90,6 +90,13 @@ public class GamePortalController {
     @GetMapping("/{id:\\d+}")
     public CustomResponse<GameDetailVO> getGameDetail(@PathVariable("id") Long id) {
         return CustomResponse.success(gameQueryService.getGameDetail(id));
+    }
+
+    /** 记录游戏详情页观看（不鉴权，用于观看数+1） */
+    @PostMapping("/{id:\\d+}/view")
+    public CustomResponse<Void> recordGameView(@PathVariable("id") Long id) {
+        gameQueryService.recordGameView(id);
+        return CustomResponse.success();
     }
 
     @GetMapping("/{id:\\d+}/news")

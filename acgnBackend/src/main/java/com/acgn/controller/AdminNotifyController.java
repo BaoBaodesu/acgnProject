@@ -23,7 +23,7 @@ public class AdminNotifyController {
     private final SystemAnnounceService systemAnnounceService;
 
     @PostMapping("/announce")
-    @PreAuthorize("hasRole('ADMIN')")
+    @PreAuthorize("hasAuthority('PERM_NOTIFY_PUBLISH')")
     public Result<Void> publish(@RequestBody Map<String, Object> body) {
         String title = body == null ? null : (String) body.get("title");
         String content = body == null ? null : (String) body.get("content");
@@ -34,7 +34,7 @@ public class AdminNotifyController {
     }
 
     @GetMapping("/list")
-    @PreAuthorize("hasRole('ADMIN')")
+    @PreAuthorize("hasAuthority('PERM_NOTIFY_PUBLISH')")
     public Result<Page<NotifyEvent>> list(@RequestParam(defaultValue = "1") int pageNum,
                                           @RequestParam(defaultValue = "20") int pageSize) {
         return Result.success(systemAnnounceService.listAnnounce(pageNum, pageSize));

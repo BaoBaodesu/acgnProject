@@ -7,7 +7,6 @@ import { fetchHistory as fetchHistoryApi } from '@/api/historyApi';
 import { fetchMyFavoriteAnime, fetchMyFollowAnime } from '@/api/animeInteraction';
 import { fetchMyFavoriteComic, fetchMyFollowComic } from '@/api/comicInteraction';
 import { fetchMyFavoriteNovel, fetchMyFollowNovel } from '@/api/novelInteraction';
-import { fetchMyGameLibrary } from '@/api/gameInteraction';
 import { fetchMyFavoritePlaylists } from '@/api/musicApi';
 import defaultAvatar from '@/assets/avatar.png';
 
@@ -211,17 +210,6 @@ const appendNovelFavoriteTask = (tasks) => {
     }));
 };
 
-const appendGameLibraryTask = (tasks) => {
-    tasks.push(fetchMyGameLibrary().then(res => {
-        const data = unwrap(res);
-        return (data?.items || []).map(item => buildFollowCard({ ...item, inLibrary: true }, '游戏', {
-            contentType: 5,
-            routeName: 'GameDetail',
-            routeParams: { id: String(item.contentId || item.gameId || item.id) },
-        }));
-    }));
-};
-
 export const useUserProfileStore = defineStore('userProfile', () => {
     // --- State ---
     const user = ref(null);
@@ -255,7 +243,6 @@ export const useUserProfileStore = defineStore('userProfile', () => {
             { key: 'anime', label: '番剧' },
             { key: 'comic', label: '漫画' },
             { key: 'novel', label: '小说' },
-            { key: 'game', label: '游戏资讯' },
         ],
         favorite: [
             { key: 'all', label: '全部收藏' },
@@ -263,7 +250,6 @@ export const useUserProfileStore = defineStore('userProfile', () => {
             { key: 'comic', label: '漫画收藏' },
             { key: 'novel', label: '轻小说收藏' },
             { key: 'music', label: '音乐专辑收藏' },
-            { key: 'game-library', label: '游戏库' },
         ],
         history: [{ key: 'all', label: '全部记录' }],
         settings: [{ key: 'all', label: '通用设置' }],
@@ -319,10 +305,6 @@ export const useUserProfileStore = defineStore('userProfile', () => {
                 if (['all', 'novel'].includes(activeSubTab.value)) {
                     appendNovelFollowTask(tasks);
                 }
-                if (['all', 'game'].includes(activeSubTab.value)) {
-                    appendGameLibraryTask(tasks);
-                }
-
                 const results = await Promise.allSettled(tasks);
                 const fulfilled = results
                     .filter(result => result.status === 'fulfilled')
@@ -352,10 +334,6 @@ export const useUserProfileStore = defineStore('userProfile', () => {
                         return (data?.items || []).map(item => buildMusicFavoriteCard(item));
                     }));
                 }
-                if (['all', 'game-library'].includes(activeSubTab.value)) {
-                    appendGameLibraryTask(tasks);
-                }
-
                 const results = await Promise.allSettled(tasks);
                 const fulfilled = results
                     .filter(result => result.status === 'fulfilled')

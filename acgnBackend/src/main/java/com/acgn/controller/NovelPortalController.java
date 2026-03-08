@@ -349,6 +349,8 @@ public class NovelPortalController {
         summary.setLatestChapterTitle(novel.getLatestChapterTitle());
         summary.setLatestChapterId(novel.getLatestChapterId());
         summary.setLatestUpdateTime(novel.getLatestUpdateTime());
+        summary.setCreateTime(novel.getCreateTime());
+        summary.setUpdateTime(novel.getUpdateTime());
         summary.setCategory(novel.getCategory());
         if (!CollectionUtils.isEmpty(contents)) {
             contents.stream()
@@ -436,6 +438,8 @@ public class NovelPortalController {
         private String latestChapterTitle;
         private Long latestChapterId;
         private java.time.LocalDateTime latestUpdateTime;
+        private java.time.LocalDateTime createTime;
+        private java.time.LocalDateTime updateTime;
         private String category;
         private Long viewCount;
         private Long likeCount;

@@ -56,7 +56,7 @@ const CONTENT_TYPE_MAP = {
     anime: 1,
     comic: 2,
     novel: 3,
-    game: 4,
+    game: 5,
     music: 6,
 }
 

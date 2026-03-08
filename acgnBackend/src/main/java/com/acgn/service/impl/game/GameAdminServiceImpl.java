@@ -5,6 +5,7 @@ import com.acgn.dto.game.GameAdminDetailVO;
 import com.acgn.dto.game.GameAdminFormDTO;
 import com.acgn.dto.game.GameAdminQuery;
 import com.acgn.dto.game.GameAdminVO;
+import com.acgn.dto.game.GameBannerItemVO;
 import com.acgn.entity.Content;
 import com.acgn.entity.ContentStats;
 import com.acgn.entity.ContentTag;
@@ -25,6 +26,7 @@ import java.nio.file.Files;
 import java.nio.file.Paths;
 import java.nio.file.StandardOpenOption;
 import java.time.LocalDate;
+import java.util.ArrayList;
 import java.util.Collections;
 import java.util.HashMap;
 import java.util.List;
@@ -261,6 +263,61 @@ public class GameAdminServiceImpl implements GameAdminService {
         game.setId(id);
         game.setStatus(status);
         gameMapper.updateById(game);
+    }
+
+    @Override
+    public List<GameBannerItemVO> listBannerGamesForAdmin() {
+        List<Long> publishedIds = contentMapper.selectList(
+                        new LambdaQueryWrapper<Content>()
+                                .eq(Content::getContentType, CONTENT_TYPE_GAME)
+                                .eq(Content::getStatus, 1)
+                                .eq(Content::getIsDeleted, 0))
+                .stream()
+                .map(Content::getId)
+                .collect(Collectors.toList());
+        if (CollectionUtils.isEmpty(publishedIds)) {
+            return Collections.emptyList();
+        }
+        List<Game> games = gameMapper.selectList(
+                new LambdaQueryWrapper<Game>()
+                        .in(Game::getId, publishedIds)
+                        .eq(Game::getIsDeleted, 0)
+                        .isNotNull(Game::getCoverBannerUrl)
+                        .ne(Game::getCoverBannerUrl, "")
+                        .orderByAsc(Game::getUpdateTime));
+        if (CollectionUtils.isEmpty(games)) {
+            return Collections.emptyList();
+        }
+        List<Long> ids = games.stream().map(Game::getId).collect(Collectors.toList());
+        Map<Long, Content> contentMap = contentMapper.selectBatchIds(ids).stream()
+                .filter(Objects::nonNull)
+                .collect(Collectors.toMap(Content::getId, Function.identity(), (a, b) -> a));
+        List<GameBannerItemVO> result = new ArrayList<>();
+        for (Game g : games) {
+            GameBannerItemVO vo = new GameBannerItemVO();
+            vo.setId(g.getId());
+            Content c = contentMap.get(g.getId());
+            vo.setTitle(c != null ? c.getTitle() : "");
+            vo.setUpdateTime(g.getUpdateTime());
+            result.add(vo);
+        }
+        return result;
+    }
+
+    @Override
+    @Transactional(rollbackFor = Exception.class)
+    public void clearBanner(Long gameId) {
+        if (gameId == null) {
+            return;
+        }
+        Game game = gameMapper.selectById(gameId);
+        if (game == null || !StringUtils.hasText(game.getCoverBannerUrl())) {
+            return;
+        }
+        String oldBanner = game.getCoverBannerUrl();
+        game.setCoverBannerUrl(null);
+        gameMapper.updateById(game);
+        cleanupOldImage(oldBanner, null);
     }
 
     @Override

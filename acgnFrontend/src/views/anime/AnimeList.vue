@@ -127,6 +127,14 @@
                 @click="goDetail(anime.id)"
             />
           </div>
+          <div v-if="!loadError && total > pageSize" class="pagination-wrap">
+            <el-pagination
+              v-model:current-page="currentPage"
+              :page-size="pageSize"
+              :total="total"
+              layout="prev, pager, next, jumper"
+            />
+          </div>
         </section>
       </div>
     </div>
@@ -147,7 +155,8 @@ const rawList = ref([])
 const isLoading = ref(false)
 const loadError = ref(null)
 const currentPage = ref(1)
-const pageSize = ref(24)
+const pageSize = ref(20)
+const total = ref(0)
 
 
 /* 工具：把“单值或分隔的字符串”转成数组 */
@@ -492,15 +501,16 @@ async function fetchAll() {
   isLoading.value = true
   loadError.value = null
   try {
-    const { items = [] } = await getAnimeList({
+    const res = await getAnimeList({
       page: currentPage.value,
       pageSize: pageSize.value,
       kw: keyword.value.trim() || undefined,
       tagIds: selectedTagIds.value,
       tagNames: selectedTagNames.value,
     })
-    const list = Array.isArray(items) ? items : []
+    const list = Array.isArray(res?.items) ? res.items : []
     rawList.value = list
+    total.value = Number(res?.total) ?? 0
     const tagEntries = []
     list.forEach(item => {
       if (Array.isArray(item?.tagObjects)) {
@@ -513,6 +523,7 @@ async function fetchAll() {
     console.error('加载番剧列表失败', error)
     loadError.value = error?.message || '加载失败，请稍后重试'
     rawList.value = []
+    total.value = 0
   } finally {
     isLoading.value = false
   }
@@ -614,4 +625,6 @@ h2{ margin:5px 0; color:#333; }
 /* 容器宽度（可按需保留/删除） */
 .center-container { margin-top:20px; margin:0 auto; max-width:1600px; min-width:1200px; }
 @media (max-width:1200px){ .center-container { min-width:auto; } }
+
+.pagination-wrap { margin-top:16px; display:flex; justify-content:center; }
 </style>

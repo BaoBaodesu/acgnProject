@@ -26,6 +26,7 @@
       <!-- 中间主内容：子路由渲染 -->
       <div class="flex flex-1 overflow-hidden relative">
         <main
+            id="game-main-scroll"
             class="flex-1 h-full overflow-y-auto scroll-smooth bg-white/60 backdrop-blur"
         >
           <div class="max-w-7xl mx-auto px-6 lg:px-8 2xl:px-10 py-6">

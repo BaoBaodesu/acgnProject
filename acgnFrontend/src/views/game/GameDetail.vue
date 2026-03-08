@@ -554,6 +554,9 @@ const handlePostComment = async (text: string) => {
         commentDisplayTotal.value += 1
         commentPageTotal.value += 1
       }
+      if (detail.value?.stats) {
+        detail.value.stats.comments = (detail.value.stats.comments || 0) + 1
+      }
       ElMessage.success('评论已发布')
     }
   } catch (e) {
@@ -785,16 +788,35 @@ const normalizeUserStatus = (value?: string): GameStatus => {
   }
 }
 
+// 进入详情页时滚动到顶部（游戏中心布局的滚动容器是 #game-main-scroll）
+function scrollToTop() {
+  window.scrollTo(0, 0)
+  const main = document.getElementById('game-main-scroll')
+  if (main) main.scrollTop = 0
+}
+
+// 记录观看（用于详情页观看数，不鉴权）
+function recordGameView() {
+  const id = route.params.id
+  if (id) gameApi.recordGameView(id)
+}
+
 // 初始化 & 路由复用
 onMounted(async () => {
+  scrollToTop()
+  recordGameView()
   await fetchDetail()
+  nextTick(scrollToTop)
   await Promise.all([fetchNews(), loadInteraction(), loadRelated(), loadComments(true), loadRelations()])
 })
 
 watch(
     () => route.params.id,
     async () => {
+      scrollToTop()
+      recordGameView()
       await fetchDetail()
+      nextTick(scrollToTop)
       await Promise.all([fetchNews(), loadInteraction(), loadRelated(), loadComments(true), loadRelations()])
     },
 )

@@ -94,11 +94,11 @@
                   :class="{ 'is-visible': adminSettings.actionButtonMode === 'always' || hoverRowId === row.id }"
               >
                 <div class="admin-action-buttons">
-                  <el-button class="admin-action-btn" type="primary" size="small" @click="openChapterDrawer(row)">
-                    章节管理
-                  </el-button>
                   <el-button class="admin-action-btn" type="primary" size="small" @click="openEditDialog(row)">
                     编辑信息
+                  </el-button>
+                  <el-button class="admin-action-btn" type="primary" size="small" @click="openChapterDrawer(row)">
+                    章节管理
                   </el-button>
                   <el-button class="admin-action-btn" size="small" @click="openRelationDialog(row)">
                     关联内容

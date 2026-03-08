@@ -1,4 +1,7 @@
 // src/js/auth.js
+import { getActivePinia } from 'pinia';
+import { useAdminStore } from '@/stores/admin';
+
 const KEY_TOKEN = 'token';
 const KEY_EXPIRES_AT = 'token_expires_at';
 const KEY_UID = 'uid';
@@ -34,6 +37,13 @@ export function clearAuth() {
     localStorage.removeItem(KEY_UID);
     localStorage.removeItem(KEY_ROLE);
     localStorage.removeItem('adminToken');
+    try {
+        if (getActivePinia()) {
+            useAdminStore().clearToken();
+        }
+    } catch (_) {
+        // Pinia 链路未就绪时仅清理本地存储
+    }
 }
 
 export function getToken() {

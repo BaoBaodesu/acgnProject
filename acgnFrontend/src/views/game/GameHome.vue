@@ -5,18 +5,21 @@
     >
       <div v-if="bannerLoading" class="absolute inset-0 animate-pulse bg-gray-300" />
       <template v-else-if="banners.length > 0 && currentBanner">
+        <!-- 多层横幅叠放，用 opacity 做淡入淡出 -->
         <div
-          :key="currentBanner.id"
-          class="absolute inset-0 transition-transform duration-700 ease-in-out"
+          v-for="(banner, idx) in banners"
+          :key="banner.id"
+          class="absolute inset-0 transition-opacity duration-700 ease-in-out"
+          :class="idx === currentBannerIndex ? 'opacity-100 z-0' : 'opacity-0 pointer-events-none z-0'"
         >
-          <img :src="currentBanner.imageUrl" class="h-full w-full object-cover" alt="Banner">
+          <img :src="banner.imageUrl" class="h-full w-full object-cover" alt="Banner">
           <div
             class="absolute inset-0 bg-gradient-to-t from-black/80 via-black/20 to-transparent md:bg-gradient-to-r md:from-black/80 md:via-black/30 md:to-transparent"
           />
         </div>
 
         <div
-          class="absolute bottom-0 left-0 w-full p-6 md:bottom-auto md:top-1/2 md:w-1/2 md:-translate-y-1/2 md:p-12 lg:w-2/5"
+          class="absolute bottom-0 left-0 z-10 w-full p-6 md:bottom-auto md:top-1/2 md:w-1/2 md:-translate-y-1/2 md:p-12 lg:w-2/5"
         >
           <h2 class="text-2xl font-black leading-tight text-white drop-shadow-lg md:text-4xl lg:text-5xl">
             {{ currentBanner.title }}
@@ -35,20 +38,20 @@
 
         <button
           type="button"
-          class="absolute left-4 top-1/2 hidden -translate-y-1/2 rounded-full bg-black/30 p-2 text-white backdrop-blur-sm transition hover:bg-white hover:text-red-600 group-hover:flex"
+          class="absolute left-4 top-1/2 z-10 hidden -translate-y-1/2 rounded-full bg-black/30 p-2 text-white backdrop-blur-sm transition hover:bg-white hover:text-red-600 group-hover:flex"
           @click.stop="prevBanner"
         >
           <ChevronLeftIcon class="h-8 w-8" />
         </button>
         <button
           type="button"
-          class="absolute right-4 top-1/2 hidden -translate-y-1/2 rounded-full bg-black/30 p-2 text-white backdrop-blur-sm transition hover:bg-white hover:text-red-600 group-hover:flex"
+          class="absolute right-4 top-1/2 z-10 hidden -translate-y-1/2 rounded-full bg-black/30 p-2 text-white backdrop-blur-sm transition hover:bg-white hover:text-red-600 group-hover:flex"
           @click.stop="nextBanner"
         >
           <ChevronRightIcon class="h-8 w-8" />
         </button>
 
-        <div class="absolute bottom-4 left-1/2 flex -translate-x-1/2 gap-2">
+        <div class="absolute bottom-4 left-1/2 z-10 flex -translate-x-1/2 gap-2">
           <button
             v-for="(banner, idx) in banners"
             :key="banner.id"

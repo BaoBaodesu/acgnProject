@@ -57,13 +57,6 @@ public class GameInteractionController {
         return CustomResponse.success(gameInteractionService.getInteractionState(uid, contentId));
     }
 
-    @GetMapping("/my/library")
-    public CustomResponse<PageResult<MyGameItemDTO>> myLibrary(
-            @RequestParam(defaultValue = "1") int pageNo,
-            @RequestParam(defaultValue = "20") int pageSize) {
-        return CustomResponse.success(gameInteractionService.pageMyLibrary(uid(), pageNo, pageSize));
-    }
-
     @GetMapping("/my/wishlist")
     public CustomResponse<PageResult<MyGameItemDTO>> myWishlist(
             @RequestParam(defaultValue = "1") int pageNo,

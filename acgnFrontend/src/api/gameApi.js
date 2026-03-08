@@ -142,6 +142,12 @@ const gameApi = {
     return request.get(`/game/${id}`).then((res) => unwrapData(res, null));
   },
 
+  /** 记录游戏详情页观看（不鉴权，用于观看数+1） */
+  recordGameView(id) {
+    if (!id) return Promise.resolve()
+    return request.post(`/game/${id}/view`).catch(() => {})
+  },
+
   fetchGameNews(id) {
     return request.get(`/game/${id}/news`).then((res) => unwrapData(res, []));
   },

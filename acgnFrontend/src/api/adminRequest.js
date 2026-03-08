@@ -1,7 +1,6 @@
 import axios from 'axios'
 import { getActivePinia } from 'pinia'
 import { useAdminStore } from '@/stores/admin'
-import { getToken } from '@/js/auth'
 
 function getAdminToken() {
   try {
@@ -12,7 +11,7 @@ function getAdminToken() {
   } catch (_) {
     // Pinia 未就绪或 store 异常时忽略，退回本地存储
   }
-  return localStorage.getItem('adminToken') || getToken() || ''
+  return localStorage.getItem('adminToken') || ''
 }
 
 export const adminRequest = axios.create({

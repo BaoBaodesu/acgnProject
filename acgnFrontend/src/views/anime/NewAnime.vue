@@ -47,13 +47,22 @@
       <div v-if="isLoading" class="status-tip">正在加载新番数据...</div>
       <div v-else-if="loadError" class="status-tip error">{{ loadError }}</div>
 
-      <NewSeasonAnime
-          v-else-if="activeList.length"
-          :title="activeTitle"
-          :list="activeList"
-          :show-more-button="false"
-          @enter="goDetail"
-      />
+      <template v-else-if="activeList.length">
+        <NewSeasonAnime
+            :title="activeTitle"
+            :list="paginatedActiveList"
+            :show-more-button="false"
+            @enter="goDetail"
+        />
+        <div v-if="activeListTotal > PAGE_SIZE" class="pagination-wrap">
+          <el-pagination
+            v-model:current-page="currentPage"
+            :page-size="PAGE_SIZE"
+            :total="activeListTotal"
+            layout="prev, pager, next, jumper"
+          />
+        </div>
+      </template>
       <div v-else class="empty-tip">暂无配置的新番，敬请期待～</div>
 
       <section v-if="historySeasons.length" class="history-section">
@@ -143,6 +152,19 @@ const activeList = computed(() => {
     return regionMatch && typeMatch && weekdayMatch
   })
 })
+
+const PAGE_SIZE = 20
+const currentPage = ref(1)
+const activeListTotal = computed(() => activeList.value.length)
+const paginatedActiveList = computed(() => {
+  const list = activeList.value
+  const totalCount = list.length
+  const maxPage = Math.max(1, Math.ceil(totalCount / PAGE_SIZE))
+  const page = Math.min(currentPage.value, maxPage)
+  const start = (page - 1) * PAGE_SIZE
+  return list.slice(start, start + PAGE_SIZE)
+})
+
 const historySeasons = computed(() =>
     filteredSeasons.value.filter((season) => season.id !== (activeSeason.value?.id))
 )
@@ -160,6 +182,10 @@ watch(() => route.query.season, (seasonId) => {
   if (filteredSeasons.value.some((season) => season.id === target)) {
     activeSeasonId.value = target
   }
+})
+
+watch([activeSeasonId, activeRegion, activeType, activeWeekday], () => {
+  currentPage.value = 1
 })
 
 async function loadSeasonConfig() {
@@ -319,6 +345,12 @@ onMounted(loadSeasonConfig)
   display: flex;
   flex-direction: column;
   gap: 24px;
+}
+
+.pagination-wrap {
+  margin-top: 16px;
+  display: flex;
+  justify-content: center;
 }
 
 @media (max-width: 640px) {

@@ -189,7 +189,7 @@ const handleCommand = async (command) => {
   switch (command) {
     case "goManage":
       useMusicPlayerStore().pause()
-      router.push("/admin/home")
+      router.push("/admin/dashboard")
       break
     case "logout":
       try {

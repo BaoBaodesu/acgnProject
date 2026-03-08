@@ -103,9 +103,11 @@ const statCards = computed(() => [
 ])
 
 const quickActions = [
-  { label: "上传视频", path: "/admin/videos/upload" },
+  { label: "上传视频", path: "/admin/videos" },
   { label: "新增番剧", path: "/admin/anime" },
   { label: "新增漫画", path: "/admin/comics" },
+  { label: "新增游戏", path: "/admin/games" },
+  { label: "新增游戏新闻", path: "/admin/games/news" },
   { label: "轮播图管理", path: "/admin/home/carousel" },
   { label: "用户管理", path: "/admin/users" },
   { label: "专辑管理", path: "/admin/music/albums" },

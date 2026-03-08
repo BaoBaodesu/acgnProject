@@ -78,6 +78,28 @@
                   <el-button class="admin-action-btn" type="primary" size="small" @click="openEditDialog(row)">
                     编辑信息
                   </el-button>
+                  <el-button
+                    class="admin-action-btn"
+                    type="success"
+                    size="small"
+                    :loading="shelfUpdatingId === row.id"
+                    :disabled="shelfUpdatingId === row.id"
+                    v-show="row.status === 0 || row.status === 3"
+                    @click="setAnimeShelfStatus(row, 1)"
+                  >
+                    上架
+                  </el-button>
+                  <el-button
+                    class="admin-action-btn"
+                    type="warning"
+                    size="small"
+                    :loading="shelfUpdatingId === row.id"
+                    :disabled="shelfUpdatingId === row.id"
+                    v-show="row.status === 1 || row.status === 2"
+                    @click="setAnimeShelfStatus(row, 3)"
+                  >
+                    下架
+                  </el-button>
                   <el-button class="admin-action-btn" size="small" @click="openRelationDialog(row)">
                     关联内容
                   </el-button>
@@ -354,7 +376,7 @@ import {
   getAnimeDetail,
   createAnime,
   updateAnime,
-  deleteAnime,
+  deleteAnimeAdmin,
   getContentMeta,
   uploadCover,
   toAbsoluteUrl,
@@ -379,6 +401,7 @@ const tableData = ref([])
 const isLoading = ref(false)
 
 const hoverRowId = ref(null)
+const shelfUpdatingId = ref(null)
 const statsDrawerVisible = ref(false)
 const statsTargetId = ref(null)
 const statsTargetTitle = ref('')
@@ -387,11 +410,10 @@ const relationTargetId = ref(null)
 const { getSettings } = useAdminSettings()
 const adminSettings = getSettings()
 
-const animeStatusMap = { 0: '草稿', 1: '连载中', 2: '已完结', 3: '已下架' }
+const animeStatusMap = { 0: '草稿', 1: '上架', 2: '上架', 3: '下架' }
 
 function statusTagType(status) {
-  if (status === 1) return 'success'
-  if (status === 2) return 'info'
+  if (status === 1 || status === 2) return 'success'
   if (status === 3) return 'warning'
   return 'info'
 }
@@ -407,11 +429,58 @@ function openRelationDialog(row) {
   relationDialogVisible.value = true
 }
 
+async function setAnimeShelfStatus(row, newStatus) {
+  const actionText = newStatus === 1 ? '上架' : '下架'
+  try {
+    shelfUpdatingId.value = row.id
+    const [detail, meta] = await Promise.all([
+      getAnimeDetail(row.id),
+      getContentMeta(row.id),
+    ])
+    const base = detail
+    const anime = {
+      id: row.id,
+      titleCn: base?.titleCn ?? '',
+      titleJp: base?.titleJp ?? '',
+      titleEn: base?.titleEn ?? '',
+      region: base?.region ?? '',
+      type: base?.type ?? '',
+      totalEpisodes: base?.totalEpisodes ?? 0,
+      releaseDate: base?.releaseDate ?? null,
+    }
+    const detailEntity = {
+      animeId: row.id,
+      summary: base?.summary ?? '',
+      director: base?.director ?? '',
+      producer: base?.producer ?? '',
+      studio: base?.studio ?? '',
+      mainCharacters: base?.mainCharacters ?? '',
+      mainCv: base?.mainCv ?? '',
+    }
+    const tagList = detail?.tagObjects ?? meta?.tagObjects ?? []
+    const tags = tagList.map(t => ({ id: t.id, name: t.name }))
+    const dto = {
+      anime,
+      detail: detailEntity,
+      title: meta?.title ?? base?.title ?? row.title ?? '',
+      coverUrl: meta?.raw?.coverUrl ?? meta?.coverUrl ?? '',
+      status: newStatus,
+      tags,
+    }
+    await updateAnime(row.id, dto)
+    row.status = newStatus
+    ElMessage.success(`${actionText}成功`)
+  } catch (error) {
+    ElMessage.error(error?.message ?? `${actionText}失败`)
+  } finally {
+    shelfUpdatingId.value = null
+  }
+}
+
 const statusOptions = [
   { label: '草稿', value: 0 },
-  { label: '连载中', value: 1 },
-  { label: '已完结', value: 2 },
-  { label: '已下架', value: 3 },
+  { label: '上架', value: 1 },
+  { label: '下架', value: 3 },
 ]
 const animeTypeOptions = [
   { label: 'TV', value: 'TV' },
@@ -448,13 +517,14 @@ const coverBlob = ref(null)
 let coverObjectUrl = ''
 const isDragover = ref(false)
 
+let animeDropObjectUrl = ''
 function onCoverDrop(e) {
   isDragover.value = false
   const file = e.dataTransfer?.files?.[0]
   if (!file || !file.type.startsWith('image/')) return
-  // 复用已有的裁剪流程：设置预览并打开裁剪弹窗
-  const url = URL.createObjectURL(file)
-  coverCropperPreviewUrl.value = url
+  if (animeDropObjectUrl) URL.revokeObjectURL(animeDropObjectUrl)
+  animeDropObjectUrl = URL.createObjectURL(file)
+  coverCropperPreviewUrl.value = animeDropObjectUrl
   coverCropperVisible.value = true
 }
 const tagOptions = ref([])
@@ -775,6 +845,10 @@ function resetCoverState() {
 }
 
 function onCoverDialogClosed() {
+  if (animeDropObjectUrl) {
+    URL.revokeObjectURL(animeDropObjectUrl)
+    animeDropObjectUrl = ''
+  }
   destroyCoverCropper()
 }
 
@@ -827,11 +901,12 @@ async function openEditDialog(row) {
       ...(row?.tagObjects || []),
     ])
 
+    const rawStatus = meta?.raw?.status ?? row.status ?? row.statusCode ?? 1
     Object.assign(form, {
       id: row.id,
       title: detail?.title || meta?.title || '',
       coverUrl: meta?.raw?.coverUrl || meta?.coverUrl || '',
-      status: meta?.raw?.status ?? row.statusCode ?? 1,
+      status: rawStatus === 2 ? 1 : rawStatus,
       region: detail?.region || row.region || '',
       titleCn: detail?.titleCn || row.titleCn || '',
       titleJp: detail?.titleJp || '',
@@ -988,7 +1063,7 @@ async function saveAnime() {
 async function deleteAnimeRow(row) {
   try {
     await ElMessageBox.confirm(`确定删除番剧【${row.title}】吗？`, '提示', { type: 'warning' })
-    await deleteAnime(row.id)
+    await deleteAnimeAdmin(row.id)
     ElMessage.success('删除成功')
     fetchAnimes()
   } catch (error) {

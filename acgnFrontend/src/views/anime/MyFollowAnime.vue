@@ -42,6 +42,16 @@
       <div v-if="!list.length" class="rounded-xl bg-white/80 p-6 text-center text-slate-500 shadow-sm">
         还没有追番，去看看感兴趣的番剧吧～
       </div>
+
+      <div v-if="total > pageSize" class="mt-4 flex justify-center">
+        <el-pagination
+          v-model:current-page="pageNo"
+          :page-size="pageSize"
+          :total="total"
+          layout="prev, pager, next, jumper"
+          @current-change="loadMyFollow"
+        />
+      </div>
     </div>
   </div>
 </template>
@@ -62,10 +72,16 @@ async function loadMyFollow() {
   loading.value = true
   try {
     const res = await fetchMyFollowAnime(pageNo.value, pageSize.value)
-    if (res.code === 200 && res.data) {
+    if (res?.code === 200 && res?.data) {
       list.value = res.data.items || []
-      total.value = res.data.total || 0
+      total.value = res.data.total ?? 0
+    } else {
+      list.value = []
+      total.value = 0
     }
+  } catch (err) {
+    list.value = []
+    total.value = 0
   } finally {
     loading.value = false
   }

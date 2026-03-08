@@ -605,6 +605,33 @@ const submitForm = () => {
   formRef.value?.validate(async (valid) => {
     if (!valid) return
     try {
+      if (form.showBanner) {
+        const bannerResp = await adminRequest.get('/game/banner-list').catch(() => ({ data: [] }))
+        const bannerList = Array.isArray(bannerResp?.data) ? bannerResp.data : []
+        if (bannerList.length >= 5) {
+          const currentInList = isEdit.value && currentId.value && bannerList.some((item) => item.id == currentId.value)
+          if (!currentInList) {
+            const oldest = bannerList[0]
+            if (!oldest?.id) {
+              ElMessage.error('无法获取当前横幅列表')
+              return
+            }
+            const title = oldest.title || '该游戏'
+            try {
+              await ElMessageBox.confirm(
+                `现在横幅显示已经到达上限，是否要将「${title}」移除？`,
+                '提示',
+                { type: 'warning', confirmButtonText: '确认', cancelButtonText: '取消' }
+              )
+              await adminRequest.patch(`/game/${oldest.id}/clear-banner`)
+            } catch (e) {
+              if (e === 'cancel') return
+              throw e
+            }
+          }
+        }
+      }
+
       let coverUrl = form.coverUrl
       if (form.pendingCoverFile) {
         coverUrl = await uploadGameCover(form.pendingCoverFile)

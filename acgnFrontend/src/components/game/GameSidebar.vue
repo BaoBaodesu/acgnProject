@@ -115,8 +115,6 @@ import {
   HomeIcon,
   Squares2X2Icon,
   NewspaperIcon,
-  RectangleGroupIcon,
-  BookmarkSquareIcon,
   Bars3Icon,
 } from '@heroicons/vue/24/outline';
 
@@ -144,12 +142,6 @@ const sideNavItems: SideNavItem[] = [
   { key: 'home', label: '游戏中心', route: '/game', icon: HomeIcon },
   { key: 'all', label: '全部游戏', route: '/game/list', icon: Squares2X2Icon },
   { key: 'news', label: '新闻', route: '/game/news', icon: NewspaperIcon },
-  {
-    key: 'library',
-    label: '我的游戏库',
-    route: '/game/my-library',
-    icon: BookmarkSquareIcon,
-  },
 ];
 
 // 搜索：直接跳到游戏列表页
@@ -180,9 +172,6 @@ const isActive = (item: SideNavItem) => {
   }
   if (item.route === '/game/news') {
     return path.startsWith('/game/news');
-  }
-  if (item.route === '/game/my-library') {  // 这里也要对应修改
-    return path.startsWith('/game/my-library');
   }
   return false;
 };

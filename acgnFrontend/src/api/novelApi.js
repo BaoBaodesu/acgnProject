@@ -42,6 +42,8 @@ export async function getNovelPage(params = {}) {
     latestChapterTitle: record.latestChapterTitle ?? record.latestChapter ?? record.lastChapterTitle ?? "",
     latestChapterId: record.latestChapterId ?? null,
     latestUpdateTime: record.latestUpdateTime ?? record.updateTime ?? record.lastUpdateTime ?? null,
+    createTime: record.createTime ?? null,
+    updateTime: record.updateTime ?? null,
     viewCount: record.viewCount ?? 0,
     likeCount: record.likeCount ?? 0,
     favoriteCount: record.favoriteCount ?? record.collectCount ?? 0,

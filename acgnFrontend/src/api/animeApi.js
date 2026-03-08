@@ -712,6 +712,15 @@ export async function deleteAnime(id) {
     return res
 }
 
+/** 管理端删除番剧：走 /admin/anime/{id}，仅校验管理员 Token，避免 401 用户未登录。 */
+export async function deleteAnimeAdmin(id) {
+    const res = await adminRequest.delete(`/anime/${id}`)
+    if (id != null) {
+        contentCache.delete(id)
+    }
+    return res
+}
+
 export async function getAnimeWeeklySchedule(animeId) {
     if (!animeId) return []
     const res = await request.get(`/anime/${animeId}/weekly-schedule`)

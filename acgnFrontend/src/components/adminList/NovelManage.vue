@@ -119,13 +119,34 @@
           </el-select>
         </el-form-item>
         <el-form-item label="封面" class="novel-form-full">
-          <div class="cover-line">
-            <el-input v-model="novelForm.coverUrl" placeholder="封面 URL（可留空）" />
-            <el-upload :auto-upload="false" :show-file-list="false" accept="image/*" :on-change="onCoverFileChange">
-              <el-button>上传新封面</el-button>
-            </el-upload>
+          <div class="cover-upload">
+            <div
+              class="cover-box"
+              :class="{ 'cover-box-dragover': isDragover }"
+              @click="openCoverCropper"
+              @dragover.prevent="isDragover = true"
+              @dragleave.prevent="isDragover = false"
+              @drop.prevent="onCoverDrop"
+            >
+              <img v-if="coverPreview" :src="coverPreview" alt="cover" class="cover-preview" />
+              <div v-else class="cover-placeholder">
+                <div style="font-size:32px;">+</div>
+                <div style="font-size:12px;color:#909399;margin-top:4px;">点击选择或拖拽图片到此处</div>
+              </div>
+            </div>
+            <div class="cover-actions">
+              <el-button size="small" @click.prevent="triggerCoverSelect">选择图片</el-button>
+              <el-button size="small" text v-if="coverPreview || novelForm.coverUrl" @click.prevent="clearCover">清除</el-button>
+            </div>
+            <div class="cover-hint">建议上传 3:4 竖图，点击预览可重新裁剪</div>
+            <input
+              ref="coverFileInputRef"
+              type="file"
+              accept="image/*"
+              class="hidden-file"
+              @change="onCoverFileChange"
+            />
           </div>
-          <div class="cover-hint" v-if="coverFile">已选择：{{ coverFile.name }}</div>
         </el-form-item>
         <el-form-item label="简介" class="novel-form-full">
           <el-input v-model="novelForm.description" type="textarea" :rows="4" />
@@ -159,6 +180,32 @@
     </el-drawer>
 
     <el-dialog
+        v-model="coverCropperVisible"
+        title="裁剪封面"
+        width="720px"
+        :close-on-click-modal="false"
+        @closed="onCoverDialogClosed"
+    >
+      <div class="cover-dialog-toolbar">
+        <el-button @click="triggerCoverSelect">选择图片</el-button>
+      </div>
+      <div v-if="coverCropperPreviewUrl" class="cover-cropper-wrap">
+        <img
+          ref="coverCropperImgRef"
+          :src="coverCropperPreviewUrl"
+          alt="cover-crop"
+          class="cover-cropper-img"
+          @load="initCoverCropper"
+        />
+      </div>
+      <div v-else class="cover-cropper-placeholder">请选择一张图片进行裁剪</div>
+      <template #footer>
+        <el-button @click="cancelCoverCrop">取消</el-button>
+        <el-button type="primary" @click="confirmCoverCrop">确定</el-button>
+      </template>
+    </el-dialog>
+
+    <el-dialog
         v-model="tagSelectorVisible"
         title="选择标签"
         width="480px"
@@ -173,19 +220,25 @@
             class="tag-search-input"
             style="margin-bottom: 8px;"
         />
-        <el-checkbox-group
-            v-model="tempSelectedTagNames"
-            :max="3"
-            class="tag-checkbox-group"
-        >
-          <el-checkbox
-              v-for="name in filteredTagOptions"
-              :key="name"
-              :label="name"
-          >
-            {{ name }}
-          </el-checkbox>
-        </el-checkbox-group>
+        <el-skeleton :loading="tagLoading" animated :rows="4">
+          <template #default>
+            <el-empty description="暂无标签" v-if="!filteredTagOptions.length && !tagLoading" />
+            <el-checkbox-group
+                v-else
+                v-model="tempSelectedTagNames"
+                :max="3"
+                class="tag-checkbox-group"
+            >
+              <el-checkbox
+                  v-for="name in filteredTagOptions"
+                  :key="name"
+                  :label="name"
+              >
+                {{ name }}
+              </el-checkbox>
+            </el-checkbox-group>
+          </template>
+        </el-skeleton>
       </div>
       <template #footer>
         <div class="tag-dialog-footer">
@@ -202,7 +255,7 @@
 </template>
 
 <script setup>
-import { computed, onMounted, reactive, ref } from 'vue'
+import { computed, onMounted, reactive, ref, watch, onBeforeUnmount } from 'vue'
 import { ElMessage, ElMessageBox } from 'element-plus'
 import {
   deleteNovel,
@@ -215,6 +268,7 @@ import {
 } from '@/api/novelApi.js'
 import { toIdString } from '@/js/id'
 import { listTags } from '@/api/tag.js'
+import { useAvatarCropper } from '@/js/useAvatarCropper.js'
 import ContentStatsDrawer from '@/components/admin/stats/ContentStatsDrawer.vue'
 import ContentRelationDialog from '@/components/admin/ContentRelationDialog.vue'
 import NovelVolumePanel from '@/components/novel/NovelVolumePanel.vue'
@@ -249,6 +303,7 @@ const categoryOptions = [
 ]
 
 const tagOptions = ref([])
+const tagLoading = ref(false)
 const selectedTagNames = ref([])
 const tempSelectedTagNames = ref([])
 const tagSelectorVisible = ref(false)
@@ -256,7 +311,99 @@ const tagSearchKeyword = ref('')
 
 const dialogVisible = ref(false)
 const dialogMode = ref('create')
-const coverFile = ref(null)
+const coverBlob = ref(null)
+let coverObjectUrl = ''
+const isDragover = ref(false)
+
+const {
+  fileInputRef: coverFileInputRef,
+  cropperVisible: coverCropperVisible,
+  cropperImgRef: coverCropperImgRef,
+  cropperPreviewUrl: coverCropperPreviewUrl,
+  triggerSelectFile: triggerCoverSelect,
+  onFileChange: onCoverFileChange,
+  initCropper: initCoverCropper,
+  destroyCropper: destroyCoverCropper,
+  cancelCrop: cancelCoverCrop,
+  getCroppedBlob: getCoverCroppedBlob,
+} = useAvatarCropper({
+  mode: 'crop-only',
+  aspectRatio: 3 / 4,
+  outputWidth: 600,
+  outputHeight: 800,
+  toPNG: true,
+})
+
+const coverPreview = ref('')
+
+function setCoverPreview(url) {
+  if (coverObjectUrl) {
+    URL.revokeObjectURL(coverObjectUrl)
+    coverObjectUrl = ''
+  }
+  coverBlob.value = null
+  coverPreview.value = url ? toAbsoluteUrl(url) : ''
+}
+
+function clearCover() {
+  setCoverPreview('')
+  novelForm.coverUrl = ''
+}
+
+function openCoverCropper() {
+  if (coverPreview.value && !coverCropperPreviewUrl.value) {
+    coverCropperPreviewUrl.value = coverPreview.value
+  }
+  coverCropperVisible.value = true
+  if (!coverCropperPreviewUrl.value) {
+    triggerCoverSelect()
+  }
+}
+
+let novelDropObjectUrl = ''
+function onCoverDrop(e) {
+  isDragover.value = false
+  const file = e.dataTransfer?.files?.[0]
+  if (!file || !file.type.startsWith('image/')) return
+  if (novelDropObjectUrl) URL.revokeObjectURL(novelDropObjectUrl)
+  novelDropObjectUrl = URL.createObjectURL(file)
+  coverCropperPreviewUrl.value = novelDropObjectUrl
+  coverCropperVisible.value = true
+}
+
+async function confirmCoverCrop() {
+  try {
+    const blob = await getCoverCroppedBlob()
+    if (!blob) {
+      ElMessage.error('裁剪失败，请重试')
+      return
+    }
+    coverBlob.value = blob
+    if (coverObjectUrl) URL.revokeObjectURL(coverObjectUrl)
+    coverObjectUrl = URL.createObjectURL(blob)
+    coverPreview.value = coverObjectUrl
+    coverCropperVisible.value = false
+  } catch (error) {
+    ElMessage.error(error?.message || '裁剪失败，请重试')
+  }
+}
+
+function onCoverDialogClosed() {
+  if (novelDropObjectUrl) {
+    URL.revokeObjectURL(novelDropObjectUrl)
+    novelDropObjectUrl = ''
+  }
+  destroyCoverCropper()
+}
+
+function resetCoverState() {
+  setCoverPreview('')
+  coverBlob.value = null
+  if (coverCropperPreviewUrl.value) {
+    destroyCoverCropper()
+  }
+}
+
 const novelForm = reactive({
   id: null,
   title: '',
@@ -306,6 +453,7 @@ function formatDate(val) {
 }
 
 async function fetchTagOptions() {
+  tagLoading.value = true
   try {
     const tags = await listTags('novel')
     tagOptions.value = Array.from(
@@ -322,6 +470,8 @@ async function fetchTagOptions() {
     )
   } catch (error) {
     console.error('获取标签失败', error)
+  } finally {
+    tagLoading.value = false
   }
 }
 
@@ -396,7 +546,6 @@ function resetFilters() {
 }
 
 function openEditDialog(row) {
-  coverFile.value = null
   if (row) {
     dialogMode.value = 'edit'
     Object.assign(novelForm, {
@@ -410,6 +559,7 @@ function openEditDialog(row) {
       coverUrl: row.coverUrl || '',
       weeklySchedules: [],
     })
+    setCoverPreview(row.coverUrl || row.cover || '')
   } else {
     dialogMode.value = 'create'
     Object.assign(novelForm, {
@@ -423,13 +573,10 @@ function openEditDialog(row) {
       coverUrl: '',
       weeklySchedules: [],
     })
+    resetCoverState()
   }
   dialogVisible.value = true
   selectedTagNames.value = Array.isArray(novelForm.tags) ? novelForm.tags.slice(0, 3) : []
-}
-
-function onCoverFileChange(file) {
-  coverFile.value = file?.raw || null
 }
 
 async function saveNovelInfo() {
@@ -502,11 +649,16 @@ async function saveNovelInfo() {
       // #endregion
     }
 
-    if (coverFile.value && targetId) {
-      const coverRes = await uploadNovelCover(targetId, coverFile.value)
+    if (coverBlob.value && targetId) {
+      const blob = coverBlob.value
+      const ext = blob.type === 'image/png' ? 'png' : 'jpg'
+      const fileNameBase = (novelForm.title || '').replace(/[\\/:*?"<>|]/g, '').replace(/\s+/g, '') || `novel-${targetId}`
+      const file = new File([blob], `${fileNameBase}.${ext}`, { type: blob.type })
+      const coverRes = await uploadNovelCover(targetId, file)
       if (coverRes?.code !== 200 && !coverRes?.data) {
         throw new Error(coverRes?.message || '封面上传失败')
       }
+      coverBlob.value = null
     }
 
     await saveNovelWeeklySchedule(targetId, { items: [] })
@@ -617,6 +769,29 @@ function openChapterDrawer(row) {
   chapterDrawerVisible.value = true
 }
 
+watch(() => novelForm.coverUrl, (val) => {
+  if (val && !coverBlob.value) {
+    coverPreview.value = toAbsoluteUrl(val)
+  }
+})
+
+watch(dialogVisible, (visible) => {
+  if (!visible) {
+    coverBlob.value = null
+    if (coverObjectUrl) {
+      URL.revokeObjectURL(coverObjectUrl)
+      coverObjectUrl = ''
+    }
+  }
+})
+
+onBeforeUnmount(() => {
+  if (coverObjectUrl) {
+    URL.revokeObjectURL(coverObjectUrl)
+    coverObjectUrl = ''
+  }
+})
+
 onMounted(() => {
   fetchNovelList()
   fetchTagOptions()
@@ -659,8 +834,53 @@ onMounted(() => {
 .novel-form { display: grid; grid-template-columns: repeat(2, 1fr); gap: 12px 16px; }
 .novel-form .el-form-item { margin-bottom: 12px; }
 .novel-form-full { grid-column: span 2; }
-.cover-line { display: flex; gap: 10px; align-items: center; }
-.cover-hint { margin-top: 6px; font-size: 12px; color: #909399; }
+.cover-upload { display: flex; flex-direction: column; gap: 8px; }
+.cover-box {
+  position: relative;
+  width: 100%;
+  max-width: 320px;
+  padding-top: 133.33%;
+  background: #f5f7fa;
+  border: 1px dashed #c0c4cc;
+  border-radius: 8px;
+  cursor: pointer;
+  overflow: hidden;
+}
+.cover-preview {
+  position: absolute;
+  top: 0;
+  left: 0;
+  width: 100%;
+  height: 100%;
+  object-fit: cover;
+}
+.cover-placeholder {
+  position: absolute;
+  top: 50%;
+  left: 50%;
+  transform: translate(-50%, -50%);
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  color: #c0c4cc;
+}
+.cover-box-dragover { border-color: #409eff; background: #ecf5ff; }
+.cover-actions { display: flex; align-items: center; gap: 12px; }
+.cover-hint { font-size: 12px; color: #909399; }
+.hidden-file { display: none; }
+.cover-dialog-toolbar { margin-bottom: 12px; }
+.cover-cropper-wrap { width: 100%; min-height: 320px; }
+.cover-cropper-img { max-width: 100%; display: block; }
+.cover-cropper-placeholder {
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  min-height: 320px;
+  color: #909399;
+  background: #f5f7fa;
+  border: 1px dashed #dcdfe6;
+  border-radius: 6px;
+}
 .drawer-header { display: flex; align-items: center; justify-content: space-between; gap: 8px; margin-bottom: 12px; }
 .drawer-actions { display: flex; gap: 8px; }
 .upload-icon { font-size: 32px; color: #409eff; }

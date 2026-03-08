@@ -4,10 +4,13 @@ import com.acgn.dto.history.HistoryGroupDTO;
 import com.acgn.dto.history.HistoryPageDTO;
 import com.acgn.dto.history.HistoryRecordDTO;
 import com.acgn.dto.history.HistoryRecordRaw;
+import com.acgn.entity.ContentStats;
 import com.acgn.entity.UserWatchEvent;
 import com.acgn.entity.UserWatchState;
+import com.acgn.mapper.ContentStatsMapper;
 import com.acgn.mapper.UserWatchMapper;
 import com.acgn.service.history.HistoryService;
+import com.baomidou.mybatisplus.core.conditions.update.UpdateWrapper;
 import com.baomidou.mybatisplus.core.toolkit.IdWorker;
 import com.fasterxml.jackson.databind.JsonNode;
 import com.fasterxml.jackson.databind.ObjectMapper;
@@ -33,6 +36,7 @@ public class HistoryServiceImpl implements HistoryService {
     private static final String PAUSE_KEY_PREFIX = "history:paused:";
 
     private final UserWatchMapper userWatchMapper;
+    private final ContentStatsMapper contentStatsMapper;
     private final StringRedisTemplate redisTemplate;
     private final ObjectMapper objectMapper;
 
@@ -215,6 +219,28 @@ public class HistoryServiceImpl implements HistoryService {
         state.setTotalPlayed(played);
         state.setWatchCount(1);
         userWatchMapper.upsertState(state);
+
+        // 游戏(5)的观看数由门户 POST /game/:id/view 统一增加，此处不再累加避免重复
+        if (contentType != null && contentType != 5) {
+            incrementContentViewCount(contentId, contentType);
+        }
+    }
+
+    private void incrementContentViewCount(Long contentId, Integer contentType) {
+        if (contentId == null || contentType == null) {
+            return;
+        }
+        UpdateWrapper<ContentStats> update = new UpdateWrapper<>();
+        update.eq("content_id", contentId).eq("content_type", contentType)
+                .setSql("view_count = IFNULL(view_count,0) + 1");
+        int rows = contentStatsMapper.update(null, update);
+        if (rows == 0) {
+            ContentStats stats = new ContentStats();
+            stats.setContentId(contentId);
+            stats.setContentType(contentType);
+            stats.setViewCount(1L);
+            contentStatsMapper.insert(stats);
+        }
     }
 
     private Integer mapTypeToContentType(String type) {

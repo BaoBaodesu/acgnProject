@@ -16,6 +16,7 @@ import com.acgn.mapper.AnimeMapper;
 import com.acgn.service.anime.AnimeService;
 import com.acgn.service.content.ContentService;
 import com.acgn.service.content.ContentStatsService;
+import com.acgn.service.schedule.ContentWeeklyScheduleService;
 import com.acgn.service.storage.StorageService;
 import lombok.RequiredArgsConstructor;
 import org.springframework.stereotype.Service;
@@ -41,6 +42,7 @@ public class AnimeServiceImpl extends ServiceImpl<AnimeMapper, Anime> implements
     private final VideoMediaService mediaService;
     private final TagService tagService;
     private final ContentTagService contentTagService;
+    private final ContentWeeklyScheduleService scheduleService;
 
     // 用于删除旧封面文件
     private final StorageService storageService;
@@ -159,7 +161,10 @@ public class AnimeServiceImpl extends ServiceImpl<AnimeMapper, Anime> implements
 
         qw.like(hasKeyword, Anime::getTitleCn, keyword)
                 .eq(status != null, Anime::getStatus, status)
-                .eq(hasRegion, Anime::getRegion, region);
+                .eq(hasRegion, Anime::getRegion, region)
+                .orderByDesc(Anime::getUpdateTime)
+                .orderByDesc(Anime::getCreateTime)
+                .orderByDesc(Anime::getId);
 
         return this.page(page, qw);
     }
@@ -196,6 +201,10 @@ public class AnimeServiceImpl extends ServiceImpl<AnimeMapper, Anime> implements
 
             // 删标签关联
             contentTagService.replaceTags(id, ContentType.ANIME.getCode(), Collections.emptyList());
+
+            // 删更新计划（外键 fk_cws_content 引用 content，必须先删子表）
+            scheduleService.remove(new LambdaQueryWrapper<ContentWeeklySchedule>()
+                    .eq(ContentWeeklySchedule::getContentId, id));
 
             // 删 content
             contentService.removeByIdForce(id);

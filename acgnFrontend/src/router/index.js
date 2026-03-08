@@ -1,7 +1,8 @@
 import { createRouter, createWebHistory } from "vue-router";
-import { isAdminRole, isTokenValid } from "@/js/auth";
+import { clearAuth, isAdminRole, isTokenValid } from "@/js/auth";
 import { ElMessage } from "element-plus";
 import { useMusicPlayerStore } from "@/stores/useMusicPlayerStore";
+import { useAdminStore } from "@/stores/admin";
 
 // 页面组件
 import LoginRegister from "@/views/LoginRegister.vue";
@@ -136,12 +137,12 @@ const routes = [
             {
                 path: "users",
                 component: () => import("@/components/adminList/UserList.vue"),
-                meta: { title: "用户列表", hideNavbar: true, hideFooter: true, requiresAuth: true, breadcrumb: false, hideBreadcrumb: true },
+                meta: { title: "用户列表", requiredPermission: "PERM_USER_WRITE", hideNavbar: true, hideFooter: true, requiresAuth: true, breadcrumb: false, hideBreadcrumb: true },
             },
             {
                 path: "admins",
                 component: () => import("@/components/adminList/AdminManage.vue"),
-                meta: { title: "管理员管理", hideNavbar: true, hideFooter: true, requiresAuth: true, breadcrumb: false, hideBreadcrumb: true },
+                meta: { title: "管理员管理", requiredPermission: "PERM_USER_WRITE", hideNavbar: true, hideFooter: true, requiresAuth: true, breadcrumb: false, hideBreadcrumb: true },
             },
             {
                 path: "videos",
@@ -407,16 +408,6 @@ const routes = [
                     breadcrumbLevel: 2,
                 },
             },
-            {
-                path: "my-library",
-                name: "MyGameLibrary",
-                component: () => import("@/views/game/MyGameLibrary.vue"),
-                meta: {
-                    breadcrumb: "我的游戏库",
-                    breadcrumbParent: "GameHome",
-                    breadcrumbLevel: 2,
-                },
-            },
         ],
     },
     {
@@ -606,18 +597,21 @@ const router = createRouter({
 
 const contentAuthRoutes = new Set(["Player", "ReaderModule", "NovelReader"]);
 
-// 全局路由守卫：仅在观看具体内容或后台管理时拦截
-router.beforeEach((to, from, next) => {
+const routeRequiresPermission = (to, adminStore) => {
+    const required = to.meta?.requiredPermission;
+    if (!required) return true;
+    return adminStore.hasPermission(required);
+};
+
+router.beforeEach(async (to, from, next) => {
     const authed = isTokenValid();
     const isAdminRoute = to.path.startsWith("/admin") && to.name !== "AdminLogin";
     const needsContentAuth = contentAuthRoutes.has(to.name);
 
-    // 已登录时，防止再进登录页
     if (authed && (to.name === "LoginRegister" || to.name === "AdminLogin")) {
         return next({ path: isAdminRole() ? "/admin" : "/home" });
     }
 
-    // 需要登录的后台页面，且必须是管理员角色
     if (isAdminRoute) {
         if (!authed) {
             if (from.name) ElMessage.warning("请先登录");
@@ -627,18 +621,28 @@ router.beforeEach((to, from, next) => {
             if (from.name) ElMessage.warning("无权限访问管理后台");
             return next({ path: "/home" });
         }
+        const adminStore = useAdminStore();
+        try {
+            await adminStore.loadProfile();
+        } catch (_) {
+            if (from.name) ElMessage.warning("管理员身份校验失败，请重新登录");
+            clearAuth();
+            adminStore.clearToken();
+            return next({ name: "AdminLogin", query: { redirect: to.fullPath } });
+        }
+        if (!routeRequiresPermission(to, adminStore)) {
+            if (from.name) ElMessage.warning("无权限访问该页面");
+            return next({ path: "/admin/dashboard" });
+        }
         return next();
     }
 
-    // 观看具体内容时需要登录
     if (needsContentAuth) {
         if (authed) return next();
-        // 未登录，跳转登录并带回跳地址
         if (from.name) ElMessage.warning("请先登录");
         return next({ name: "LoginRegister", query: { redirect: to.fullPath } });
     }
 
-    // 其他页面放行
     next();
 });
 

@@ -150,8 +150,13 @@ const seasons = computed(() => {
       seasonValues.add(item.season)
     }
   }
+  const scoreSeason = (value) => {
+    const matched = String(value || '').match(/^(\d{4})Q([1-4])$/)
+    if (!matched) return -1
+    return Number(matched[1]) * 10 + Number(matched[2])
+  }
   return Array.from(seasonValues)
-      .sort()
+      .sort((a, b) => scoreSeason(b) - scoreSeason(a))
       .map((value) => ({ value, label: buildSeasonLabel(value) }))
 })
 
@@ -172,7 +177,7 @@ watch(
 // 根据季度 + 新作/续作过滤
 const displayList = computed(() => {
   return sourceList.value.filter((item) => {
-    const matchSeason = !selectedSeason.value || item.season === selectedSeason.value
+    const matchSeason = !selectedSeason.value || !item.season || item.season === selectedSeason.value
     const matchSeriesType =
         seriesType.value === 'all' || item.seriesType === seriesType.value
     return matchSeason && matchSeriesType

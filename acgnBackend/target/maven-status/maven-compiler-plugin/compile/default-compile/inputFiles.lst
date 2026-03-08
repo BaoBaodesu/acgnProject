@@ -1,6 +1,7 @@
 E:\springBootProject\acgnProject\acgnBackend\src\main\java\com\acgn\entity\ContentWeeklySchedule.java
 E:\springBootProject\acgnProject\acgnBackend\src\main\java\com\acgn\mapper\CommentMapper.java
 E:\springBootProject\acgnProject\acgnBackend\src\main\java\com\acgn\dto\game\GameBriefVO.java
+E:\springBootProject\acgnProject\acgnBackend\src\main\java\com\acgn\scheduled\ContentScheduledPublishTask.java
 E:\springBootProject\acgnProject\acgnBackend\src\main\java\com\acgn\service\email\SendEmailService.java
 E:\springBootProject\acgnProject\acgnBackend\src\main\java\com\acgn\service\notify\impl\NovelUpdateNotifyServiceImpl.java
 E:\springBootProject\acgnProject\acgnBackend\src\main\java\com\acgn\mapper\HomeConfigHistoryMapper.java
@@ -386,6 +387,7 @@ E:\springBootProject\acgnProject\acgnBackend\src\main\java\com\acgn\controller\N
 E:\springBootProject\acgnProject\acgnBackend\src\main\java\com\acgn\entity\Tag.java
 E:\springBootProject\acgnProject\acgnBackend\src\main\java\com\acgn\service\game\GameQueryService.java
 E:\springBootProject\acgnProject\acgnBackend\src\main\java\com\acgn\common\enums\NotifyTargetType.java
+E:\springBootProject\acgnProject\acgnBackend\src\main\java\com\acgn\dto\game\GameBannerItemVO.java
 E:\springBootProject\acgnProject\acgnBackend\src\main\java\com\acgn\controller\NovelPortalController.java
 E:\springBootProject\acgnProject\acgnBackend\src\main\java\com\acgn\entity\CommentReport.java
 E:\springBootProject\acgnProject\acgnBackend\src\main\java\com\acgn\service\storage\comic\ComicStorageService.java
@@ -405,6 +407,7 @@ E:\springBootProject\acgnProject\acgnBackend\src\main\java\com\acgn\service\stor
 E:\springBootProject\acgnProject\acgnBackend\src\main\java\com\acgn\dto\history\HistoryRecordRaw.java
 E:\springBootProject\acgnProject\acgnBackend\src\main\java\com\acgn\service\user\UserAccountService.java
 E:\springBootProject\acgnProject\acgnBackend\src\main\java\com\acgn\service\impl\anime\AnimeServiceImpl.java
+E:\springBootProject\acgnProject\acgnBackend\src\main\java\com\acgn\common\security\AdminPermissions.java
 E:\springBootProject\acgnProject\acgnBackend\src\main\java\com\acgn\controller\admin\RankingAdminController.java
 E:\springBootProject\acgnProject\acgnBackend\src\main\java\com\acgn\mapper\GamePlayHistoryMapper.java
 E:\springBootProject\acgnProject\acgnBackend\src\main\java\com\acgn\scheduled\UserPreferenceScheduler.java

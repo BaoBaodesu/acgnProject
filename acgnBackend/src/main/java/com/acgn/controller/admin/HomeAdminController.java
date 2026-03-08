@@ -5,6 +5,7 @@ import com.acgn.dto.HomeConfigDTO;
 import com.acgn.service.portal.HomePageConfigService;
 import javax.validation.Valid;
 import lombok.RequiredArgsConstructor;
+import org.springframework.security.access.prepost.PreAuthorize;
 import org.springframework.validation.annotation.Validated;
 import org.springframework.web.bind.annotation.GetMapping;
 import org.springframework.web.bind.annotation.PathVariable;
@@ -19,6 +20,7 @@ import org.springframework.web.bind.annotation.RestController;
 @RequestMapping("/admin/home")
 @RequiredArgsConstructor
 @Validated
+@PreAuthorize("hasAuthority('PERM_CONTENT_WRITE')")
 public class HomeAdminController {
 
     private final HomePageConfigService homePageConfigService;
@@ -29,6 +31,7 @@ public class HomeAdminController {
     }
 
     @PostMapping("/config/init")
+    @PreAuthorize("hasAuthority('PERM_SYSTEM_CONFIG_INIT')")
     public Result initConfig() {
         return Result.success(homePageConfigService.initConfig());
     }
@@ -39,6 +42,7 @@ public class HomeAdminController {
     }
 
     @PostMapping("/publish")
+    @PreAuthorize("hasAuthority('PERM_SYSTEM_CONFIG_PUBLISH')")
     public Result publishConfig(@RequestBody @Valid HomeConfigDTO dto) {
         return Result.success(homePageConfigService.publishConfig(dto));
     }
@@ -60,17 +64,20 @@ public class HomeAdminController {
     }
 
     @PostMapping("/config/rollback/{historyId}")
+    @PreAuthorize("hasAuthority('PERM_SYSTEM_CONFIG_ROLLBACK')")
     public Result rollbackToVersion(@PathVariable Long historyId) {
         return Result.success(homePageConfigService.rollbackToHistory(historyId));
     }
 
     @PostMapping("/cache/refresh/{sectionKey}")
+    @PreAuthorize("hasAuthority('PERM_SYSTEM_CACHE_REFRESH')")
     public Result refreshSectionCache(@PathVariable String sectionKey) {
         homePageConfigService.refreshSectionCache(sectionKey);
         return Result.success("缓存已刷新");
     }
 
     @PostMapping("/cache/refresh-all")
+    @PreAuthorize("hasAuthority('PERM_SYSTEM_CACHE_REFRESH_ALL')")
     public Result refreshAllCache() {
         homePageConfigService.refreshAllCache();
         return Result.success("全部缓存已刷新");

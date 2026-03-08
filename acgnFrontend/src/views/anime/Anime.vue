@@ -8,6 +8,16 @@
             class="module-box section-card"
         >
           <FollowAnime :list="myFollowList" @enter="goDetail"/>
+          <div v-if="totalFollow > followPageSize" class="pagination-wrap">
+            <el-pagination
+              v-model:current-page="followPage"
+              :page-size="followPageSize"
+              :total="totalFollow"
+              layout="prev, pager, next"
+              small
+              @current-change="loadMyFollowAnime"
+            />
+          </div>
         </div>
         <div class="module-box section-card">
 
@@ -29,7 +39,7 @@
             </div>
             <div class="card-grid grid-6">
               <div
-                  v-for="item in filteredSchedule.slice(0, 6)"
+                  v-for="item in paginatedSchedule"
                   :key="item.id"
                   class="card schedule-card"
                   @click="goDetail(item.id)"
@@ -47,6 +57,15 @@
                 </div>
               </div>
             </div>
+            <div v-if="filteredSchedule.length > schedulePageSize" class="pagination-wrap">
+              <el-pagination
+                v-model:current-page="schedulePage"
+                :page-size="schedulePageSize"
+                :total="filteredSchedule.length"
+                layout="prev, pager, next"
+                small
+              />
+            </div>
           </section>
         </div>
 
@@ -54,16 +73,25 @@
           <!-- 新番模块 -->
           <NewSeasonAnime
               :title="seasonTitle"
-              :list="animeList"
+              :list="paginatedSeasonList"
               @more="goNewAnimeView"
               @enter="goDetail"
           />
+          <div v-if="animeList.length > seasonPageSize" class="pagination-wrap">
+            <el-pagination
+              v-model:current-page="seasonPage"
+              :page-size="seasonPageSize"
+              :total="animeList.length"
+              layout="prev, pager, next"
+              small
+            />
+          </div>
         </div>
       </div>
       <!-- 右侧容器 -->
       <div class="right-container">
-        <AnimeRankList title="新番排行榜" :items="newRank" @more="goNewRank" @enter="goDetail"/>
-        <AnimeRankList title="热门番剧榜" :items="hotRank" @more="goHotRank" @enter="goDetail"/>
+        <AnimeRankList title="新番排行榜" :items="newRank" :limit="20" @more="goNewRank" @enter="goDetail"/>
+        <AnimeRankList title="热门番剧榜" :items="hotRank" :limit="20" @more="goHotRank" @enter="goDetail"/>
       </div>
     </div>
 
@@ -75,7 +103,7 @@
 </template>
 
 <script setup>
-import { ref, computed, onMounted } from "vue"
+import { ref, computed, watch, onMounted } from "vue"
 import { useRouter } from "vue-router"
 import FollowAnime from "@/components/anime/FollowAnime.vue"
 import AnimeRankList from "@/components/anime/AnimeRankList.vue"
@@ -123,6 +151,15 @@ const hotRank = ref([])         // 热门番剧榜
 const isLoading = ref(false)
 const loadError = ref("")
 
+// ========== 分页：每页最多 20 条 ==========
+const schedulePageSize = 20
+const seasonPageSize = 20
+const followPageSize = 20
+const schedulePage = ref(1)
+const seasonPage = ref(1)
+const followPage = ref(1)
+const totalFollow = ref(0)
+
 // ========== 计算属性：周筛选 ==========
 const weekFilters = [FALLBACK_DAY, "周一", "周二", "周三", "周四", "周五", "周六", "周日"]
 const currentDay = ref(FALLBACK_DAY)
@@ -131,6 +168,22 @@ const filteredSchedule = computed(() =>
         ? scheduleList.value
         : scheduleList.value.filter(item => item.day === currentDay.value)
 )
+const paginatedSchedule = computed(() => {
+  const list = filteredSchedule.value
+  const totalCount = list.length
+  const maxPage = Math.max(1, Math.ceil(totalCount / schedulePageSize))
+  const page = Math.min(schedulePage.value, maxPage)
+  const start = (page - 1) * schedulePageSize
+  return list.slice(start, start + schedulePageSize)
+})
+const paginatedSeasonList = computed(() => {
+  const list = animeList.value
+  const totalCount = list.length
+  const maxPage = Math.max(1, Math.ceil(totalCount / seasonPageSize))
+  const page = Math.min(seasonPage.value, maxPage)
+  const start = (page - 1) * seasonPageSize
+  return list.slice(start, start + seasonPageSize)
+})
 
 // ========== 标题 ==========
 function getSeasonTitleByMonth(d = new Date()) {
@@ -319,8 +372,8 @@ async function loadData() {
     } else {
       scheduleList.value = await buildScheduleFromAnimeList(items.slice(0, 14))
     }
-    newRank.value = buildRankList(items.slice(0, 10))
-    hotRank.value = buildRankList([...items].reverse().slice(0, 10))
+    newRank.value = buildRankList(items.slice(0, 20))
+    hotRank.value = buildRankList([...items].reverse().slice(0, 20))
   } catch (error) {
     console.error("加载番剧数据失败", error)
     loadError.value = error?.message || "加载失败，请稍后重试"
@@ -337,7 +390,7 @@ async function loadData() {
 
 async function loadMyFollowAnime() {
   try {
-    const res = await fetchMyFollowAnime(1, 20)
+    const res = await fetchMyFollowAnime(followPage.value, followPageSize)
     if (res && res.code === 200 && res.data && Array.isArray(res.data.items)) {
       myFollowList.value = res.data.items
           .map(item => ({
@@ -346,19 +399,27 @@ async function loadMyFollowAnime() {
             cover: toAbsoluteUrl(item.coverUrl || ""),
           }))
           .filter(it => it.id && it.title && it.cover)
+      totalFollow.value = res.data.total ?? 0
     } else {
       myFollowList.value = []
+      totalFollow.value = 0
     }
   } catch (error) {
     const status = error && error.response && error.response.status
     if (status === 401) {
       myFollowList.value = []
+      totalFollow.value = 0
       return
     }
     console.warn("加载我的追番失败", error)
     myFollowList.value = []
+    totalFollow.value = 0
   }
 }
+
+watch(currentDay, () => {
+  schedulePage.value = 1
+})
 
 onMounted(() => {
   loadData()
@@ -1037,6 +1098,12 @@ defineExpose({
   .anime-list {
     grid-template-columns: repeat(2, 1fr);
   }
+}
+
+.pagination-wrap {
+  margin-top: 12px;
+  display: flex;
+  justify-content: center;
 }
 
 @media (max-width: 720px) {

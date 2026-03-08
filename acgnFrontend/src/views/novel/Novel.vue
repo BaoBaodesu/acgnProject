@@ -300,7 +300,7 @@ const loadNewSeason = async () => {
   const { items } = await getNovelPage({ page: 1, pageSize: 20, sort: 'new' })
   newSeasonList.value = items.map((item) => ({
     ...mapNovelCard(item),
-    season: resolveSeason(item.latestUpdateTime ?? item.updateTime),
+    season: resolveSeason(item.createTime ?? item.latestUpdateTime ?? item.updateTime),
     seriesType: 'new'
   }))
 }
