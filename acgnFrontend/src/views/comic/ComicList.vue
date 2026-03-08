@@ -113,18 +113,28 @@
           <!-- 卡片区 -->
           <div v-if="isLoading" class="loading-tip">加载中...</div>
           <div v-else-if="loadError" class="error-tip">{{ loadError }}</div>
-          <div v-else class="comic-list">
-            <ComicCard
-                v-for="comic in filteredAllComics"
-                :key="comic.id"
-                :cover="comic.cover"
-                :title="comic.title"
-                :date="comic.date"
-                :desc="comic.desc"
-                :tag="comic.tag"
-                :score="comic.score"
-                @click="goDetail(comic)"
-            />
+          <div v-else>
+            <div class="comic-list">
+              <ComicCard
+                  v-for="comic in pagedComics"
+                  :key="comic.id"
+                  :cover="comic.cover"
+                  :title="comic.title"
+                  :date="comic.date"
+                  :desc="comic.desc"
+                  :tag="comic.tag"
+                  :score="comic.score"
+                  @click="goDetail(comic)"
+              />
+            </div>
+            <div v-if="displayTotal > pageSize" class="pagination-wrap">
+              <el-pagination
+                  v-model:current-page="currentPage"
+                  :page-size="pageSize"
+                  :total="displayTotal"
+                  layout="prev, pager, next, jumper"
+              />
+            </div>
           </div>
         </section>
       </div>
@@ -146,7 +156,7 @@ const rawList = ref([])
 const isLoading = ref(false)
 const loadError = ref(null)
 const currentPage = ref(1)
-const pageSize = ref(24)
+const pageSize = ref(16)
 
 const fallbackTypes = ['连载', '短篇', '单行本', '完结']
 const seriesTypeMap = {
@@ -194,9 +204,16 @@ const toggleTempTag = (tag) => {
       ? tempSelectedTags.value.filter(t => t !== tag)
       : [...tempSelectedTags.value, tag]
 }
-const confirmTags = () => { selectedTags.value = [...tempSelectedTags.value]; showTagMenu.value = false }
+const confirmTags = () => {
+  selectedTags.value = [...tempSelectedTags.value]
+  showTagMenu.value = false
+  currentPage.value = 1
+}
 const cancelTags  = () => { tempSelectedTags.value = [...selectedTags.value]; showTagMenu.value = false }
-const removeTag   = (tag) => { selectedTags.value = selectedTags.value.filter(t => t !== tag) }
+const removeTag   = (tag) => {
+  selectedTags.value = selectedTags.value.filter(t => t !== tag)
+  currentPage.value = 1
+}
 
 /* 类型操作 */
 const toggleTempType = (type) => {
@@ -204,9 +221,16 @@ const toggleTempType = (type) => {
       ? tempSelectedTypes.value.filter(t => t !== type)
       : [...tempSelectedTypes.value, type]
 }
-const confirmTypes = () => { selectedTypes.value = [...tempSelectedTypes.value]; showTypeMenu.value = false }
+const confirmTypes = () => {
+  selectedTypes.value = [...tempSelectedTypes.value]
+  showTypeMenu.value = false
+  currentPage.value = 1
+}
 const cancelTypes  = () => { tempSelectedTypes.value = [...selectedTypes.value]; showTypeMenu.value = false }
-const removeType   = (type) => { selectedTypes.value = selectedTypes.value.filter(t => t !== type) }
+const removeType   = (type) => {
+  selectedTypes.value = selectedTypes.value.filter(t => t !== type)
+  currentPage.value = 1
+}
 
 /* 外部点击关闭 */
 const filterRef = ref(null)
@@ -306,18 +330,36 @@ const filteredAllComics = computed(() => {
 
   return result
 })
+const displayTotal = computed(() => filteredAllComics.value.length)
+const pagedComics = computed(() => {
+  const start = (currentPage.value - 1) * pageSize.value
+  return filteredAllComics.value.slice(start, start + pageSize.value)
+})
 
 /* 加载数据 */
 async function fetchAll() {
   isLoading.value = true
   loadError.value = null
   try {
-    const { items } = await getComicList({
-      page: currentPage.value,
-      pageSize: pageSize.value,
-      keyword: keyword.value.trim() || undefined
-    })
-    rawList.value = items
+    const query = { keyword: keyword.value.trim() || undefined }
+    const all = []
+    const requestPageSize = 100
+    let page = 1
+    let declaredTotal = 0
+    while (true) {
+      const { items, total } = await getComicList({
+        page,
+        pageSize: requestPageSize,
+        ...query
+      })
+      const list = Array.isArray(items) ? items : []
+      all.push(...list)
+      declaredTotal = Number(total) || all.length
+      const reachedEnd = list.length < requestPageSize || all.length >= declaredTotal
+      if (reachedEnd || page >= 50) break
+      page += 1
+    }
+    rawList.value = all
   } catch (error) {
     console.error('加载漫画列表失败', error)
     loadError.value = error?.message || '加载失败，请稍后重试'
@@ -375,7 +417,16 @@ const goDetail = (comic) => {
   }
 }
 
-watch([currentPage, pageSize], fetchAll)
+watch([sortBy, sortOrder], () => {
+  currentPage.value = 1
+})
+watch(pageSize, () => {
+  currentPage.value = 1
+})
+watch(displayTotal, (count) => {
+  const maxPage = Math.max(1, Math.ceil(count / pageSize.value))
+  if (currentPage.value > maxPage) currentPage.value = maxPage
+})
 onMounted(() => {
   fetchAll()
   fetchTags()
@@ -439,6 +490,8 @@ h2 { margin: 5px 0; color: #333; }
 .comic-list { display: grid; grid-template-columns: repeat(4, 1fr); gap: 15px; }
 @media (max-width: 1200px) { .comic-list { grid-template-columns: repeat(3, 1fr); } }
 @media (max-width: 820px) { .comic-list { grid-template-columns: repeat(2, 1fr); } }
+
+.pagination-wrap { margin-top: 20px; display: flex; justify-content: center; }
 
 .center-container { margin-top: 20px; margin: 0 auto; max-width: 1600px; min-width: 1200px; }
 @media (max-width: 1200px) { .center-container { min-width: auto; } }

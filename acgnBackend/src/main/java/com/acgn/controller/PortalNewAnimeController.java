@@ -20,6 +20,11 @@ public class PortalNewAnimeController {
         return newAnimeService.getPortalResponse();
     }
 
+    @GetMapping("/portal/anime-ranking")
+    public PortalNewAnimeService.AnimeRankingResponse animeRanking() {
+        return newAnimeService.getAnimeRanking();
+    }
+
     @GetMapping("/admin/new-anime")
     @PreAuthorize("hasAuthority('PERM_CONTENT_WRITE')")
     public PortalNewAnimeService.AdminNewAnimeResponse adminConfig() {

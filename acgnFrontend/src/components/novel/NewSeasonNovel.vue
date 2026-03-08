@@ -66,7 +66,7 @@
         class="grid grid-cols-2 sm:grid-cols-3 md:grid-cols-4 xl:grid-cols-5 gap-4"
     >
       <NovelCard
-          v-for="novel in displayList"
+          v-for="novel in paginatedList"
           :key="novel.id"
           :cover="novel.cover"
           :title="novel.title"
@@ -86,6 +86,14 @@
     >
       暂无新作小说数据。
     </p>
+    <div v-if="totalCount > pageSize" class="mt-4 flex justify-center">
+      <el-pagination
+          v-model:current-page="currentPage"
+          :page-size="pageSize"
+          :total="totalCount"
+          layout="prev, pager, next, jumper"
+      />
+    </div>
   </section>
 </template>
 
@@ -137,6 +145,8 @@ const seriesTypeOptions = [
 
 const selectedSeason = ref('')
 const seriesType = ref('all')
+const currentPage = ref(1)
+const pageSize = 10
 
 // 数据源：由父组件传入
 const sourceList = computed(() =>
@@ -184,15 +194,29 @@ const displayList = computed(() => {
   })
 })
 
+const totalCount = computed(() => displayList.value.length)
+const paginatedList = computed(() => {
+  const list = displayList.value
+  const start = (currentPage.value - 1) * pageSize
+  return list.slice(start, start + pageSize)
+})
+
+watch(totalCount, (total) => {
+  const maxPage = Math.max(1, Math.ceil(total / pageSize))
+  if (currentPage.value > maxPage) currentPage.value = 1
+})
+
 function selectSeason(value) {
   if (selectedSeason.value === value) return
   selectedSeason.value = value
+  currentPage.value = 1
   emit('season-change', value)
 }
 
 function selectSeriesType(value) {
   if (seriesType.value === value) return
   seriesType.value = value
+  currentPage.value = 1
   emit('series-type-change', value)
 }
 

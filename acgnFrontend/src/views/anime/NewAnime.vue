@@ -48,12 +48,39 @@
       <div v-else-if="loadError" class="status-tip error">{{ loadError }}</div>
 
       <template v-else-if="activeList.length">
-        <NewSeasonAnime
-            :title="activeTitle"
-            :list="paginatedActiveList"
-            :show-more-button="false"
-            @enter="goDetail"
-        />
+        <ul class="schedule-list">
+          <li
+              v-for="item in paginatedActiveList"
+              :key="item.id"
+              class="schedule-row"
+              @click="goDetail(item.id)"
+          >
+            <div class="row-time">
+              <span class="weekday">{{ item.weekdayLabel || "放送待定" }}</span>
+              <span v-if="item.timeOfDay" class="time">{{ item.timeOfDay }}</span>
+            </div>
+            <div class="row-cover-wrap">
+              <img :src="item.cover" alt="" class="row-cover" />
+              <span
+                  v-if="item.broadcastStatusLabel"
+                  class="status-tag"
+                  :class="item.broadcastStatusClass || 'status-default'"
+              >
+                {{ item.broadcastStatusLabel }}
+              </span>
+            </div>
+            <div class="row-info">
+              <h3 class="row-title">{{ item.title }}</h3>
+              <p class="row-meta">
+                <span v-if="item.region">{{ item.region }}</span>
+                <span v-if="item.region && item.episodeText" class="dot">·</span>
+                <span v-if="item.episodeText">{{ item.episodeText }}</span>
+                <span v-if="!item.region && !item.episodeText && item.date">{{ item.date }}</span>
+              </p>
+              <p v-if="item.desc" class="row-desc">{{ item.desc }}</p>
+            </div>
+          </li>
+        </ul>
         <div v-if="activeListTotal > PAGE_SIZE" class="pagination-wrap">
           <el-pagination
             v-model:current-page="currentPage"
@@ -66,16 +93,42 @@
       <div v-else class="empty-tip">暂无配置的新番，敬请期待～</div>
 
       <section v-if="historySeasons.length" class="history-section">
-        <h2>历史季度</h2>
-        <div class="history-list">
-          <NewSeasonAnime
-              v-for="season in historySeasons"
-              :key="season.id"
-              :title="season.title"
-              :list="season.list"
-              :show-more-button="false"
-              @enter="goDetail"
-          />
+        <h2 class="history-title">历史季度</h2>
+        <div v-for="season in historySeasons" :key="season.id" class="history-block">
+          <h3 class="history-block-title">{{ season.title }}</h3>
+          <ul class="schedule-list">
+            <li
+                v-for="item in season.list"
+                :key="item.id"
+                class="schedule-row"
+                @click="goDetail(item.id)"
+            >
+              <div class="row-time">
+                <span class="weekday">{{ item.weekdayLabel || "放送待定" }}</span>
+                <span v-if="item.timeOfDay" class="time">{{ item.timeOfDay }}</span>
+              </div>
+              <div class="row-cover-wrap">
+                <img :src="item.cover" alt="" class="row-cover" />
+                <span
+                    v-if="item.broadcastStatusLabel"
+                    class="status-tag"
+                    :class="item.broadcastStatusClass || 'status-default'"
+                >
+                  {{ item.broadcastStatusLabel }}
+                </span>
+              </div>
+              <div class="row-info">
+                <h3 class="row-title">{{ item.title }}</h3>
+                <p class="row-meta">
+                  <span v-if="item.region">{{ item.region }}</span>
+                  <span v-if="item.region && item.episodeText" class="dot">·</span>
+                  <span v-if="item.episodeText">{{ item.episodeText }}</span>
+                  <span v-if="!item.region && !item.episodeText && item.date">{{ item.date }}</span>
+                </p>
+                <p v-if="item.desc" class="row-desc">{{ item.desc }}</p>
+              </div>
+            </li>
+          </ul>
         </div>
       </section>
     </div>
@@ -85,8 +138,8 @@
 <script setup>
 import { ref, computed, onMounted, watch } from "vue"
 import { useRoute, useRouter } from "vue-router"
-import NewSeasonAnime from "@/components/anime/NewSeasonAnime.vue"
-import { getSeasonAnimeConfig } from "@/api/animeApi.js"
+import { getSeasonAnimeConfig, getAnimeList } from "@/api/animeApi.js"
+import { toIdString } from "@/js/id"
 
 const router = useRouter()
 const route = useRoute()
@@ -153,7 +206,7 @@ const activeList = computed(() => {
   })
 })
 
-const PAGE_SIZE = 20
+const PAGE_SIZE = 10
 const currentPage = ref(1)
 const activeListTotal = computed(() => activeList.value.length)
 const paginatedActiveList = computed(() => {
@@ -173,7 +226,10 @@ const seasonTabs = computed(() => filteredSeasons.value.map((season) => ({
   title: season.title,
 })))
 
-const goDetail = (id) => router.push(`/anime/${id}`)
+const goDetail = (id) => {
+  const normalizedId = toIdString(id)
+  if (normalizedId) router.push(`/anime/${normalizedId}`)
+}
 const goBackToAnime = () => router.push("/anime")
 
 watch(() => route.query.season, (seasonId) => {
@@ -218,6 +274,46 @@ async function loadSeasonConfig() {
         description: "",
         list: config.fallbackList,
       })
+    }
+
+    if (!validSeasons.length) {
+      try {
+        const animeRes = await getAnimeList({ page: 1, pageSize: 40 })
+        const items = animeRes?.items ?? []
+        const list = items.map((item) => {
+          const code = item.statusCode ?? item.status
+          let broadcastStatusClass = "status-default"
+          if (code === 1) broadcastStatusClass = "status-airing"
+          else if (code === 2) broadcastStatusClass = "status-completed"
+          else if (code === 0 || code === "upcoming") broadcastStatusClass = "status-upcoming"
+          return {
+            id: item.id,
+            title: item.title,
+            cover: item.cover,
+            tag: item.status || "新作",
+            tagClass: item.statusCode === 2 ? "tag-continue" : "tag-new",
+            region: item.region || "",
+            date: item.releaseDate || item.date || "",
+            desc: item.totalEpisodes ? `全${item.totalEpisodes}集` : "敬请期待",
+            episodeText: item.totalEpisodes ? `全 ${item.totalEpisodes} 话` : "",
+            broadcastStatusLabel: item.status || "",
+            broadcastStatusClass,
+            weekdayLabel: "",
+            timeOfDay: "",
+            raw: item,
+          }
+        })
+        if (list.length) {
+          validSeasons.push({
+            id: "fallback-list",
+            title: config?.title || config?.activeTitle || fallbackTitle.value,
+            description: "",
+            list,
+          })
+        }
+      } catch (e) {
+        console.warn("兜底加载番剧列表失败", e)
+      }
     }
 
     seasons.value = validSeasons
@@ -299,21 +395,65 @@ onMounted(loadSeasonConfig)
 .filter-bar {
   display: flex;
   align-items: center;
-  gap: 8px;
-  margin-bottom: 16px;
+  flex-wrap: wrap;
+  gap: 12px;
+  margin-bottom: 20px;
+  padding: 14px 16px;
+  background: #fff;
+  border: 1px solid #e5e7eb;
+  border-radius: 10px;
 }
 
 .filter-bar label {
   font-size: 13px;
-  color: #6b7280;
+  font-weight: 500;
+  color: #475569;
+  margin-right: 4px;
 }
 
 .filter-bar select {
   border: 1px solid rgba(15, 23, 42, 0.18);
-  border-radius: 8px;
-  height: 32px;
-  padding: 0 10px;
+  border-radius: 999px;
+  height: 34px;
+  padding: 0 14px;
   background: #fff;
+  font-size: 13px;
+  color: #334155;
+  cursor: pointer;
+  min-width: 80px;
+}
+
+.filter-bar select:hover {
+  border-color: rgba(15, 23, 42, 0.3);
+}
+
+.weekday-filter {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 8px;
+  align-items: center;
+}
+
+.weekday-filter button {
+  padding: 6px 14px;
+  border-radius: 999px;
+  border: 1px solid rgba(15, 23, 42, 0.18);
+  background: #fff;
+  font-size: 13px;
+  color: #334155;
+  cursor: pointer;
+  transition: background 0.15s, border-color 0.15s, color 0.15s;
+}
+
+.weekday-filter button:hover {
+  background: rgba(15, 23, 42, 0.06);
+  border-color: rgba(15, 23, 42, 0.28);
+}
+
+.weekday-filter button.active {
+  background: #1f2933;
+  color: #fff;
+  border-color: #1f2933;
 }
 
 .status-tip {
@@ -341,10 +481,135 @@ onMounted(loadSeasonConfig)
   margin-bottom: 16px;
 }
 
-.history-list {
+/* 横向列表布局（参考 niconico） */
+.schedule-list {
+  list-style: none;
+  padding: 0;
+  margin: 0;
+  border: 1px solid #e5e7eb;
+  border-radius: 8px;
+  background: #fff;
+  overflow: hidden;
+}
+.schedule-row {
+  display: flex;
+  align-items: stretch;
+  gap: 0;
+  min-height: 100px;
+  border-bottom: 1px solid #e5e7eb;
+  cursor: pointer;
+  transition: background 0.15s ease;
+}
+.schedule-row:last-child {
+  border-bottom: none;
+}
+.schedule-row:hover {
+  background: #f8fafc;
+}
+.row-time {
+  flex: 0 0 100px;
   display: flex;
   flex-direction: column;
-  gap: 24px;
+  justify-content: center;
+  padding: 12px 14px;
+  font-size: 13px;
+  color: #64748b;
+  border-right: 1px solid #e5e7eb;
+}
+.row-time .weekday {
+  font-weight: 600;
+  color: #334155;
+}
+.row-time .time {
+  margin-top: 2px;
+  font-size: 12px;
+}
+.row-cover-wrap {
+  position: relative;
+  flex: 0 0 160px;
+  background: #f1f5f9;
+}
+.row-cover {
+  width: 100%;
+  height: 100%;
+  min-height: 100px;
+  object-fit: cover;
+  display: block;
+}
+.status-tag {
+  position: absolute;
+  top: 8px;
+  right: 8px;
+  padding: 2px 8px;
+  font-size: 11px;
+  font-weight: 600;
+  color: #fff;
+  border-radius: 4px;
+}
+.status-upcoming {
+  background: #2563eb;
+}
+.status-airing {
+  background: #059669;
+}
+.status-completed {
+  background: #6b7280;
+}
+.status-default {
+  background: rgba(15, 23, 42, 0.85);
+}
+.row-info {
+  flex: 1;
+  min-width: 0;
+  display: flex;
+  flex-direction: column;
+  justify-content: center;
+  padding: 12px 16px;
+  border-left: 1px solid #e5e7eb;
+}
+.row-title {
+  font-size: 15px;
+  font-weight: 700;
+  color: #111827;
+  margin: 0 0 6px 0;
+  line-height: 1.3;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  display: -webkit-box;
+  -webkit-line-clamp: 2;
+  -webkit-box-orient: vertical;
+}
+.row-meta {
+  font-size: 12px;
+  color: #64748b;
+  margin: 0 0 4px 0;
+}
+.row-meta .dot {
+  margin: 0 4px;
+}
+.row-desc {
+  font-size: 13px;
+  color: #475569;
+  margin: 0;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.history-title {
+  font-size: 1.25rem;
+  font-weight: 700;
+  color: #1f2933;
+  margin: 24px 0 16px 0;
+}
+.history-block {
+  margin-bottom: 28px;
+}
+.history-block-title {
+  font-size: 1.05rem;
+  font-weight: 600;
+  color: #475569;
+  margin: 0 0 12px 0;
 }
 
 .pagination-wrap {
@@ -354,6 +619,30 @@ onMounted(loadSeasonConfig)
 }
 
 @media (max-width: 640px) {
+  .schedule-row {
+    flex-wrap: wrap;
+    min-height: auto;
+  }
+  .row-time {
+    flex: 0 0 auto;
+    width: 100%;
+    flex-direction: row;
+    gap: 8px;
+    border-right: none;
+    border-bottom: 1px solid #e5e7eb;
+  }
+  .row-cover-wrap {
+    flex: 0 0 100px;
+    min-height: 70px;
+  }
+  .row-cover {
+    min-height: 70px;
+  }
+  .row-info {
+    flex: 1;
+    border-left: none;
+  }
+
   .page-header {
     flex-direction: column;
     align-items: flex-start;

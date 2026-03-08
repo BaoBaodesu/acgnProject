@@ -338,7 +338,8 @@ export async function getSeasonAnimeConfig() {
     })).filter(Boolean)
 
     const fallbackList = normalizeSeasonList(
-        payload.list
+        payload.fallbackList
+        ?? payload.list
         ?? payload.items
         ?? payload.animeList
         ?? payload.data?.list
@@ -370,6 +371,21 @@ export async function getSeasonAnimeConfig() {
         activeList: activeSeason?.list?.length ? activeSeason.list : fallbackList,
         seasons,
         fallbackList,
+    }
+}
+
+export async function getAnimeRanking() {
+    const res = await request.get("/portal/anime-ranking")
+    const payload = res?.data ?? res ?? {}
+    const mapItem = (item) => ({
+        id: item.id,
+        title: item.title || "未命名番剧",
+        cover: toAbsoluteUrl(item.cover),
+        extra: item.extra != null ? item.extra : (item.releaseDate ? `开播：${item.releaseDate}` : ""),
+    })
+    return {
+        newRank: Array.isArray(payload.newRank) ? payload.newRank.map(mapItem) : [],
+        hotRank: Array.isArray(payload.hotRank) ? payload.hotRank.map(mapItem) : [],
     }
 }
 
@@ -561,7 +577,14 @@ export async function getAnimeEpisodes(animeId) {
     if (!animeId) return []
     try {
         const res = await request.get(`/anime/${animeId}/episodes`)
-        const list = Array.isArray(res) ? res : Array.isArray(res?.data) ? res.data : []
+        const normalized = unwrap(res)
+        const list = Array.isArray(normalized)
+            ? normalized
+            : Array.isArray(normalized?.data)
+                ? normalized.data
+                : Array.isArray(res?.data)
+                    ? res.data
+                    : []
         if (list.length) {
             return list.map(mapEpisodeEntry)
         }
@@ -574,8 +597,22 @@ export async function getAnimeEpisodes(animeId) {
             request.get(`/video/${animeId}/episodes`).catch(() => []),
             request.get(`/video/${animeId}/media`).catch(() => []),
         ])
-        const episodes = Array.isArray(episodesRes) ? episodesRes : []
-        const mediaList = Array.isArray(mediaRes) ? mediaRes : []
+        const normalizedEpisodes = unwrap(episodesRes)
+        const normalizedMedia = unwrap(mediaRes)
+        const episodes = Array.isArray(normalizedEpisodes)
+            ? normalizedEpisodes
+            : Array.isArray(normalizedEpisodes?.data)
+                ? normalizedEpisodes.data
+                : Array.isArray(episodesRes?.data)
+                    ? episodesRes.data
+                    : []
+        const mediaList = Array.isArray(normalizedMedia)
+            ? normalizedMedia
+            : Array.isArray(normalizedMedia?.data)
+                ? normalizedMedia.data
+                : Array.isArray(mediaRes?.data)
+                    ? mediaRes.data
+                    : []
         const mediaMap = mediaList.reduce((map, item) => {
             if (!item?.episodeId) return map
             const list = map.get(item.episodeId) || []

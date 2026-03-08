@@ -53,7 +53,6 @@
               >
                 <option value="">全部</option>
                 <option value="released">已发售</option>
-                <option value="upcoming">即将发售</option>
               </select>
             </div>
 
@@ -231,7 +230,7 @@ interface FilterState {
   keyword: string;
   platform: string[];
   tag: string[];
-  status: 'released' | 'upcoming' | '';
+  status: 'released' | '';
   dateStart: string;
   dateEnd: string;
   sort: string;
@@ -302,7 +301,8 @@ const syncQueryToState = () => {
 
   filters.keyword = (query.keyword as string) || '';
   filters.sort = (query.sort as string) || 'popular';
-  filters.status = (query.status as any) || '';
+  const rawStatus = (query.status as string) || '';
+  filters.status = rawStatus === 'released' ? 'released' : '';
   filters.dateStart = (query.dateStart as string) || '';
   filters.dateEnd = (query.dateEnd as string) || '';
   filters.page = Number(query.page) || 1;

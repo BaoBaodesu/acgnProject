@@ -64,7 +64,9 @@
           <AnimeSelectDialog
               button-text="添加到新番列表"
               :display-selected-title="false"
-              @selected="handleAnimeSelected"
+              :multi-select="true"
+              :existing-ids="editingList.map(e => e.contentId)"
+              @selected="handleAnimeSelectedBatch"
           />
           <el-button
               :disabled="!editingList.length"
@@ -94,7 +96,7 @@
             :key="item.contentId"
             class="anime-card"
         >
-          <el-image :src="item.cover" fit="cover" class="anime-cover">
+          <el-image :src="item.cover" fit="contain" class="anime-cover">
             <template #error>
               <div class="cover-placeholder">暂无封面</div>
             </template>
@@ -110,8 +112,8 @@
                 <template v-if="item.timeOfDay"> {{ item.timeOfDay }}</template>
               </span>
               <span class="meta-text" v-else>放送时间待定</span>
-              <span class="meta-text" v-if="item.latestEpisode">
-                ｜ 更新至第 {{ item.latestEpisode }} 话
+              <span class="meta-text episode-text" v-if="item.latestEpisode != null || item.totalEpisodes">
+                ｜ {{ episodeDisplayText(item) }}
               </span>
             </div>
             <div class="anime-actions">
@@ -133,14 +135,7 @@
                 <el-option label="连载中" value="airing" />
                 <el-option label="已完结" value="completed" />
               </el-select>
-              <el-input-number
-                  v-model="item.latestEpisode"
-                  :min="1"
-                  :max="999"
-                  size="small"
-                  class="episode-input"
-                  placeholder="更新至话数"
-              />
+              <span class="episode-display" v-if="item.latestEpisode != null || item.totalEpisodes">{{ episodeDisplayText(item) }}</span>
               <el-button type="danger" text @click="handleRemove(item)">移除</el-button>
             </div>
           </div>
@@ -223,7 +218,8 @@ function mapSeasonItems(list = []) {
       tagLabel: item.tag || tag.label,
       tagClass: item.tagClass || tag.className,
       broadcastStatus: normalizeBroadcastStatus(item.broadcastStatus),
-      latestEpisode: item.latestEpisode || null,
+      latestEpisode: item.latestEpisode ?? null,
+      totalEpisodes: item.totalEpisodes ?? null,
       weekday,
       timeOfDay,
       weekdayLabel: typeof weekday === "number" && weekday >= 0 && weekday < WEEKDAY_LABELS.length
@@ -231,6 +227,15 @@ function mapSeasonItems(list = []) {
           : "",
     }
   })
+}
+
+function episodeDisplayText(item) {
+  const latest = item.latestEpisode
+  const total = item.totalEpisodes
+  if (latest != null && total != null) return `更新至第 ${latest} 话 / 共 ${total} 话`
+  if (latest != null) return `更新至第 ${latest} 话`
+  if (total != null) return `全 ${total} 话`
+  return ""
 }
 
 function applySeasonMeta(meta, list = []) {
@@ -283,30 +288,34 @@ function handleSwitchSeason(seasonId) {
   applySeasonMeta(target, target.list || [])
 }
 
-function handleAnimeSelected(anime) {
-  if (!anime?.id) return
-  const exists = editingList.value.some((item) => item.contentId === anime.id)
-  if (exists) {
-    ElMessage.info("该番剧已在列表中")
-    return
-  }
+function handleAnimeSelectedBatch(list) {
+  const arr = Array.isArray(list) ? list : (list ? [list] : [])
   const tag = getTagByType("new")
-  editingList.value = [
-    ...editingList.value,
-    {
-      contentId: anime.id,
-      title: anime.title,
-      cover: toAbsoluteUrl(anime.cover),
-      type: "new",
-      tagLabel: tag.label,
-      tagClass: tag.className,
-      broadcastStatus: "upcoming",
-      latestEpisode: null,
-      weekday: undefined,
-      timeOfDay: "",
-      weekdayLabel: "",
-    },
-  ]
+  let added = 0
+  for (const anime of arr) {
+    if (!anime?.id) continue
+    const exists = editingList.value.some((item) => item.contentId === anime.id)
+    if (exists) continue
+    editingList.value = [
+      ...editingList.value,
+      {
+        contentId: anime.id,
+        title: anime.title,
+        cover: toAbsoluteUrl(anime.cover),
+        type: "new",
+        tagLabel: tag.label,
+        tagClass: tag.className,
+        broadcastStatus: "upcoming",
+        latestEpisode: null,
+        totalEpisodes: null,
+        weekday: undefined,
+        timeOfDay: "",
+        weekdayLabel: "",
+      },
+    ]
+    added++
+  }
+  if (added > 0) ElMessage.success(`已添加 ${added} 部番剧`)
 }
 
 function handleTypeChange(item, type) {
@@ -538,6 +547,14 @@ onMounted(loadConfig)
   justify-content: space-between;
   align-items: center;
   gap: 10px;
+}
+
+.episode-display {
+  font-size: 12px;
+  color: #606266;
+}
+.episode-text {
+  white-space: nowrap;
 }
 
 .empty-wrapper {

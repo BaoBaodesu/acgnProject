@@ -16,7 +16,7 @@
     <div class="anime-list">
       <div
           class="anime-card"
-          v-for="anime in list"
+          v-for="anime in list.slice(0, 8)"
           :key="anime.id"
           @click="$emit('enter', anime.id)"
       >
@@ -27,10 +27,6 @@
             :class="anime.badgeClass"
         >
           {{ anime.badge }}
-        </div>
-        <div v-if="anime.weekdayLabel || anime.timeOfDay" class="badge-top-left">
-          <span>{{ anime.weekdayLabel || "放送待定" }}</span>
-          <span v-if="anime.timeOfDay" class="time-text">{{ anime.timeOfDay }}</span>
         </div>
         <div v-if="anime.broadcastStatusLabel" class="badge-top-right" :class="anime.broadcastStatusClass">
           {{ anime.broadcastStatusLabel }}
@@ -45,7 +41,9 @@
             <span v-if="anime.date" class="dot-separator">·</span>
             <span v-if="anime.date">{{ anime.date }}</span>
           </p>
-          <p class="anime-desc">{{ anime.desc }}</p>
+          <p class="anime-desc anime-update-time">
+            {{ anime.weekdayLabel || "放送待定" }}{{ anime.timeOfDay ? " " + anime.timeOfDay : "" }}
+          </p>
         </div>
       </div>
     </div>
@@ -136,6 +134,7 @@ defineEmits(["more", "enter"])
 
 .anime-date { font-size: 13px; color: #666; margin: 5px 0; }
 .anime-desc { font-size: 14px; color: #333; }
+.anime-desc.anime-update-time { font-size: 13px; color: #64748b; margin-top: 6px; }
 
 .anime-tag,
 .anime-badge {

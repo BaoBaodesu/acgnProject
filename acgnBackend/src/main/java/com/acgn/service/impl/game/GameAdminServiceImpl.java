@@ -21,14 +21,11 @@ import com.acgn.service.game.GameAdminService;
 import com.baomidou.mybatisplus.core.conditions.query.LambdaQueryWrapper;
 import com.baomidou.mybatisplus.core.metadata.IPage;
 import com.baomidou.mybatisplus.extension.plugins.pagination.Page;
-import java.nio.charset.StandardCharsets;
-import java.nio.file.Files;
-import java.nio.file.Paths;
-import java.nio.file.StandardOpenOption;
 import java.time.LocalDate;
 import java.util.ArrayList;
 import java.util.Collections;
 import java.util.HashMap;
+import java.util.HashSet;
 import java.util.List;
 import java.util.Map;
 import java.util.Objects;
@@ -75,11 +72,24 @@ public class GameAdminServiceImpl implements GameAdminService {
                     .stream()
                     .map(ContentTag::getContentId)
                     .filter(Objects::nonNull)
+                    .distinct()
                     .collect(Collectors.toList());
             if (CollectionUtils.isEmpty(taggedIds)) {
                 return new Page<>(pageNo, pageSize);
             }
             wrapper.in(Content::getId, taggedIds);
+        }
+
+        if (StringUtils.hasText(safeQuery.getPlatformCode())) {
+            List<Long> gameIdsByPlatform = gameMapper.selectIdsByPlatformCode(safeQuery.getPlatformCode().trim())
+                    .stream()
+                    .filter(Objects::nonNull)
+                    .distinct()
+                    .collect(Collectors.toList());
+            if (CollectionUtils.isEmpty(gameIdsByPlatform)) {
+                return new Page<>(pageNo, pageSize);
+            }
+            wrapper.in(Content::getId, gameIdsByPlatform);
         }
 
         wrapper.orderByDesc(Content::getCreateTime);
@@ -89,7 +99,7 @@ public class GameAdminServiceImpl implements GameAdminService {
             return new Page<>(pageNo, pageSize);
         }
 
-        List<Long> contentIds = records.stream().map(Content::getId).collect(Collectors.toList());
+        List<Long> contentIds = records.stream().map(Content::getId).filter(Objects::nonNull).distinct().collect(Collectors.toList());
         Map<Long, Game> gameMap = gamePlatformPersistenceSupport.populatePlatformCodes(gameMapper.selectBatchIds(contentIds)).stream()
                 .filter(Objects::nonNull)
                 .collect(Collectors.toMap(Game::getId, Function.identity(), (a, b) -> a));
@@ -100,7 +110,7 @@ public class GameAdminServiceImpl implements GameAdminService {
                 .stream()
                 .collect(Collectors.toMap(ContentStats::getContentId, Function.identity(), (a, b) -> a));
 
-        return contentPage.convert(content -> {
+        IPage<GameAdminVO> convertedPage = contentPage.convert(content -> {
             GameAdminVO vo = new GameAdminVO();
             vo.setId(content.getId());
             vo.setTitle(content.getTitle());
@@ -127,6 +137,22 @@ public class GameAdminServiceImpl implements GameAdminService {
             vo.setCommentCount(stats == null ? 0L : stats.getCommentCount());
             return vo;
         });
+
+        // 按 id 去重，避免同一条游戏重复展示（保留首次出现顺序）
+        List<GameAdminVO> voList = convertedPage.getRecords();
+        if (voList != null && !voList.isEmpty()) {
+            List<GameAdminVO> distinctList = new ArrayList<>(voList.size());
+            Set<Long> seenIds = new HashSet<>(voList.size());
+            for (GameAdminVO vo : voList) {
+                Long id = vo != null ? vo.getId() : null;
+                if (id != null && !seenIds.add(id)) {
+                    continue;
+                }
+                distinctList.add(vo);
+            }
+            convertedPage.setRecords(distinctList);
+        }
+        return convertedPage;
     }
 
     @Override
@@ -326,8 +352,6 @@ public class GameAdminServiceImpl implements GameAdminService {
         if (id == null) {
             return;
         }
-        logJson("{\"sessionId\":\"875ada\",\"runId\":\"game-delete-pre\",\"hypothesisId\":\"G1\",\"location\":\"GameAdminServiceImpl.java:254\",\"message\":\"delete_game_enter\",\"data\":{\"id\":" 
-                + (id == null ? "null" : String.valueOf(id)) + "},\"timestamp\":" + System.currentTimeMillis() + "}");
         Content content = requireGameContent(id);
         Game game = gamePlatformPersistenceSupport.populatePlatformCodes(gameMapper.selectById(id));
         String oldCover = content.getCoverUrl();
@@ -341,8 +365,6 @@ public class GameAdminServiceImpl implements GameAdminService {
 
         cleanupOldImage(oldCover, null);
         cleanupOldImage(oldBanner, null);
-        logJson("{\"sessionId\":\"875ada\",\"runId\":\"game-delete-pre\",\"hypothesisId\":\"G1\",\"location\":\"GameAdminServiceImpl.java:271\",\"message\":\"delete_game_done\",\"data\":{\"id\":" 
-                + String.valueOf(id) + "},\"timestamp\":" + System.currentTimeMillis() + "}");
     }
 
     private Map<Long, List<String>> buildTagNames(List<Long> contentIds) {
@@ -395,30 +417,11 @@ public class GameAdminServiceImpl implements GameAdminService {
 
     private Content requireGameContent(Long id) {
         Content content = contentMapper.selectById(id);
-        logJson("{\"sessionId\":\"875ada\",\"runId\":\"game-delete-pre\",\"hypothesisId\":\"G2\",\"location\":\"GameAdminServiceImpl.java:323\",\"message\":\"require_game_content\",\"data\":{\"id\":" 
-                + (id == null ? "null" : String.valueOf(id)) 
-                + ",\"exists\":" + (content != null) 
-                + ",\"contentType\":" + (content == null ? "null" : String.valueOf(content.getContentType())) 
-                + ",\"isDeleted\":" + (content == null ? "null" : String.valueOf(content.getIsDeleted())) 
-                + "},\"timestamp\":" + System.currentTimeMillis() + "}");
         if (content == null
                 || !Objects.equals(content.getContentType(), CONTENT_TYPE_GAME)
                 || Objects.equals(content.getIsDeleted(), 1)) {
             throw new IllegalArgumentException("游戏不存在");
         }
         return content;
-    }
-
-    private void logJson(String json) {
-        // #region agent log
-        try {
-            Files.write(
-                    Paths.get("e:/springBootProject/acgnProject/debug-875ada.log"),
-                    (json + System.lineSeparator()).getBytes(StandardCharsets.UTF_8),
-                    StandardOpenOption.CREATE,
-                    StandardOpenOption.APPEND);
-        } catch (Exception ignored) {
-        }
-        // #endregion
     }
 }

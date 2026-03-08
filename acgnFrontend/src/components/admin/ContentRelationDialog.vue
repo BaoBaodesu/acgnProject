@@ -3,6 +3,7 @@
     :model-value="visible"
     title="关联内容管理"
     width="640px"
+    class="content-relation-dialog"
     destroy-on-close
     @update:model-value="$emit('update:visible', $event)"
   >
@@ -445,7 +446,7 @@ watch(
 
 .result-grid {
   display: grid;
-  grid-template-columns: repeat(4, minmax(0, 1fr));
+  grid-template-columns: repeat(auto-fill, minmax(120px, 1fr));
   gap: 12px;
 }
 
@@ -530,5 +531,11 @@ watch(
   flex: 1;
   font-size: 14px;
   font-weight: 500;
+}
+
+.content-relation-dialog :deep(.el-dialog__body) {
+  max-height: 70vh;
+  overflow-y: auto;
+  overflow-x: hidden;
 }
 </style>

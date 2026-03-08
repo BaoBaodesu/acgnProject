@@ -5,9 +5,13 @@ import com.acgn.dto.schedule.WeeklyScheduleView;
 import com.acgn.entity.Anime;
 import com.acgn.entity.AnimeDetail;
 import com.acgn.entity.Content;
+import com.acgn.entity.ContentStats;
+import com.acgn.entity.VideoEpisode;
 import com.acgn.mapper.AnimeDetailMapper;
 import com.acgn.mapper.AnimeMapper;
+import com.acgn.mapper.VideoEpisodeMapper;
 import com.acgn.service.content.ContentService;
+import com.acgn.service.content.ContentStatsService;
 import com.acgn.service.schedule.ContentWeeklyScheduleService;
 import com.baomidou.mybatisplus.core.toolkit.Wrappers;
 import com.fasterxml.jackson.core.JsonProcessingException;
@@ -45,11 +49,15 @@ public class PortalNewAnimeService {
     private static final String CONFIG_KEY = "portal_new_anime";
     private static final String DEFAULT_TITLE = "本季新番";
 
+    private static final int RANKING_LIMIT = 20;
+
     private final PortalConfigService portalConfigService;
     private final ContentService contentService;
+    private final ContentStatsService contentStatsService;
     private final AnimeMapper animeMapper;
     private final AnimeDetailMapper animeDetailMapper;
     private final ContentWeeklyScheduleService contentWeeklyScheduleService;
+    private final VideoEpisodeMapper videoEpisodeMapper;
     private final ObjectMapper objectMapper;
 
     private static final Map<String, TagInfo> TYPE_TAG_MAP = new ConcurrentHashMap<>();
@@ -88,6 +96,67 @@ public class PortalNewAnimeService {
         }
         persistConfig(config);
         return buildAdminResponse(config, season.getId());
+    }
+
+    /**
+     * 新番排行榜：按开播日期倒序、播放量倒序；热门番剧榜：按历史热度（观看+点赞+收藏）倒序。
+     */
+    public AnimeRankingResponse getAnimeRanking() {
+        List<Content> contents = contentService.lambdaQuery()
+                .eq(Content::getContentType, ContentType.ANIME.getCode())
+                .list();
+        if (CollectionUtils.isEmpty(contents)) {
+            AnimeRankingResponse resp = new AnimeRankingResponse();
+            resp.setNewRank(Collections.emptyList());
+            resp.setHotRank(Collections.emptyList());
+            return resp;
+        }
+        List<Long> ids = contents.stream().map(Content::getId).filter(Objects::nonNull).collect(Collectors.toList());
+        Map<Long, Content> contentMap = contents.stream().collect(Collectors.toMap(Content::getId, Function.identity(), (a, b) -> a));
+        Map<Long, Anime> animeMap = animeMapper.selectBatchIds(ids).stream().collect(Collectors.toMap(Anime::getId, Function.identity(), (a, b) -> a));
+        List<ContentStats> statsList = contentStatsService.lambdaQuery().in(ContentStats::getContentId, ids).list();
+        Map<Long, ContentStats> statsMap = statsList.stream().collect(Collectors.toMap(ContentStats::getContentId, Function.identity(), (a, b) -> a));
+
+        List<AnimeRankItem> candidates = new ArrayList<>();
+        for (Long id : ids) {
+            Content c = contentMap.get(id);
+            if (c == null) continue;
+            Anime a = animeMap.get(id);
+            ContentStats s = statsMap.get(id);
+            AnimeRankItem item = new AnimeRankItem();
+            item.setId(id);
+            item.setTitle(c.getTitle() != null ? c.getTitle() : "未命名番剧");
+            item.setCover(c.getCoverUrl());
+            item.setReleaseDate(a != null && a.getReleaseDate() != null ? a.getReleaseDate().toString() : null);
+            item.setViewCount(s != null && s.getViewCount() != null ? s.getViewCount() : 0L);
+            item.setLikeCount(s != null && s.getLikeCount() != null ? s.getLikeCount() : 0L);
+            item.setCollectCount(s != null && s.getCollectCount() != null ? s.getCollectCount() : 0L);
+            item.setExtra(item.getReleaseDate() != null ? "开播：" + item.getReleaseDate() : "");
+            candidates.add(item);
+        }
+
+        List<AnimeRankItem> newRank = candidates.stream()
+                .sorted(Comparator
+                        .comparing(AnimeRankItem::getReleaseDate, Comparator.nullsLast(Comparator.naturalOrder()))
+                        .reversed()
+                        .thenComparing(AnimeRankItem::getViewCount, Comparator.nullsLast(Comparator.naturalOrder()))
+                        .reversed())
+                .limit(RANKING_LIMIT)
+                .collect(Collectors.toList());
+
+        List<AnimeRankItem> hotRank = candidates.stream()
+                .sorted(Comparator.comparingLong((AnimeRankItem item) ->
+                        (item.getViewCount() != null ? item.getViewCount() : 0L)
+                                + (item.getLikeCount() != null ? item.getLikeCount() : 0L)
+                                + (item.getCollectCount() != null ? item.getCollectCount() : 0L))
+                        .reversed())
+                .limit(RANKING_LIMIT)
+                .collect(Collectors.toList());
+
+        AnimeRankingResponse resp = new AnimeRankingResponse();
+        resp.setNewRank(newRank);
+        resp.setHotRank(hotRank);
+        return resp;
     }
 
     private StoredConfig loadConfig() {
@@ -264,10 +333,92 @@ public class PortalNewAnimeService {
                 : response.getTitle());
 
         List<SeasonItemView> activeList = activeSeason != null ? activeSeason.getList() : Collections.emptyList();
-        response.setActiveList(activeList);
-        response.setFallbackList(activeList);
-        response.setList(activeList);
+        if (CollectionUtils.isEmpty(activeList)) {
+            List<SeasonItemView> fallbackList = buildFallbackListByUpdateTime();
+            response.setFallbackList(fallbackList);
+            response.setActiveList(fallbackList);
+            response.setList(fallbackList);
+            if (StringUtils.hasText(response.getTitle())) {
+                response.setActiveTitle(response.getTitle());
+            }
+        } else {
+            response.setActiveList(activeList);
+            response.setFallbackList(activeList);
+            response.setList(activeList);
+        }
         return response;
+    }
+
+    /** 无上架番剧时按 content.update_time 倒序取最近 20 条作为兜底列表 */
+    private List<SeasonItemView> buildFallbackListByUpdateTime() {
+        List<Content> contents = contentService.lambdaQuery()
+                .eq(Content::getContentType, ContentType.ANIME.getCode())
+                .orderByDesc(Content::getUpdateTime)
+                .last("LIMIT 20")
+                .list();
+        if (CollectionUtils.isEmpty(contents)) {
+            return Collections.emptyList();
+        }
+        List<Long> ids = contents.stream().map(Content::getId).filter(Objects::nonNull).collect(Collectors.toList());
+        Map<Long, Content> contentMap = contents.stream().collect(Collectors.toMap(Content::getId, Function.identity(), (a, b) -> a));
+        Map<Long, Anime> animeMap = animeMapper.selectBatchIds(ids).stream().collect(Collectors.toMap(Anime::getId, Function.identity(), (a, b) -> a));
+        Map<Long, AnimeDetail> detailMap = animeDetailMapper.selectList(
+                Wrappers.<AnimeDetail>lambdaQuery().in(AnimeDetail::getAnimeId, ids))
+                .stream().collect(Collectors.toMap(AnimeDetail::getAnimeId, Function.identity(), (a, b) -> a));
+        List<WeeklyScheduleView> scheduleList = contentWeeklyScheduleService.listActiveByContentType(ContentType.ANIME.getCode());
+        Map<Long, WeeklyScheduleView> scheduleMap = scheduleList.stream()
+                .filter(v -> v.getContentId() != null && ids.contains(v.getContentId()))
+                .collect(Collectors.toMap(WeeklyScheduleView::getContentId, Function.identity(), (a, b) -> a));
+
+        List<SeasonItemView> result = new ArrayList<>();
+        for (Long id : ids) {
+            Content c = contentMap.get(id);
+            if (c == null) continue;
+            SeasonItemView view = toSeasonItemFromContent(
+                    c,
+                    animeMap.get(id),
+                    detailMap.get(id),
+                    scheduleMap.get(id));
+            if (view != null) {
+                result.add(view);
+            }
+        }
+        return result;
+    }
+
+    private SeasonItemView toSeasonItemFromContent(Content content,
+                                                    Anime anime,
+                                                    AnimeDetail detail,
+                                                    WeeklyScheduleView schedule) {
+        if (content == null) return null;
+        TagInfo tag = TYPE_TAG_MAP.getOrDefault("new", new TagInfo("新作", "tag-new"));
+        SeasonItemView view = new SeasonItemView();
+        view.setId(content.getId());
+        view.setContentId(content.getId());
+        view.setTitle(content.getTitle());
+        view.setCover(content.getCoverUrl());
+        view.setType("new");
+        view.setTag(tag.getLabel());
+        view.setTagClass(tag.getClassName());
+        if (anime != null) {
+            view.setRegion(anime.getRegion());
+            LocalDate releaseDate = anime.getReleaseDate();
+            view.setReleaseDate(releaseDate != null ? releaseDate.toString() : null);
+            view.setTotalEpisodes(anime.getTotalEpisodes());
+        }
+        if (detail != null && StringUtils.hasText(detail.getSummary())) {
+            String summary = detail.getSummary().trim();
+            if (summary.length() > 80) summary = summary.substring(0, 80);
+            view.setSummary(summary);
+        }
+        if (schedule != null) {
+            view.setWeekday(schedule.getWeekday());
+            LocalTime timeOfDay = schedule.getTimeOfDay();
+            view.setTimeOfDay(timeOfDay != null ? timeOfDay.toString() : null);
+        }
+        view.setBroadcastStatus(null);
+        view.setLatestEpisode(null);
+        return view;
     }
 
     private AdminNewAnimeResponse buildAdminResponse(StoredConfig config, String preferredSeasonId) {
@@ -384,24 +535,50 @@ public class PortalNewAnimeService {
         view.setDescription(season.getDescription());
         view.setSeason(season.getSeason());
         view.setYear(season.getYear());
-        view.setList(buildSeasonItems(season.getList(), contentMap, animeMap, detailMap, scheduleMap));
+        Map<Long, Integer> latestEpisodeMap = buildLatestEpisodeMap(season.getList());
+        view.setList(buildSeasonItems(season.getList(), contentMap, animeMap, detailMap, scheduleMap, latestEpisodeMap));
         return view;
+    }
+
+    /** 从 video_episode 表按 content_id 取已发布集数的最大 ep_no，供前端展示「集数」用 */
+    private Map<Long, Integer> buildLatestEpisodeMap(List<StoredSeasonItem> list) {
+        if (CollectionUtils.isEmpty(list)) {
+            return Collections.emptyMap();
+        }
+        List<Long> contentIds = list.stream()
+                .map(StoredSeasonItem::getContentId)
+                .filter(Objects::nonNull)
+                .distinct()
+                .collect(Collectors.toList());
+        if (contentIds.isEmpty()) {
+            return Collections.emptyMap();
+        }
+        List<VideoEpisode> episodes = videoEpisodeMapper.selectList(
+                Wrappers.<VideoEpisode>lambdaQuery()
+                        .in(VideoEpisode::getContentId, contentIds)
+                        .eq(VideoEpisode::getStatus, 0));
+        return episodes.stream()
+                .filter(ep -> ep.getContentId() != null && ep.getEpNo() != null)
+                .collect(Collectors.toMap(VideoEpisode::getContentId, VideoEpisode::getEpNo, Integer::max));
     }
 
     private List<SeasonItemView> buildSeasonItems(List<StoredSeasonItem> list,
                                                   Map<Long, Content> contentMap,
                                                   Map<Long, Anime> animeMap,
                                                   Map<Long, AnimeDetail> detailMap,
-                                                  Map<Long, WeeklyScheduleView> scheduleMap) {
+                                                  Map<Long, WeeklyScheduleView> scheduleMap,
+                                                  Map<Long, Integer> latestEpisodeMap) {
         if (CollectionUtils.isEmpty(list)) {
             return Collections.emptyList();
         }
+        final Map<Long, Integer> epMap = latestEpisodeMap != null ? latestEpisodeMap : Collections.emptyMap();
         return list.stream()
                 .map(item -> toSeasonItem(item,
                         contentMap.get(item.getContentId()),
                         animeMap.get(item.getContentId()),
                         detailMap.get(item.getContentId()),
-                        scheduleMap.get(item.getContentId())))
+                        scheduleMap.get(item.getContentId()),
+                        epMap))
                 .filter(Objects::nonNull)
                 .collect(Collectors.toList());
     }
@@ -410,7 +587,8 @@ public class PortalNewAnimeService {
                                         Content content,
                                         Anime anime,
                                         AnimeDetail detail,
-                                        WeeklyScheduleView schedule) {
+                                        WeeklyScheduleView schedule,
+                                        Map<Long, Integer> latestEpisodeMap) {
         if (content == null) {
             return null;
         }
@@ -444,7 +622,14 @@ public class PortalNewAnimeService {
             view.setTimeOfDay(timeOfDay != null ? timeOfDay.toString() : null);
         }
         view.setBroadcastStatus(normalizeBroadcastStatus(item.getBroadcastStatus()));
-        view.setLatestEpisode(item.getLatestEpisode());
+        Integer storedLatest = item.getLatestEpisode();
+        if (storedLatest != null) {
+            view.setLatestEpisode(storedLatest);
+        } else if (latestEpisodeMap != null && content.getId() != null) {
+            view.setLatestEpisode(latestEpisodeMap.get(content.getId()));
+        } else {
+            view.setLatestEpisode(null);
+        }
         return view;
     }
 
@@ -603,5 +788,23 @@ public class PortalNewAnimeService {
     public static class SeasonPreset {
         private String value;
         private String label;
+    }
+
+    @Data
+    public static class AnimeRankingResponse {
+        private List<AnimeRankItem> newRank = new ArrayList<>();
+        private List<AnimeRankItem> hotRank = new ArrayList<>();
+    }
+
+    @Data
+    public static class AnimeRankItem {
+        private Long id;
+        private String title;
+        private String cover;
+        private String releaseDate;
+        private String extra;
+        private Long viewCount;
+        private Long likeCount;
+        private Long collectCount;
     }
 }

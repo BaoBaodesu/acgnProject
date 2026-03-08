@@ -26,16 +26,12 @@
 
 <script setup>
 import { ref, computed, watch } from 'vue'
-import { toggleEpisodeFavorite } from '@/api/animeInteraction'
-import { BookmarkIcon as BookmarkSolid } from '@heroicons/vue/24/solid'
-import { BookmarkIcon as BookmarkOutline } from '@heroicons/vue/24/outline'
 import { toIdString } from '@/js/id'
 const props = defineProps({
   episodes: { type:Array, default:()=>[] },
   contentId: { type:[String, Number], default:null }
 });
 const seg = ref('1-12');
-const episodeLoading = ref(false)
 const maxEpisodeNo = computed(() => {
   return props.episodes.reduce((max, ep) => Math.max(max, ep?.epNo || 0), 0)
 })
@@ -103,22 +99,6 @@ const formatDuration = (duration) => {
   return minutes ? `${minutes} 分钟` : '时长未知';
 };
 
-const onToggleEpisodeFavorite = async (ep) => {
-  if (!props.contentId || episodeLoading.value) return
-  episodeLoading.value = true
-  try {
-    const res = await toggleEpisodeFavorite(
-      toIdString(props.contentId),
-      toIdString(ep.id),
-      ep.epNo
-    )
-    if (res.code === 200) {
-      ep.favorited = res.data
-    }
-  } finally {
-    episodeLoading.value = false
-  }
-}
 </script>
 
 <style scoped>

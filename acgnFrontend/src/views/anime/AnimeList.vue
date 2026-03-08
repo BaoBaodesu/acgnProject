@@ -115,7 +115,7 @@
           <div v-else-if="loadError" class="error-tip">{{ loadError }}</div>
           <div v-else class="anime-list">
             <AnimeCard
-                v-for="anime in filteredAllAnime"
+                v-for="anime in pagedAnime"
                 :key="anime.id"
                 :cover="anime.cover"
                 :title="anime.title"
@@ -127,11 +127,11 @@
                 @click="goDetail(anime.id)"
             />
           </div>
-          <div v-if="!loadError && total > pageSize" class="pagination-wrap">
+          <div v-if="!loadError && displayTotal > pageSize" class="pagination-wrap">
             <el-pagination
               v-model:current-page="currentPage"
               :page-size="pageSize"
-              :total="total"
+              :total="displayTotal"
               layout="prev, pager, next, jumper"
             />
           </div>
@@ -156,7 +156,6 @@ const isLoading = ref(false)
 const loadError = ref(null)
 const currentPage = ref(1)
 const pageSize = ref(20)
-const total = ref(0)
 
 
 /* 工具：把“单值或分隔的字符串”转成数组 */
@@ -400,9 +399,16 @@ const toggleTempType = (type) => {
       ? tempSelectedTypes.value.filter(t => t !== type)
       : [...tempSelectedTypes.value, type]
 }
-const confirmTypes = () => { selectedTypes.value = [...tempSelectedTypes.value]; showTypeMenu.value = false }
+const confirmTypes = () => {
+  selectedTypes.value = [...tempSelectedTypes.value]
+  showTypeMenu.value = false
+  currentPage.value = 1
+}
 const cancelTypes  = () => { tempSelectedTypes.value = [...selectedTypes.value]; showTypeMenu.value = false }
-const removeType   = (type) => { selectedTypes.value = selectedTypes.value.filter(t => t !== type) }
+const removeType   = (type) => {
+  selectedTypes.value = selectedTypes.value.filter(t => t !== type)
+  currentPage.value = 1
+}
 
 /* 点外部关闭（用冒泡阶段 click，更稳定） */
 const filterRef = ref(null)
@@ -476,6 +482,11 @@ const filteredAllAnime = computed(() => {
 
   return result
 })
+const displayTotal = computed(() => filteredAllAnime.value.length)
+const pagedAnime = computed(() => {
+  const start = (currentPage.value - 1) * pageSize.value
+  return filteredAllAnime.value.slice(start, start + pageSize.value)
+})
 
 /* 路由跳转 */
 const goDetail = (id) => router.push(`/anime/${id}`)
@@ -501,18 +512,33 @@ async function fetchAll() {
   isLoading.value = true
   loadError.value = null
   try {
-    const res = await getAnimeList({
-      page: currentPage.value,
-      pageSize: pageSize.value,
+    const query = {
       kw: keyword.value.trim() || undefined,
       tagIds: selectedTagIds.value,
       tagNames: selectedTagNames.value,
-    })
-    const list = Array.isArray(res?.items) ? res.items : []
-    rawList.value = list
-    total.value = Number(res?.total) ?? 0
+    }
+    const all = []
+    const requestPageSize = 100
+    let page = 1
+    let declaredTotal = 0
+
+    while (true) {
+      const res = await getAnimeList({
+        ...query,
+        page,
+        pageSize: requestPageSize,
+      })
+      const list = Array.isArray(res?.items) ? res.items : []
+      all.push(...list)
+      declaredTotal = Number(res?.total) || all.length
+      const reachedEnd = list.length < requestPageSize || all.length >= declaredTotal
+      if (reachedEnd || page >= 50) break
+      page += 1
+    }
+
+    rawList.value = all
     const tagEntries = []
-    list.forEach(item => {
+    all.forEach(item => {
       if (Array.isArray(item?.tagObjects)) {
         tagEntries.push(...item.tagObjects)
       }
@@ -520,17 +546,23 @@ async function fetchAll() {
     updateTagNameMap(tagEntries)
     syncSelectedTagNames()
   } catch (error) {
-    console.error('加载番剧列表失败', error)
-    loadError.value = error?.message || '加载失败，请稍后重试'
+    console.error('Failed to load anime list', error)
+    loadError.value = error?.message || 'Failed to load data, please retry later.'
     rawList.value = []
-    total.value = 0
   } finally {
     isLoading.value = false
   }
 }
 
-watch([currentPage, pageSize], () => {
-  fetchAll()
+watch([sortBy, sortOrder], () => {
+  currentPage.value = 1
+})
+watch(pageSize, () => {
+  currentPage.value = 1
+})
+watch(displayTotal, (count) => {
+  const maxPage = Math.max(1, Math.ceil(count / pageSize.value))
+  if (currentPage.value > maxPage) currentPage.value = maxPage
 })
 
 async function fetchTagOptions() {

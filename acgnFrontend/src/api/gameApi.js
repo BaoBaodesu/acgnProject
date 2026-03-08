@@ -42,8 +42,9 @@ const gameApi = {
     });
   },
 
+  /** 用户端可用平台列表（与 /game/platform/list 一致，原“我的游戏库”已移除） */
   fetchPlatformsForUser() {
-    return request.get('/user/library/games/platforms').then((res) => {
+    return request.get('/game/platform/list').then((res) => {
       const data = unwrapData(res, []);
       return Array.isArray(data) ? data : [];
     });
@@ -58,39 +59,27 @@ const gameApi = {
       .catch(() => []);
   },
 
-  fetchMyGames(params = {}) {
-    const normalizedParams = { ...params };
-    if (normalizedParams.status === 'all') {
-      delete normalizedParams.status;
-    }
-    if (normalizedParams.platformCode && !normalizedParams.platform) {
-      normalizedParams.platform = normalizedParams.platformCode;
-    }
-    delete normalizedParams.platformCode;
-    delete normalizedParams.sort;
-    return request.get('/user/library/games', { params: normalizedParams }).then((res) => {
-      const data = unwrapData(res, { items: [] });
-      return Array.isArray(data.items) ? data.items : [];
-    });
+  /** “我的游戏库”已移除，保留空实现避免调用处报错 */
+  fetchMyGames() {
+    return Promise.resolve([]);
   },
 
   fetchMyLibrary(params = {}) {
     return this.fetchMyGames(params);
   },
 
+  /** “我的游戏库”已移除，保留空实现 */
   fetchUserFavoritesIds() {
-    return request.get('/game/my/library', { params: { pageNo: 1, pageSize: 200 } }).then((res) => {
-      const data = unwrapData(res, { items: [] });
-      return Array.isArray(data.items) ? data.items.map((item) => item.contentId) : [];
-    }).catch(() => []);
+    return Promise.resolve([]);
   },
 
   updateGameStatus(id, status) {
     return request.post(`/game/${id}/status`, { status });
   },
 
-  removeFromLibrary(id) {
-    return request.delete(`/user/library/games/${id}`);
+  /** “我的游戏库”已移除，保留空实现避免调用处报错 */
+  removeFromLibrary() {
+    return Promise.resolve();
   },
 
   toggleFavoriteGame(id, favorite = true) {
@@ -120,18 +109,11 @@ const gameApi = {
     return request.get('/game/popular').then((res) => unwrapData(res, []));
   },
 
-  fetchUpcomingGames() {
-    return request.get('/game/upcoming').then((res) => unwrapData(res, []));
-  },
-
   fetchRecentGames() {
     return request.get('/game/recent').then((res) => unwrapData(res, []));
   },
 
   fetchGamesListMock(mode = 'popular') {
-    if (mode === 'upcoming') {
-      return this.fetchUpcomingGames();
-    }
     if (mode === 'recent') {
       return this.fetchRecentGames();
     }

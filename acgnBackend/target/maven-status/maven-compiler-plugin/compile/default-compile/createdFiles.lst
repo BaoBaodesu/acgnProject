@@ -339,6 +339,7 @@ com\acgn\dto\music\TrackDetailDto$TrackDetailDtoBuilder.class
 com\acgn\service\impl\search\SearchServiceImpl.class
 com\acgn\entity\HomeCacheSnapshot.class
 com\acgn\dto\music\PlaylistDetailDto$PlaylistDetailDtoBuilder.class
+com\acgn\service\portal\PortalNewAnimeService$AnimeRankItem.class
 com\acgn\entity\HomeSectionConfig.class
 com\acgn\service\novel\NovelService.class
 com\acgn\dto\music\PlayProgressRequest.class
@@ -441,6 +442,7 @@ com\acgn\service\impl\novel\NovelInteractionServiceImpl.class
 com\acgn\controller\GlobalExceptionHandler.class
 com\acgn\entity\UserWatchEvent.class
 com\acgn\vo\game\news\GameNewsAdminDetailVO.class
+com\acgn\service\portal\PortalNewAnimeService$AnimeRankingResponse.class
 com\acgn\service\recommend\impl\UserPreferenceServiceImpl.class
 com\acgn\common\CustomResponse.class
 com\acgn\mapper\NovelVolumeMapper.class

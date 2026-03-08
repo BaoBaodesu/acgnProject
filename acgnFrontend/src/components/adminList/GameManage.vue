@@ -3,6 +3,33 @@
     <h3 class="game-title">游戏列表管理</h3>
 
     <div class="toolbar">
+      <el-input
+        v-model="filters.keyword"
+        placeholder="搜索游戏名称"
+        clearable
+        class="toolbar-input"
+        @keyup.enter="handleSearch"
+      />
+      <el-select v-model="filters.status" placeholder="选择状态" clearable class="toolbar-select">
+        <el-option label="草稿" :value="0" />
+        <el-option label="上架" :value="1" />
+        <el-option label="下架" :value="2" />
+      </el-select>
+      <el-select
+        v-model="filters.platformCode"
+        placeholder="平台筛选"
+        clearable
+        class="toolbar-select"
+      >
+        <el-option
+          v-for="p in platformOptions"
+          :key="p.code"
+          :label="p.name"
+          :value="p.code"
+        />
+      </el-select>
+      <el-button type="primary" @click="handleSearch">查询</el-button>
+      <el-button @click="resetFilters">重置</el-button>
       <el-button type="success" @click="openCreateDialog">新增游戏</el-button>
     </div>
 
@@ -257,6 +284,12 @@ const hoverRowId = ref(null)
 const { getSettings } = useAdminSettings()
 const adminSettings = getSettings()
 
+const filters = reactive({
+  keyword: '',
+  status: null,
+  platformCode: '',
+})
+
 const pagination = reactive({
   pageNum: 1,
   pageSize: 10,
@@ -456,20 +489,45 @@ function confirmPlatformDialog() {
   platformDialogVisible.value = false
 }
 
+const handleSearch = () => {
+  pagination.pageNum = 1
+  fetchList()
+}
+
+const resetFilters = () => {
+  filters.keyword = ''
+  filters.status = null
+  filters.platformCode = ''
+  pagination.pageNum = 1
+  fetchList()
+}
+
 const fetchList = async () => {
   loading.value = true
   try {
-    const resp = await adminRequest.get('/game/list', {
-      params: {
-        pageNo: pagination.pageNum,
-        pageSize: pagination.pageSize,
-      },
-    })
+    const params = {
+      pageNo: pagination.pageNum,
+      pageSize: pagination.pageSize,
+    }
+    if (filters.keyword && filters.keyword.trim()) params.keyword = filters.keyword.trim()
+    if (filters.status != null && filters.status !== '') params.status = filters.status
+    if (filters.platformCode && filters.platformCode.trim()) params.platformCode = filters.platformCode.trim()
+    const resp = await adminRequest.get('/game/list', { params })
     const body = unwrapData(resp)
-    tableData.value = (body?.records || body?.list || []).map((item) => ({
-      ...item,
-      coverUrl: item?.coverUrl || item?.cover || '',
-    }))
+    const raw = body?.records || body?.list || []
+    const seenIds = new Set()
+    tableData.value = raw
+      .filter((item) => {
+        const id = item?.id ?? item?.gameId
+        if (id == null) return true
+        if (seenIds.has(id)) return false
+        seenIds.add(id)
+        return true
+      })
+      .map((item) => ({
+        ...item,
+        coverUrl: item?.coverUrl || item?.cover || '',
+      }))
     pagination.total = Number(body?.total || 0)
   } catch (error) {
     ElMessage.error(error?.message || '获取游戏列表失败')
@@ -731,7 +789,15 @@ watch(() => dialogVisible.value, (visible) => {
 .pagination {
   margin-top: 16px;
   display: flex;
-  justify-content: flex-end;
+  justify-content: center;
+}
+
+.toolbar-input {
+  width: 200px;
+}
+
+.toolbar-select {
+  width: 140px;
 }
 
 .game-form {

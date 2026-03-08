@@ -35,13 +35,13 @@ public class AdminContentController {
     public CustomResponse<PageResult<SimpleContentSummary>> searchContent(@RequestParam(required = false, defaultValue = "") String keyword,
                                                                           @RequestParam Integer contentType,
                                                                           @RequestParam(value = "pageNo", defaultValue = "1") int pageNo,
-                                                                          @RequestParam(value = "pageSize", defaultValue = "5") int pageSize) {
+                                                                          @RequestParam(value = "pageSize", defaultValue = "8") int pageSize) {
         if (pageNo <= 0) {
             pageNo = 1;
         }
-        // 每页最多 5 条，避免弹窗一次展示过多
-        if (pageSize <= 0 || pageSize > 5) {
-            pageSize = 5;
+        // 每页最多 20 条，避免弹窗一次展示过多
+        if (pageSize <= 0 || pageSize > 20) {
+            pageSize = 8;
         }
         LambdaQueryWrapper<Content> qw = new LambdaQueryWrapper<Content>()
                 .eq(Content::getContentType, contentType);

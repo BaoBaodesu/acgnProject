@@ -58,6 +58,12 @@ const safeItems = computed(() => Array.isArray(props.items) ? props.items : []);
   align-items: center;
   margin-bottom: 10px;
 }
+.section-header h3 {
+  font-size: clamp(1.2rem, 1rem + 0.3vw, 1.6rem);
+  font-weight: 700;
+  color: #1f2933;
+  margin: 0;
+}
 .more-btn {
   background: #fff;
   color: #333;

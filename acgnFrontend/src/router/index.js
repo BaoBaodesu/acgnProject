@@ -262,6 +262,12 @@ const routes = [
                 meta: { requiresAuth: true, breadcrumb: "新番速览", breadcrumbParent: "Anime", breadcrumbLevel: 2 },
             },
             {
+                path: "update",
+                name: "NewAnimeUpdate",
+                component: () => import("@/views/anime/NewAnimeUpdate.vue"),
+                meta: { requiresAuth: true, breadcrumb: "新番更新表", breadcrumbParent: "Anime", breadcrumbLevel: 2 },
+            },
+            {
                 path: "my-follow",
                 name: "MyFollowAnime",
                 component: () => import("@/views/anime/MyFollowAnime.vue"),
@@ -349,6 +355,16 @@ const routes = [
     {
         path: "/comic-list",
         redirect: "/comic/list",
+        meta: { hideBreadcrumb: true },
+    },
+    {
+        path: "/new-rank",
+        redirect: "/ranking",
+        meta: { hideBreadcrumb: true },
+    },
+    {
+        path: "/hot-rank",
+        redirect: "/ranking",
         meta: { hideBreadcrumb: true },
     },
     {

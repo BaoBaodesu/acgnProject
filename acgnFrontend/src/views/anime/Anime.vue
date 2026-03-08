@@ -57,15 +57,6 @@
                 </div>
               </div>
             </div>
-            <div v-if="filteredSchedule.length > schedulePageSize" class="pagination-wrap">
-              <el-pagination
-                v-model:current-page="schedulePage"
-                :page-size="schedulePageSize"
-                :total="filteredSchedule.length"
-                layout="prev, pager, next"
-                small
-              />
-            </div>
           </section>
         </div>
 
@@ -73,25 +64,16 @@
           <!-- 新番模块 -->
           <NewSeasonAnime
               :title="seasonTitle"
-              :list="paginatedSeasonList"
+              :list="animeList"
               @more="goNewAnimeView"
               @enter="goDetail"
           />
-          <div v-if="animeList.length > seasonPageSize" class="pagination-wrap">
-            <el-pagination
-              v-model:current-page="seasonPage"
-              :page-size="seasonPageSize"
-              :total="animeList.length"
-              layout="prev, pager, next"
-              small
-            />
-          </div>
         </div>
       </div>
       <!-- 右侧容器 -->
       <div class="right-container">
-        <AnimeRankList title="新番排行榜" :items="newRank" :limit="20" @more="goNewRank" @enter="goDetail"/>
-        <AnimeRankList title="热门番剧榜" :items="hotRank" :limit="20" @more="goHotRank" @enter="goDetail"/>
+        <AnimeRankList title="新番排行榜" :items="newRank" :limit="6" @more="goNewRank" @enter="goDetail"/>
+        <AnimeRankList title="热门番剧榜" :items="hotRank" :limit="6" @more="goHotRank" @enter="goDetail"/>
       </div>
     </div>
 
@@ -109,7 +91,7 @@ import FollowAnime from "@/components/anime/FollowAnime.vue"
 import AnimeRankList from "@/components/anime/AnimeRankList.vue"
 import NewSeasonAnime from "@/components/anime/NewSeasonAnime.vue"
 import AnimeList from "@/views/anime/AnimeList.vue"
-import { getAnimeList, getSeasonAnimeConfig, getAnimeEpisodes, toAbsoluteUrl } from "@/api/animeApi.js"
+import { getAnimeList, getSeasonAnimeConfig, getAnimeEpisodes, getAnimeRanking, toAbsoluteUrl } from "@/api/animeApi.js"
 import { getWeeklySchedule } from "@/api/scheduleApi.js"
 import { toIdString } from "@/js/id"
 import { fetchMyFollowAnime } from "@/api/animeInteraction"
@@ -124,7 +106,7 @@ const goDetail = (id) => {
   const normalizedId = toIdString(id)
   if (normalizedId) router.push(`/anime/${normalizedId}`)
 }
-const goScheduleMore = () => router.push("/anime/list")
+const goScheduleMore = () => router.push("/anime/update")
 const activeSeasonKey = ref("")
 const goNewAnimeView = () => router.push({ path: "/anime/new", query: activeSeasonKey.value ? { season: activeSeasonKey.value } : undefined })
 const goNewRank = () => router.push("/new-rank")
@@ -151,12 +133,10 @@ const hotRank = ref([])         // 热门番剧榜
 const isLoading = ref(false)
 const loadError = ref("")
 
-// ========== 分页：每页最多 20 条 ==========
-const schedulePageSize = 20
-const seasonPageSize = 20
+// ========== 分页：新番更新表首页只显示 6 条 ==========
+const schedulePageSize = 6
 const followPageSize = 20
 const schedulePage = ref(1)
-const seasonPage = ref(1)
 const followPage = ref(1)
 const totalFollow = ref(0)
 
@@ -176,15 +156,6 @@ const paginatedSchedule = computed(() => {
   const start = (page - 1) * schedulePageSize
   return list.slice(start, start + schedulePageSize)
 })
-const paginatedSeasonList = computed(() => {
-  const list = animeList.value
-  const totalCount = list.length
-  const maxPage = Math.max(1, Math.ceil(totalCount / seasonPageSize))
-  const page = Math.min(seasonPage.value, maxPage)
-  const start = (page - 1) * seasonPageSize
-  return list.slice(start, start + seasonPageSize)
-})
-
 // ========== 标题 ==========
 function getSeasonTitleByMonth(d = new Date()) {
   const y = d.getFullYear()
@@ -343,7 +314,7 @@ async function loadData() {
         return []
       }),
     ])
-    const items = animeRes.items
+    const items = animeRes?.items ?? []
     const fallbackSeasonCards = buildSeasonCards(items)
 
     activeSeasonKey.value = seasonConfig?.activeSeasonId || ""
@@ -372,8 +343,15 @@ async function loadData() {
     } else {
       scheduleList.value = await buildScheduleFromAnimeList(items.slice(0, 14))
     }
-    newRank.value = buildRankList(items.slice(0, 20))
-    hotRank.value = buildRankList([...items].reverse().slice(0, 20))
+    try {
+      const ranking = await getAnimeRanking()
+      newRank.value = ranking.newRank || []
+      hotRank.value = ranking.hotRank || []
+    } catch (err) {
+      console.warn("加载排行榜失败，使用列表兜底", err)
+      newRank.value = buildRankList(items.slice(0, 20))
+      hotRank.value = buildRankList([...items].reverse().slice(0, 20))
+    }
   } catch (error) {
     console.error("加载番剧数据失败", error)
     loadError.value = error?.message || "加载失败，请稍后重试"

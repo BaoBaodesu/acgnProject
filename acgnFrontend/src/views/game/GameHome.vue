@@ -181,7 +181,6 @@
         :loading="gameListLoading"
         :tabs="[
           { label: '热门推荐', value: 'popular' },
-          { label: '即将发售', value: 'upcoming' },
           { label: '最近上架', value: 'recent' },
         ]"
         :active-tab="activeGameTab"
@@ -246,7 +245,7 @@ const monthlyHighlight = ref<MonthlyHighlight | null>(null);
 const recentNews = ref<NewsItem[]>([]);
 const activeUpdateTab = ref<'news' | 'featured'>('news');
 
-const activeGameTab = ref<'popular' | 'upcoming' | 'recent'>('popular');
+const activeGameTab = ref<'popular' | 'recent'>('popular');
 const gamesList = ref<GameBrief[]>([]);
 const gameListLoading = ref(false);
 

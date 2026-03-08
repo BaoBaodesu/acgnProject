@@ -14,7 +14,7 @@ export function removeContentRelation(sourceId, sourceType, targetType) {
   })
 }
 
-export function searchContent(keyword, contentType, pageNo = 1, pageSize = 5) {
+export function searchContent(keyword, contentType, pageNo = 1, pageSize = 8) {
   return request.get('/admin/content/search', { params: { keyword, contentType, pageNo, pageSize } })
 }
 
