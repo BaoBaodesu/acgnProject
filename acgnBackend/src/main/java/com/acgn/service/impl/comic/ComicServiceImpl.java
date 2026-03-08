@@ -7,12 +7,14 @@ import com.acgn.common.ContentType;
 import com.acgn.entity.Comic;
 import com.acgn.entity.Content;
 import com.acgn.entity.ContentStats;
+import com.acgn.entity.ContentWeeklySchedule;
 import com.acgn.entity.Tag;
 import com.acgn.mapper.ComicMapper;
 import com.acgn.service.comic.ComicChapterService;
 import com.acgn.service.comic.ComicService;
 import com.acgn.service.content.ContentService;
 import com.acgn.service.content.ContentStatsService;
+import com.acgn.service.schedule.ContentWeeklyScheduleService;
 import com.acgn.service.tag.ContentTagService;
 import com.acgn.service.tag.TagService;
 import lombok.RequiredArgsConstructor;
@@ -41,6 +43,7 @@ public class ComicServiceImpl extends ServiceImpl<ComicMapper, Comic> implements
     private final ComicChapterService chapterService;
     private final TagService tagService;
     private final ContentTagService contentTagService;
+    private final ContentWeeklyScheduleService scheduleService;
 
     @Override
     @Transactional
@@ -183,6 +186,9 @@ public class ComicServiceImpl extends ServiceImpl<ComicMapper, Comic> implements
                 .eq(ContentStats::getContentId, id));
 
         contentTagService.replaceTags(id, ContentType.COMIC.getCode(), Collections.emptyList());
+
+        scheduleService.remove(new LambdaQueryWrapper<ContentWeeklySchedule>()
+                .eq(ContentWeeklySchedule::getContentId, id));
 
         contentService.removeByIdForce(id);
 

@@ -1,20 +1,17 @@
 <template>
   <div>
-    <!-- 打开按钮 -->
     <el-button type="primary" @click="openDialog">
       {{ (props.displaySelectedTitle && !props.multiSelect && selectedAnime) ? selectedAnime.title : props.buttonText }}
     </el-button>
 
-    <!-- 弹窗 -->
     <el-dialog
-        v-model="visible"
-        width="880px"
-        :show-close="false"
-        :close-on-click-modal="true"
-        :before-close="handleBeforeClose"
-        @closed="onClosed"
+      v-model="visible"
+      width="880px"
+      :show-close="false"
+      :close-on-click-modal="true"
+      :before-close="handleBeforeClose"
+      @closed="onClosed"
     >
-      <!-- 头部 -->
       <template #header>
         <div class="dialog-header">
           <h3>关联番剧</h3>
@@ -22,32 +19,30 @@
         </div>
       </template>
 
-      <!-- 搜索栏 -->
       <div class="search-bar">
         <el-input
-            v-model="keyword"
-            placeholder="搜索番剧标题"
-            clearable
-            @keyup.enter="handleSearch"
+          v-model="keyword"
+          placeholder="搜索番剧标题"
+          clearable
+          @keyup.enter="handleSearch"
         />
         <el-button style="margin-left: 8px" type="primary" @click="handleSearch">搜索</el-button>
       </div>
 
-      <!-- 卡片展示区：一页 8 个，封面完整展示 -->
       <div class="anime-grid anime-grid-contain" v-loading="loading">
         <div
-            v-for="anime in animeList"
-            :key="anime.id"
-            class="anime-card"
-            :class="{ selected: isSelected(anime.id), disabled: isExisting(anime.id) }"
-            @click="toggleAnime(anime)"
+          v-for="anime in animeList"
+          :key="anime.id"
+          class="anime-card"
+          :class="{ selected: isSelected(anime.id), disabled: isExisting(anime.id) }"
+          @click="toggleAnime(anime)"
         >
           <AnimeCard
-              :cover="anime.cover"
-              :title="anime.title"
-              :date="anime.releaseDate"
-              :region="anime.region"
-              :desc="anime.summary"
+            :cover="anime.cover"
+            :title="anime.title"
+            :date="anime.releaseDate"
+            :region="anime.region"
+            :desc="anime.summary"
           />
           <span v-if="props.multiSelect && isSelected(anime.id)" class="card-check">✓</span>
           <span v-if="props.multiSelect && isExisting(anime.id)" class="card-existing">已在列表</span>
@@ -57,66 +52,82 @@
         </div>
       </div>
 
-      <!-- 分页：一页 8 个卡片 -->
-      <div class="pagination" v-if="total > pageSize">
+      <template #footer>
+        <div v-if="props.multiSelect" class="footer-row">
+          <span class="footer-tip">已选 {{ selectedList.length }} 部</span>
+          <div class="pagination-in-footer" v-if="totalNum > pageSize">
+            <el-pagination
+              :current-page="currentPage"
+              :page-size="pageSize"
+              :total="totalNum"
+              layout="prev, pager, next, jumper"
+              background
+              small
+              @current-change="handlePageChange"
+            />
+          </div>
+          <div class="footer-actions">
+            <el-button @click="requestClose">取消</el-button>
+            <el-button type="primary" @click="confirmSelect">确定</el-button>
+          </div>
+        </div>
+      </template>
+
+      <div class="pagination" v-if="!props.multiSelect && totalNum > pageSize">
         <el-pagination
-            :current-page="currentPage"
-            :page-size="pageSize"
-            :total="total"
-            layout="prev, pager, next, jumper"
-            background
-            @current-change="handlePageChange"
+          :current-page="currentPage"
+          :page-size="pageSize"
+          :total="totalNum"
+          layout="prev, pager, next, jumper"
+          background
+          @current-change="handlePageChange"
         />
       </div>
-
-      <!-- 多选时底部确定 -->
-      <template v-if="props.multiSelect" #footer>
-        <span class="footer-tip">已选 {{ selectedList.length }} 部</span>
-        <el-button @click="requestClose">取消</el-button>
-        <el-button type="primary" @click="confirmSelect">确定</el-button>
-      </template>
     </el-dialog>
   </div>
 </template>
 
 <script setup>
-import { ref, computed } from "vue"
-import { ElMessage, ElMessageBox } from "element-plus"
-import { getAnimeList } from "@/api/animeApi.js"
-import AnimeCard from "@/components/anime/AnimeCard.vue"
+import { ref, computed } from 'vue'
+import { ElMessage, ElMessageBox } from 'element-plus'
+import { getAnimeList } from '@/api/animeApi.js'
+import AnimeCard from '@/components/anime/AnimeCard.vue'
 
-const emit = defineEmits(["selected"])
+const emit = defineEmits(['selected'])
 const props = defineProps({
   buttonText: {
     type: String,
-    default: "选择关联番剧",
+    default: '选择关联番剧',
   },
   displaySelectedTitle: {
     type: Boolean,
     default: true,
   },
-  /** 多选模式：勾选后点确定再添加 */
   multiSelect: {
     type: Boolean,
     default: false,
   },
-  /** 已在列表中的 contentId，多选时这些卡片不可选 */
   existingIds: {
     type: Array,
     default: () => [],
   },
 })
+
 const visible = ref(false)
-const keyword = ref("")
+const keyword = ref('')
 const animeList = ref([])
 const selectedAnime = ref(null)
 const loading = ref(false)
 const selectedIds = ref(new Set())
 
-// 分页：一页 8 个卡片
 const currentPage = ref(1)
-const pageSize = ref(8)
+const pageSize = 8
 const total = ref(0)
+
+const totalNum = computed(() => {
+  const n = Number(total.value)
+  return Number.isFinite(n) ? n : 0
+})
 
 const selectedList = computed(() => {
   const ids = Array.from(selectedIds.value)
@@ -126,6 +137,7 @@ const selectedList = computed(() => {
 function isSelected(id) {
   return selectedIds.value.has(id)
 }
+
 function isExisting(id) {
   return (props.existingIds || []).includes(id)
 }
@@ -137,34 +149,34 @@ function toggleAnime(anime) {
     if (next.has(anime.id)) next.delete(anime.id)
     else next.add(anime.id)
     selectedIds.value = next
-  } else {
-    selectedAnime.value = anime
-    emit("selected", anime)
-    visible.value = false
+    return
   }
+  selectedAnime.value = anime
+  emit('selected', anime)
+  visible.value = false
 }
 
 function confirmSelect() {
   if (!props.multiSelect) return
   const list = selectedList.value
   if (list.length === 0) {
-    ElMessage.warning("请至少选择一部番剧")
+    ElMessage.warning('请至少选择一部番剧')
     return
   }
-  emit("selected", list)
+  emit('selected', list)
   doClose()
 }
 
 function requestClose() {
   if (props.multiSelect && selectedIds.value.size > 0) {
-    ElMessageBox.confirm("当前内容未保存，是否退出？", "提示", {
-      confirmButtonText: "退出",
-      cancelButtonText: "取消",
-      type: "warning",
+    ElMessageBox.confirm('当前内容未保存，是否退出？', '提示', {
+      confirmButtonText: '退出',
+      cancelButtonText: '取消',
+      type: 'warning',
     }).then(() => doClose()).catch(() => {})
-  } else {
-    doClose()
+    return
   }
+  doClose()
 }
 
 function doClose() {
@@ -173,25 +185,24 @@ function doClose() {
 
 function handleBeforeClose(done) {
   if (props.multiSelect && selectedIds.value.size > 0) {
-    ElMessageBox.confirm("当前内容未保存，是否退出？", "提示", {
-      confirmButtonText: "退出",
-      cancelButtonText: "取消",
-      type: "warning",
+    ElMessageBox.confirm('当前内容未保存，是否退出？', '提示', {
+      confirmButtonText: '退出',
+      cancelButtonText: '取消',
+      type: 'warning',
     }).then(() => {
       resetSearch()
       done()
     }).catch(() => {})
-  } else {
-    resetSearch()
-    done()
+    return
   }
+  resetSearch()
+  done()
 }
 
 function onClosed() {
   resetSearch()
 }
 
-// 打开弹窗
 function openDialog() {
   visible.value = true
   currentPage.value = 1
@@ -203,37 +214,34 @@ defineExpose({
   openDialog,
 })
 
-// 搜索
 function handleSearch() {
   currentPage.value = 1
   fetchAnimeList()
 }
 
-// 翻页
 function handlePageChange(page) {
   currentPage.value = page
   fetchAnimeList()
 }
 
-// 关闭时重置
 function resetSearch() {
-  keyword.value = ""
+  keyword.value = ''
   animeList.value = []
   total.value = 0
   currentPage.value = 1
   selectedIds.value = new Set()
 }
 
-// 获取番剧数据
 async function fetchAnimeList() {
   loading.value = true
   try {
-    const { items, total: totalCount } = await getAnimeList({
+    const res = await getAnimeList({
       page: currentPage.value,
-      pageSize: pageSize.value,
+      pageSize,
       keyword: keyword.value || undefined,
     })
-    animeList.value = (items || []).map(a => ({
+    const items = res?.items || []
+    animeList.value = items.map(a => ({
       id: a.id,
       title: a.title,
       cover: a.cover,
@@ -241,10 +249,12 @@ async function fetchAnimeList() {
       region: a.region,
       summary: a.summary,
     }))
-    total.value = totalCount || animeList.value.length
+    const rawTotal = res?.total ?? res?.totalCount ?? items.length
+    const n = Number(rawTotal)
+    total.value = Number.isFinite(n) ? n : items.length
   } catch (err) {
-    console.error("加载番剧列表失败", err)
-    ElMessage.error("加载番剧失败")
+    console.error('获取番剧列表失败', err)
+    ElMessage.error('获取番剧列表失败')
   } finally {
     loading.value = false
   }
@@ -279,25 +289,28 @@ async function fetchAnimeList() {
   cursor: pointer;
   position: relative;
 }
+
 .anime-card.disabled {
   cursor: not-allowed;
   opacity: 0.7;
 }
+
 .anime-card.selected {
   outline: 2px solid var(--el-color-primary);
   outline-offset: 2px;
   border-radius: 8px;
 }
+
 .anime-card:hover:not(.disabled) {
   transform: translateY(-2px);
   transition: 0.2s;
 }
 
-/* 弹窗内卡片封面完整展示 */
 .anime-grid-contain :deep(.cover) {
   object-fit: contain;
   background: #f0f0f0;
 }
+
 .card-check {
   position: absolute;
   top: 8px;
@@ -313,20 +326,40 @@ async function fetchAnimeList() {
   font-size: 12px;
   font-weight: bold;
 }
+
 .card-existing {
   position: absolute;
   bottom: 8px;
   left: 0;
   right: 0;
   text-align: center;
-  background: rgba(0,0,0,0.6);
+  background: rgba(0, 0, 0, 0.6);
   color: #fff;
   font-size: 12px;
   padding: 2px 0;
 }
 
+.footer-row {
+  display: flex;
+  align-items: center;
+  flex-wrap: wrap;
+  gap: 12px;
+  width: 100%;
+}
+
+.pagination-in-footer {
+  flex: 1;
+  display: flex;
+  justify-content: center;
+  min-width: 200px;
+}
+
+.footer-actions {
+  display: flex;
+  gap: 8px;
+}
+
 .footer-tip {
-  margin-right: 12px;
   font-size: 13px;
   color: #666;
 }

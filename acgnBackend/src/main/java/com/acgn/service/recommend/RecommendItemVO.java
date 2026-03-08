@@ -15,6 +15,9 @@ public class RecommendItemVO {
 
     private String coverUrl;
 
+    /** 游戏简介（仅 game 类型时有值） */
+    private String descrBrief;
+
     private Double finalScore;
 
     private BigDecimal hotScore;

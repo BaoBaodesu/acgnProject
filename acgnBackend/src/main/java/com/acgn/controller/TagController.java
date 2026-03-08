@@ -22,6 +22,15 @@ public class TagController {
         return tagService.listAllOrdered();
     }
 
+    /** 按内容类型列出标签，用于用户端筛选。contentType 如 5=游戏 */
+    @GetMapping("/list")
+    public List<Tag> listByContentType(@RequestParam(required = false) Integer contentType) {
+        if (contentType != null) {
+            return tagService.listByContentType(contentType);
+        }
+        return tagService.listAllOrdered();
+    }
+
     @PostMapping
     public Tag create(@RequestBody TagRequest req) {
         return tagService.createTag(req.getName());

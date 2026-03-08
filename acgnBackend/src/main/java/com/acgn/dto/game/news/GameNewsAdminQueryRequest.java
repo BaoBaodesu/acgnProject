@@ -6,7 +6,7 @@ import lombok.Data;
 public class GameNewsAdminQueryRequest {
 
     private Integer page = 1;
-    private Integer size = 10;
+    private Integer size = 6;
     private String keyword;
     private Integer status;
     private Long gameId;

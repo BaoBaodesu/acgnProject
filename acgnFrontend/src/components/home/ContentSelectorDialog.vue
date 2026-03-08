@@ -1,5 +1,5 @@
 <template>
-  <el-dialog v-model="visible" title="选择内容" width="900px">
+  <el-dialog v-model="visible" title="选择内容" width="900px" class="content-selector-dialog">
     <div class="search-bar">
       <el-input
         v-model="searchKeyword"
@@ -19,7 +19,8 @@
       <el-button type="primary" @click="handleSearch">搜索</el-button>
     </div>
 
-    <el-table :data="contentList" @row-click="handleRowClick" highlight-current-row>
+    <div class="table-wrap">
+      <el-table :data="contentList" @row-click="handleRowClick" highlight-current-row max-height="360">
       <el-table-column label="选择" width="80">
         <template #default="{ row }">
           <el-radio
@@ -44,11 +45,12 @@
       </el-table-column>
       <el-table-column prop="updateTime" label="更新时间" width="180" />
     </el-table>
+    </div>
 
     <div class="pagination">
       <el-pagination
         background
-        layout="prev, pager, next"
+        layout="total, prev, pager, next"
         :current-page="page"
         :page-size="pageSize"
         :total="total"
@@ -125,8 +127,22 @@ const handleSearch = async () => {
     pageSize: pageSize.value
   })
   if (res.code === 200) {
-    contentList.value = res.data?.items || []
-    total.value = res.data?.total || 0
+    const data = res.data || {}
+    const items = Array.isArray(data.items)
+      ? data.items
+      : Array.isArray(data.records)
+        ? data.records
+        : Array.isArray(data.list)
+          ? data.list
+          : []
+    const totalCount = Number(data.total ?? data.count ?? items.length) || 0
+    contentList.value = items
+    total.value = totalCount
+    const maxPage = Math.max(1, Math.ceil(totalCount / pageSize.value))
+    if (page.value > maxPage) {
+      page.value = maxPage
+      return handleSearch()
+    }
     syncSelectionById(selectedContent.value?.id ?? props.selectedId)
   }
 }
@@ -158,6 +174,10 @@ const getTypeText = (type) => {
   const map = { 1: '番剧', 2: '视频', 3: '漫画', 4: '轻小说', 5: '游戏', 6: '音乐' }
   return map[type] || ''
 }
+
+watch([searchKeyword, contentType], () => {
+  page.value = 1
+})
 </script>
 
 <style scoped>
@@ -167,9 +187,34 @@ const getTypeText = (type) => {
   margin-bottom: 16px;
 }
 
+.table-wrap {
+  min-height: 200px;
+}
+
 .pagination {
   margin-top: 16px;
   display: flex;
   justify-content: flex-end;
+  flex-shrink: 0;
+}
+
+.content-selector-dialog :deep(.el-dialog__body) {
+  display: flex;
+  flex-direction: column;
+  max-height: 70vh;
+  overflow: hidden;
+}
+
+.content-selector-dialog :deep(.search-bar) {
+  flex-shrink: 0;
+}
+
+.content-selector-dialog :deep(.table-wrap) {
+  flex: 1;
+  min-height: 0;
+}
+
+.content-selector-dialog :deep(.pagination) {
+  flex-shrink: 0;
 }
 </style>

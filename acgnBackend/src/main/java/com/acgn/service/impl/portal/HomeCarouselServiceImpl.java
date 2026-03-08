@@ -23,6 +23,7 @@ import com.acgn.util.FileUploadUtil;
 import com.acgn.vo.CarouselItemVO;
 import com.baomidou.mybatisplus.core.conditions.query.LambdaQueryWrapper;
 import com.baomidou.mybatisplus.core.toolkit.Wrappers;
+import com.baomidou.mybatisplus.extension.plugins.pagination.Page;
 import java.time.LocalDateTime;
 import java.util.ArrayList;
 import java.util.HashMap;
@@ -60,6 +61,58 @@ public class HomeCarouselServiceImpl implements HomeCarouselService {
                         .orderByAsc(HomeCarouselItem::getSortOrder)
         );
         return toVoList(items);
+    }
+
+    @Override
+    public PageResult<CarouselItemVO> getCarouselPage(Long configId, Integer page, Integer pageSize) {
+        int p = page == null || page < 1 ? 1 : page;
+        int size = pageSize == null || pageSize < 1 ? 10 : Math.min(pageSize, 100);
+        Page<HomeCarouselItem> mpPage = carouselItemMapper.selectPage(
+                new Page<>(p, size),
+                Wrappers.<HomeCarouselItem>lambdaQuery()
+                        .eq(HomeCarouselItem::getConfigId, configId)
+                        .orderByAsc(HomeCarouselItem::getSortOrder)
+        );
+        List<CarouselItemVO> items = toVoList(mpPage.getRecords());
+        return new PageResult<CarouselItemVO>()
+                .setTotal(mpPage.getTotal())
+                .setPage((int) mpPage.getCurrent())
+                .setPageSize((int) mpPage.getSize())
+                .setItems(items);
+    }
+
+    @Override
+    public void moveCarouselItem(Long id, String direction) {
+        HomeCarouselItem item = carouselItemMapper.selectById(id);
+        if (item == null) {
+            throw new RuntimeException("轮播图不存在");
+        }
+        Long configId = item.getConfigId();
+        Integer currentOrder = item.getSortOrder();
+        if (currentOrder == null) {
+            currentOrder = 1;
+        }
+        LambdaQueryWrapper<HomeCarouselItem> wrapper = Wrappers.<HomeCarouselItem>lambdaQuery()
+                .eq(HomeCarouselItem::getConfigId, configId);
+        if ("up".equalsIgnoreCase(direction) && currentOrder > 1) {
+            HomeCarouselItem prev = carouselItemMapper.selectOne(
+                    wrapper.eq(HomeCarouselItem::getSortOrder, currentOrder - 1));
+            if (prev != null) {
+                item.setSortOrder(currentOrder - 1);
+                prev.setSortOrder(currentOrder);
+                carouselItemMapper.updateById(item);
+                carouselItemMapper.updateById(prev);
+            }
+        } else if ("down".equalsIgnoreCase(direction)) {
+            HomeCarouselItem next = carouselItemMapper.selectOne(
+                    wrapper.eq(HomeCarouselItem::getSortOrder, currentOrder + 1));
+            if (next != null) {
+                item.setSortOrder(currentOrder + 1);
+                next.setSortOrder(currentOrder);
+                carouselItemMapper.updateById(item);
+                carouselItemMapper.updateById(next);
+            }
+        }
     }
 
     @Override

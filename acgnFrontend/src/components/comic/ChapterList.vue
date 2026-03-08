@@ -26,7 +26,6 @@
 </template>
 
 <script setup>
-import { computed } from 'vue'
 import { useRouter } from 'vue-router'
 
 const props = defineProps({
@@ -41,8 +40,6 @@ const props = defineProps({
 })
 
 const router = useRouter()
-const canReadAll = computed(() => Array.isArray(props.chapters) && props.chapters.length > 0)
-
 const formatChapterName = (item) => {
   if (!item) return '未命名章节'
   const no = item.chapterNo != null ? `第 ${item.chapterNo} 话` : null

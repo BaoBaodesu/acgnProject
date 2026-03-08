@@ -69,34 +69,49 @@
             class="lg:col-span-3 bg-white rounded-2xl shadow-sm border border-gray-100 p-5 flex flex-col items-center justify-center hover:shadow-md transition-shadow duration-300 cursor-pointer"
             @click="goToContent(todayAlbum)"
         >
-          <h2
-              class="text-lg font-bold text-gray-900 mb-4 flex items-center"
-          >
-            <MusicalNoteIcon class="w-5 h-5 mr-2 text-pink-500" />
-            今日推荐专辑
-          </h2>
-          <div
-              class="relative w-full aspect-square rounded-xl overflow-hidden group mb-4"
-          >
-            <img
-                :src="todayAlbum?.cover || todayAlbum?.coverUrl"
-                class="w-full h-full object-cover transition-transform duration-500 group-hover:scale-110"
-            />
-            <div
-                class="absolute inset-0 bg-black/30 flex items-center justify-center opacity-0 group-hover:opacity-100 transition-opacity duration-300"
+          <div class="w-full flex items-center justify-between mb-4">
+            <h2
+                class="text-lg font-bold text-gray-900 flex items-center"
             >
-              <PlayCircleIcon class="w-16 h-16 text-white" />
-            </div>
+              <MusicalNoteIcon class="w-5 h-5 mr-2 text-pink-500" />
+              今日推荐专辑
+            </h2>
+            <button
+                class="text-gray-400 hover:text-gray-600 transition-colors disabled:opacity-40 disabled:cursor-not-allowed"
+                :disabled="todayAlbums.length <= 1"
+                @click.stop="nextTodayAlbum"
+                title="Switch"
+            >
+              <ArrowPathIcon class="w-5 h-5" />
+            </button>
           </div>
-          <div class="text-center">
-            <h3
-                class="font-bold text-gray-800 truncate px-2"
+          <template v-if="todayAlbum">
+            <div
+                class="relative w-full aspect-square rounded-xl overflow-hidden group mb-4"
             >
-              {{ todayAlbum?.title }}
-            </h3>
-            <p class="text-sm text-gray-500 mt-1">
-              {{ todayAlbum?.type || todayAlbum?.subtitle }}
-            </p>
+              <img
+                  :src="todayAlbum.cover || todayAlbum.coverUrl"
+                  class="w-full h-full object-cover transition-transform duration-500 group-hover:scale-110"
+              />
+              <div
+                  class="absolute inset-0 bg-black/30 flex items-center justify-center opacity-0 group-hover:opacity-100 transition-opacity duration-300"
+              >
+                <PlayCircleIcon class="w-16 h-16 text-white" />
+              </div>
+            </div>
+            <div class="text-center">
+              <h3
+                  class="font-bold text-gray-800 truncate px-2"
+              >
+                {{ todayAlbum.title }}
+              </h3>
+              <p class="text-sm text-gray-500 mt-1">
+                {{ todayAlbum.type || todayAlbum.subtitle }}
+              </p>
+            </div>
+          </template>
+          <div v-else class="w-full aspect-square rounded-xl bg-gray-100 text-gray-500 text-sm flex items-center justify-center">
+            暂无今日专辑
           </div>
         </div>
 
@@ -140,11 +155,17 @@
             <p class="text-gray-500 text-sm">
               {{ date }}
             </p>
-            <div
-                class="mt-2 flex items-center gap-2 text-orange-500 font-medium"
-            >
-              <SunIcon class="w-5 h-5" />
-              25°C 晴天
+            <div class="mt-2">
+              <p v-if="weatherLoading" class="text-xs text-gray-400">天气加载中...</p>
+              <p v-else-if="weatherError" class="text-xs text-gray-400">{{ weatherError }}</p>
+              <div
+                  v-else
+                  class="flex items-center gap-2 text-orange-500 font-medium"
+              >
+                <component :is="weatherIconComponent" class="w-5 h-5" />
+                {{ displayTemperature }}°C {{ weatherText || '天气未知' }}
+              </div>
+              <p v-if="city" class="text-xs text-gray-400 mt-1">{{ city }}</p>
             </div>
           </div>
         </div>
@@ -250,7 +271,7 @@
             >
               {{ item.title }}
             </h3>
-            <p v-if="section.title === '最新更新' && item.updateLabel" class="text-xs text-blue-600 mt-0.5 truncate">
+            <p v-if="section.link === '/latest' && item.updateLabel" class="text-xs text-blue-600 mt-0.5 truncate">
               {{ item.updateLabel }}
             </p>
           </div>
@@ -386,14 +407,16 @@
                 >
                   {{ game.title }}
                 </h3>
+                <p
+                    class="text-xs text-gray-500 mt-1 line-clamp-2"
+                >
+                  {{ game.descrBrief || '暂无简介' }}
+                </p>
                 <span
                     class="text-xs text-blue-500 bg-blue-50 px-2 py-0.5 rounded w-fit mt-1"
                 >
                   {{ game.type }}
                 </span>
-                <p class="text-xs text-gray-400 mt-1">
-                  {{ game.releaseDate }}
-                </p>
               </div>
             </div>
           </div>
@@ -492,6 +515,8 @@ import { computed, onMounted, onUnmounted, ref, watch } from 'vue'
 import { useRouter } from 'vue-router'
 import { storeToRefs } from 'pinia'
 import { useHomeStore } from '@/stores/home'
+import { useWeather } from '@/js/useWeather'
+import { ElMessage } from 'element-plus'
 
 // Heroicons
 import {
@@ -503,6 +528,8 @@ import {
   TrophyIcon,
   CalendarDaysIcon,
   SunIcon,
+  CloudIcon,
+  BoltIcon,
   RocketLaunchIcon,
   ArrowPathIcon,
   ArrowUpIcon,
@@ -510,11 +537,20 @@ import {
 
 const router = useRouter()
 const homeStore = useHomeStore()
+const {
+  temperature,
+  weatherText,
+  weatherIcon,
+  city,
+  loading: weatherLoading,
+  error: weatherError
+} = useWeather()
 
 // 响应式状态
 const {
   carouselItems,
   todayAlbum,
+  todayAlbums,
   recommendList,
   latestList,
   animeList,
@@ -532,7 +568,20 @@ const {
 } = storeToRefs(homeStore)
 
 // actions
-const { drawFortune, shuffleRecommend, loadHomeData, refreshHomeData } = homeStore
+const { drawFortune, shuffleRecommend, loadHomeData, refreshHomeData, nextTodayAlbum } = homeStore
+const weatherIconComponent = computed(() => {
+  const iconMap = {
+    sun: SunIcon,
+    cloud: CloudIcon,
+    rain: CloudIcon,
+    snow: CloudIcon,
+    thunder: BoltIcon
+  }
+  return iconMap[weatherIcon.value] || SunIcon
+})
+const displayTemperature = computed(() => (
+  typeof temperature.value === 'number' ? temperature.value : '--'
+))
 
 onMounted(async () => {
   await loadHomeData(true)
@@ -578,6 +627,15 @@ const goToLink = (link) => {
 }
 const resolveContentId = (item) => item?.contentId ?? item?.id ?? item?.content_id
 const resolveAlbumId = (item) => item?.albumId ?? item?.album_id
+const hasIdValue = (value) => value !== null && value !== undefined && String(value).trim() !== ''
+const resolveMusicAlbumId = (item) => {
+  const contentId = item?.contentId ?? item?.content_id
+  if (hasIdValue(contentId)) return contentId
+  if (hasIdValue(item?.id)) return item.id
+  const albumId = resolveAlbumId(item)
+  if (hasIdValue(albumId)) return albumId
+  return null
+}
 const resolveContentType = (item) => item?.contentType ?? item?.content_type ?? item?.type
 const resolveEpisodeId = (item) => item?.episodeId ?? item?.episode_id
 const resolveChapterId = (item) => item?.chapterId ?? item?.chapter_id
@@ -625,7 +683,6 @@ const goToContent = (item) => {
   if (!item) return
   const contentId = resolveContentId(item)
   const contentType = normalizeContentType(resolveContentType(item))
-  const albumId = resolveAlbumId(item) ?? contentId
   const chapterId = resolveChapterId(item)
   const episodeId = resolveEpisodeId(item)
   switch (contentType) {
@@ -676,17 +733,17 @@ const goToContent = (item) => {
       break
     case 6:
     case 7: {
-      const musicAlbumId = contentId ?? albumId
+      const musicAlbumId = resolveMusicAlbumId(item)
       if (musicAlbumId) {
         router.push({ name: 'musicAlbumDetail', params: { id: String(musicAlbumId) } })
       } else {
-        router.push('/music')
+        ElMessage.warning('专辑数据缺失，暂时无法打开')
       }
       break
     }
     default:
-      if (contentId ?? albumId) {
-        router.push({ name: 'musicAlbumDetail', params: { id: String(contentId ?? albumId) } })
+      if (contentId) {
+        router.push({ name: 'musicAlbumDetail', params: { id: String(contentId) } })
       }
   }
 }
@@ -701,7 +758,7 @@ const handleCarouselClick = (item) => {
 }
 const goToComics = () => router.push('/comic')
 const goToNovels = () => router.push('/novel')
-const goToGames = () => router.push(gameCenterEntryRoute.value || '/game/news')
+const goToGames = () => router.push('/game/list')
 const goToNews = () => router.push('/game/news')
 const goToNewsDetail = (news) => {
   const newsId = news?.id ?? news?.contentId

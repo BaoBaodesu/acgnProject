@@ -6,6 +6,7 @@ com\acgn\service\impl\anime\AnimeServiceImpl$3.class
 com\acgn\dto\comic\MyFavoriteComicDTO.class
 com\acgn\dto\music\MusicDiscoverDto$MusicDiscoverDtoBuilder.class
 com\acgn\controller\VideoController.class
+com\acgn\controller\AdminMusicController$TrackUploadTaskResponse.class
 com\acgn\controller\HelloController.class
 com\acgn\controller\NovelController$1.class
 com\acgn\entity\enums\AudioQualityLevel.class
@@ -180,6 +181,7 @@ com\acgn\service\novel\dto\ChapterChunk.class
 com\acgn\mapper\HomeSpecialZoneMapper.class
 com\acgn\controller\NovelController$NovelImportTaskResponse.class
 com\acgn\service\impl\game\GamePlatformCatalog.class
+com\acgn\controller\AdminMusicController$TrackUploadTask.class
 com\acgn\service\portal\PortalNewAnimeService$TagInfo.class
 com\acgn\dto\anime\AnimeInteractionStateDTO.class
 com\acgn\entity\HomeCarouselItem.class
@@ -333,6 +335,7 @@ com\acgn\service\impl\anime\TxCallbacks$1.class
 com\acgn\common\LoginUserProvider.class
 com\acgn\config\SecurityConfig.class
 com\acgn\dto\music\PersonalizedCardDto.class
+com\acgn\scheduled\ContentScheduledPublishTask.class
 com\acgn\entity\Playlist.class
 com\acgn\controller\UserCommentController.class
 com\acgn\dto\music\TrackDetailDto$TrackDetailDtoBuilder.class
@@ -427,6 +430,7 @@ com\acgn\service\novel\NovelChapterService.class
 com\acgn\service\tag\TagService.class
 com\acgn\service\impl\game\GameLibraryServiceImpl.class
 com\acgn\dto\game\GamePlatformVO.class
+com\acgn\controller\AdminMusicController$1.class
 com\acgn\controller\ComicController.class
 com\acgn\service\recommend\impl\BanditStrategyServiceImpl.class
 com\acgn\dto\game\GameStatsVO.class
@@ -434,6 +438,7 @@ com\acgn\entity\ContentTag.class
 com\acgn\dto\history\HistoryRecordDTO.class
 com\acgn\controller\GameInteractionController.class
 com\acgn\service\portal\PortalNewAnimeService$SeasonPreset.class
+com\acgn\controller\AdminMusicController$TrackUploadTaskStatusResponse.class
 com\acgn\service\game\GameInteractionService.class
 com\acgn\service\impl\novel\NovelInteractionServiceImpl$ChapterInfo.class
 com\acgn\dto\music\TrackDto.class
@@ -472,6 +477,7 @@ com\acgn\common\Result.class
 com\acgn\config\jackson\StringOrObjectToStringDeserializer.class
 com\acgn\common\enums\BizType.class
 com\acgn\mapper\notify\UserNotifyInboxMapper.class
+com\acgn\controller\AdminMusicController$PathMultipartFile.class
 com\acgn\controller\ComicController$ComicDetailResponse.class
 com\acgn\mapper\VideoMediaMapper.class
 com\acgn\controller\ContentWeeklySchedulePortalController.class

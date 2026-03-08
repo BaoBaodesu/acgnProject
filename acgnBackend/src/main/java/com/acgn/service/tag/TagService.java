@@ -18,4 +18,10 @@ public interface TagService extends IService<Tag> {
     boolean deleteTag(Long id);
 
     List<Tag> listAllOrdered();
+
+    /**
+     * 按内容类型列出已关联的标签（去重、按名称排序），用于用户端筛选等。
+     * @param contentType 内容类型，如 {@link com.acgn.common.ContentType#GAME}
+     */
+    List<Tag> listByContentType(Integer contentType);
 }

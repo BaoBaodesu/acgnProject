@@ -101,7 +101,34 @@
 
         <main class="lg:col-span-3 min-h-[400px]">
 
+          <!-- 页面设置选项卡：迷你音乐播放器开关等 -->
+          <div v-if="store.activeTab === 'settings'" class="bg-white rounded-xl shadow-sm p-6">
+            <h3 class="text-lg font-semibold text-gray-800 mb-4">通用设置</h3>
+            <div class="flex items-center justify-between py-3 border-b border-gray-100">
+              <div>
+                <div class="font-medium text-gray-800">顶部音乐播放器</div>
+                <div class="text-sm text-gray-500 mt-0.5">在导航栏显示迷你音乐播放器，方便在非音乐页面控制音乐播放</div>
+              </div>
+              <el-switch
+                  :model-value="settingsStore.showNavbarPlayer"
+                  @update:model-value="settingsStore.setShowNavbarPlayer"
+              />
+            </div>
+            <div class="flex items-center justify-between py-3 border-b border-gray-100">
+              <div>
+                <div class="font-medium text-gray-800">记录观看历史</div>
+                <div class="text-sm text-gray-500 mt-0.5">开启后，番剧、漫画、轻小说、音乐等观看与播放进度会记录到历史，便于续看</div>
+              </div>
+              <el-switch
+                  :model-value="settingsStore.recordViewHistory"
+                  @update:model-value="onRecordViewHistoryChange"
+              />
+            </div>
+          </div>
+
+          <!-- 动态 / 收藏夹 / 历史：内容卡片列表 -->
           <ContentState
+              v-else
               :loading="store.isLoading"
               :error="store.loadError"
               :empty="store.contentList.length === 0"
@@ -177,9 +204,11 @@
 </template>
 
 <script setup>
-import { computed, onMounted } from 'vue';
+import { computed, onMounted, watch } from 'vue';
 import { useRoute, useRouter } from 'vue-router';
 import { useUserProfileStore } from '@/stores/UserProfileStore';
+import { useUserSettingsStore } from '@/stores/useUserSettingsStore';
+import { setHistoryPreference } from '@/api/historyApi';
 import ContentState from '@/components/ContentState.vue'; // 假设你已有此组件
 import defaultAvatar from '@/assets/avatar.png'; // 确保路径正确
 import { BASE_URL } from '@/api/request';
@@ -203,6 +232,7 @@ import {
 const route = useRoute();
 const router = useRouter();
 const store = useUserProfileStore();
+const settingsStore = useUserSettingsStore();
 
 // 图标映射辅助函数
 const iconMap = {
@@ -214,6 +244,11 @@ const editUser = () => {
   if (store.user) {
     router.push(`/user/${store.user.uid}/edit`);
   }
+};
+
+const onRecordViewHistoryChange = (value) => {
+  settingsStore.setRecordViewHistory(value);
+  setHistoryPreference(!value);
 };
 
 const handleCardClick = (card) => {
@@ -231,10 +266,22 @@ const avatarUrl = computed(() => {
   return /^https?:\/\//i.test(avatar) ? avatar : `${BASE_URL}${avatar}`;
 });
 
+watch(
+  () => route.query.tab,
+  (tab) => {
+    if (tab && ['dynamic', 'favorite', 'history', 'settings'].includes(tab)) {
+      store.setActiveTab(tab);
+    }
+  },
+  { immediate: true }
+);
+
 onMounted(async () => {
   const uid = route.params.uid;
   await store.fetchUser(uid);
-  await store.fetchContent();
+  if (!route.query.tab || !['dynamic', 'favorite', 'history', 'settings'].includes(route.query.tab)) {
+    await store.fetchContent();
+  }
 });
 </script>
 

@@ -1,4 +1,4 @@
-﻿<template>
+<template>
   <div class="p-6">
     <div class="flex items-center justify-between mb-4">
       <div class="flex items-center gap-3">
@@ -33,9 +33,11 @@
           </el-tag>
         </template>
       </el-table-column>
-      <el-table-column label="操作" width="260">
+      <el-table-column label="操作" width="340">
         <template #default="{ row }">
           <el-button size="small" @click="openEdit(row)">编辑</el-button>
+          <el-button size="small" @click="moveCarousel(row.id, 'up')" :disabled="row.sortOrder === 1">上移</el-button>
+          <el-button size="small" @click="moveCarousel(row.id, 'down')" :disabled="row.sortOrder === listTotal">下移</el-button>
           <el-button size="small" type="warning" @click="toggle(row)">
             {{ row.enabled === 1 ? '设为下架' : '设为上架' }}
           </el-button>
@@ -43,6 +45,16 @@
         </template>
       </el-table-column>
     </el-table>
+    <div class="carousel-pagination">
+      <el-pagination
+        background
+        layout="total, prev, pager, next"
+        :current-page="listPage"
+        :page-size="listPageSize"
+        :total="listTotal"
+        @current-change="onPageChange"
+      />
+    </div>
 
     <el-dialog v-model="dialogVisible" :title="dialogTitle" width="620px">
       <el-form :model="form" label-width="95px">
@@ -199,7 +211,8 @@ import {
   updateCarouselItem,
   deleteCarouselItem,
   toggleCarouselItem,
-  uploadCarouselImage
+  uploadCarouselImage,
+  moveCarouselItem
 } from '@/api/homeCarouselApi'
 import { toAbsoluteUrl, getAnimeEpisodes } from '@/api/animeApi'
 import { getComicChapters } from '@/api/comicApi'
@@ -214,6 +227,9 @@ const IMAGE_TYPE_UPLOAD = 2
 const configId = ref(1)
 const items = ref([])
 const loading = ref(false)
+const listPage = ref(1)
+const listPageSize = ref(10)
+const listTotal = ref(0)
 const dialogVisible = ref(false)
 const dialogTitle = ref('新增轮播图')
 const contentSelectVisible = ref(false)
@@ -287,13 +303,25 @@ const buildInternalLink = (content) => {
     return albumId ? `${base}/album/${albumId}` : base
   }
   if (isEpisodeType(content.contentType)) {
-    return `${base}/${content.id}${buildQuery({ episodeId: form.value.episodeId })}`
+    const episodeId = form.value.episodeId
+    if (episodeId) {
+      return `${base}/${content.id}${buildQuery({ episodeId })}`
+    }
+    return `${base}/${content.id}`
   }
   if (Number(content.contentType) === 3) {
-    return `${base}/${content.id}/read${buildQuery({ chapterId: form.value.chapterId })}`
+    const chapterId = form.value.chapterId
+    if (chapterId) {
+      return `${base}/${content.id}/read${buildQuery({ chapterId })}`
+    }
+    return `${base}/${content.id}`
   }
   if (Number(content.contentType) === 4) {
-    return `${base}/${content.id}/read${buildQuery({ chapterId: form.value.chapterId })}`
+    const chapterId = form.value.chapterId
+    if (chapterId) {
+      return `${base}/${content.id}/read${buildQuery({ chapterId })}`
+    }
+    return `${base}/${content.id}`
   }
   return `${base}/${content.id}`
 }
@@ -301,15 +329,27 @@ const buildInternalLink = (content) => {
 const fetchList = async () => {
   loading.value = true
   try {
-    const res = await getCarouselList(configId.value)
+    const res = await getCarouselList(configId.value, listPage.value, listPageSize.value)
     if (res.code === 200) {
-      items.value = res.data || []
+      const data = res.data || {}
+      const list = data.items ?? []
+      items.value = list
+      listTotal.value = Number(data.total) ?? 0
+      if (list.length === 0 && listPage.value > 1) {
+        listPage.value = 1
+        return fetchList()
+      }
     } else {
       ElMessage.error(res.message || '加载失败')
     }
   } finally {
     loading.value = false
   }
+}
+
+const onPageChange = (page) => {
+  listPage.value = page
+  fetchList()
 }
 
 const resetForm = () => {
@@ -488,6 +528,20 @@ const remove = async (row) => {
     }
   } catch (error) {
     // ignore
+  }
+}
+
+const moveCarousel = async (id, direction) => {
+  try {
+    const res = await moveCarouselItem(id, direction)
+    if (res.code === 200) {
+      ElMessage.success('排序已更新')
+      fetchList()
+    } else {
+      ElMessage.error(res.message || '排序失败')
+    }
+  } catch (error) {
+    ElMessage.error('排序失败')
   }
 }
 
@@ -705,6 +759,12 @@ onMounted(fetchList)
 .cropper-img {
   display: block;
   max-width: 100%;
+}
+
+.carousel-pagination {
+  margin-top: 16px;
+  display: flex;
+  justify-content: flex-end;
 }
 </style>
 

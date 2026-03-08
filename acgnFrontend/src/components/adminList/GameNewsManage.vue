@@ -40,15 +40,17 @@
           >
             <div class="admin-card-thumb admin-card-thumb-16x9">
               <el-image
+                v-if="resolveNewsCover(row)"
                 :src="resolveNewsCover(row)"
                 fit="cover"
-                :preview-src-list="resolveNewsCover(row) ? [resolveNewsCover(row)] : []"
+                :preview-src-list="[resolveNewsCover(row)]"
                 :preview-teleported="true"
               >
                 <template #error>
-                  <div class="admin-thumb-placeholder">无封面</div>
+                  <div class="admin-thumb-placeholder">暂无封面</div>
                 </template>
               </el-image>
+              <div v-else class="admin-thumb-placeholder">暂无封面</div>
             </div>
 
             <div class="admin-card-info">
@@ -134,12 +136,14 @@
       </el-table-column>
     </el-table>
 
-    <div class="pagination">
+    <div class="pagination-wrap">
       <el-pagination
         v-model:current-page="pagination.page"
         v-model:page-size="pagination.size"
-        layout="prev, pager, next, sizes, jumper"
+        :page-sizes="[6, 10, 20, 50]"
+        layout="total, prev, pager, next, sizes, jumper"
         :total="pagination.total"
+        :background="true"
         @current-change="fetchList"
         @size-change="fetchList"
       />
@@ -150,7 +154,7 @@
         <el-form-item label="标题" prop="title">
           <el-input v-model="form.title" placeholder="请输入标题" />
         </el-form-item>
-        <el-form-item label="封面">
+        <el-form-item label="封面（选填）">
           <CoverUploadCropper
             v-model="coverModel"
             :pending-file="form.pendingCoverFile"
@@ -254,7 +258,7 @@ const { getSettings } = useAdminSettings()
 const adminSettings = getSettings()
 
 const filters = reactive({ keyword: '', status: null, gameId: null })
-const pagination = reactive({ page: 1, size: 10, total: 0 })
+const pagination = reactive({ page: 1, size: 6, total: 0 })
 
 const dialogVisible = ref(false)
 const contentDialogVisible = ref(false)
@@ -333,11 +337,14 @@ const fetchList = async () => {
       status: filters.status,
       gameId: filters.gameId ? Number(filters.gameId) : undefined,
     })
-    tableData.value = (resp?.records || []).map((item) => ({
+    const raw = resp?.data ?? resp
+    const list = raw?.records ?? resp?.records ?? []
+    const total = typeof raw?.total === 'number' ? raw.total : (resp?.total ?? 0)
+    tableData.value = list.map((item) => ({
       ...item,
       coverUrl: item?.coverUrl || item?.cover || '',
     }))
-    pagination.total = resp?.total || 0
+    pagination.total = total
   } catch (error) {
     ElMessage.error(error?.message || '获取新闻列表失败')
   } finally {
@@ -574,10 +581,12 @@ onMounted(() => {
   width: 220px;
 }
 
-.pagination {
+.pagination-wrap {
   margin-top: 16px;
+  min-height: 36px;
   display: flex;
   justify-content: flex-end;
+  align-items: center;
 }
 
 .news-form {

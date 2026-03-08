@@ -620,7 +620,8 @@ async function performUploadRequest(options) {
     uploadStatusText.value = 'Upload completed. Backend processing...'
     if (taskId) {
       uploadPolling.value = true
-      for (let i = 0; i < 120; i += 1) {
+      let completed = false
+      for (let i = 0; i < 900; i += 1) {
         if (uploadCancelled) return
         const status = await getTrackSourceUploadTaskStatus(taskId)
         if (status?.progress != null) {
@@ -630,13 +631,17 @@ async function performUploadRequest(options) {
           sources = Array.isArray(status?.sources) ? status.sources : []
           uploadProgress.value = 100
           uploadStatusText.value = 'Processing completed'
+          completed = true
           break
         }
         if (status?.status === 'FAILED') {
           throw new Error(status?.error || 'Audio upload failed')
         }
         uploadStatusText.value = 'Backend processing...'
-        await new Promise(resolve => setTimeout(resolve, 1200))
+        await new Promise(resolve => setTimeout(resolve, 2000))
+      }
+      if (!completed) {
+        throw new Error('Backend processing timeout, please refresh and retry')
       }
       uploadPolling.value = false
     } else {

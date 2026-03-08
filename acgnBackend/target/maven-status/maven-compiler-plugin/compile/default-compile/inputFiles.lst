@@ -241,7 +241,6 @@ E:\springBootProject\acgnProject\acgnBackend\src\main\java\com\acgn\service\impl
 E:\springBootProject\acgnProject\acgnBackend\src\main\java\com\acgn\service\impl\user\UserAccountServiceImpl.java
 E:\springBootProject\acgnProject\acgnBackend\src\main\java\com\acgn\dto\IdNameVO.java
 E:\springBootProject\acgnProject\acgnBackend\src\main\java\com\acgn\service\impl\tag\TagServiceImpl.java
-E:\springBootProject\acgnProject\acgnBackend\src\main\java\com\acgn\controller\GameLibraryController.java
 E:\springBootProject\acgnProject\acgnBackend\src\main\java\com\acgn\mapper\FavoriteItemMapper.java
 E:\springBootProject\acgnProject\acgnBackend\src\main\java\com\acgn\entity\GamePlayHistory.java
 E:\springBootProject\acgnProject\acgnBackend\src\main\java\com\acgn\mapper\PlaylistMapper.java

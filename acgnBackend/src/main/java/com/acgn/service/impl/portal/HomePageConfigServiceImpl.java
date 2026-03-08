@@ -21,12 +21,15 @@ import com.acgn.mapper.HomePageConfigMapper;
 import com.acgn.mapper.HomeRecommendationItemMapper;
 import com.acgn.mapper.HomeSectionConfigMapper;
 import com.acgn.mapper.AlbumMapper;
+import com.acgn.mapper.GameMapper;
 import com.acgn.mapper.MusicMapper;
+import com.acgn.entity.Game;
 import com.acgn.service.content.ContentService;
 import com.acgn.service.game.GameNewsPortalService;
 import com.acgn.service.portal.HomeCarouselService;
 import com.acgn.service.portal.HomePageConfigService;
 import com.acgn.service.portal.LatestUpdateService;
+import com.acgn.service.recommend.RecommendItemVO;
 import com.acgn.service.recommend.RecommendService;
 import com.acgn.vo.game.news.GameNewsPortalListItemVO;
 import com.baomidou.mybatisplus.core.conditions.query.QueryWrapper;
@@ -71,6 +74,7 @@ public class HomePageConfigServiceImpl implements HomePageConfigService {
     private final ObjectMapper objectMapper;
     private final ContentService contentService;
     private final AlbumMapper albumMapper;
+    private final GameMapper gameMapper;
     private final MusicMapper musicMapper;
     private final HomeCarouselService homeCarouselService;
     private final GameNewsPortalService gameNewsPortalService;
@@ -739,12 +743,14 @@ public class HomePageConfigServiceImpl implements HomePageConfigService {
                 continue;
             }
             for (Object itemObj : (List<?>) itemsObj) {
-                if (!(itemObj instanceof Map)) {
-                    continue;
-                }
-                Long contentId = parseContentId(((Map<?, ?>) itemObj).get("contentId"));
-                if (contentId == null) {
-                    contentId = parseContentId(((Map<?, ?>) itemObj).get("id"));
+                Long contentId = null;
+                if (itemObj instanceof Map) {
+                    contentId = parseContentId(((Map<?, ?>) itemObj).get("contentId"));
+                    if (contentId == null) {
+                        contentId = parseContentId(((Map<?, ?>) itemObj).get("id"));
+                    }
+                } else if (itemObj instanceof RecommendItemVO) {
+                    contentId = ((RecommendItemVO) itemObj).getContentId();
                 }
                 if (contentId != null) {
                     contentIds.add(contentId);
@@ -760,6 +766,15 @@ public class HomePageConfigServiceImpl implements HomePageConfigService {
                 // 只保留未下架且未删除的内容（status==2 为下架）
                 .filter(content -> !Objects.equals(content.getStatus(), com.acgn.common.enums.NovelStatusEnum.OFF_SHELF.getCode()))
                 .collect(Collectors.toMap(Content::getId, Function.identity(), (a, b) -> a));
+        List<Long> gameContentIds = contentMap.values().stream()
+                .filter(c -> Objects.equals(c.getContentType(), ContentType.GAME.getCode()))
+                .map(Content::getId)
+                .collect(Collectors.toList());
+        Map<Long, Game> gameMap = CollectionUtils.isEmpty(gameContentIds)
+                ? new HashMap<>()
+                : gameMapper.selectBatchIds(gameContentIds).stream()
+                        .filter(Objects::nonNull)
+                        .collect(Collectors.toMap(Game::getId, Function.identity(), (a, b) -> a));
         Map<Long, Album> albumByContentId = loadAlbumByContentIds(contentMap.values().stream()
                 .filter(content -> Objects.equals(content.getContentType(), ContentType.ALBUM.getCode()))
                 .map(Content::getId)
@@ -806,6 +821,18 @@ public class HomePageConfigServiceImpl implements HomePageConfigService {
                 continue;
             }
             for (Object itemObj : (List<?>) itemsObj) {
+                if (itemObj instanceof RecommendItemVO) {
+                    RecommendItemVO vo = (RecommendItemVO) itemObj;
+                    Long contentId = vo.getContentId();
+                    if (contentId == null) {
+                        continue;
+                    }
+                    Game game = gameMap.get(contentId);
+                    if (game != null && StringUtils.hasText(game.getDescrBrief()) && !StringUtils.hasText(vo.getDescrBrief())) {
+                        vo.setDescrBrief(game.getDescrBrief());
+                    }
+                    continue;
+                }
                 if (!(itemObj instanceof Map)) {
                     continue;
                 }
@@ -824,6 +851,9 @@ public class HomePageConfigServiceImpl implements HomePageConfigService {
                     if (album != null && album.getContentId() != null) {
                         item.put("contentId", album.getContentId());
                         item.put("id", album.getContentId());
+                        if (StringUtils.hasText(album.getCoverUrl())) {
+                            item.put("coverUrl", album.getCoverUrl());
+                        }
                         content = contentMap.get(album.getContentId());
                         if (content == null) {
                             content = contentService.getById(album.getContentId());
@@ -847,12 +877,29 @@ public class HomePageConfigServiceImpl implements HomePageConfigService {
                     item.put("contentType", content.getContentType());
                 }
                 Integer contentType = content.getContentType();
+                if (Objects.equals(contentType, ContentType.GAME.getCode())) {
+                    Game game = contentId != null ? gameMap.get(contentId) : null;
+                    if (game != null && StringUtils.hasText(game.getDescrBrief()) && !StringUtils.hasText(asString(item.get("descrBrief")))) {
+                        item.put("descrBrief", game.getDescrBrief());
+                    }
+                }
                 if (Objects.equals(contentType, ContentType.ALBUM.getCode())) {
                     item.put("contentId", content.getId());
                     item.put("id", content.getId());
                     Album album = albumByContentId.get(content.getId());
+                    if (album == null) {
+                        List<Album> list = albumMapper.selectList(
+                                Wrappers.<Album>lambdaQuery().eq(Album::getContentId, content.getId()).eq(Album::getIsDeleted, 0).last("LIMIT 1"));
+                        album = CollectionUtils.isEmpty(list) ? null : list.get(0);
+                    }
                     if (album != null && album.getId() != null) {
                         item.put("albumId", album.getId());
+                    }
+                    if (!StringUtils.hasText(asString(item.get("coverUrl")))) {
+                        String cover = (album != null && StringUtils.hasText(album.getCoverUrl())) ? album.getCoverUrl() : content.getCoverUrl();
+                        if (StringUtils.hasText(cover)) {
+                            item.put("coverUrl", cover);
+                        }
                     }
                 }
                 if (Objects.equals(contentType, 6)) {
@@ -1150,6 +1197,10 @@ public class HomePageConfigServiceImpl implements HomePageConfigService {
     }
 
 
+    /**
+     * 今日推荐专辑：仅校验「存在的」content 必须为专辑类型。
+     * 不存在的 contentId 或已下架专辑允许保存，仅不会在用户端首页展示（由 enrichPayloadWithContent 过滤）。
+     */
     private void validateAlbumContentOnly(String payloadJson) {
         if (!StringUtils.hasText(payloadJson)) {
             return;
@@ -1164,8 +1215,11 @@ public class HomePageConfigServiceImpl implements HomePageConfigService {
                 .collect(Collectors.toMap(Content::getId, Function.identity(), (a, b) -> a));
         for (Long id : contentIds) {
             Content content = contentMap.get(id);
-            if (content == null || !ContentType.isAnyOf(content.getContentType(), ContentType.ALBUM)) {
-                throw new IllegalArgumentException("首页配置仅允许保存专辑 contentId");
+            if (content == null) {
+                continue;
+            }
+            if (!ContentType.isAnyOf(content.getContentType(), ContentType.ALBUM)) {
+                throw new IllegalArgumentException("首页配置仅允许保存专辑 contentId，contentId " + id + " 类型不是专辑(contentType=7)");
             }
         }
     }
@@ -1191,7 +1245,11 @@ public class HomePageConfigServiceImpl implements HomePageConfigService {
             if (!(item instanceof Map)) {
                 continue;
             }
-            Long id = parseContentId(((Map<?, ?>) item).get("contentId"));
+            Map<?, ?> itemMap = (Map<?, ?>) item;
+            Long id = parseContentId(itemMap.get("contentId"));
+            if (id == null) {
+                id = parseContentId(itemMap.get("id"));
+            }
             if (id != null) {
                 ids.add(id);
             }

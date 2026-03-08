@@ -89,6 +89,8 @@
           </button>
         </div>
 
+        <NavbarMiniPlayer v-if="isLoggedIn && showNavbarPlayer && playerStore.currentTrack" />
+
         <!-- 用户信息（可点击跳转个人空间） -->
         <div
             class="flex items-center gap-2 pl-3 border-l border-slate-700/70 hover:opacity-90 transition"
@@ -117,6 +119,10 @@
 <script setup>
 import { computed } from 'vue'
 import defaultAvatar from '@/assets/avatar.png'
+import { getToken } from '@/js/auth.js'
+import { useMusicPlayerStore } from '@/stores/useMusicPlayerStore'
+import { useUserSettingsStore } from '@/stores/useUserSettingsStore'
+import NavbarMiniPlayer from '@/components/NavbarMiniPlayer.vue'
 
 const props = defineProps({
   showHeader: {
@@ -150,6 +156,11 @@ const props = defineProps({
 })
 
 const emit = defineEmits(['back', 'toggle-directory', 'profile', 'mouseenter', 'mouseleave'])
+
+const playerStore = useMusicPlayerStore()
+const settingsStore = useUserSettingsStore()
+const isLoggedIn = computed(() => !!getToken())
+const showNavbarPlayer = computed(() => settingsStore.showNavbarPlayer)
 
 const displayAvatar = computed(() => props.userAvatar || defaultAvatar)
 const displayNickname = computed(() => props.userNickname || '游客')

@@ -1862,7 +1862,6 @@ onBeforeUnmount(() => {
   margin-bottom: 16px;
   flex-wrap: wrap;
 }
-.
 .pagination {
   margin-top: 16px;
   display: flex;

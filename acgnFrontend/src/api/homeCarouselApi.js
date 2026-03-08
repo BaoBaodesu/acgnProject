@@ -1,11 +1,11 @@
 import { adminRequest } from '@/api/adminRequest.js'
 import request from '@/api/request.js'
 
-export function getCarouselList(configId) {
+export function getCarouselList(configId, page = 1, pageSize = 10) {
   return adminRequest({
     url: '/home/carousel/list',
     method: 'get',
-    params: { configId }
+    params: { configId, page, pageSize }
   })
 }
 
@@ -37,6 +37,14 @@ export function sortCarouselItems(ids) {
     url: '/home/carousel/sort',
     method: 'post',
     data: ids
+  })
+}
+
+export function moveCarouselItem(id, direction) {
+  return adminRequest({
+    url: `/home/carousel/${id}/move`,
+    method: 'post',
+    params: { direction }
   })
 }
 

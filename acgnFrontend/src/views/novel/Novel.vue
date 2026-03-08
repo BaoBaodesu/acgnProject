@@ -93,9 +93,9 @@
             </button>
           </div>
         </div>
-        <div v-if="filteredWeeklySchedule.length" class="grid gap-4 sm:grid-cols-2 lg:grid-cols-3">
+        <div v-if="paginatedWeeklySchedule.length" class="grid gap-4 sm:grid-cols-2 lg:grid-cols-3">
           <div
-              v-for="item in filteredWeeklySchedule"
+              v-for="item in paginatedWeeklySchedule"
               :key="item.id + '-' + item.day"
               class="flex items-center gap-4 rounded-xl border border-gray-100 p-3 hover:shadow-sm transition cursor-pointer"
               @click="goNovelDetail(item.id)"
@@ -107,7 +107,15 @@
             </div>
           </div>
         </div>
-        <div v-else class="text-sm text-gray-400">暂无更新计划</div>
+        <div v-if="totalWeeklyCount > weeklyPageSize" class="mt-4 flex justify-center">
+          <el-pagination
+              v-model:current-page="weeklyPage"
+              :page-size="weeklyPageSize"
+              :total="totalWeeklyCount"
+              layout="prev, pager, next, jumper"
+          />
+        </div>
+        <div v-else-if="!filteredWeeklySchedule.length" class="text-sm text-gray-400">暂无更新计划</div>
       </section>
 
       <!-- 2. 最近更新小说 -->
@@ -150,7 +158,7 @@
 </template>
 
 <script setup>
-import { computed, onMounted, ref } from 'vue'
+import { computed, onMounted, ref, watch } from 'vue'
 import { useRouter } from 'vue-router'
 import FollowNovel from '@/components/novel/FollowNovel.vue'
 import RecentUpdateNovel from '@/components/novel/RecentUpdateNovel.vue'
@@ -186,6 +194,19 @@ const filteredWeeklySchedule = computed(() =>
     ? weeklySchedule.value
     : weeklySchedule.value.filter(item => item.day === currentDay.value)
 )
+const weeklyPageSize = 9
+const weeklyPage = ref(1)
+const totalWeeklyCount = computed(() => filteredWeeklySchedule.value.length)
+const paginatedWeeklySchedule = computed(() => {
+  const list = filteredWeeklySchedule.value
+  const start = (weeklyPage.value - 1) * weeklyPageSize
+  return list.slice(start, start + weeklyPageSize)
+})
+watch(currentDay, () => { weeklyPage.value = 1 })
+watch(totalWeeklyCount, (total) => {
+  const maxPage = Math.max(1, Math.ceil(total / weeklyPageSize))
+  if (weeklyPage.value > maxPage) weeklyPage.value = 1
+})
 
 const unwrap = (res) => {
   if (res && typeof res === 'object' && 'code' in res) {

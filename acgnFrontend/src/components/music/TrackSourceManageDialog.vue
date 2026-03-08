@@ -77,6 +77,7 @@ import { ElMessage, ElMessageBox } from 'element-plus'
 import {
   fetchAdminTrackSources,
   startTrackSourceUploadTask,
+  getTrackSourceUploadTaskStatus,
   deleteAdminTrackSource,
   setAdminTrackPrimarySource,
 } from '@/api/adminMusicApi'
@@ -195,7 +196,7 @@ async function doUpload(options) {
   transcodeProgress.value = 0
   stopTranscodeProgressTimer()
   try {
-    await startTrackSourceUploadTask(
+    const taskResp = await startTrackSourceUploadTask(
       props.trackId,
       options.file,
       undefined,
@@ -216,6 +217,27 @@ async function doUpload(options) {
         }
       }
     )
+    const taskId = taskResp?.taskId || taskResp?.id
+    if (taskId) {
+      let completed = false
+      for (let i = 0; i < 900; i += 1) {
+        const status = await getTrackSourceUploadTaskStatus(taskId)
+        if (status?.progress != null) {
+          transcodeProgress.value = Math.max(transcodeProgress.value, Number(status.progress) || 0)
+        }
+        if (status?.status === 'COMPLETED') {
+          completed = true
+          break
+        }
+        if (status?.status === 'FAILED') {
+          throw new Error(status?.error || '上传处理失败')
+        }
+        await new Promise(resolve => setTimeout(resolve, 2000))
+      }
+      if (!completed) {
+        throw new Error('后台处理超时，请稍后刷新查看结果')
+      }
+    }
     stopTranscodeProgressTimer()
     transcodeProgress.value = 100
     uploadStatusText.value = '上传完成'

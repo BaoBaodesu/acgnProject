@@ -19,3 +19,5 @@ debugLog/
 *.tmp
 *.temp
 FileData/
+/.log/
+.log/

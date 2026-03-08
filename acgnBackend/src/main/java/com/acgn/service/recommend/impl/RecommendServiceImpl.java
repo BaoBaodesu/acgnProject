@@ -820,6 +820,15 @@ public class RecommendServiceImpl implements RecommendService {
         } catch (Exception ignored) {
             log.debug("构建推荐条目缺少内容详情 contentId={}", contentId);
         }
+        if ("game".equals(contentType)) {
+            try {
+                Map<String, Object> gameRow = jdbcTemplate.queryForMap("SELECT descr_brief FROM game WHERE id = ? AND is_deleted = 0", contentId);
+                Object brief = gameRow.get("descr_brief");
+                vo.setDescrBrief(brief != null ? brief.toString().trim() : null);
+            } catch (Exception ignored) {
+                // 无 game 行或无简介时忽略
+            }
+        }
         return vo;
     }
 

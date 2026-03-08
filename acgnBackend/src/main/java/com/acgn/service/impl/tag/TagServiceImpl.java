@@ -1,8 +1,11 @@
 package com.acgn.service.impl.tag;
 
+import com.acgn.entity.ContentTag;
 import com.acgn.entity.Tag;
+import com.acgn.mapper.ContentTagMapper;
 import com.acgn.mapper.TagMapper;
 import com.acgn.service.tag.TagService;
+import com.baomidou.mybatisplus.core.conditions.query.LambdaQueryWrapper;
 import com.baomidou.mybatisplus.extension.service.impl.ServiceImpl;
 import lombok.RequiredArgsConstructor;
 import org.springframework.dao.DuplicateKeyException;
@@ -11,6 +14,7 @@ import org.springframework.util.CollectionUtils;
 import org.springframework.util.StringUtils;
 
 import java.util.ArrayList;
+import java.util.Comparator;
 import java.util.Collections;
 import java.util.HashMap;
 import java.util.LinkedHashSet;
@@ -26,6 +30,8 @@ import java.util.stream.Collectors;
 public class TagServiceImpl extends ServiceImpl<TagMapper, Tag> implements TagService {
 
     private static final int DEFAULT_MAX_TAGS_PER_CONTENT = 3;
+
+    private final ContentTagMapper contentTagMapper;
 
     @Override
     public List<Tag> ensureTags(List<Tag> candidates) {
@@ -194,6 +200,28 @@ public class TagServiceImpl extends ServiceImpl<TagMapper, Tag> implements TagSe
         return this.lambdaQuery()
                 .orderByDesc(Tag::getCreateTime)
                 .list();
+    }
+
+    @Override
+    public List<Tag> listByContentType(Integer contentType) {
+        if (contentType == null) {
+            return Collections.emptyList();
+        }
+        List<Long> tagIds = contentTagMapper.selectList(
+                new LambdaQueryWrapper<ContentTag>()
+                        .select(ContentTag::getTagId)
+                        .eq(ContentTag::getContentType, contentType))
+                .stream()
+                .map(ContentTag::getTagId)
+                .filter(Objects::nonNull)
+                .distinct()
+                .collect(Collectors.toList());
+        if (tagIds.isEmpty()) {
+            return Collections.emptyList();
+        }
+        List<Tag> list = this.listByIds(tagIds);
+        list.sort(Comparator.comparing(t -> t.getName() != null ? t.getName() : ""));
+        return list;
     }
 
     private String normalizeName(String name) {

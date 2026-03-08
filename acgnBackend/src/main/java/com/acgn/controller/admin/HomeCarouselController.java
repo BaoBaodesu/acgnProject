@@ -24,8 +24,17 @@ public class HomeCarouselController {
 
     @GetMapping("/admin/home/carousel/list")
     @PreAuthorize("hasAuthority('PERM_CONTENT_WRITE')")
-    public Result list(@RequestParam Long configId) {
-        return Result.success(homeCarouselService.getCarouselList(configId));
+    public Result list(@RequestParam Long configId,
+                      @RequestParam(defaultValue = "1") Integer page,
+                      @RequestParam(defaultValue = "10") Integer pageSize) {
+        return Result.success(homeCarouselService.getCarouselPage(configId, page, pageSize));
+    }
+
+    @PostMapping("/admin/home/carousel/{id}/move")
+    @PreAuthorize("hasAuthority('PERM_CONTENT_WRITE')")
+    public Result move(@PathVariable Long id, @RequestParam String direction) {
+        homeCarouselService.moveCarouselItem(id, direction);
+        return Result.success("排序已更新");
     }
 
     @PostMapping("/admin/home/carousel")

@@ -66,12 +66,12 @@
     </el-table>
 
     <div class="panel-footer">
-      <el-button type="primary" @click="openDialog">从已有内容选择</el-button>
+      <el-button type="primary" @click="openDialog">选择内容</el-button>
     </div>
 
     <el-dialog
       v-model="dialogVisible"
-      title="从已有内容选择"
+      title="选择内容"
       width="900px"
       class="content-dialog"
     >
@@ -87,32 +87,34 @@
         </el-select>
         <el-button type="primary" @click="fetchSearch">搜索</el-button>
       </div>
-      <el-table :data="searchResults" style="width: 100%" empty-text="暂无内容">
-        <el-table-column prop="id" label="ID" width="120" />
-        <el-table-column prop="title" label="标题" min-width="240" />
-        <el-table-column label="类型" width="120">
-          <template #default="scope">
-            {{ formatType(scope.row.contentType) }}
-          </template>
-        </el-table-column>
-        <el-table-column label="更新时间" width="180">
-          <template #default="scope">
-            {{ scope.row.updateTime || '-' }}
-          </template>
-        </el-table-column>
-        <el-table-column label="操作" width="120">
-          <template #default="scope">
-            <el-button
-              size="small"
-              type="primary"
-              :disabled="isAdded(scope.row)"
-              @click="addItem(scope.row)"
-            >
-              {{ isAdded(scope.row) ? '已添加' : '添加' }}
-            </el-button>
-          </template>
-        </el-table-column>
-      </el-table>
+      <div class="dialog-table-wrap">
+        <el-table :data="searchResults" style="width: 100%" empty-text="暂无内容" max-height="360">
+          <el-table-column prop="id" label="ID" width="120" />
+          <el-table-column prop="title" label="标题" min-width="240" />
+          <el-table-column label="类型" width="120">
+            <template #default="scope">
+              {{ formatType(scope.row.contentType) }}
+            </template>
+          </el-table-column>
+          <el-table-column label="更新时间" width="180">
+            <template #default="scope">
+              {{ scope.row.updateTime || '-' }}
+            </template>
+          </el-table-column>
+          <el-table-column label="操作" width="120">
+            <template #default="scope">
+              <el-button
+                size="small"
+                type="primary"
+                :disabled="isAdded(scope.row)"
+                @click="addItem(scope.row)"
+              >
+                {{ isAdded(scope.row) ? '已添加' : '添加' }}
+              </el-button>
+            </template>
+          </el-table-column>
+        </el-table>
+      </div>
       <div class="dialog-footer">
         <el-pagination
           background
@@ -396,8 +398,22 @@ const fetchSearch = async () => {
       pageSize: searchForm.pageSize
     })
     if (res.code === 200) {
-      searchResults.value = res.data?.items || []
-      searchTotal.value = res.data?.total || 0
+      const data = res.data || {}
+      const items = Array.isArray(data.items)
+        ? data.items
+        : Array.isArray(data.records)
+          ? data.records
+          : Array.isArray(data.list)
+            ? data.list
+            : []
+      const totalCount = Number(data.total ?? data.count ?? items.length) || 0
+      searchResults.value = items
+      searchTotal.value = totalCount
+      const maxPage = Math.max(1, Math.ceil(totalCount / searchForm.pageSize))
+      if (searchForm.page > maxPage) {
+        searchForm.page = maxPage
+        return fetchSearch()
+      }
     }
   } catch (error) {
     ElMessage.error('搜索内容失败')
@@ -451,6 +467,13 @@ onMounted(() => {
 watch(() => props.sectionKey, () => {
   syncSearchType()
 })
+
+watch(
+  () => [searchForm.keyword, searchForm.type],
+  () => {
+    searchForm.page = 1
+  }
+)
 </script>
 
 <style scoped>
@@ -497,14 +520,35 @@ watch(() => props.sectionKey, () => {
   flex-wrap: wrap;
 }
 
+.dialog-table-wrap {
+  min-height: 200px;
+}
+
 .dialog-footer {
   margin-top: 16px;
   display: flex;
   justify-content: flex-end;
+  flex-shrink: 0;
 }
 
 .content-dialog :deep(.el-dialog__body) {
+  display: flex;
+  flex-direction: column;
   max-height: 70vh;
+  overflow: hidden;
+}
+
+.content-dialog :deep(.dialog-toolbar) {
+  flex-shrink: 0;
+}
+
+.content-dialog :deep(.dialog-table-wrap) {
+  flex: 1;
+  min-height: 0;
   overflow: auto;
+}
+
+.content-dialog :deep(.dialog-footer) {
+  flex-shrink: 0;
 }
 </style>

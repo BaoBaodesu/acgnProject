@@ -48,8 +48,8 @@
             </div>
 
             <div class="novel-item-actions admin-action-buttons">
-              <el-button class="admin-action-btn" type="primary" @click="openChapterDrawer(row)">卷管理</el-button>
               <el-button class="admin-action-btn" type="primary" @click="openEditDialog(row)">编辑信息</el-button>
+              <el-button class="admin-action-btn" type="primary" @click="openChapterDrawer(row)">卷管理</el-button>
               <el-button class="admin-action-btn" @click="openRelationDialog(row)">关联内容</el-button>
               <el-button class="admin-stats-btn" type="primary" @click="openStats(row)">查看统计</el-button>
               <el-button
@@ -146,6 +146,36 @@
               class="hidden-file"
               @change="onCoverFileChange"
             />
+          </div>
+        </el-form-item>
+        <el-form-item label="更新计划" class="novel-form-full">
+          <div class="schedule-editor">
+            <div
+                v-for="(item, index) in novelForm.weeklySchedules"
+                :key="`novel-schedule-${index}`"
+                class="schedule-row"
+            >
+              <el-select v-model="item.weekday" placeholder="周几" style="width: 100px;">
+                <el-option
+                    v-for="opt in weekdayOptions"
+                    :key="opt.value"
+                    :label="opt.label"
+                    :value="opt.value"
+                />
+              </el-select>
+              <el-time-picker
+                  v-model="item.timeOfDay"
+                  placeholder="时间"
+                  value-format="HH:mm:ss"
+                  format="HH:mm"
+                  style="width: 120px;"
+              />
+              <el-switch v-model="item.status" :active-value="1" :inactive-value="0" />
+              <el-input v-model="item.remark" placeholder="备注" />
+              <el-button text type="danger" @click="removeScheduleRow(index)">移除</el-button>
+            </div>
+            <el-button size="small" @click="addScheduleRow">添加更新</el-button>
+            <div class="schedule-hint">配置每周更新日与预计更新时间。</div>
           </div>
         </el-form-item>
         <el-form-item label="简介" class="novel-form-full">
@@ -260,6 +290,7 @@ import { ElMessage, ElMessageBox } from 'element-plus'
 import {
   deleteNovel,
   getNovelPageAdmin,
+  getNovelWeeklySchedule,
   saveNovel,
   saveNovelWeeklySchedule,
   toAbsoluteUrl,
@@ -301,6 +332,38 @@ const categoryOptions = [
   { label: '悬疑', value: '悬疑' },
   { label: '其他', value: '其他' },
 ]
+
+const weekdayOptions = [
+  { label: '周一', value: 0 },
+  { label: '周二', value: 1 },
+  { label: '周三', value: 2 },
+  { label: '周四', value: 3 },
+  { label: '周五', value: 4 },
+  { label: '周六', value: 5 },
+  { label: '周日', value: 6 },
+]
+
+function normalizeWeeklySchedules(items) {
+  if (!Array.isArray(items)) return []
+  return items.map(item => ({
+    weekday: item?.weekday ?? 0,
+    timeOfDay: item?.timeOfDay ?? '',
+    status: item?.status ?? 1,
+    remark: item?.remark ?? '',
+  }))
+}
+
+function addScheduleRow() {
+  novelForm.weeklySchedules = [
+    ...(Array.isArray(novelForm.weeklySchedules) ? novelForm.weeklySchedules : []),
+    { weekday: 0, timeOfDay: '', status: 1, remark: '' },
+  ]
+}
+
+function removeScheduleRow(index) {
+  if (!Array.isArray(novelForm.weeklySchedules)) return
+  novelForm.weeklySchedules = novelForm.weeklySchedules.filter((_, idx) => idx !== index)
+}
 
 const tagOptions = ref([])
 const tagLoading = ref(false)
@@ -545,9 +608,15 @@ function resetFilters() {
   handleSearch()
 }
 
-function openEditDialog(row) {
+async function openEditDialog(row) {
   if (row) {
     dialogMode.value = 'edit'
+    let schedules = []
+    try {
+      schedules = await getNovelWeeklySchedule(row.id)
+    } catch (e) {
+      console.warn('获取更新计划失败', e)
+    }
     Object.assign(novelForm, {
       id: row.id,
       title: row.title || '',
@@ -557,7 +626,7 @@ function openEditDialog(row) {
       status: normalizeStatusValue(row.status),
       description: row.description || row.raw?.description || '',
       coverUrl: row.coverUrl || '',
-      weeklySchedules: [],
+      weeklySchedules: normalizeWeeklySchedules(schedules),
     })
     setCoverPreview(row.coverUrl || row.cover || '')
   } else {
@@ -661,7 +730,13 @@ async function saveNovelInfo() {
       coverBlob.value = null
     }
 
-    await saveNovelWeeklySchedule(targetId, { items: [] })
+    const scheduleItems = normalizeWeeklySchedules(novelForm.weeklySchedules).map((item) => ({
+      weekday: item.weekday,
+      timeOfDay: item.timeOfDay && String(item.timeOfDay).trim() !== '' ? item.timeOfDay : null,
+      status: item.status,
+      remark: item.remark ?? '',
+    }))
+    await saveNovelWeeklySchedule(targetId, { items: scheduleItems })
     dialogVisible.value = false
     fetchNovelList()
   } catch (error) {
@@ -893,4 +968,22 @@ onMounted(() => {
 .tag-checkbox-group { display: flex; flex-wrap: wrap; gap: 8px 12px; }
 .tag-dialog-footer { display: flex; justify-content: space-between; align-items: center; }
 .tag-dialog-footer .hint { font-size: 12px; color: #909399; }
+
+.schedule-editor {
+  display: flex;
+  flex-direction: column;
+  gap: 10px;
+}
+
+.schedule-row {
+  display: grid;
+  grid-template-columns: 100px 120px 80px minmax(120px, 1fr) auto;
+  gap: 10px;
+  align-items: center;
+}
+
+.schedule-hint {
+  font-size: 12px;
+  color: #909399;
+}
 </style>

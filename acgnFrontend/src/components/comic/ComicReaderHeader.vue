@@ -34,6 +34,7 @@
       </div>
 
       <div class="flex flex-wrap items-center gap-3 justify-between sm:justify-end w-full sm:w-auto">
+        <NavbarMiniPlayer v-if="isLoggedIn && showNavbarPlayer && playerStore.currentTrack" />
         <div class="flex items-center gap-3 min-w-0">
           <img
               :src="displayAvatar"
@@ -85,7 +86,11 @@ import { computed, defineProps, ref, watch } from 'vue'
 import { RouterLink, useRoute, useRouter } from 'vue-router'
 import defaultAvatar from '@/assets/avatar.png'
 import { toIdString } from '@/js/id'
+import { getToken } from '@/js/auth.js'
 import { fetchComicInteraction, toggleComicFollow } from '@/api/comicInteraction'
+import { useMusicPlayerStore } from '@/stores/useMusicPlayerStore'
+import { useUserSettingsStore } from '@/stores/useUserSettingsStore'
+import NavbarMiniPlayer from '@/components/NavbarMiniPlayer.vue'
 
 const props = defineProps({
   showToolbar: { type: Boolean, required: true },
@@ -104,6 +109,10 @@ const props = defineProps({
 
 const route = useRoute()
 const router = useRouter()
+const playerStore = useMusicPlayerStore()
+const settingsStore = useUserSettingsStore()
+const isLoggedIn = computed(() => !!getToken())
+const showNavbarPlayer = computed(() => settingsStore.showNavbarPlayer)
 
 const displayAvatar = computed(() => props.userAvatar || defaultAvatar)
 const displayNickname = computed(() => props.userNickname || '游客')

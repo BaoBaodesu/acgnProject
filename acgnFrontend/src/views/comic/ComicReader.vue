@@ -449,7 +449,7 @@ const loadChapterPages = async (chapterId) => {
     const normalized = (items || []).map((item) => ({
       ...item,
       imageUrl: toAbsoluteUrl(item.imageUrl),
-      previewUrl: toAbsoluteUrl(item.imageUrl)
+      previewUrl: toAbsoluteUrl(item.previewUrl || item.imageUrl)
     }))
     store.setPages(normalized)
     store.currentPage = normalized.length > 0 ? 1 : 0

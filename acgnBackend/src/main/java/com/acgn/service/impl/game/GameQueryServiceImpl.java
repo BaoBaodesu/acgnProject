@@ -22,6 +22,7 @@ import com.baomidou.mybatisplus.core.conditions.query.LambdaQueryWrapper;
 import com.baomidou.mybatisplus.core.conditions.update.UpdateWrapper;
 import java.time.LocalDate;
 import java.util.ArrayList;
+import java.util.Arrays;
 import java.util.Collection;
 import java.util.Collections;
 import java.util.Comparator;
@@ -273,10 +274,12 @@ public class GameQueryServiceImpl implements GameQueryService {
         if (!CollectionUtils.isEmpty(query.getPlatform())) {
             Set<String> targetPlatforms = query.getPlatform().stream()
                     .filter(StringUtils::hasText)
+                    .flatMap(s -> Arrays.stream(s.split(",")))
                     .map(String::trim)
+                    .filter(StringUtils::hasText)
                     .map(String::toLowerCase)
                     .collect(Collectors.toCollection(LinkedHashSet::new));
-            if (Collections.disjoint(targetPlatforms, new LinkedHashSet<>(game.getPlatformCodeList()))) {
+            if (targetPlatforms.isEmpty() || Collections.disjoint(targetPlatforms, new LinkedHashSet<>(game.getPlatformCodeList()))) {
                 return false;
             }
         }

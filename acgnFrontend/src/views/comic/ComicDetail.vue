@@ -341,7 +341,7 @@ async function loadDetail() {
     const [detailData, chaptersData, relatedData] = await Promise.all([
       getComicDetail(id.value),
       getComicChapters(id.value),
-      getRelatedComic(id.value)
+      getRelatedComic(id.value, 5)
     ])
     detail.value = detailData || null
     const titlesStore = useBreadcrumbTitlesStore()
@@ -350,7 +350,7 @@ async function loadDetail() {
     }
     chapters.value = Array.isArray(chaptersData?.items) ? chaptersData.items : []
     const relatedItems = Array.isArray(relatedData?.data) ? relatedData.data : []
-    related.value = relatedItems.map(item => ({
+    related.value = relatedItems.slice(0, 5).map(item => ({
       id: item.contentId ?? item.id,
       cover: toAbsoluteUrl(item.coverUrl || item.cover || ''),
       title: item.title || '',
@@ -453,10 +453,10 @@ watch(() => route.params.id, (next) => {
   max-width: 1100px;
   min-width: 0; /* 关键：允许文字换行，不会把布局顶坏 */
 }
-/* 相关漫画：尺寸/比例向顶部封面统一 */
+/* 相关漫画：一行 5 个卡片 */
 .related-grid {
   display: grid;
-  grid-template-columns: repeat(4, minmax(210px, 320px));
+  grid-template-columns: repeat(5, minmax(0, 1fr));
   gap: 16px;
   align-items: start;
   justify-content: start;
@@ -583,6 +583,9 @@ h1 {
   }
   .related-grid {
     grid-template-columns: repeat(2, minmax(0, 1fr));
+  }
+  .related-grid :deep(.related-card) {
+    max-width: none;
   }
   .info { max-width: 100%; }
 }

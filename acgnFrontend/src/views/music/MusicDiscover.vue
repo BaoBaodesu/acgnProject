@@ -319,7 +319,7 @@ const loadDiscover = async () => {
         coverUrl: toAbsoluteUrl(data.featuredAlbum.coverUrl),
       };
     }
-    newAlbums.value = (data.newAlbums || []).map(mapAlbumCard);
+    newAlbums.value = (data.newAlbums || []).map(mapAlbumCard).slice(0, 10);
     newTracks.value = (data.newTracks || []).map(mapTrack);
   } catch {
     featuredPlaylist.value = null;

@@ -1,4 +1,5 @@
 import request, { BASE_URL } from '@/api/request'
+import { getActivePinia } from 'pinia'
 
 const normalizeHistoryResponse = (resp) => {
     if (resp?.code != null) {
@@ -103,7 +104,26 @@ export const pauseHistory = async () => normalizeHistoryResponse(await request.p
 
 export const resumeHistory = async () => normalizeHistoryResponse(await request.post('/history/resume'))
 
+const shouldSkipRecord = async () => {
+    if (typeof window === 'undefined') return false
+    if (window.localStorage.getItem(HISTORY_PREF_KEY) === 'true') return true
+    try {
+        const pinia = getActivePinia()
+        if (pinia) {
+            const { useUserSettingsStore } = await import('@/stores/useUserSettingsStore')
+            const store = useUserSettingsStore(pinia)
+            if (store.recordViewHistory === false) return true
+        }
+    } catch (e) {
+        // ignore
+    }
+    return false
+}
+
 export const recordHistory = async (payload) => {
+    if (await shouldSkipRecord()) {
+        return Promise.resolve(normalizeHistoryResponse({ data: null }))
+    }
     const safe = payload ? { ...payload } : {}
     safe.contentType = normalizeContentType(safe.contentType)
     if (!historyPrefSynced && typeof window !== 'undefined') {
@@ -122,6 +142,9 @@ export const recordHistory = async (payload) => {
         } else {
             historyPrefSynced = true
         }
+    }
+    if (await shouldSkipRecord()) {
+        return Promise.resolve(normalizeHistoryResponse({ data: null }))
     }
     return normalizeHistoryResponse(await request.post('/history/record', safe))
 }

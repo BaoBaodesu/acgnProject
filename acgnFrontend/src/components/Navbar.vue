@@ -44,6 +44,9 @@
         </button>
       </form>
 
+      <!-- 迷你音乐播放器：仅登录且设置开启且有当前曲目时显示 -->
+      <NavbarMiniPlayer v-if="isLoggedIn && showNavbarPlayer && playerStore.currentTrack" />
+
       <!-- 功能按钮 -->
       <div class="user-actions">
         <span class="action" @click="goRanking">排行榜</span>
@@ -117,8 +120,10 @@ import request, { BASE_URL } from "@/api/request.js"
 import { ElMessageBox, ElMessage } from "element-plus"
 import { useUserStore } from "@/js/user.js"
 import { useMusicPlayerStore } from "@/stores/useMusicPlayerStore"
+import { useUserSettingsStore } from "@/stores/useUserSettingsStore"
 import { getToken, clearAuth } from "@/js/auth.js"
 import NotifyBell from "./notify/NotifyBell.vue"
+import NavbarMiniPlayer from "./NavbarMiniPlayer.vue"
 import { MagnifyingGlassIcon } from "@heroicons/vue/24/outline"
 
 const router = useRouter()
@@ -126,6 +131,9 @@ const route = useRoute()
 const menuItems = ["首页", "动画", "漫画", "游戏"]
 const searchQuery = ref(route.query.q ? String(route.query.q) : "")
 const userStore = useUserStore()
+const playerStore = useMusicPlayerStore()
+const settingsStore = useUserSettingsStore()
+const showNavbarPlayer = computed(() => settingsStore.showNavbarPlayer)
 
 // 静态资源建议用 URL 解析，避免在生产环境下相对路径失效
 const logo = new URL("@/assets/logo.png", import.meta.url).href
@@ -225,6 +233,14 @@ const handleCommand = async (command) => {
     case "profile":
       const uid = localStorage.getItem("uid")
       router.push(`/user/${uid}`)
+      break
+    case "settings":
+      const settingsUid = localStorage.getItem("uid") || userStore.user?.uid || "0"
+      router.push({ path: `/user/${settingsUid}`, query: { tab: "settings" } })
+      break
+    case "favorites":
+      const favUid = localStorage.getItem("uid") || userStore.user?.uid || "0"
+      router.push({ path: `/user/${favUid}`, query: { tab: "favorite" } })
       break
     default:
       console.log("Command:", command)

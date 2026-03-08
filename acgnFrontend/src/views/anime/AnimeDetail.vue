@@ -258,7 +258,7 @@ async function loadDetail() {
     const [detailData, episodesData, relatedData] = await Promise.all([
       getAnimeDetail(id.value),
       getAnimeEpisodes(id.value),
-      getRelatedAnime(id.value),
+      getRelatedAnime(id.value, 4),
     ])
 
     detail.value = detailData || null
@@ -267,7 +267,7 @@ async function loadDetail() {
     }
     episodes.value = Array.isArray(episodesData) ? episodesData : []
     const relatedItems = Array.isArray(relatedData?.data) ? relatedData.data : []
-    related.value = relatedItems.map(item => ({
+    related.value = relatedItems.slice(0, 4).map(item => ({
       id: item.contentId ?? item.id,
       cover: toAbsoluteUrl(item.coverUrl || item.cover || item.image || item.pic || ''),
       title: item.title || item.name || '',

@@ -4,7 +4,7 @@
 
       <div class="mb-6 flex items-center justify-between">
         <h1 class="text-3xl font-extrabold text-gray-900">
-          全网游戏库
+          全部游戏库
           <span class="ml-2 text-sm font-medium text-gray-500">{{ totalGames }} 款游戏</span>
         </h1>
       </div>
@@ -278,8 +278,14 @@ const fetchGames = async () => {
       ...filters,
       pageSize,
     };
+    // 平台、标签多选以逗号分隔传给后端，避免 GET 数组序列化与 Spring 绑定不一致
+    if (Array.isArray(params.platform) && params.platform.length) {
+      (params as Record<string, unknown>).platform = params.platform.join(',');
+    }
+    if (Array.isArray(params.tag) && params.tag.length) {
+      (params as Record<string, unknown>).tag = params.tag.join(',');
+    }
 
-    // 模拟 API 调用
     const res = await gameApi.searchGames(params);
     games.value = res.items; // 假设返回结构 { items: [], total: 100 }
     totalGames.value = res.total;

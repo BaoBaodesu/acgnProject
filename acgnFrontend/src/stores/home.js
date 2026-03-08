@@ -20,6 +20,8 @@ export const useHomeStore = defineStore('home', {
     activeTab: 'hot',
 
     carouselItems: [],
+    todayAlbums: [],
+    todayAlbumIndex: 0,
     todayAlbum: null,
     recommendList: [],
     latestList: [],
@@ -106,7 +108,14 @@ export const useHomeStore = defineStore('home', {
           const sections = payload.sections || {}
 
           this.carouselItems = this.filterEnabledItems(sections.carousel?.items || []).map(item => this.normalizeItem(item))
-          this.todayAlbum = this.normalizeItem(this.filterEnabledItems(sections['today-album']?.items || [])[0]) || null
+          const todayAlbums = this.filterEnabledItems(sections['today-album']?.items || [])
+            .map(item => this.normalizeItem(item))
+            .slice(0, 3)
+          this.todayAlbums = todayAlbums
+          this.todayAlbumIndex = todayAlbums.length > 0
+            ? Math.floor(Math.random() * todayAlbums.length)
+            : 0
+          this.todayAlbum = todayAlbums[this.todayAlbumIndex] || null
           this.recommendList = this.filterEnabledItems(sections.recommend?.items || []).map(item => this.normalizeItem(item))
           this.latestList = this.filterEnabledItems(sections.latest?.items || []).map(item => this.normalizeItem(item))
           this.animeList = this.filterEnabledItems(sections['hot-anime']?.items || []).map(item => this.normalizeItem(item))
@@ -192,6 +201,15 @@ export const useHomeStore = defineStore('home', {
     drawFortune() {
       const index = Math.floor(Math.random() * fortunePool.length)
       this.fortune = fortunePool[index]
+    },
+
+    nextTodayAlbum() {
+      if (!Array.isArray(this.todayAlbums) || this.todayAlbums.length <= 1) {
+        this.todayAlbum = this.todayAlbums?.[0] || null
+        return
+      }
+      this.todayAlbumIndex = (this.todayAlbumIndex + 1) % this.todayAlbums.length
+      this.todayAlbum = this.todayAlbums[this.todayAlbumIndex] || null
     },
 
     shuffleRecommend() {

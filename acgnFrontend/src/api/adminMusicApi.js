@@ -123,7 +123,7 @@ export const startTrackSourceUploadTask = (id, file, masterLevel, onProgress) =>
     formData.append('masterLevel', masterLevel)
   }
   return adminRequest.post(`/music/tracks/${encodeURIComponent(String(id))}/sources`, formData, {
-    timeout: 600000,
+    timeout: 0,
     onUploadProgress: (event) => {
       if (onProgress && event?.total) {
         onProgress(Math.round((event.loaded / event.total) * 100))
