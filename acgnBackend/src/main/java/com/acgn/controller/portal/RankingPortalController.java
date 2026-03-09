@@ -63,6 +63,8 @@ public class RankingPortalController {
             @RequestParam(defaultValue = "all") String type,
             @RequestParam(defaultValue = "7d") String period,
             @RequestParam(defaultValue = "score") String metric,
+            @RequestParam(defaultValue = "desc") String order,
+            @RequestParam(defaultValue = "false") boolean explore,
             @RequestParam(defaultValue = "100") int limit,
             @RequestParam(defaultValue = "1") int page,
             @RequestParam(defaultValue = "10") int size) {
@@ -80,13 +82,15 @@ public class RankingPortalController {
             for (String ct : types) {
                 all.addAll(rankingService.getRealtimeRanking(ct, rankType, perTypeLimit));
             }
-            all = sortByMetric(all, normalizedMetric);
-            snapshots = applyExploreSlots(all, safeLimit, "all|" + rankType + "|" + normalizedMetric);
+            all = sortByMetric(all, normalizedMetric, order);
+            snapshots = explore ? applyExploreSlots(all, safeLimit, "all|" + rankType + "|" + normalizedMetric)
+                    : trimToLimit(all, safeLimit);
         } else {
             int limitForType = Math.min(100, safeLimit * 3);
             List<RankingSnapshot> all = rankingService.getRealtimeRanking(type, rankType, limitForType);
-            all = sortByMetric(all, normalizedMetric);
-            snapshots = applyExploreSlots(all, safeLimit, type + "|" + rankType + "|" + normalizedMetric);
+            all = sortByMetric(all, normalizedMetric, order);
+            snapshots = explore ? applyExploreSlots(all, safeLimit, type + "|" + rankType + "|" + normalizedMetric)
+                    : trimToLimit(all, safeLimit);
         }
 
         int total = snapshots == null ? 0 : snapshots.size();
@@ -122,18 +126,33 @@ public class RankingPortalController {
         return ALLOWED_METRICS.contains(normalized) ? normalized : "score";
     }
 
-    private List<RankingSnapshot> sortByMetric(List<RankingSnapshot> snapshots, String metric) {
+    private List<RankingSnapshot> sortByMetric(List<RankingSnapshot> snapshots, String metric, String order) {
         if (snapshots == null || snapshots.isEmpty()) {
             return Collections.emptyList();
         }
-        Comparator<RankingSnapshot> comparator = Comparator
-                .comparingDouble((RankingSnapshot s) -> metricValueOf(s, metric)).reversed()
-                .thenComparing(
-                        (RankingSnapshot s) -> s.getHotScore() == null ? BigDecimal.ZERO : s.getHotScore(),
-                        Comparator.reverseOrder()
-                )
-                .thenComparingLong(s -> s.getContentId() == null ? Long.MAX_VALUE : s.getContentId());
-        return snapshots.stream().sorted(comparator).collect(Collectors.toList());
+        boolean desc = !"asc".equalsIgnoreCase(order != null ? order.trim() : "desc");
+        Comparator<RankingSnapshot> byMetric = Comparator.comparingDouble((RankingSnapshot s) -> metricValueOf(s, metric));
+        if (desc) {
+            byMetric = byMetric.reversed();
+        }
+        Comparator<RankingSnapshot> byHotScore = Comparator.comparing(
+                (RankingSnapshot s) -> s.getHotScore() == null ? BigDecimal.ZERO : s.getHotScore(),
+                desc ? Comparator.reverseOrder() : Comparator.naturalOrder());
+        return snapshots.stream()
+                .sorted(byMetric.thenComparing(byHotScore).thenComparingLong(s -> s.getContentId() == null ? Long.MAX_VALUE : s.getContentId()))
+                .collect(Collectors.toList());
+    }
+
+    private List<RankingSnapshot> trimToLimit(List<RankingSnapshot> all, int limit) {
+        if (all == null || all.isEmpty() || limit <= 0) {
+            return Collections.emptyList();
+        }
+        int end = Math.min(limit, all.size());
+        List<RankingSnapshot> trimmed = new ArrayList<>(all.subList(0, end));
+        for (int i = 0; i < trimmed.size(); i++) {
+            trimmed.get(i).setRankPosition(i + 1);
+        }
+        return trimmed;
     }
 
     private double metricValueOf(RankingSnapshot snapshot, String metric) {
@@ -162,6 +181,9 @@ public class RankingPortalController {
     }
 
     private String mapPeriodToRankType(String period) {
+        if ("all".equalsIgnoreCase(period)) {
+            return "all";
+        }
         if ("24h".equalsIgnoreCase(period)) {
             return "daily";
         }

@@ -37,6 +37,7 @@ export async function getNovelPage(params = {}) {
     coverUrl: record.coverUrl ?? record.cover ?? record.cover_url ?? "",
     status: record.status ?? null,
     category: record.category ?? "",
+    tags: record.tags ?? record.tagList ?? [],
     totalChapters: record.totalChapters ?? record.chapterCount ?? 0,
     wordCount: record.wordCount ?? record.totalWords ?? 0,
     latestChapterTitle: record.latestChapterTitle ?? record.latestChapter ?? record.lastChapterTitle ?? "",

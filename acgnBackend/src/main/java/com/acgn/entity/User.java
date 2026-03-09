@@ -92,6 +92,9 @@ public class User {
     @JsonFormat(pattern = "yyyy-MM-dd HH:mm:ss", timezone = "GMT+8")
     private Date lastLoginTime;
 
+    /** 推荐偏好 JSON，如 {"animeMin":2,"comicMin":2,"novelMin":2,"gameMin":2} */
+    @TableField("recommend_config")
+    private String recommendConfig;
 
     public Integer getUid() {
         return uid;

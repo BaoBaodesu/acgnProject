@@ -77,9 +77,14 @@ export function toggleHomeSectionItem(data) {
   })
 }
 
-export function getHomeData() {
+/**
+ * 获取门户首页数据
+ * @param {Object} [params] - 可选，今日推荐每类型最小数量 { animeMin, comicMin, novelMin, gameMin }
+ */
+export function getHomeData(params) {
   return request({
     url: '/portal/home',
-    method: 'get'
+    method: 'get',
+    params: params || {}
   })
 }

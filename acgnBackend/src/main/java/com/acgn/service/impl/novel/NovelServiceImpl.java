@@ -26,6 +26,8 @@ import org.springframework.util.StringUtils;
 import org.springframework.web.multipart.MultipartFile;
 
 import java.io.IOException;
+import java.util.Collections;
+import java.util.HashSet;
 import java.util.List;
 import java.util.Map;
 import java.util.function.Function;
@@ -106,20 +108,33 @@ public class NovelServiceImpl extends ServiceImpl<NovelMapper, Novel> implements
 
     @Override
     public Page<Novel> pageQuery(Page<Novel> page, String title, String author, Integer status, String category) {
-        return pageQuery(page, null, title, author, category, status, null);
+        return pageQuery(page, null, title, author, category, status, null, false, null);
     }
 
     @Override
     public Page<Novel> pageQuery(Page<Novel> page, String keyword, String title, String author, String category, Integer status, String sort) {
-        return pageQuery(page, keyword, title, author, category, status, sort, false);
+        return pageQuery(page, keyword, title, author, category, status, sort, false, null);
     }
 
     @Override
     public Page<Novel> pageQueryVisible(Page<Novel> page, String keyword, String title, String author, String category, Integer status, String sort) {
-        return pageQuery(page, keyword, title, author, category, status, sort, true);
+        return pageQuery(page, keyword, title, author, category, status, sort, true, null);
     }
 
-    private Page<Novel> pageQuery(Page<Novel> page, String keyword, String title, String author, String category, Integer status, String sort, boolean excludeOffShelf) {
+    @Override
+    public Page<Novel> pageQueryVisible(Page<Novel> page, String keyword, String title, String author, String category, Integer status, String sort, String tags) {
+        return pageQuery(page, keyword, title, author, category, status, sort, true, tags);
+    }
+
+    private Page<Novel> pageQuery(Page<Novel> page,
+                                  String keyword,
+                                  String title,
+                                  String author,
+                                  String category,
+                                  Integer status,
+                                  String sort,
+                                  boolean excludeOffShelf,
+                                  String tags) {
         String normalizedKeyword = normalize(keyword);
         String normalizedTitle = normalize(title);
         String normalizedAuthor = normalize(author);
@@ -144,9 +159,68 @@ public class NovelServiceImpl extends ServiceImpl<NovelMapper, Novel> implements
         }
 
         applySort(wrapper, normalizedSort);
-        Page<Novel> result = this.page(page, wrapper);
-        attachCoverUrls(result.getRecords());
-        return result;
+
+        // 未传 tags 时直接按数据库分页
+        if (!StringUtils.hasText(tags)) {
+            Page<Novel> result = this.page(page, wrapper);
+            attachCoverUrls(result.getRecords());
+            return result;
+        }
+
+        // 传入 tags 时，先按条件查出全部记录，再在内存中按标签过滤并手动分页
+        List<Novel> all = this.list(wrapper);
+        if (all == null || all.isEmpty()) {
+            page.setTotal(0L);
+            page.setRecords(Collections.emptyList());
+            return page;
+        }
+
+        java.util.Set<String> targetTags = parseCsvTags(tags);
+        if (targetTags.isEmpty()) {
+            attachCoverUrls(all);
+            page.setTotal((long) all.size());
+            int from = (int) Math.max((page.getCurrent() - 1) * page.getSize(), 0);
+            int to = (int) Math.min(from + page.getSize(), all.size());
+            if (from >= all.size()) {
+                page.setRecords(Collections.emptyList());
+            } else {
+                page.setRecords(all.subList(from, to));
+            }
+            return page;
+        }
+
+        List<Novel> filtered = all.stream()
+                .filter(novel -> {
+                    List<com.acgn.entity.Tag> tagList = contentTagService.listTags(novel.getId(), ContentType.NOVEL.getCode());
+                    if (tagList == null || tagList.isEmpty()) {
+                        return false;
+                    }
+                    for (com.acgn.entity.Tag tag : tagList) {
+                        String name = tag == null ? null : tag.getName();
+                        if (name != null && targetTags.contains(name)) {
+                            return true;
+                        }
+                    }
+                    return false;
+                })
+                .collect(Collectors.toList());
+
+        if (filtered.isEmpty()) {
+            page.setTotal(0L);
+            page.setRecords(Collections.emptyList());
+            return page;
+        }
+
+        attachCoverUrls(filtered);
+        page.setTotal((long) filtered.size());
+        int from = (int) Math.max((page.getCurrent() - 1) * page.getSize(), 0);
+        int to = (int) Math.min(from + page.getSize(), filtered.size());
+        if (from >= filtered.size()) {
+            page.setRecords(Collections.emptyList());
+        } else {
+            page.setRecords(filtered.subList(from, to));
+        }
+        return page;
     }
 
     @Override
@@ -283,6 +357,23 @@ public class NovelServiceImpl extends ServiceImpl<NovelMapper, Novel> implements
         }
         String trimmed = value.trim();
         return trimmed.isEmpty() ? null : trimmed;
+    }
+
+    private java.util.Set<String> parseCsvTags(String value) {
+        if (!StringUtils.hasText(value)) {
+            return java.util.Collections.emptySet();
+        }
+        java.util.Set<String> set = new HashSet<>();
+        for (String part : value.split(",")) {
+            if (!StringUtils.hasText(part)) {
+                continue;
+            }
+            String trimmed = part.trim();
+            if (!trimmed.isEmpty()) {
+                set.add(trimmed);
+            }
+        }
+        return set;
     }
 
     private void attachCoverUrls(List<Novel> novels) {

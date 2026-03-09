@@ -60,4 +60,7 @@ public class Album {
 
     @TableField("is_featured")
     private Integer isFeatured;
+
+    @TableField("featured_at")
+    private LocalDateTime featuredAt;
 }

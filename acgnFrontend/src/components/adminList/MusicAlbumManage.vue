@@ -259,6 +259,7 @@ import {
   createAdminAlbum,
   deleteAdminAlbum,
   fetchAdminAlbums,
+  fetchFeaturedAlbumsForDiscover,
   fetchMusicTags,
   normalizeCoverUrl,
   updateAdminAlbum,
@@ -539,11 +540,61 @@ async function handleAlbumDelete(row) {
   } catch (e) {}
 }
 async function toggleAlbumFeatured(row, val) {
+  // 关闭新发现：直接下架当前专辑的推荐标记
+  if (!val) {
+    try {
+      await updateAdminAlbum(row.id, { isFeatured: false })
+      ElMessage.success('已取消推荐')
+      fetchAlbums()
+    } catch (e) {
+      ElMessage.error(e?.message || '操作失败')
+    }
+    return
+  }
+
   try {
-    await updateAdminAlbum(row.id, { isFeatured: val })
-    ElMessage.success(val ? '已推荐到新发现' : '已取消推荐')
+    const { items } = await fetchFeaturedAlbumsForDiscover()
+    const currentFeatured = Array.isArray(items) ? items : []
+    const alreadyFeatured = currentFeatured.some(item => String(item.id) === String(row.id))
+
+    // 已经在新发现中的专辑，再次打开开关时只做一次同步调用
+    if (alreadyFeatured) {
+      await updateAdminAlbum(row.id, { isFeatured: true })
+      ElMessage.success('已推荐到新发现')
+      fetchAlbums()
+      return
+    }
+
+    // 当前新发现专辑不足 2 个，直接加入
+    if (currentFeatured.length < 2) {
+      await updateAdminAlbum(row.id, { isFeatured: true })
+      ElMessage.success('已推荐到新发现')
+      fetchAlbums()
+      return
+    }
+
+    // 已有 2 个新发现专辑，提示是否替换最早的那一个
+    const oldAlbum = currentFeatured[0]
+    const oldTitle = oldAlbum?.title || oldAlbum?.name || oldAlbum?.id
+    const newTitle = row.title || row.name || row.id
+
+    await ElMessageBox.confirm(
+      `是否要将「${oldTitle}」从新发现展示中下架，并将「${newTitle}」加入新发现？`,
+      '提示',
+      { type: 'warning' },
+    )
+
+    if (oldAlbum?.id != null) {
+      await updateAdminAlbum(oldAlbum.id, { isFeatured: false })
+    }
+    await updateAdminAlbum(row.id, { isFeatured: true })
+    ElMessage.success('已替换新发现专辑')
     fetchAlbums()
-  } catch (e) { ElMessage.error('操作失败') }
+  } catch (e) {
+    ElMessage.error(e?.message || '操作失败')
+    // 刷新列表以还原开关状态
+    fetchAlbums()
+  }
 }
 async function toggleAlbumStatus(row) {
   const next = row.status === 1 ? 2 : 1

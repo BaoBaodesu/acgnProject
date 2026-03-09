@@ -78,13 +78,33 @@ public class RecommendServiceImpl implements RecommendService {
 
     private final Random random = new Random();
 
+    private static final String[] RECOMMEND_TYPES = new String[]{"anime", "comic", "novel", "game"};
+    /** 类型优先级用于填充剩余槽位：番剧 > 漫画 > 轻小说 > 游戏 */
+    private static final double TYPE_PRIORITY_OFFSET = 0.001;
+    private static final Map<String, Integer> TYPE_PRIORITY_ORDER = new HashMap<>();
+    static {
+        TYPE_PRIORITY_ORDER.put("anime", 4);
+        TYPE_PRIORITY_ORDER.put("comic", 3);
+        TYPE_PRIORITY_ORDER.put("novel", 2);
+        TYPE_PRIORITY_ORDER.put("game", 1);
+    }
+
     @Override
     public List<RecommendItemVO> getRecommendSection(Long userId, Long configId, int slots) {
+        Map<String, Integer> defaultMins = new HashMap<>();
+        defaultMins.put("anime", 2);
+        defaultMins.put("comic", 2);
+        defaultMins.put("novel", 2);
+        defaultMins.put("game", 2);
+        return getRecommendSection(userId, configId, slots, defaultMins);
+    }
+
+    @Override
+    public List<RecommendItemVO> getRecommendSection(Long userId, Long configId, int slots, Map<String, Integer> typeMinimums) {
         SectionDisplayPolicy displayPolicy = resolveSectionDisplayPolicy(configId, "recommend");
-        List<Map<String, Object>> adminItems = queryAdminItems("recommend", configId);
         List<RecommendItemVO> pinnedCandidates = new ArrayList<>();
         Set<Long> adminIds = new HashSet<>();
-
+        List<Map<String, Object>> adminItems = queryAdminItems("recommend", configId);
         for (Map<String, Object> item : adminItems) {
             long cid = toLong(item.get("content_id"));
             int ctNum = toInt(item.get("content_type"));
@@ -99,29 +119,136 @@ public class RecommendServiceImpl implements RecommendService {
             adminIds.add(cid);
         }
 
+        Map<String, Integer> mins = typeMinimums != null ? new HashMap<>(typeMinimums) : new HashMap<>();
+        for (String t : RECOMMEND_TYPES) {
+            mins.putIfAbsent(t, 2);
+        }
+        Map<String, List<RecommendItemVO>> pinnedByType = groupByContentType(pinnedCandidates);
+        Map<String, Integer> adjustedMins = smartAdjustMinimums(userId, mins, pinnedByType, slots);
+
+        Set<Long> usedIds = new HashSet<>(adminIds);
+        List<RecommendItemVO> result = new ArrayList<>(pinnedCandidates);
+
         int actionCnt = 0;
         if (userId != null) {
-            for (String type : new String[]{"anime", "comic", "novel", "game"}) {
+            for (String type : RECOMMEND_TYPES) {
                 actionCnt += preferenceService.countDistinctActions(userId, type);
             }
         }
-
-        List<RecommendItemVO> candidates = new ArrayList<>();
-        for (String type : new String[]{"anime", "comic", "novel", "game"}) {
-            candidates.addAll(getSnapshotCandidates(type, slots * 3));
-        }
-        candidates.removeIf(c -> adminIds.contains(c.getContentId()));
-        candidates = deduplicateByContentId(candidates);
-
         boolean personalized = userId != null && actionCnt >= coldStartThreshold;
         double personalW = clamp01(displayPolicy.getPersonalWeight());
         if (personalW <= 0) {
             personalW = clamp01(actionCnt >= lightUserThreshold ? personalWeightActive : personalWeightLight);
         }
 
-        for (RecommendItemVO c : candidates) {
+        for (String type : RECOMMEND_TYPES) {
+            int pinnedCount = pinnedByType.getOrDefault(type, Collections.emptyList()).size();
+            int need = Math.max(0, adjustedMins.getOrDefault(type, 0) - pinnedCount);
+            if (need <= 0) {
+                continue;
+            }
+            List<RecommendItemVO> typeCandidates = getScoredCandidatesForType(type, slots * 2, usedIds, userId, displayPolicy, personalW, personalized);
+            int take = Math.min(need, typeCandidates.size());
+            for (int i = 0; i < take; i++) {
+                RecommendItemVO c = typeCandidates.get(i);
+                result.add(c);
+                if (c.getContentId() != null) {
+                    usedIds.add(c.getContentId());
+                }
+            }
+        }
+
+        int remainSlots = Math.max(0, slots - result.size());
+        if (remainSlots > 0) {
+            List<RecommendItemVO> allRemaining = new ArrayList<>();
+            for (String type : RECOMMEND_TYPES) {
+                List<RecommendItemVO> typeCandidates = getScoredCandidatesForType(type, slots * 2, usedIds, userId, displayPolicy, personalW, personalized);
+                int order = TYPE_PRIORITY_ORDER.getOrDefault(type, 0);
+                for (RecommendItemVO c : typeCandidates) {
+                    double priorityScore = (c.getFinalScore() != null ? c.getFinalScore() : 0) + order * TYPE_PRIORITY_OFFSET;
+                    c.setFinalScore(priorityScore);
+                    allRemaining.add(c);
+                }
+            }
+            allRemaining = deduplicateByContentId(allRemaining);
+            allRemaining.sort(Comparator.comparingDouble(RecommendItemVO::getFinalScore).reversed());
+            for (int i = 0; i < Math.min(remainSlots, allRemaining.size()); i++) {
+                RecommendItemVO c = allRemaining.get(i);
+                result.add(c);
+                if (c.getContentId() != null) {
+                    usedIds.add(c.getContentId());
+                }
+            }
+        }
+
+        if (result.size() > slots) {
+            return new ArrayList<>(result.subList(0, slots));
+        }
+        return result;
+    }
+
+    private Map<String, List<RecommendItemVO>> groupByContentType(List<RecommendItemVO> list) {
+        Map<String, List<RecommendItemVO>> map = new HashMap<>();
+        for (RecommendItemVO vo : list) {
+            String type = vo.getContentType();
+            if (type == null) {
+                type = "anime";
+            }
+            map.computeIfAbsent(type, k -> new ArrayList<>()).add(vo);
+        }
+        return map;
+    }
+
+    /** 当管理端上架 + 保底总数超过 slots 时，按用户兴趣从低到高缩减各类型 min。 */
+    private Map<String, Integer> smartAdjustMinimums(Long userId, Map<String, Integer> typeMinimums,
+                                                     Map<String, List<RecommendItemVO>> pinnedByType, int slots) {
+        int pinnedTotal = pinnedByType.values().stream().mapToInt(List::size).sum();
+        int minsSum = 0;
+        for (String t : RECOMMEND_TYPES) {
+            minsSum += typeMinimums.getOrDefault(t, 0);
+        }
+        if (pinnedTotal + minsSum <= slots) {
+            return new HashMap<>(typeMinimums);
+        }
+        Map<String, Integer> adjusted = new HashMap<>(typeMinimums);
+        List<String> reduceOrder;
+        if (userId != null) {
+            List<String> typesByInterest = new ArrayList<>(Arrays.asList(RECOMMEND_TYPES));
+            typesByInterest.sort(Comparator.comparingInt(t -> preferenceService.countDistinctActions(userId, t)));
+            reduceOrder = typesByInterest;
+        } else {
+            reduceOrder = Arrays.asList("game", "novel", "comic", "anime");
+        }
+        int targetTotal = slots - pinnedTotal;
+        if (targetTotal <= 0) {
+            for (String t : RECOMMEND_TYPES) {
+                adjusted.put(t, 0);
+            }
+            return adjusted;
+        }
+        for (String type : reduceOrder) {
+            int current = adjusted.values().stream().mapToInt(Integer::intValue).sum();
+            if (current <= targetTotal) {
+                break;
+            }
+            int minVal = adjusted.getOrDefault(type, 0);
+            if (minVal <= 0) {
+                continue;
+            }
+            int deduct = Math.min(minVal, current - targetTotal);
+            adjusted.put(type, Math.max(0, minVal - deduct));
+        }
+        return adjusted;
+    }
+
+    private List<RecommendItemVO> getScoredCandidatesForType(String contentType, int limit, Set<Long> excludeIds,
+                                                            Long userId, SectionDisplayPolicy displayPolicy,
+                                                            double personalW, boolean personalized) {
+        List<RecommendItemVO> raw = getSnapshotCandidates(contentType, limit);
+        raw.removeIf(c -> c.getContentId() != null && excludeIds.contains(c.getContentId()));
+        for (RecommendItemVO c : raw) {
             double finalScore = scoreByPolicy(c, displayPolicy);
-            if (personalized) {
+            if (personalized && userId != null) {
                 double personalScore = calcPersonalScore(c.getContentId(), c.getContentType(), userId);
                 finalScore = personalScore * personalW + finalScore * (1.0 - personalW);
             }
@@ -131,8 +258,8 @@ public class RecommendServiceImpl implements RecommendService {
             c.setSourceType(SOURCE_GENERATED);
             c.setManualPinned(false);
         }
-        candidates.sort(Comparator.comparingDouble(RecommendItemVO::getFinalScore).reversed());
-        return composeSectionWithPinned(null, slots, displayPolicy, pinnedCandidates, candidates);
+        raw.sort(Comparator.comparingDouble(RecommendItemVO::getFinalScore).reversed());
+        return raw;
     }
 
     @Override

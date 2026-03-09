@@ -5,7 +5,7 @@
     <header class="flex flex-col gap-1">
       <h1 class="text-2xl font-semibold text-gray-900">全部小说</h1>
       <p class="text-sm text-gray-500">
-        浏览站内所有轻小说 / 网文，可按分类、字数、状态和排序条件进行筛选。
+        浏览站内所有轻小说 / 网文，可按标签、字数、状态和排序条件进行筛选。
       </p>
     </header>
 
@@ -61,25 +61,36 @@
         </div>
       </div>
 
-      <!-- 分类 -->
+      <!-- 标签筛选 -->
       <div class="flex flex-col gap-2 text-xs md:text-sm">
         <div class="flex items-center gap-2">
-          <span class="w-14 text-gray-500 shrink-0">分类：</span>
+          <span class="w-14 text-gray-500 shrink-0">标签：</span>
           <div class="flex flex-wrap gap-2">
             <button
-                v-for="c in categoryOptions"
-                :key="c.value"
                 type="button"
-                class="px-2.5 py-1 rounded-full border transition
-                     hover:border-blue-400 hover:text-blue-600"
+                class="px-2.5 py-1 rounded-full border transition hover:border-blue-400 hover:text-blue-600"
                 :class="
-                activeCategory === c.value
+                activeTags.length === 0
                   ? 'bg-blue-50 text-blue-600 border-blue-400'
                   : 'bg-gray-50 text-gray-700 border-gray-200'
               "
-                @click="selectCategory(c.value)"
+                @click="clearActiveTags"
             >
-              {{ c.label }}
+              全部
+            </button>
+            <button
+                v-for="tag in availableTags"
+                :key="tag"
+                type="button"
+                class="px-2.5 py-1 rounded-full border transition hover:border-blue-400 hover:text-blue-600"
+                :class="
+                activeTags.includes(tag)
+                  ? 'bg-blue-50 text-blue-600 border-blue-400'
+                  : 'bg-gray-50 text-gray-700 border-gray-200'
+              "
+                @click="toggleTag(tag)"
+            >
+              {{ tag }}
             </button>
           </div>
         </div>
@@ -235,6 +246,7 @@ import { ref, computed, onMounted } from 'vue'
 import { useRouter } from 'vue-router'
 import NovelCard from '@/components/novel/NovelCard.vue'
 import { getNovelPage, resolveCoverUrl } from '@/api/novelApi'
+import { listTagsByContentType } from '@/api/tag.js'
 
 const router = useRouter()
 
@@ -250,16 +262,9 @@ const errorMessage = ref('')
 const keyword = ref('')
 const sortBy = ref('latest')
 
-const categoryOptions = [
-  { label: '全部', value: 'all' },
-  { label: '奇幻', value: 'fantasy' },
-  { label: '科幻', value: 'scifi' },
-  { label: '恋爱', value: 'romance' },
-  { label: '校园', value: 'campus' },
-  { label: '悬疑', value: 'suspense' },
-  { label: '轻小说', value: 'light_novel' }
-]
-const activeCategory = ref('all')
+// 标签筛选：从后端按内容类型=轻小说(4) 动态获取
+const availableTags = ref([])
+const activeTags = ref([])
 
 const wordRangeOptions = [
   { label: '全部', value: 'all' },
@@ -319,12 +324,21 @@ const normalizeNovel = (record) => ({
   wordCount: record.wordCount ?? 0,
   viewCount: record.viewCount ?? 0,
   favoriteCount: record.favoriteCount ?? 0,
-  tags: record.tags ?? [],
+  tags: Array.isArray(record.tags) ? record.tags : [],
   coverUrl: resolveCoverUrl(record.coverUrl ?? record.cover ?? '')
 })
 
 const filteredList = computed(() => {
   let list = [...allNovels.value]
+
+  // 标签筛选：至少包含一个选中的标签
+  if (activeTags.value.length > 0) {
+    const selected = new Set(activeTags.value)
+    list = list.filter(item => {
+      const tags = Array.isArray(item.tags) ? item.tags : []
+      return tags.some(tag => selected.has(tag))
+    })
+  }
 
   // 字数段
   if (activeWordRange.value !== 'all') {
@@ -377,15 +391,9 @@ const handleSearch = () => {
 const resetFilters = () => {
   keyword.value = ''
   sortBy.value = 'latest'
-  activeCategory.value = 'all'
   activeWordRange.value = 'all'
   activeStatus.value = 'all'
-  currentPage.value = 1
-  fetchNovels()
-}
-
-const selectCategory = (value) => {
-  activeCategory.value = value
+  activeTags.value = []
   currentPage.value = 1
   fetchNovels()
 }
@@ -399,6 +407,19 @@ const selectStatus = (value) => {
   activeStatus.value = value
   currentPage.value = 1
   fetchNovels()
+}
+
+const toggleTag = (tag) => {
+  const index = activeTags.value.indexOf(tag)
+  if (index === -1) {
+    activeTags.value = [...activeTags.value, tag]
+  } else {
+    activeTags.value = activeTags.value.filter(t => t !== tag)
+  }
+}
+
+const clearActiveTags = () => {
+  activeTags.value = []
 }
 
 const changePage = (delta) => {
@@ -424,7 +445,6 @@ const fetchNovels = async () => {
       pageSize: pageSize.value,
       keyword: keyword.value || undefined,
       status: statusValue,
-      category: activeCategory.value === 'all' ? undefined : activeCategory.value,
       sort: sortBy.value
     })
     allNovels.value = items.map(normalizeNovel)
@@ -438,7 +458,28 @@ const fetchNovels = async () => {
   }
 }
 
+const fetchTags = async () => {
+  try {
+    const tags = await listTagsByContentType(4)
+    const names = Array.isArray(tags)
+      ? tags
+          .map((x) => {
+            if (!x) return ''
+            if (typeof x === 'string') return x.trim()
+            if (typeof x === 'object') return String(x.name || x.tagName || '').trim()
+            return String(x || '').trim()
+          })
+          .filter(Boolean)
+      : []
+    availableTags.value = Array.from(new Set(names))
+  } catch (e) {
+    console.error('加载轻小说标签失败', e)
+    availableTags.value = []
+  }
+}
+
 onMounted(() => {
   fetchNovels()
+  fetchTags()
 })
 </script>

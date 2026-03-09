@@ -1,4 +1,4 @@
-﻿<template>
+<template>
   <main class="w-full flex justify-center pt-6 pb-12 bg-gray-50 dark:bg-gray-950">
     <div class="max-w-6xl w-full px-4 lg:px-6 xl:px-8">
       <div class="flex flex-col gap-2">
@@ -6,7 +6,7 @@
           <div class="flex-1 min-w-0">
             <h1 class="text-3xl font-bold tracking-tight text-gray-900 dark:text-gray-100">内容排行</h1>
             <p class="mt-1 text-sm text-gray-500">
-              {{ periodLabel }} · {{ metricLabel }}
+              {{ periodLabel }} · {{ metricLabel }} · {{ orderLabel }}
             </p>
           </div>
         </div>
@@ -19,8 +19,10 @@
             <RankingToolbar
               :period="activePeriod"
               :metric="activeMetric"
+              :order="activeOrder"
               @update:period="handlePeriodChange"
               @update:metric="handleMetricChange"
+              @update:order="handleOrderChange"
             />
           </div>
         </div>
@@ -89,8 +91,10 @@
           <RankingToolbar
             :period="activePeriod"
             :metric="activeMetric"
+            :order="activeOrder"
             @update:period="handlePeriodChange"
             @update:metric="handleMetricChange"
+            @update:order="handleOrderChange"
           />
         </div>
       </div>
@@ -136,6 +140,7 @@ const route = useRoute()
 const activeType = ref<string>('all')
 const activePeriod = ref<string>('7d')
 const activeMetric = ref<string>('score')
+const activeOrder = ref<string>('desc')
 const items = ref<RankingItem[]>([])
 const loading = ref<boolean>(false)
 const error = ref<string>('')
@@ -149,6 +154,7 @@ const periodLabel = computed(() => {
     '7d': '7天',
     '30d': '30天',
     '180d': '180天',
+    'all': '全部',
   }
   return map[activePeriod.value] || '7天'
 })
@@ -165,6 +171,8 @@ const metricLabel = computed(() => {
   return map[activeMetric.value] || '综合得分'
 })
 
+const orderLabel = computed(() => activeOrder.value === 'asc' ? '升序' : '降序')
+
 const isEmpty = computed(() => !loading.value && !error.value && items.value.length === 0)
 
 const totalPages = computed(() => {
@@ -176,15 +184,19 @@ onMounted(() => {
   const typeFromQuery = (route.query.type as string) || 'all'
   const periodFromQuery = (route.query.period as string) || '7d'
   const metricFromQuery = (route.query.metric as string) || 'score'
+  const orderFromQuery = (route.query.order as string) || 'desc'
 
   if (['all', 'anime', 'comic', 'novel', 'game', 'music'].includes(typeFromQuery)) {
     activeType.value = typeFromQuery
   }
-  if (['24h', '7d', '30d', '180d'].includes(periodFromQuery)) {
+  if (['24h', '7d', '30d', '180d', 'all'].includes(periodFromQuery)) {
     activePeriod.value = periodFromQuery
   }
   if (['score', 'view', 'like', 'collect', 'comment', 'share'].includes(metricFromQuery)) {
     activeMetric.value = metricFromQuery
+  }
+  if (['asc', 'desc'].includes(orderFromQuery)) {
+    activeOrder.value = orderFromQuery
   }
 
   fetchData()
@@ -196,6 +208,7 @@ const syncQuery = () => {
       type: activeType.value !== 'all' ? activeType.value : undefined,
       period: activePeriod.value !== '7d' ? activePeriod.value : undefined,
       metric: activeMetric.value !== 'score' ? activeMetric.value : undefined,
+      order: activeOrder.value !== 'desc' ? activeOrder.value : undefined,
     },
   })
 }
@@ -209,6 +222,7 @@ const fetchData = async () => {
       type: activeType.value,
       period: activePeriod.value,
       metric: activeMetric.value,
+      order: activeOrder.value,
       page: currentPage.value,
       size: pageSize.value,
     })
@@ -258,6 +272,13 @@ const handlePeriodChange = (value: string) => {
 
 const handleMetricChange = (value: string) => {
   activeMetric.value = value
+  currentPage.value = 1
+  syncQuery()
+  fetchData()
+}
+
+const handleOrderChange = (value: string) => {
+  activeOrder.value = value
   currentPage.value = 1
   syncQuery()
   fetchData()

@@ -3,6 +3,8 @@ package com.acgn.service.portal;
 import com.acgn.common.Result;
 import com.acgn.dto.HomeConfigDTO;
 
+import java.util.Map;
+
 public interface HomePageConfigService {
 
     HomeConfigDTO getPortalConfig();
@@ -31,4 +33,11 @@ public interface HomePageConfigService {
     void toggleSectionItemEnabled(Long configId, String sectionKey, Long contentId, Integer enabled);
 
     HomeConfigDTO getHomeDataForUser();
+
+    /**
+     * 门户首页数据，支持今日推荐每类型最小数量偏好。
+     *
+     * @param typeMinimums 各类型最小推荐数，key 为 anime/comic/novel/game；null 时使用默认 2,2,2,2
+     */
+    HomeConfigDTO getHomeDataForUser(Map<String, Integer> typeMinimums);
 }

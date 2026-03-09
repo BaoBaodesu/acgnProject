@@ -293,7 +293,7 @@ const initData = async () => {
     const [bannerData, highlightData, newsData] = await Promise.all([
       gameApi.fetchFeaturedBanners(),
       gameApi.fetchMonthlyHighlight(),
-      gameApi.fetchRecentNews({ page: 1, pageSize: 4 }),
+      gameApi.fetchRecentNews({ page: 1, pageSize: 5 }),
     ]);
 
     banners.value = Array.isArray(bannerData)
@@ -373,7 +373,7 @@ const currentBanner = computed(() => banners.value[currentBannerIndex.value] || 
 
 const visibleNews = computed(() =>
   activeUpdateTab.value === 'featured'
-    ? recentNews.value.slice(0, 4).reverse()
-    : recentNews.value.slice(0, 4),
+    ? recentNews.value.slice(0, 5).reverse()
+    : recentNews.value.slice(0, 5),
 );
 </script>

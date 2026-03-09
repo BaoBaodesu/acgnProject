@@ -2,6 +2,7 @@ package com.acgn.controller;
 
 import com.acgn.util.JwtUtil;
 import com.acgn.common.CustomResponse;
+import com.acgn.common.LoginUserProvider;
 import com.acgn.config.RedisConfig;
 import com.acgn.entity.User;
 import com.acgn.service.email.SendEmailService;
@@ -14,6 +15,9 @@ import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.security.crypto.password.PasswordEncoder;
 import org.springframework.util.StringUtils;
 import org.springframework.web.bind.annotation.*;
+
+import com.fasterxml.jackson.core.type.TypeReference;
+import com.fasterxml.jackson.databind.ObjectMapper;
 
 import java.util.Date;
 import java.util.HashMap;
@@ -49,6 +53,11 @@ public class UserAccountController {
     @Autowired
     private TokenStore tokenStore;
 
+    @Autowired
+    private LoginUserProvider loginUserProvider;
+
+    @Autowired
+    private ObjectMapper objectMapper;
 
     /**
      * 用户登录接口（账号 + 密码）
@@ -357,6 +366,67 @@ public class UserAccountController {
         String rawToken = extractToken(token);
         tokenStore.removeToken(rawToken);
         return CustomResponse.success("退出成功");
+    }
+
+    private static final Map<String, Integer> DEFAULT_RECOMMEND_CONFIG = new HashMap<>();
+    static {
+        DEFAULT_RECOMMEND_CONFIG.put("animeMin", 2);
+        DEFAULT_RECOMMEND_CONFIG.put("comicMin", 2);
+        DEFAULT_RECOMMEND_CONFIG.put("novelMin", 2);
+        DEFAULT_RECOMMEND_CONFIG.put("gameMin", 2);
+    }
+
+    @GetMapping("/recommend-setting")
+    public CustomResponse getRecommendSetting() {
+        Long uid = loginUserProvider.getCurrentUserIdOrNull();
+        if (uid == null) {
+            return CustomResponse.success("获取成功", new HashMap<>(DEFAULT_RECOMMEND_CONFIG));
+        }
+        User user = userService.getById(uid.intValue());
+        if (user == null || !StringUtils.hasText(user.getRecommendConfig())) {
+            return CustomResponse.success("获取成功", new HashMap<>(DEFAULT_RECOMMEND_CONFIG));
+        }
+        try {
+            Map<String, Integer> config = objectMapper.readValue(user.getRecommendConfig(), new TypeReference<Map<String, Integer>>() {});
+            return CustomResponse.success("获取成功", config != null ? config : new HashMap<>(DEFAULT_RECOMMEND_CONFIG));
+        } catch (Exception e) {
+            log.warn("解析 recommend_config 失败 uid={}", uid, e);
+            return CustomResponse.success("获取成功", new HashMap<>(DEFAULT_RECOMMEND_CONFIG));
+        }
+    }
+
+    @PutMapping("/recommend-setting")
+    public CustomResponse putRecommendSetting(@RequestBody Map<String, Integer> body) {
+        Long uid = loginUserProvider.getCurrentUserIdOrNull();
+        if (uid == null) {
+            return CustomResponse.error("请先登录");
+        }
+        User user = userService.getById(uid.intValue());
+        if (user == null) {
+            return CustomResponse.error("用户不存在");
+        }
+        Map<String, Integer> config = new HashMap<>(DEFAULT_RECOMMEND_CONFIG);
+        if (body != null) {
+            if (body.containsKey("animeMin")) config.put("animeMin", clampMin(body.get("animeMin")));
+            if (body.containsKey("comicMin")) config.put("comicMin", clampMin(body.get("comicMin")));
+            if (body.containsKey("novelMin")) config.put("novelMin", clampMin(body.get("novelMin")));
+            if (body.containsKey("gameMin")) config.put("gameMin", clampMin(body.get("gameMin")));
+        }
+        try {
+            user.setRecommendConfig(objectMapper.writeValueAsString(config));
+            userService.updateById(user);
+            return CustomResponse.success("保存成功", config);
+        } catch (Exception e) {
+            log.error("保存 recommend_config 失败 uid={}", uid, e);
+            return CustomResponse.error("保存失败");
+        }
+    }
+
+    private static int clampMin(Integer v) {
+        if (v == null) return 2;
+        if (v < 0) return 0;
+        if (v > 8) return 8;
+        return v;
     }
 
     private String extractToken(String headerToken) {

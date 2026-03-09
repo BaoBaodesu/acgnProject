@@ -7,9 +7,6 @@
       <el-select v-model="statusFilter" placeholder="状态" clearable class="novel-input" @change="handleSearch">
         <el-option v-for="item in statusOptions" :key="item.value" :label="item.label" :value="item.value" />
       </el-select>
-      <el-select v-model="categoryFilter" placeholder="分类" clearable class="novel-input" @change="handleSearch">
-        <el-option v-for="item in categoryOptions" :key="item.value" :label="item.label" :value="item.value" />
-      </el-select>
       <el-button type="primary" @click="handleSearch">查询</el-button>
       <el-button @click="resetFilters">重置</el-button>
       <el-button type="success" @click="openEditDialog()">添加小说</el-button>
@@ -90,11 +87,6 @@
       <el-form :model="novelForm" label-width="100px" class="novel-form">
         <el-form-item label="书名"><el-input v-model="novelForm.title" /></el-form-item>
         <el-form-item label="作者"><el-input v-model="novelForm.author" /></el-form-item>
-        <el-form-item label="分类">
-          <el-select v-model="novelForm.categories" multiple filterable allow-create default-first-option>
-            <el-option v-for="item in categoryOptions" :key="item.value" :label="item.label" :value="item.value" />
-          </el-select>
-        </el-form-item>
         <el-form-item label="标签">
           <div class="tag-selector">
             <div class="selected-tags" v-if="selectedTagNames.length">
@@ -306,7 +298,6 @@ import NovelVolumePanel from '@/components/novel/NovelVolumePanel.vue'
 
 const keyword = ref('')
 const statusFilter = ref()
-const categoryFilter = ref()
 const tableData = ref([])
 const total = ref(0)
 const currentPage = ref(1)
@@ -325,13 +316,6 @@ const statusOptions = [
   { label: '下架', value: 2 },
 ]
 const statusMap = { 0: '连载', 1: '完结', 2: '下架' }
-const categoryOptions = [
-  { label: '奇幻', value: '奇幻' },
-  { label: '校园', value: '校园' },
-  { label: '恋爱', value: '恋爱' },
-  { label: '悬疑', value: '悬疑' },
-  { label: '其他', value: '其他' },
-]
 
 const weekdayOptions = [
   { label: '周一', value: 0 },
@@ -471,7 +455,6 @@ const novelForm = reactive({
   id: null,
   title: '',
   author: '',
-  categories: [],
   tags: [],
   status: 0,
   description: '',
@@ -552,7 +535,6 @@ async function fetchNovelList() {
       pageSize: pageSize.value,
       keyword: keyword.value,
       status: statusFilter.value,
-      category: categoryFilter.value,
     })
     tableData.value = (items || []).map(item => ({
       ...item,
@@ -579,7 +561,6 @@ async function fetchNovelList() {
             pageSize: pageSize.value,
             keyword: keyword.value,
             status: statusFilter.value,
-            category: categoryFilter.value,
           },
           total: total.value,
           itemsLength: (items || []).length,
@@ -604,7 +585,6 @@ function handleSearch() {
 function resetFilters() {
   keyword.value = ''
   statusFilter.value = undefined
-  categoryFilter.value = undefined
   handleSearch()
 }
 
@@ -621,7 +601,6 @@ async function openEditDialog(row) {
       id: row.id,
       title: row.title || '',
       author: row.author || '',
-      categories: Array.isArray(row.categories) ? row.categories : [],
       tags: Array.isArray(row.tags) ? row.tags : [],
       status: normalizeStatusValue(row.status),
       description: row.description || row.raw?.description || '',
@@ -635,7 +614,6 @@ async function openEditDialog(row) {
       id: null,
       title: '',
       author: '',
-      categories: [],
       tags: [],
       status: 0,
       description: '',
@@ -658,7 +636,6 @@ async function saveNovelInfo() {
     const payload = {
       title: novelForm.title,
       author: novelForm.author,
-      categories: novelForm.categories,
       tags: selectedTagNames.value.slice(0, 3),
       status: normalizeStatusValue(novelForm.status),
       description: novelForm.description,

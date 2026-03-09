@@ -10,60 +10,34 @@
 
     <div v-else class="space-y-2">
 
-      <!-- 顶部双大卡 -->
+      <!-- 顶部新发现专辑双大卡 -->
       <section
-        v-if="featuredPlaylist || featuredAlbum"
+        v-if="featuredAlbums.length"
         class="px-6 sm:px-8 pt-6 pb-2"
       >
         <div class="grid grid-cols-1 sm:grid-cols-2 gap-4 md:gap-5">
-          <!-- 左卡：歌单 -->
           <button
-            v-if="featuredPlaylist"
+            v-for="album in featuredAlbums"
+            :key="album.id"
             type="button"
             class="group relative text-left rounded-xl overflow-hidden bg-gray-100 shadow-sm hover:shadow-lg transition-shadow focus:outline-none focus:ring-2 focus:ring-red-500 focus:ring-offset-2 cursor-pointer"
-            @click="goPlaylist(featuredPlaylist.id)"
+            @click="goAlbum(album.id)"
           >
             <div class="aspect-[4/3] relative">
               <img
-                v-if="featuredPlaylist.coverUrl"
-                :src="resolvedUrl(featuredPlaylist.coverUrl)"
-                alt=""
-                class="absolute inset-0 w-full h-full object-cover group-hover:scale-105 transition-transform duration-500"
-              />
-              <div v-else class="absolute inset-0 bg-gradient-to-br from-rose-400 via-pink-500 to-purple-600" />
-              <div class="absolute inset-0 bg-gradient-to-t from-black/60 via-black/10 to-transparent" />
-              <div class="absolute top-3 left-3">
-                <span class="text-[11px] font-semibold uppercase tracking-wider text-white/90">歌单已更新</span>
-              </div>
-              <div class="absolute bottom-0 left-0 right-0 p-4 md:p-5">
-                <h3 class="text-lg md:text-xl font-bold text-white drop-shadow-md line-clamp-1">{{ featuredPlaylist.title }}</h3>
-                <p v-if="featuredPlaylist.description" class="text-sm text-white/80 mt-0.5 line-clamp-1">{{ featuredPlaylist.description }}</p>
-              </div>
-            </div>
-          </button>
-
-          <!-- 右卡：专辑 -->
-          <button
-            v-if="featuredAlbum"
-            type="button"
-            class="group relative text-left rounded-xl overflow-hidden bg-gray-100 shadow-sm hover:shadow-lg transition-shadow focus:outline-none focus:ring-2 focus:ring-red-500 focus:ring-offset-2 cursor-pointer"
-            @click="goAlbum(featuredAlbum.id)"
-          >
-            <div class="aspect-[4/3] relative">
-              <img
-                v-if="featuredAlbum.coverUrl"
-                :src="resolvedUrl(featuredAlbum.coverUrl)"
+                v-if="album.coverUrl"
+                :src="resolvedUrl(album.coverUrl)"
                 alt=""
                 class="absolute inset-0 w-full h-full object-cover group-hover:scale-105 transition-transform duration-500"
               />
               <div v-else class="absolute inset-0 bg-gradient-to-br from-sky-400 via-blue-500 to-indigo-600" />
               <div class="absolute inset-0 bg-gradient-to-t from-black/60 via-black/10 to-transparent" />
               <div class="absolute top-3 left-3">
-                <span class="text-[11px] font-semibold uppercase tracking-wider text-white/90">新 EP</span>
+                <span class="text-[11px] font-semibold uppercase tracking-wider text-white/90">新发现专辑</span>
               </div>
               <div class="absolute bottom-0 left-0 right-0 p-4 md:p-5">
-                <h3 class="text-lg md:text-xl font-bold text-white drop-shadow-md line-clamp-1">{{ featuredAlbum.title }}</h3>
-                <p v-if="featuredAlbum.artistName" class="text-sm text-white/80 mt-0.5 line-clamp-1">{{ featuredAlbum.artistName }}</p>
+                <h3 class="text-lg md:text-xl font-bold text-white drop-shadow-md line-clamp-1">{{ album.title }}</h3>
+                <p v-if="album.artistName" class="text-sm text-white/80 mt-0.5 line-clamp-1">{{ album.artistName }}</p>
               </div>
             </div>
           </button>
@@ -269,8 +243,7 @@ const router = useRouter();
 const playerStore = useMusicPlayerStore();
 
 const loading = ref(true);
-const featuredPlaylist = ref(null);
-const featuredAlbum = ref(null);
+const featuredAlbums = ref([]);
 const newAlbums = ref([]);
 const newTracks = ref([]);
 
@@ -307,23 +280,20 @@ const loadDiscover = async () => {
     const res = await fetchMusicDiscover();
     const data = res?.data ?? res ?? {};
 
-    if (data.featuredPlaylist) {
-      featuredPlaylist.value = {
-        ...data.featuredPlaylist,
-        coverUrl: toAbsoluteUrl(data.featuredPlaylist.coverUrl),
-      };
-    }
-    if (data.featuredAlbum) {
-      featuredAlbum.value = {
-        ...data.featuredAlbum,
-        coverUrl: toAbsoluteUrl(data.featuredAlbum.coverUrl),
-      };
-    }
+    const rawFeaturedAlbums = Array.isArray(data.featuredAlbums)
+      ? data.featuredAlbums
+      : (data.featuredAlbum ? [data.featuredAlbum] : []);
+    featuredAlbums.value = rawFeaturedAlbums
+      .filter(Boolean)
+      .slice(0, 2)
+      .map((album) => ({
+        ...album,
+        coverUrl: toAbsoluteUrl(album.coverUrl),
+      }));
     newAlbums.value = (data.newAlbums || []).map(mapAlbumCard).slice(0, 10);
     newTracks.value = (data.newTracks || []).map(mapTrack);
   } catch {
-    featuredPlaylist.value = null;
-    featuredAlbum.value = null;
+    featuredAlbums.value = [];
     newAlbums.value = [];
     newTracks.value = [];
   } finally {

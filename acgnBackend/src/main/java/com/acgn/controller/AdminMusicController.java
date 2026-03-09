@@ -283,6 +283,11 @@ public class AdminMusicController {
         return CustomResponse.success();
     }
 
+    @GetMapping("/albums/featured")
+    public CustomResponse<java.util.List<AlbumAdminDto>> listFeaturedAlbumsForDiscover() {
+        return CustomResponse.success(musicAdminService.listFeaturedAlbumsForDiscover());
+    }
+
     @PostMapping(value = "/cover/upload", consumes = MediaType.MULTIPART_FORM_DATA_VALUE)
     public CustomResponse<String> uploadMusicCover(@RequestPart("file") MultipartFile file) {
         return CustomResponse.success(musicAdminService.uploadCover(file));

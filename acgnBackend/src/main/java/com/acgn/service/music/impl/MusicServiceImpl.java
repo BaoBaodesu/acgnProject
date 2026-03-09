@@ -1293,27 +1293,20 @@ public class MusicServiceImpl implements MusicService {
 
     @Override
     public MusicDiscoverDto getDiscover() {
-        PlaylistCardDto featuredPlaylist = null;
-        Playlist fp = playlistMapper.selectOne(new QueryWrapper<Playlist>()
-                .eq("is_featured", 1)
-                .eq("is_deleted", 0)
-                .eq("status", 0)
-                .eq("is_public", 1)
-                .orderByDesc("update_time")
-                .last("limit 1"));
-        if (fp != null) {
-            featuredPlaylist = toPlaylistCard(fp);
-        }
-
-        AlbumCardDto featuredAlbum = null;
-        Album fa = albumMapper.selectOne(new QueryWrapper<Album>()
+        List<AlbumCardDto> featuredAlbums = new ArrayList<>();
+        List<Album> featuredList = albumMapper.selectList(new QueryWrapper<Album>()
                 .eq("is_featured", 1)
                 .eq("is_deleted", 0)
                 .eq("status", 1)
+                .orderByDesc("featured_at")
                 .orderByDesc("release_date")
-                .last("limit 1"));
-        if (fa != null) {
-            featuredAlbum = AlbumCardDto.builder()
+                .orderByDesc("create_time")
+                .last("limit 2"));
+        for (Album fa : featuredList) {
+            if (fa == null) {
+                continue;
+            }
+            AlbumCardDto card = AlbumCardDto.builder()
                     .id(fa.getContentId())
                     .title(fa.getTitle())
                     .coverUrl(fa.getCoverUrl())
@@ -1323,14 +1316,16 @@ public class MusicServiceImpl implements MusicService {
                     .region(fa.getRegion())
                     .releaseDate(fa.getReleaseDate() != null ? fa.getReleaseDate().toString() : null)
                     .build();
+            featuredAlbums.add(card);
         }
 
         List<AlbumCardDto> newAlbums = defaultList(albumMapper.selectNewAlbums(DISCOVER_ALBUM_LIMIT));
         List<TrackDto> newTracks = buildTracksByContentIds(fetchContentIdsOrdered("create_time desc", DISCOVER_TRACK_LIMIT));
 
         return MusicDiscoverDto.builder()
-                .featuredPlaylist(featuredPlaylist)
-                .featuredAlbum(featuredAlbum)
+                .featuredPlaylist(null)
+                .featuredAlbum(featuredAlbums.isEmpty() ? null : featuredAlbums.get(0))
+                .featuredAlbums(featuredAlbums)
                 .newAlbums(newAlbums)
                 .newTracks(defaultList(newTracks))
                 .build();

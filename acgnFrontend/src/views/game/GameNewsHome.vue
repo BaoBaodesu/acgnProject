@@ -20,7 +20,7 @@
         :key="i"
         class="flex gap-3 rounded-lg border p-4 animate-pulse"
       >
-        <div class="h-16 w-16 shrink-0 rounded bg-gray-200" />
+        <div class="h-20 w-32 shrink-0 rounded bg-gray-200" />
         <div class="min-w-0 flex-1 space-y-2">
           <div class="h-4 w-3/4 rounded bg-gray-200" />
           <div class="h-3 w-full rounded bg-gray-200" />
@@ -37,7 +37,10 @@
         @click="goDetail(item.id)"
       >
         <div class="flex gap-3">
-          <div v-if="item.coverUrl" class="h-16 w-16 shrink-0 overflow-hidden rounded bg-gray-100">
+          <div
+            v-if="item.coverUrl"
+            class="h-20 w-32 shrink-0 overflow-hidden rounded bg-gray-100"
+          >
             <img :src="toAbsoluteUrl(item.coverUrl)" class="h-full w-full object-cover" alt="" />
           </div>
           <div class="min-w-0 flex-1">

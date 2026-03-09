@@ -4,8 +4,10 @@ import request from '@/api/request'
  * 用户端新闻分页
  * params: { page, size, keyword }
  */
-export function fetchGameNewsPage(params) {
-  return request.get('/portal/game/news', { params })
+export async function fetchGameNewsPage(params) {
+  const resp = await request.get('/portal/game/news', { params })
+  const body = resp?.data ?? resp ?? {}
+  return body?.data ?? body
 }
 
 /**

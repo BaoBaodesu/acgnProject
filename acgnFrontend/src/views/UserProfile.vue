@@ -124,6 +124,55 @@
                   @update:model-value="onRecordViewHistoryChange"
               />
             </div>
+
+            <h3 class="text-lg font-semibold text-gray-800 mt-6 mb-4">推荐偏好</h3>
+            <p class="text-sm text-gray-500 mb-4">设置首页「今日推荐」中各类别至少展示的数量（0～8），默认每类至少 2 条</p>
+            <div class="grid grid-cols-1 sm:grid-cols-2 gap-4">
+              <div class="flex items-center justify-between py-2 border-b border-gray-100">
+                <span class="font-medium text-gray-800">番剧</span>
+                <el-input-number
+                    :model-value="settingsStore.recommendConfig?.animeMin ?? 2"
+                    :min="0"
+                    :max="8"
+                    :step="1"
+                    controls-position="right"
+                    @update:model-value="(v) => onRecommendMinChange('animeMin', v)"
+                />
+              </div>
+              <div class="flex items-center justify-between py-2 border-b border-gray-100">
+                <span class="font-medium text-gray-800">漫画</span>
+                <el-input-number
+                    :model-value="settingsStore.recommendConfig?.comicMin ?? 2"
+                    :min="0"
+                    :max="8"
+                    :step="1"
+                    controls-position="right"
+                    @update:model-value="(v) => onRecommendMinChange('comicMin', v)"
+                />
+              </div>
+              <div class="flex items-center justify-between py-2 border-b border-gray-100">
+                <span class="font-medium text-gray-800">轻小说</span>
+                <el-input-number
+                    :model-value="settingsStore.recommendConfig?.novelMin ?? 2"
+                    :min="0"
+                    :max="8"
+                    :step="1"
+                    controls-position="right"
+                    @update:model-value="(v) => onRecommendMinChange('novelMin', v)"
+                />
+              </div>
+              <div class="flex items-center justify-between py-2 border-b border-gray-100">
+                <span class="font-medium text-gray-800">游戏</span>
+                <el-input-number
+                    :model-value="settingsStore.recommendConfig?.gameMin ?? 2"
+                    :min="0"
+                    :max="8"
+                    :step="1"
+                    controls-position="right"
+                    @update:model-value="(v) => onRecommendMinChange('gameMin', v)"
+                />
+              </div>
+            </div>
           </div>
 
           <!-- 动态 / 收藏夹 / 历史：内容卡片列表 -->
@@ -209,6 +258,7 @@ import { useRoute, useRouter } from 'vue-router';
 import { useUserProfileStore } from '@/stores/UserProfileStore';
 import { useUserSettingsStore } from '@/stores/useUserSettingsStore';
 import { setHistoryPreference } from '@/api/historyApi';
+import { getRecommendSetting, putRecommendSetting } from '@/api/userApi';
 import ContentState from '@/components/ContentState.vue'; // 假设你已有此组件
 import defaultAvatar from '@/assets/avatar.png'; // 确保路径正确
 import { BASE_URL } from '@/api/request';
@@ -251,6 +301,15 @@ const onRecordViewHistoryChange = (value) => {
   setHistoryPreference(!value);
 };
 
+const onRecommendMinChange = (key, value) => {
+  const v = Number(value);
+  const clamped = Number.isNaN(v) ? 2 : Math.min(8, Math.max(0, v));
+  settingsStore.setRecommendConfig({ [key]: clamped });
+  if (store.user?.uid) {
+    putRecommendSetting(settingsStore.recommendConfig).catch(() => {});
+  }
+};
+
 const handleCardClick = (card) => {
   if (!card?.routeName) return;
   router.push({
@@ -271,6 +330,28 @@ watch(
   (tab) => {
     if (tab && ['dynamic', 'favorite', 'history', 'settings'].includes(tab)) {
       store.setActiveTab(tab);
+    }
+  },
+  { immediate: true }
+);
+
+watch(
+  () => store.activeTab,
+  (tab) => {
+    if (tab === 'settings' && store.user?.uid) {
+      getRecommendSetting()
+        .then((res) => {
+          const data = res?.data?.data ?? res?.data;
+          if (data && typeof data === 'object') {
+            settingsStore.setRecommendConfig({
+              animeMin: data.animeMin,
+              comicMin: data.comicMin,
+              novelMin: data.novelMin,
+              gameMin: data.gameMin
+            });
+          }
+        })
+        .catch(() => {});
     }
   },
   { immediate: true }

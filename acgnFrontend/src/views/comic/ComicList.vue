@@ -147,7 +147,7 @@ import { ref, computed, onMounted, onBeforeUnmount, watch } from 'vue'
 import { useRouter } from 'vue-router'
 import ComicCard from '@/components/comic/ComicCard.vue'
 import { getComicList } from '@/api/comicApi.js'
-import { listTags } from '@/api/tag'
+import { listTagsByContentType } from '@/api/tag'
 import { toIdString } from '@/js/id'
 
 const router = useRouter()
@@ -369,10 +369,12 @@ async function fetchAll() {
   }
 }
 
+const CONTENT_TYPE_COMIC = 3
+
 async function fetchTags() {
   try {
-    const res = await listTags()
-    const list = Array.isArray(res) ? res : Array.isArray(res?.data) ? res.data : []
+    const res = await listTagsByContentType(CONTENT_TYPE_COMIC)
+    const list = Array.isArray(res) ? res : []
     const names = []
     const seen = new Set()
     list.forEach((item) => {

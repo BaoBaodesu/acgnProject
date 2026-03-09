@@ -23,15 +23,32 @@ export const useGameNewsStore = defineStore('gameNews', () => {
         size: size.value,
         keyword: keyword.value || undefined,
       })
-      // request.js 拦截器返回 {code, data, message}，取 data 层
+      // 兼容两种返回：
+      // 1) 通用响应 { code, data, message }
+      // 2) 直接返回分页对象
       const data = res?.data ?? res ?? {}
-      records.value = Array.isArray(data.records) ? data.records : []
-      total.value = data.total ?? 0
+      const list = Array.isArray(data.records)
+        ? data.records
+        : Array.isArray(data.list)
+          ? data.list
+          : []
+      records.value = list
+
+      const rawTotal = data.total ?? data.count ?? data.totalCount ?? 0
+      total.value = Number.isFinite(Number(rawTotal)) ? Number(rawTotal) : 0
+
       // MyBatis-Plus IPage 序列化为 current，兼容 page 字段
-      page.value = data.current ?? data.page ?? pageNum
+      const rawPage = data.current ?? data.page ?? pageNum
+      page.value = Number.isFinite(Number(rawPage)) ? Number(rawPage) : pageNum
+
+      // 同步后端返回的 size（如果有的话），保证翻页边界判断正确
+      if (data.size != null && Number.isFinite(Number(data.size))) {
+        size.value = Number(data.size)
+      }
     } catch (e) {
       console.error('[gameNews] loadPage error', e)
       records.value = []
+      total.value = 0
     } finally {
       loading.value = false
     }

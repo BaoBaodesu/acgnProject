@@ -22,8 +22,11 @@
         </a>
       </div>
 
-      <div v-if="store.detail.coverUrl" class="mt-4 overflow-hidden rounded-lg bg-gray-100">
-        <img :src="detailCoverUrl" class="w-full object-cover" alt="" />
+      <div
+        v-if="store.detail.coverUrl"
+        class="mt-4 overflow-hidden rounded-lg bg-gray-100 aspect-video"
+      >
+        <img :src="detailCoverUrl" class="h-full w-full object-cover" alt="" />
       </div>
 
       <div v-if="store.detail.summary" class="mt-4 rounded-lg border p-4 text-sm text-gray-700">

@@ -1,4 +1,4 @@
-﻿<template>
+<template>
   <div class="space-y-3">
     <article
       v-for="item in items"
@@ -37,10 +37,10 @@
           <p class="truncate text-base font-medium text-gray-900 dark:text-gray-100">{{ item.title }}</p>
           <p class="mt-1 text-sm text-gray-500">{{ item.subTitle || '点击查看详情' }}</p>
           <div class="mt-1 flex gap-3 text-xs text-gray-500">
-            <span v-if="item.stat.view">播放 {{ formatNumber(item.stat.view) }}</span>
-            <span v-if="item.stat.like">点赞 {{ formatNumber(item.stat.like) }}</span>
-            <span v-if="item.stat.collect">收藏 {{ formatNumber(item.stat.collect) }}</span>
-            <span v-if="item.stat.comment">评论 {{ formatNumber(item.stat.comment) }}</span>
+            <span v-if="item.stat?.view">播放 {{ formatNumber(item.stat.view) }}</span>
+            <span v-if="item.stat?.like">点赞 {{ formatNumber(item.stat.like) }}</span>
+            <span v-if="item.stat?.collect">收藏 {{ formatNumber(item.stat.collect) }}</span>
+            <span v-if="item.stat?.comment">评论 {{ formatNumber(item.stat.comment) }}</span>
           </div>
         </div>
 
@@ -92,23 +92,30 @@ const { items, metric } = toRefs(props)
 const emitItemClick = (item: RankingItem) => emit('itemClick', item)
 
 const formatNumber = (num: number): string => {
-  if (num >= 10000) return `${(num / 10000).toFixed(1)}万`
-  return num.toString()
+  const n = Number(num)
+  if (Number.isNaN(n) || n < 0) return '0'
+  if (n >= 10000) return `${(n / 10000).toFixed(1)}万`
+  return String(n)
 }
 
 const getHighlightValue = (item: RankingItem): number => {
-  if (metric.value === 'score') return item.score
-  if (metric.value === 'view') return item.stat.view
-  if (metric.value === 'like') return item.stat.like
-  if (metric.value === 'collect') return item.stat.collect
-  if (metric.value === 'comment') return item.stat.comment
-  if (metric.value === 'share') return item.stat.share
-  return item.score
+  if (metric.value === 'score') {
+    const score = (item as { score?: number; hotScore?: number }).hotScore ?? item.score
+    return Number(score) || 0
+  }
+  if (metric.value === 'view') return item.stat?.view ?? 0
+  if (metric.value === 'like') return item.stat?.like ?? 0
+  if (metric.value === 'collect') return item.stat?.collect ?? 0
+  if (metric.value === 'comment') return item.stat?.comment ?? 0
+  if (metric.value === 'share') return item.stat?.share ?? 0
+  const score = (item as { score?: number; hotScore?: number }).hotScore ?? item.score
+  return Number(score) || 0
 }
 
 const formatHighlightValue = (item: RankingItem): string => {
   const value = getHighlightValue(item)
-  return metric.value === 'score' ? formatHotScoreInt(value) : formatNumber(value)
+  if (metric.value === 'score') return formatHotScoreInt(value)
+  return value != null && value > 0 ? formatNumber(value) : '0'
 }
 
 const resolveCoverUrl = (url: string): string => {

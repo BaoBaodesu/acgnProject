@@ -413,6 +413,7 @@ com\acgn\controller\AnimeController.class
 com\acgn\service\storage\dto\UploadStatus.class
 com\acgn\controller\portal\RankingPortalController$LegacyRankingItem.class
 com\acgn\service\notify\ContentUpdateNotifyService.class
+com\acgn\controller\UserAccountController$1.class
 com\acgn\dto\music\TrackLyricsDto.class
 com\acgn\dto\music\IdListRequest.class
 com\acgn\dto\music\AlbumDetailDto.class

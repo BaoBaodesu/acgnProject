@@ -146,7 +146,7 @@ import { ref, computed, onMounted, onBeforeUnmount, watch } from 'vue'
 import { useRouter } from 'vue-router'
 import AnimeCard from '@/components/anime/AnimeCard.vue'
 import { getAnimeList } from '@/api/animeApi.js'
-import { listTags } from '@/api/tag.js'
+import { listTagsByContentType } from '@/api/tag.js'
 
 const router = useRouter()
 
@@ -168,6 +168,7 @@ const splitMultiValue = (value = '') =>
 const fallbackTypes = ['TV', 'OVA', '剧场版', '短篇']
 
 /* ---------------- 标签：选项、选中项、名称映射 ---------------- */
+const CONTENT_TYPE_ANIME = 1
 const tagOptions = ref([])
 const selectedTagItems = ref([])
 const tempSelectedTagItems = ref([])
@@ -567,7 +568,7 @@ watch(displayTotal, (count) => {
 
 async function fetchTagOptions() {
   try {
-    const list = await listTags()
+    const list = await listTagsByContentType(CONTENT_TYPE_ANIME)
     const options = Array.isArray(list) ? list.map(normalizeTagOption).filter(Boolean) : []
     tagOptions.value = options
     updateTagNameMap(options)

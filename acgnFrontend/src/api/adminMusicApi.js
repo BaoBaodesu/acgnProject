@@ -272,6 +272,9 @@ export const deleteAdminAlbum = async (id) => {
   return res
 }
 
+export const fetchFeaturedAlbumsForDiscover = () =>
+  adminRequest.get('/music/albums/featured').then(normalizeList)
+
 export const fetchMusicTags = () =>
   request.get('/tag').then(unwrap)
 

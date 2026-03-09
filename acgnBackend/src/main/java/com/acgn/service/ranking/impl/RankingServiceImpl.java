@@ -101,7 +101,9 @@ public class RankingServiceImpl implements RankingService {
     }
 
     private String buildRankingSourceSql(String table, int ctNum, String rankType, int limit) {
-        String viewExpr = "COALESCE(metric.view_count, 0)";
+        String viewExpr = isWindowedRankType(rankType)
+                ? "COALESCE(metric.view_count, stats_fallback.view_count, 0)"
+                : "COALESCE(metric.view_count, 0)";
         String likeExpr = "COALESCE(metric.like_count, 0)";
         String collectExpr = "COALESCE(metric.collect_count, 0)";
         String commentExpr = "COALESCE(comment_metric.comment_count, COALESCE(metric.comment_count, 0))";
@@ -155,7 +157,8 @@ public class RankingServiceImpl implements RankingService {
                     " AND status = 0 AND is_deleted = 0" +
                     commentTimeFilter +
                     " GROUP BY target_id) comment_metric ON comment_metric.content_id = t.id" +
-                    " LEFT JOIN (SELECT NULL AS content_id, 0 AS subscribe_count) sub ON 1 = 0";
+                    " LEFT JOIN (SELECT NULL AS content_id, 0 AS subscribe_count) sub ON 1 = 0" +
+                    " LEFT JOIN (SELECT content_id, view_count FROM content_stats WHERE content_type = " + ctNum + ") stats_fallback ON stats_fallback.content_id = t.id";
         }
         return " LEFT JOIN (" +
                 " SELECT content_id, view_count, like_count, collect_count, comment_count, share_count, 0 AS subscribe_count" +
@@ -168,6 +171,9 @@ public class RankingServiceImpl implements RankingService {
     }
 
     private boolean isWindowedRankType(String rankType) {
+        if ("all".equals(rankType)) {
+            return false;
+        }
         return "daily".equals(rankType)
                 || "weekly".equals(rankType)
                 || "monthly".equals(rankType)

@@ -95,4 +95,9 @@ public interface MusicAdminService {
      * @return 实际保存的文件名或相对路径
      */
     String uploadTrackLyrics(Long trackId, MultipartFile file);
+
+    /**
+     * 查询当前用于音乐新发现顶部展示的专辑列表（最多 2 个，按上架时间升序）。
+     */
+    List<AlbumAdminDto> listFeaturedAlbumsForDiscover();
 }

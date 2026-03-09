@@ -436,6 +436,11 @@ public class HomePageConfigServiceImpl implements HomePageConfigService {
 
     @Override
     public HomeConfigDTO getHomeDataForUser() {
+        return getHomeDataForUser(null);
+    }
+
+    @Override
+    public HomeConfigDTO getHomeDataForUser(Map<String, Integer> typeMinimums) {
         HomePageConfig config = latestByStatus(STATUS_PUBLISHED);
         if (config == null) {
             config = latestByStatus(STATUS_DRAFT);
@@ -453,7 +458,7 @@ public class HomePageConfigServiceImpl implements HomePageConfigService {
         }
         filterDisabledSectionItems(payload);
         injectCarouselSection(payload, config.getId());
-        enrichRecommendSections(payload, config.getId());
+        enrichRecommendSections(payload, config.getId(), typeMinimums);
         enrichLatestSection(payload);
         enrichContentMeta(payload);
         enrichGameCenter(payload);
@@ -533,7 +538,7 @@ public class HomePageConfigServiceImpl implements HomePageConfigService {
         return 6;
     }
 
-    private void enrichRecommendSections(Map<String, Object> payload, Long configId) {
+    private void enrichRecommendSections(Map<String, Object> payload, Long configId, Map<String, Integer> typeMinimums) {
         if (payload == null || configId == null) {
             return;
         }
@@ -543,29 +548,29 @@ public class HomePageConfigServiceImpl implements HomePageConfigService {
         }
         Map<String, Object> sections = (Map<String, Object>) sectionsObj;
         Long loginUserId = getCurrentUserId();
-        fillRecommendSection(sections, "recommend", loginUserId, configId, "recommend");
-        fillRecommendSection(sections, "hot-anime", loginUserId, configId, "anime");
-        fillRecommendSection(sections, "hot-comic", loginUserId, configId, "comic");
-        fillRecommendSection(sections, "hot-novel", loginUserId, configId, "novel");
-        fillRecommendSection(sections, "game-center", loginUserId, configId, "game");
+        fillRecommendSection(sections, "recommend", loginUserId, configId, "recommend", typeMinimums);
+        fillRecommendSection(sections, "hot-anime", loginUserId, configId, "anime", null);
+        fillRecommendSection(sections, "hot-comic", loginUserId, configId, "comic", null);
+        fillRecommendSection(sections, "hot-novel", loginUserId, configId, "novel", null);
+        fillRecommendSection(sections, "game-center", loginUserId, configId, "game", null);
     }
 
     private void fillRecommendSection(Map<String, Object> sections,
                                       String sectionKey,
                                       Long loginUserId,
                                       Long configId,
-                                      String contentType) {
+                                      String contentType,
+                                      Map<String, Integer> typeMinimums) {
         Object sectionObj = sections.get(sectionKey);
         Map<String, Object> section = sectionObj instanceof Map ? (Map<String, Object>) sectionObj : createEmptySection();
         int slots = resolveSectionSlots(configId, sectionKey, section);
         if (slots <= 0) {
             return;
         }
-        Object originalItems = section.get("items");
         java.util.List<?> recommendItems = java.util.Collections.emptyList();
         try {
             if ("recommend".equals(sectionKey)) {
-                recommendItems = recommendService.getRecommendSection(loginUserId, configId, slots);
+                recommendItems = recommendService.getRecommendSection(loginUserId, configId, slots, typeMinimums);
             } else {
                 recommendItems = recommendService.getHotSection(contentType, sectionKey, configId, slots);
             }
@@ -592,7 +597,7 @@ public class HomePageConfigServiceImpl implements HomePageConfigService {
         if (maxItemsObj instanceof Number) {
             return Math.max(1, ((Number) maxItemsObj).intValue());
         }
-        return 8;
+        return "recommend".equals(sectionKey) ? 16 : 8;
     }
 
     @SuppressWarnings("unchecked")

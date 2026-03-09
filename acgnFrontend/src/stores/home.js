@@ -2,6 +2,7 @@ import { defineStore } from 'pinia'
 import { getHomeData } from '@/api/homeAdminApi'
 import { toAbsoluteUrl } from '@/api/animeApi'
 import { fetchGameNewsTopN } from '@/api/gameNewsApi'
+import { useUserSettingsStore } from '@/stores/useUserSettingsStore'
 
 const HOME_DATA_TTL_MS = 60 * 1000
 
@@ -102,7 +103,17 @@ export const useHomeStore = defineStore('home', {
       this.error = null
 
       try {
-        const res = await getHomeData()
+        const settingsStore = useUserSettingsStore()
+        const rc = settingsStore.recommendConfig
+        const recommendParams = rc
+          ? {
+              animeMin: rc.animeMin ?? 2,
+              comicMin: rc.comicMin ?? 2,
+              novelMin: rc.novelMin ?? 2,
+              gameMin: rc.gameMin ?? 2
+            }
+          : {}
+        const res = await getHomeData(recommendParams)
         if (res.code === 200) {
           const payload = this.parsePayload(res.data?.payload)
           const sections = payload.sections || {}

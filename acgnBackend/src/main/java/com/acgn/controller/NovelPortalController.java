@@ -72,10 +72,11 @@ public class NovelPortalController {
                                                             @RequestParam(required = false) String author,
                                                             @RequestParam(required = false) String category,
                                                             @RequestParam(required = false) String sort,
-                                                            @RequestParam(required = false) Integer status) {
+                                                            @RequestParam(required = false) Integer status,
+                                                            @RequestParam(required = false) String tags) {
         long pageIndex = resolvePage(page, pageNum);
         Page<Novel> pageResult = novelService.pageQueryVisible(new Page<>(pageIndex, pageSize),
-                keyword, title, author, category, status, sort);
+                keyword, title, author, category, status, sort, tags);
         List<Long> contentIds = pageResult.getRecords().stream()
                 .map(Novel::getId)
                 .collect(Collectors.toList());
@@ -94,8 +95,9 @@ public class NovelPortalController {
                                                                   @RequestParam(required = false) String author,
                                                                   @RequestParam(required = false) String category,
                                                                   @RequestParam(required = false) String sort,
-                                                                  @RequestParam(required = false) Integer status) {
-        return page(page, pageNum, pageSize, keyword, title, author, category, sort, status);
+                                                                  @RequestParam(required = false) Integer status,
+                                                                  @RequestParam(required = false) String tags) {
+        return page(page, pageNum, pageSize, keyword, title, author, category, sort, status, tags);
     }
 
     @GetMapping("/{id:\\d+}")
@@ -352,6 +354,15 @@ public class NovelPortalController {
         summary.setCreateTime(novel.getCreateTime());
         summary.setUpdateTime(novel.getUpdateTime());
         summary.setCategory(novel.getCategory());
+        List<Tag> tags = contentTagService.listTags(novel.getId(), ContentType.NOVEL.getCode());
+        if (tags != null && !tags.isEmpty()) {
+            summary.setTags(tags.stream()
+                    .map(Tag::getName)
+                    .filter(name -> name != null && !name.trim().isEmpty())
+                    .collect(Collectors.toList()));
+        } else {
+            summary.setTags(java.util.Collections.emptyList());
+        }
         if (!CollectionUtils.isEmpty(contents)) {
             contents.stream()
                     .filter(content -> content.getId().equals(novel.getId()))
@@ -444,6 +455,7 @@ public class NovelPortalController {
         private Long viewCount;
         private Long likeCount;
         private Long favoriteCount;
+        private List<String> tags;
     }
 
     @Data

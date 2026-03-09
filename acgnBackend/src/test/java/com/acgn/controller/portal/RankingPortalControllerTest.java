@@ -32,11 +32,11 @@ class RankingPortalControllerTest {
 
     @Test
     void shouldMapThirtyDayPeriodToMonthlyRankType() {
-        when(rankingService.getRealtimeRanking("anime", "monthly", 300)).thenReturn(Collections.<RankingSnapshot>emptyList());
+        when(rankingService.getRealtimeRanking("anime", "monthly", 100)).thenReturn(Collections.<RankingSnapshot>emptyList());
 
-        controller.getLegacyRankings("anime", "30d", "score", 50, 1, 10);
+        controller.getLegacyRankings("anime", "30d", "score", "desc", false, 50, 1, 10);
 
-        verify(rankingService).getRealtimeRanking("anime", "monthly", 300);
+        verify(rankingService).getRealtimeRanking("anime", "monthly", 100);
     }
 
     @Test
@@ -44,9 +44,9 @@ class RankingPortalControllerTest {
         List<RankingSnapshot> snapshots = new ArrayList<>();
         snapshots.add(snapshot(1L, "10.0", "{\"viewCount\":12,\"likeCount\":1,\"collectCount\":1,\"commentCount\":0,\"shareCount\":0}"));
         snapshots.add(snapshot(2L, "99.0", "{\"viewCount\":5,\"likeCount\":9,\"collectCount\":9,\"commentCount\":9,\"shareCount\":9}"));
-        when(rankingService.getRealtimeRanking("anime", "weekly", 18)).thenReturn(snapshots);
+        when(rankingService.getRealtimeRanking("anime", "weekly", 6)).thenReturn(snapshots);
 
-        Object data = controller.getLegacyRankings("anime", "7d", "view", 2, 1, 2).getData();
+        Object data = controller.getLegacyRankings("anime", "7d", "view", "desc", false, 2, 1, 2).getData();
 
         assertEquals("view", readField(data, "metric"));
         List<?> items = (List<?>) readField(data, "items");
@@ -60,9 +60,9 @@ class RankingPortalControllerTest {
         List<RankingSnapshot> snapshots = new ArrayList<>();
         snapshots.add(snapshot(1L, "10.0", "{\"viewCount\":999}"));
         snapshots.add(snapshot(2L, "99.0", "{\"viewCount\":1}"));
-        when(rankingService.getRealtimeRanking("anime", "weekly", 18)).thenReturn(snapshots);
+        when(rankingService.getRealtimeRanking("anime", "weekly", 6)).thenReturn(snapshots);
 
-        Object data = controller.getLegacyRankings("anime", "7d", "unknown_metric", 2, 1, 2).getData();
+        Object data = controller.getLegacyRankings("anime", "7d", "unknown_metric", "desc", false, 2, 1, 2).getData();
 
         assertEquals("score", readField(data, "metric"));
         List<?> items = (List<?>) readField(data, "items");
@@ -79,10 +79,10 @@ class RankingPortalControllerTest {
         snapshots.add(snapshot(4L, "7.0", "{\"viewCount\":7}"));
         snapshots.add(snapshot(5L, "6.0", "{\"viewCount\":6}"));
         snapshots.add(snapshot(6L, "5.0", "{\"viewCount\":5}"));
-        when(rankingService.getRealtimeRanking("anime", "weekly", 18)).thenReturn(snapshots);
+        when(rankingService.getRealtimeRanking("anime", "weekly", 6)).thenReturn(snapshots);
 
-        Object firstData = controller.getLegacyRankings("anime", "7d", "score", 2, 1, 2).getData();
-        Object secondData = controller.getLegacyRankings("anime", "7d", "score", 2, 1, 2).getData();
+        Object firstData = controller.getLegacyRankings("anime", "7d", "score", "desc", true, 2, 1, 2).getData();
+        Object secondData = controller.getLegacyRankings("anime", "7d", "score", "desc", true, 2, 1, 2).getData();
 
         List<?> firstItems = (List<?>) readField(firstData, "items");
         List<?> secondItems = (List<?>) readField(secondData, "items");
@@ -96,9 +96,9 @@ class RankingPortalControllerTest {
         List<RankingSnapshot> snapshots = new ArrayList<>();
         snapshots.add(snapshot(1L, "20.0", "{\n  \"likeCount\": \"15\", \"viewCount\": 2\n}"));
         snapshots.add(snapshot(2L, "99.0", "{\"viewCount\": 999, \"likeCount\": 1}"));
-        when(rankingService.getRealtimeRanking("anime", "weekly", 18)).thenReturn(snapshots);
+        when(rankingService.getRealtimeRanking("anime", "weekly", 6)).thenReturn(snapshots);
 
-        Object data = controller.getLegacyRankings("anime", "7d", "like", 2, 1, 2).getData();
+        Object data = controller.getLegacyRankings("anime", "7d", "like", "desc", false, 2, 1, 2).getData();
 
         List<?> items = (List<?>) readField(data, "items");
         assertEquals(1L, readField(items.get(0), "contentId"));

@@ -64,6 +64,7 @@ import java.util.Set;
 import java.util.UUID;
 import java.util.function.Function;
 import java.util.stream.Collectors;
+import java.time.LocalDateTime;
 
 @Service
 @RequiredArgsConstructor
@@ -968,7 +969,13 @@ public class MusicAdminServiceImpl implements MusicAdminService {
         album.setRegion(request.getRegion());
         album.setLabel(request.getLabel());
         album.setStatus(content.getStatus());
-        album.setIsFeatured(Boolean.TRUE.equals(request.getIsFeatured()) ? 1 : 0);
+        if (Boolean.TRUE.equals(request.getIsFeatured())) {
+            album.setIsFeatured(1);
+            album.setFeaturedAt(LocalDateTime.now());
+        } else {
+            album.setIsFeatured(0);
+            album.setFeaturedAt(null);
+        }
         albumMapper.insert(album);
 
         if (StringUtils.hasText(album.getCoverUrl())) {
@@ -1040,7 +1047,33 @@ public class MusicAdminServiceImpl implements MusicAdminService {
             }
             album.setStatus(request.getStatus() == null ? album.getStatus() : request.getStatus());
             if (request.getIsFeatured() != null) {
-                album.setIsFeatured(Boolean.TRUE.equals(request.getIsFeatured()) ? 1 : 0);
+                boolean oldFeatured = album.getIsFeatured() != null && album.getIsFeatured() == 1;
+                boolean newFeatured = Boolean.TRUE.equals(request.getIsFeatured());
+                if (newFeatured && !oldFeatured) {
+                    album.setIsFeatured(1);
+                    album.setFeaturedAt(LocalDateTime.now());
+                    List<Album> currentFeatured = albumMapper.selectList(new QueryWrapper<Album>()
+                            .eq("is_featured", 1)
+                            .eq("is_deleted", 0)
+                            .eq("status", 1)
+                            .orderByAsc("featured_at")
+                            .orderByAsc("release_date")
+                            .orderByAsc("create_time"));
+                    if (currentFeatured.size() > 2) {
+                        for (Album old : currentFeatured) {
+                            if (old == null || Objects.equals(old.getId(), album.getId())) {
+                                continue;
+                            }
+                            old.setIsFeatured(0);
+                            old.setFeaturedAt(null);
+                            albumMapper.updateById(old);
+                            break;
+                        }
+                    }
+                } else if (!newFeatured && oldFeatured) {
+                    album.setIsFeatured(0);
+                    album.setFeaturedAt(null);
+                }
             }
             albumMapper.updateById(album);
             if (request.getTrackIds() != null) {
@@ -2077,6 +2110,33 @@ public class MusicAdminServiceImpl implements MusicAdminService {
             return Collections.emptyList();
         }
         return musicMapper.selectTrackSources(trackId);
+    }
+
+    @Override
+    public List<AlbumAdminDto> listFeaturedAlbumsForDiscover() {
+        List<Album> albums = albumMapper.selectList(new QueryWrapper<Album>()
+                .eq("is_featured", 1)
+                .eq("is_deleted", 0)
+                .eq("status", 1)
+                .orderByAsc("featured_at")
+                .orderByAsc("release_date")
+                .orderByAsc("create_time")
+                .last("limit 2"));
+        if (CollectionUtils.isEmpty(albums)) {
+            return Collections.emptyList();
+        }
+        List<AlbumAdminDto> result = new ArrayList<>();
+        for (Album album : albums) {
+            if (album == null || album.getContentId() == null) {
+                continue;
+            }
+            Content content = contentMapper.selectById(album.getContentId());
+            if (content == null || content.getIsDeleted() != null && content.getIsDeleted() == 1) {
+                continue;
+            }
+            result.add(toAlbumAdmin(content, album));
+        }
+        return result;
     }
 
     @Override
