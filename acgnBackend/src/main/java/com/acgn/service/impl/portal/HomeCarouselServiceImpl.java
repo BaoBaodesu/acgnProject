@@ -67,6 +67,7 @@ public class HomeCarouselServiceImpl implements HomeCarouselService {
     public PageResult<CarouselItemVO> getCarouselPage(Long configId, Integer page, Integer pageSize) {
         int p = page == null || page < 1 ? 1 : page;
         int size = pageSize == null || pageSize < 1 ? 10 : Math.min(pageSize, 100);
+        normalizeSortOrders(configId);
         Page<HomeCarouselItem> mpPage = carouselItemMapper.selectPage(
                 new Page<>(p, size),
                 Wrappers.<HomeCarouselItem>lambdaQuery()
@@ -151,10 +152,12 @@ public class HomeCarouselServiceImpl implements HomeCarouselService {
     @Override
     public void deleteCarouselItem(Long id) {
         HomeCarouselItem item = carouselItemMapper.selectById(id);
+        Long configId = item == null ? null : item.getConfigId();
         carouselItemMapper.deleteById(id);
         if (item != null) {
             cleanupCustomImageOnDelete(item.getCustomImageUrl(), item.getImageType());
         }
+        normalizeSortOrders(configId);
     }
 
     @Override
@@ -269,6 +272,29 @@ public class HomeCarouselServiceImpl implements HomeCarouselService {
     @Override
     public void recordExposure(Long id) {
         carouselItemMapper.incrementExposureCount(id);
+    }
+
+    private void normalizeSortOrders(Long configId) {
+        if (configId == null) {
+            return;
+        }
+        List<HomeCarouselItem> items = carouselItemMapper.selectList(
+                Wrappers.<HomeCarouselItem>lambdaQuery()
+                        .eq(HomeCarouselItem::getConfigId, configId)
+                        .orderByAsc(HomeCarouselItem::getSortOrder)
+                        .orderByAsc(HomeCarouselItem::getId)
+        );
+        if (items == null || items.isEmpty()) {
+            return;
+        }
+        int expected = 1;
+        for (HomeCarouselItem item : items) {
+            if (item.getSortOrder() == null || !item.getSortOrder().equals(expected)) {
+                item.setSortOrder(expected);
+                carouselItemMapper.updateById(item);
+            }
+            expected++;
+        }
     }
 
     @Override

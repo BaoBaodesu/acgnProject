@@ -328,13 +328,19 @@ const handleItemClick = async (item: RankingItem) => {
     return
   }
 
-  const typeMap: Record<string, string> = {
-    anime: '/player',
-    comic: '/comic',
-    novel: '/novel',
-    game: '/game',
+  const routeNameMap: Record<string, string> = {
+    anime: 'AnimeDetail',
+    comic: 'ComicDetail',
+    novel: 'NovelDetail',
+    game: 'GameDetail',
   }
-  const basePath = typeMap[item.contentType] || '/player'
-  router.push(`${basePath}/${id}`)
+
+  const routeName = routeNameMap[item.contentType]
+  if (routeName) {
+    router.push({ name: routeName, params: { id } })
+    return
+  }
+
+  router.push(`/player/${id}`)
 }
 </script>

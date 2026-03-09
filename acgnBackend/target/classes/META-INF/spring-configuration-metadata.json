@@ -11,6 +11,11 @@
       "sourceType": "com.acgn.config.FileUploadProperties"
     },
     {
+      "name": "payment.alipay",
+      "type": "com.acgn.config.AlipayProperties",
+      "sourceType": "com.acgn.config.AlipayProperties"
+    },
+    {
       "name": "search.ranking",
       "type": "com.acgn.config.SearchRankingProperties",
       "sourceType": "com.acgn.config.SearchRankingProperties"
@@ -132,6 +137,77 @@
       "type": "java.lang.String",
       "description": "file:FileData\/video\/",
       "sourceType": "com.acgn.config.FileUploadProperties"
+    },
+    {
+      "name": "payment.alipay.alipay-public-key",
+      "type": "java.lang.String",
+      "sourceType": "com.acgn.config.AlipayProperties"
+    },
+    {
+      "name": "payment.alipay.app-id",
+      "type": "java.lang.String",
+      "sourceType": "com.acgn.config.AlipayProperties"
+    },
+    {
+      "name": "payment.alipay.charset",
+      "type": "java.lang.String",
+      "description": "默认 UTF-8",
+      "sourceType": "com.acgn.config.AlipayProperties",
+      "defaultValue": "UTF-8"
+    },
+    {
+      "name": "payment.alipay.enabled",
+      "type": "java.lang.Boolean",
+      "description": "支付总开关，默认关闭，避免未配置沙箱时运行报错",
+      "sourceType": "com.acgn.config.AlipayProperties",
+      "defaultValue": false
+    },
+    {
+      "name": "payment.alipay.gateway",
+      "type": "java.lang.String",
+      "sourceType": "com.acgn.config.AlipayProperties",
+      "defaultValue": "https:\/\/openapi-sandbox.dl.alipaydev.com\/gateway.do"
+    },
+    {
+      "name": "payment.alipay.notify-url",
+      "type": "java.lang.String",
+      "sourceType": "com.acgn.config.AlipayProperties"
+    },
+    {
+      "name": "payment.alipay.private-key",
+      "type": "java.lang.String",
+      "sourceType": "com.acgn.config.AlipayProperties"
+    },
+    {
+      "name": "payment.alipay.result-page-url",
+      "type": "java.lang.String",
+      "description": "同步回跳后可选跳转到前端结果页，例：http:\/\/localhost:5173\/member\/pay-result",
+      "sourceType": "com.acgn.config.AlipayProperties"
+    },
+    {
+      "name": "payment.alipay.return-url",
+      "type": "java.lang.String",
+      "sourceType": "com.acgn.config.AlipayProperties"
+    },
+    {
+      "name": "payment.alipay.sandbox",
+      "type": "java.lang.Boolean",
+      "description": "是否沙箱环境，仅做标记展示",
+      "sourceType": "com.acgn.config.AlipayProperties",
+      "defaultValue": true
+    },
+    {
+      "name": "payment.alipay.seller-id",
+      "type": "java.lang.String",
+      "description": "可选，若配置则参与回调商户信息校验",
+      "sourceType": "com.acgn.config.AlipayProperties"
+    },
+    {
+      "name": "payment.alipay.sign-type",
+      "type": "java.lang.String",
+      "description": "默认 RSA2",
+      "sourceType": "com.acgn.config.AlipayProperties",
+      "defaultValue": "RSA2"
     }
   ],
   "hints": []

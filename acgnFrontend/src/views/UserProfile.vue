@@ -7,52 +7,104 @@
 
     <div v-else class="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8 py-6">
 
-      <div class="bg-white rounded-2xl shadow-sm p-6 mb-6 flex flex-col md:flex-row items-center md:items-start gap-6 relative overflow-hidden transition-all duration-300 hover:shadow-md">
-        <div class="absolute top-0 right-0 w-32 h-32 bg-blue-50 rounded-full blur-3xl -mr-10 -mt-10 pointer-events-none"></div>
+      <div class="bg-white rounded-2xl shadow-sm p-6 sm:p-8 mb-6 relative overflow-hidden transition-all duration-300 hover:shadow-md">
+        <div class="absolute top-0 right-0 w-40 h-40 bg-blue-50 rounded-full blur-3xl -mr-10 -mt-10 pointer-events-none"></div>
 
-        <div class="relative group">
-          <img
-              :src="avatarUrl"
-              alt="User Avatar"
-              class="w-24 h-24 md:w-28 md:h-28 rounded-full object-cover border-4 border-white shadow-md group-hover:scale-105 transition-transform duration-300"
-          />
-          <div v-if="store.isVip" class="absolute bottom-1 right-1 bg-yellow-400 text-white p-1 rounded-full border-2 border-white" title="尊贵会员">
-            <StarIcon class="w-4 h-4" />
-          </div>
-        </div>
-
-        <div class="flex-1 text-center md:text-left space-y-3 z-10">
-          <div class="flex flex-col md:flex-row items-center gap-3">
-            <h1 class="text-2xl font-bold text-gray-900">{{ store.user.username }}</h1>
-            <span
-                :class="[
-                'px-2 py-0.5 text-xs font-semibold rounded-full border',
-                store.isVip ? 'bg-amber-50 text-amber-600 border-amber-200' : 'bg-gray-100 text-gray-500 border-gray-200'
-              ]"
-            >
-              {{ store.isVip ? 'PRO 会员' : '普通用户' }}
-            </span>
-          </div>
-
-          <div class="flex items-center justify-center md:justify-start gap-4 text-sm text-gray-500">
-            <span class="flex items-center gap-1 bg-gray-50 px-2 py-1 rounded">
-              <IdentificationIcon class="w-4 h-4" />
-              UID: {{ store.user.uid }}
-            </span>
-            <span class="flex items-center gap-1 bg-gray-50 px-2 py-1 rounded">
-              <UserIcon class="w-4 h-4" />
-              {{ store.genderText }}
-            </span>
-          </div>
-
-          <p class="text-gray-600 text-sm max-w-2xl line-clamp-1">{{ store.user.signature || '这个人很懒，什么都没有写' }}</p>
-        </div>
-
-        <div class="mt-4 md:mt-0">
-          <el-button type="primary" plain round class="!px-6" @click="editUser">
+        <div class="absolute top-6 right-6 hidden md:block z-20">
+          <el-button type="primary" plain round class="!px-5" @click="editUser">
             <PencilSquareIcon class="w-4 h-4 mr-1.5" />
             编辑资料
           </el-button>
+        </div>
+
+        <div class="flex flex-col md:flex-row items-center md:items-start gap-6 lg:gap-8 relative z-10">
+          <div class="relative group shrink-0">
+            <img
+                :src="avatarUrl"
+                alt="User Avatar"
+                class="w-24 h-24 md:w-28 md:h-28 rounded-full object-cover border-4 border-white shadow-sm group-hover:scale-105 transition-transform duration-300"
+            />
+            <div v-if="store.isVip" class="absolute bottom-1 right-1 bg-gradient-to-br from-yellow-300 to-yellow-500 text-white p-1 rounded-full border-2 border-white shadow-sm" title="尊贵会员">
+              <StarIcon class="w-4 h-4" />
+            </div>
+          </div>
+
+          <div class="flex-1 w-full text-center md:text-left space-y-3">
+            <div class="flex flex-col md:flex-row items-center gap-3">
+              <h1 class="text-2xl font-bold text-gray-900 tracking-tight">{{ store.user.username }}</h1>
+              <span
+                  :class="[
+                  'px-2.5 py-0.5 text-xs font-semibold rounded-full border',
+                  store.isVip ? 'bg-amber-50 text-amber-600 border-amber-200' : 'bg-gray-100 text-gray-500 border-gray-200'
+                ]"
+              >
+                {{ store.isVip ? 'PRO 会员' : '普通用户' }}
+              </span>
+            </div>
+
+            <div class="flex items-center justify-center md:justify-start gap-3 text-sm text-gray-500">
+              <span class="flex items-center gap-1.5 bg-gray-50 px-2.5 py-1 rounded-md border border-gray-100">
+                <IdentificationIcon class="w-4 h-4 text-gray-400" />
+                UID: {{ store.user.uid }}
+              </span>
+              <span class="flex items-center gap-1.5 bg-gray-50 px-2.5 py-1 rounded-md border border-gray-100">
+                <UserIcon class="w-4 h-4 text-gray-400" />
+                {{ store.genderText }}
+              </span>
+            </div>
+
+            <p class="text-gray-500 text-sm max-w-2xl line-clamp-1 mt-1">{{ store.user.signature || '这个人很懒，什么都没有写' }}</p>
+
+            <div v-if="isSelfProfile" class="mt-6 rounded-2xl border border-amber-200/60 bg-gradient-to-br from-amber-50/80 to-orange-50/50 p-5 sm:p-6 relative overflow-hidden shadow-sm">
+              <div class="absolute -right-10 -top-10 w-32 h-32 bg-gradient-to-br from-amber-200/30 to-orange-300/20 rounded-full blur-2xl pointer-events-none"></div>
+
+              <div class="grid grid-cols-3 gap-4 sm:gap-6 relative z-10">
+                <div class="flex flex-col space-y-1">
+                  <span class="text-xs font-medium text-amber-700/70">当前点数余额</span>
+                  <span class="text-xl sm:text-2xl font-bold text-amber-600">{{ memberSummary.pointsBalance }}</span>
+                </div>
+                <div class="flex flex-col space-y-1">
+                  <span class="text-xs font-medium text-amber-700/70">会员状态</span>
+                  <span class="text-xl sm:text-2xl font-bold text-amber-600">{{ memberSummary.vipActive ? 'VIP 生效中' : '普通用户' }}</span>
+                  <span v-if="memberSummary.vipActive" class="text-xs text-amber-700/60 mt-0.5">
+                    至 {{ formatDateTime(memberSummary.vipExpireTime) }}
+                  </span>
+                </div>
+                <div class="flex flex-col space-y-1">
+                  <span class="text-xs font-medium text-amber-700/70">开通记录摘要</span>
+                  <span class="text-xl sm:text-2xl font-bold text-amber-600">{{ memberSummary.paidOrderCount }} <span class="text-sm font-normal">笔</span></span>
+                  <span class="text-xs text-amber-700/60 mt-0.5">
+                    最近开通：{{ formatDateTime(memberSummary.latestPaidTime, '--') }}
+                  </span>
+                </div>
+              </div>
+
+              <div class="mt-5 pt-4 border-t border-amber-200/50 flex flex-col sm:flex-row sm:items-center justify-between gap-4 relative z-10">
+                <div class="flex flex-wrap gap-2">
+                  <span
+                    v-for="item in memberSummary.privilegeItems"
+                    :key="item"
+                    class="rounded-full bg-white/70 px-3 py-1 text-xs font-medium text-amber-700 ring-1 ring-inset ring-amber-200/60"
+                  >
+                    {{ item }}
+                  </span>
+                </div>
+                
+                <div class="flex items-center gap-2 shrink-0">
+                  <el-button type="warning" color="#f59e0b" plain round size="small" @click="goMembershipCenter">会员中心</el-button>
+                  <el-button round size="small" @click="goMyPointsLogs">点数记录</el-button>
+                  <el-button round size="small" @click="goMyMemberOrders">我的订单</el-button>
+                </div>
+              </div>
+            </div>
+          </div>
+
+          <div class="md:hidden mt-2 w-full flex justify-center z-10">
+            <el-button type="primary" plain round class="w-full max-w-[200px]" @click="editUser">
+              <PencilSquareIcon class="w-4 h-4 mr-1.5" />
+              编辑资料
+            </el-button>
+          </div>
         </div>
       </div>
 
@@ -253,12 +305,13 @@
 </template>
 
 <script setup>
-import { computed, onMounted, watch } from 'vue';
+import { computed, onMounted, ref, watch } from 'vue';
 import { useRoute, useRouter } from 'vue-router';
 import { useUserProfileStore } from '@/stores/UserProfileStore';
 import { useUserSettingsStore } from '@/stores/useUserSettingsStore';
 import { setHistoryPreference } from '@/api/historyApi';
 import { getRecommendSetting, putRecommendSetting } from '@/api/userApi';
+import { fetchMemberMe, fetchMyMemberOrders, fetchPortalMemberConfig } from '@/api/memberApi';
 import ContentState from '@/components/ContentState.vue'; // 假设你已有此组件
 import defaultAvatar from '@/assets/avatar.png'; // 确保路径正确
 import { BASE_URL } from '@/api/request';
@@ -325,6 +378,88 @@ const avatarUrl = computed(() => {
   return /^https?:\/\//i.test(avatar) ? avatar : `${BASE_URL}${avatar}`;
 });
 
+const defaultPrivilegeItems = ['免广告', '会员标识', '会员专享内容', '开通赠送点数'];
+
+const memberSummary = ref({
+  pointsBalance: 0,
+  vipActive: false,
+  vipExpireTime: null,
+  paidOrderCount: 0,
+  latestPaidTime: null,
+  privilegeItems: defaultPrivilegeItems,
+});
+
+const isSelfProfile = computed(() => {
+  const loginUid = String(localStorage.getItem('uid') || '');
+  const profileUid = String(store.user?.uid || '');
+  return !!loginUid && loginUid === profileUid;
+});
+
+const unwrapResult = (resp) => {
+  const body = resp?.data ?? resp ?? {};
+  if (Object.prototype.hasOwnProperty.call(body, 'code')) {
+    if (body.code !== 200) {
+      throw new Error(body.message || '请求失败');
+    }
+    return body.data;
+  }
+  return body;
+};
+
+const formatDateTime = (value, fallback = '未开通') => {
+  if (!value) return fallback;
+  return String(value).replace('T', ' ').slice(0, 19);
+};
+
+const goMembershipCenter = () => {
+  router.push({ name: 'MembershipCenter' });
+};
+
+const goMyPointsLogs = () => {
+  router.push({ name: 'MyPointsLogs' });
+};
+
+const goMyMemberOrders = () => {
+  router.push({ name: 'MyMembershipOrders' });
+};
+
+const loadMemberSummary = async () => {
+  if (!isSelfProfile.value) return;
+  try {
+    const [meResult, orderResult, configResult] = await Promise.allSettled([
+      fetchMemberMe(),
+      fetchMyMemberOrders({ page: 1, size: 1, payStatus: 1 }),
+      fetchPortalMemberConfig(),
+    ]);
+
+    if (meResult.status !== 'fulfilled' || orderResult.status !== 'fulfilled') {
+      throw new Error('member summary load failed');
+    }
+
+    const meData = unwrapResult(meResult.value) || {};
+    const orderData = unwrapResult(orderResult.value) || {};
+    const configData = configResult.status === 'fulfilled'
+      ? (unwrapResult(configResult.value) || {})
+      : {};
+    const records = Array.isArray(orderData.records) ? orderData.records : [];
+    const privilegeItems = Array.isArray(configData?.memberPrivilegeConfig?.items)
+      && configData.memberPrivilegeConfig.items.length
+      ? configData.memberPrivilegeConfig.items
+      : defaultPrivilegeItems;
+
+    memberSummary.value = {
+      pointsBalance: Number(meData.pointsBalance || 0),
+      vipActive: Boolean(meData.vipActive),
+      vipExpireTime: meData.vipExpireTime || null,
+      paidOrderCount: Number(orderData.total || 0),
+      latestPaidTime: records.length ? records[0].notifyTime : null,
+      privilegeItems,
+    };
+  } catch (_) {
+    // keep profile page stable even if member APIs fail.
+  }
+};
+
 watch(
   () => route.query.tab,
   (tab) => {
@@ -360,6 +495,7 @@ watch(
 onMounted(async () => {
   const uid = route.params.uid;
   await store.fetchUser(uid);
+  await loadMemberSummary();
   if (!route.query.tab || !['dynamic', 'favorite', 'history', 'settings'].includes(route.query.tab)) {
     await store.fetchContent();
   }

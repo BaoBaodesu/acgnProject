@@ -1,6 +1,7 @@
 package com.acgn.controller.admin;
 
 import com.acgn.common.CustomResponse;
+import com.acgn.common.LoginUserProvider;
 import com.acgn.entity.User;
 import com.acgn.service.user.UserService;
 import com.baomidou.mybatisplus.core.metadata.IPage;
@@ -23,7 +24,6 @@ import java.io.IOException;
 
 @RestController
 @RequestMapping("/admin/user")
-@PreAuthorize("hasRole('SUPER_ADMIN')")
 public class UserAdminController {
 
     @Autowired
@@ -32,7 +32,11 @@ public class UserAdminController {
     @Autowired
     private PasswordEncoder passwordEncoder;
 
+    @Autowired
+    private LoginUserProvider loginUserProvider;
+
     @GetMapping("/list")
+    @PreAuthorize("hasAnyRole('ADMIN','SUPER_ADMIN')")
     public CustomResponse list(@RequestParam int page,
                                @RequestParam int size,
                                @RequestParam(required = false) String keyword,
@@ -42,7 +46,12 @@ public class UserAdminController {
     }
 
     @DeleteMapping("/{uid}")
+    @PreAuthorize("hasRole('SUPER_ADMIN')")
     public CustomResponse delete(@PathVariable Integer uid) {
+        Long currentUserId = loginUserProvider.getCurrentUserIdOrNull();
+        if (currentUserId != null && currentUserId.equals(uid.longValue())) {
+            return CustomResponse.error("不能删除当前登录账号");
+        }
         if (userService.deleteUser(uid)) {
             return CustomResponse.success("删除成功");
         } else {
@@ -51,7 +60,14 @@ public class UserAdminController {
     }
 
     @PutMapping("/update")
+    @PreAuthorize("hasRole('SUPER_ADMIN')")
     public CustomResponse update(@RequestBody User user) {
+        Long currentUserId = loginUserProvider.getCurrentUserIdOrNull();
+        if (currentUserId != null && user.getUid() != null
+                && currentUserId.equals(user.getUid().longValue())
+                && user.getStatus() != null && user.getStatus() == 0) {
+            return CustomResponse.error("不能禁用当前登录账号");
+        }
         if (userService.updateUser(user)) {
             return CustomResponse.success("更新成功");
         } else {
@@ -60,7 +76,13 @@ public class UserAdminController {
     }
 
     @PutMapping("/{uid}")
+    @PreAuthorize("hasRole('SUPER_ADMIN')")
     public CustomResponse updateUser(@PathVariable Integer uid, @RequestBody User user) {
+        Long currentUserId = loginUserProvider.getCurrentUserIdOrNull();
+        if (currentUserId != null && currentUserId.equals(uid.longValue())
+                && user.getStatus() != null && user.getStatus() == 0) {
+            return CustomResponse.error("不能禁用当前登录账号");
+        }
         user.setUid(uid);
         boolean updated = userService.updateById(user);
         if (updated) {
@@ -71,6 +93,7 @@ public class UserAdminController {
     }
 
     @PostMapping("/add")
+    @PreAuthorize("hasRole('SUPER_ADMIN')")
     public CustomResponse addUser(@RequestBody User user) {
         if (user.getUsername() == null || user.getPassword() == null || user.getNickname() == null) {
             return CustomResponse.error("账号、密码、昵称不能为空");
@@ -100,6 +123,7 @@ public class UserAdminController {
     }
 
     @PostMapping("/upload/avatar")
+    @PreAuthorize("hasRole('SUPER_ADMIN')")
     public CustomResponse uploadAvatar(@RequestParam("file") MultipartFile file,
                                        @RequestParam("uid") Integer uid) {
         if (file.isEmpty()) {
@@ -114,6 +138,7 @@ public class UserAdminController {
     }
 
     @DeleteMapping("/delete/avatar")
+    @PreAuthorize("hasRole('SUPER_ADMIN')")
     public CustomResponse deleteAvatar(@RequestParam("path") String path) {
         try {
             File file = new File(System.getProperty("user.dir") + path);

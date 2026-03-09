@@ -89,36 +89,68 @@
             <el-tag type="success" v-else>会员</el-tag>
           </template>
         </el-table-column>
+        <el-table-column prop="vipExpireTime" label="到期时间" width="180">
+          <template #default="scope">
+            <span v-if="scope.row.vip === 1">
+              {{ scope.row.vipExpireTime ? formatVipExpireTime(scope.row.vipExpireTime) : '永久' }}
+            </span>
+            <span v-else>--</span>
+          </template>
+        </el-table-column>
         <el-table-column prop="status" label="状态" width="80">
           <template #default="scope">
             <el-tag type="success" v-if="scope.row.status === 1">正常</el-tag>
             <el-tag type="danger" v-else>禁用</el-tag>
           </template>
         </el-table-column>
+        <el-table-column prop="pointsBalance" label="当前点数" width="100">
+          <template #default="scope">
+            <span class="font-semibold text-blue-600">
+              {{ scope.row.pointsBalance ?? 0 }}
+            </span>
+          </template>
+        </el-table-column>
         <el-table-column prop="createTime" label="创建时间" width="160" />
         <el-table-column prop="lastLoginTime" label="最近登录" width="160" />
-        <el-table-column label="操作" width="220" fixed="right">
+        <el-table-column label="操作" width="200" fixed="right">
           <template #default="scope">
-            <el-button type="primary" size="small" @click="editUser(scope.row)" :disabled="!isSuperAdmin">编辑</el-button>
-            <el-button
-                type="warning"
-                size="small"
-                @click="disableUser(scope.row)"
-                v-if="scope.row.status === 1"
-                :disabled="!isSuperAdmin"
-            >
-              禁用
-            </el-button>
-            <el-button
-                type="success"
-                size="small"
-                @click="enableUser(scope.row)"
-                v-else
-                :disabled="!isSuperAdmin"
-            >
-              启用
-            </el-button>
-            <el-button type="danger" size="small" @click="deleteUser(scope.row.uid)" :disabled="!isSuperAdmin">删除</el-button>
+            <div class="op-actions">
+              <el-button type="primary" size="small" @click="editUser(scope.row)" :disabled="!isSuperAdmin">编辑</el-button>
+              <el-button
+                  type="warning"
+                  size="small"
+                  @click="disableUser(scope.row)"
+                  v-if="scope.row.status === 1"
+                  :disabled="!isSuperAdmin || isSelfRow(scope.row)"
+              >
+                禁用
+              </el-button>
+              <el-button
+                  type="success"
+                  size="small"
+                  @click="enableUser(scope.row)"
+                  v-else
+                  :disabled="!isSuperAdmin"
+              >
+                启用
+              </el-button>
+              <el-button
+                  type="success"
+                  size="small"
+                  @click="openAddPointsDialog(scope.row)"
+                  :disabled="!isSuperAdmin"
+              >
+                点数
+              </el-button>
+              <el-button
+                  type="danger"
+                  size="small"
+                  @click="deleteUser(scope.row.uid)"
+                  :disabled="!isSuperAdmin || isSelfRow(scope.row)"
+              >
+                删除
+              </el-button>
+            </div>
           </template>
         </el-table-column>
 
@@ -171,6 +203,18 @@
             <el-option label="会员" :value="1" />
           </el-select>
         </el-form-item>
+        <!-- 会员到期时间（vip=1 时可选，留空表示永久） -->
+        <el-form-item label="会员到期时间" v-if="editForm.vip === 1">
+          <el-date-picker
+              v-model="editForm.vipExpireTime"
+              type="datetime"
+              placeholder="选择到期时间，留空为永久"
+              value-format="YYYY-MM-DD HH:mm:ss"
+              format="YYYY-MM-DD HH:mm:ss"
+              clearable
+              style="width: 100%;"
+          />
+        </el-form-item>
         <!-- 角色（仅超级管理员可编辑） -->
         <el-form-item label="角色">
           <el-select v-model="editForm.role" placeholder="选择角色" :disabled="!isSuperAdmin">
@@ -207,6 +251,29 @@
       <template #footer>
         <el-button @click="cancelCrop">取消</el-button>
         <el-button type="primary" @click="confirmUploadFromDialog">确定</el-button>
+      </template>
+    </el-dialog>
+
+    <!-- 为用户增加点数 -->
+    <el-dialog v-model="addPointsDialogVisible" title="为用户增加点数" width="420px">
+      <div class="mb-3 text-sm text-gray-600">
+        用户：<strong>{{ addPointsForm.username }}</strong>（UID: {{ addPointsForm.uid }}）<br />
+        当前点数：<strong>{{ addPointsForm.currentPoints }}</strong>
+      </div>
+      <el-form :model="addPointsForm" label-width="100px">
+        <el-form-item label="增加点数">
+          <el-input-number
+              v-model="addPointsForm.delta"
+              :min="1"
+              :step="10"
+              controls-position="right"
+              style="width: 200px;"
+          />
+        </el-form-item>
+      </el-form>
+      <template #footer>
+        <el-button @click="addPointsDialogVisible = false">取消</el-button>
+        <el-button type="primary" @click="confirmAddPoints">确定</el-button>
       </template>
     </el-dialog>
 
@@ -265,9 +332,11 @@ const {
 })
 
 
-// 当前登录用户的角色
+// 当前登录用户的角色与 UID
 const currentUserRole = ref(Number(localStorage.getItem("role") || 0))
+const currentUid = ref(Number(localStorage.getItem("uid") || 0))
 const isSuperAdmin = computed(() => currentUserRole.value === 2)
+const isSelfRow = (row) => row && row.uid === currentUid.value
 
 const ensureSuperAdmin = () => {
   if (!isSuperAdmin.value) {
@@ -333,10 +402,63 @@ const handleAddSuccess = () => {
   fetchUsers() // 刷新用户列表
 }
 
+// 为用户加点数
+const addPointsDialogVisible = ref(false)
+const addPointsForm = ref({
+  uid: null,
+  username: "",
+  currentPoints: 0,
+  delta: 10,
+  rawUser: null
+})
+
+const openAddPointsDialog = (row) => {
+  addPointsForm.value = {
+    uid: row.uid,
+    username: row.username || row.nickname || `UID ${row.uid}`,
+    currentPoints: Number(row.pointsBalance || 0),
+    delta: 10,
+    rawUser: { ...row }
+  }
+  addPointsDialogVisible.value = true
+}
+
+const confirmAddPoints = async () => {
+  const delta = Number(addPointsForm.value.delta || 0)
+  if (!Number.isInteger(delta) || delta <= 0) {
+    ElMessage.warning("增加点数必须为大于 0 的整数")
+    return
+  }
+
+  const basePoints = Number(addPointsForm.value.currentPoints || 0)
+  const newPoints = basePoints + delta
+  const userPayload = {
+    ...addPointsForm.value.rawUser,
+    pointsBalance: newPoints
+  }
+
+  try {
+    const res = await adminRequest.put("/user/update", userPayload)
+    if (res.code === 200) {
+      ElMessage.success(`已为用户增加 ${delta} 点，当前点数：${newPoints}`)
+      addPointsDialogVisible.value = false
+      fetchUsers()
+    } else {
+      ElMessage.error(res.message || "增加点数失败")
+    }
+  } catch (e) {
+    ElMessage.error("网络异常")
+  }
+}
 
 // 保存修改
 const saveUser = async () => {
   try {
+    // 非会员时清空到期时间，避免残留
+    if (editForm.value.vip !== 1) {
+      editForm.value.vipExpireTime = null
+    }
+
     const res = await adminRequest.put("/user/update", editForm.value)
     if (res.code === 200) {
       ElMessage.success("用户更新成功")
@@ -486,6 +608,11 @@ const handleAvatarSuccess = async (response) => {
 onMounted(() => {
   fetchUsers()
 })
+
+const formatVipExpireTime = (value) => {
+  if (!value) return ""
+  return String(value).replace("T", " ").slice(0, 19)
+}
 </script>
 
 <style scoped>
@@ -493,6 +620,13 @@ onMounted(() => {
   padding: 20px;
   background: #fff;
   border-radius: 8px;
+}
+
+.list-title {
+  margin: 0 0 12px;
+  font-size: 18px;
+  font-weight: 600;
+  color: #303133;
 }
 
 .permission-alert {
@@ -507,6 +641,23 @@ onMounted(() => {
 
 .el-table {
   table-layout: auto !important;
+}
+
+.el-table :deep(.el-table__header th) {
+  background-color: #f5f7fa;
+  font-weight: 600;
+  color: #303133;
+}
+
+.op-actions {
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: 4px 8px;
+}
+
+.op-actions .el-button {
+  margin: 0;
+  width: 100%;
 }
 
 @media (max-width: 1100px) {

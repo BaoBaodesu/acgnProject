@@ -1,13 +1,13 @@
-<template>
+﻿<template>
   <div class="navbar-wrapper">
     <header class="navbar">
-      <!-- 左侧 logo -->
+      <!-- 宸︿晶 logo -->
       <div class="logo" @click="goHome">
         <img :src="logo" alt="ACGN Logo" />
         <span class="site-name">ACGN Station</span>
       </div>
 
-      <!-- 菜单 -->
+      <!-- 鑿滃崟 -->
       <nav class="menu">
         <ul>
           <li>
@@ -32,7 +32,7 @@
       </nav>
 
 
-      <!-- 搜索框 -->
+      <!-- 鎼滅储妗?-->
       <form class="search-bar" @submit.prevent="handleSearch">
         <input
             type="text"
@@ -44,10 +44,10 @@
         </button>
       </form>
 
-      <!-- 迷你音乐播放器：仅登录且设置开启且有当前曲目时显示 -->
+      <!-- 杩蜂綘闊充箰鎾斁鍣細浠呯櫥褰曚笖璁剧疆寮€鍚笖鏈夊綋鍓嶆洸鐩椂鏄剧ず -->
       <NavbarMiniPlayer v-if="isLoggedIn && showNavbarPlayer && playerStore.currentTrack" />
 
-      <!-- 功能按钮 -->
+      <!-- 鍔熻兘鎸夐挳 -->
       <div class="user-actions">
         <span class="action" @click="goRanking">排行榜</span>
         <span v-if="isLoggedIn" class="action" @click="goHistory">历史</span>
@@ -56,7 +56,7 @@
         <!-- 用户未登录 -->
         <button v-if="!isLoggedIn" class="login-btn" @click="goLogin">登录</button>
 
-        <!-- 用户已登录 -->
+        <!-- 鐢ㄦ埛宸茬櫥褰?-->
         <el-dropdown
             v-if="isLoggedIn"
             trigger="hover"
@@ -70,23 +70,23 @@
       </span>
           <template #dropdown>
             <div class="dropdown">
-              <!-- 顶部：头像 + 用户名 -->
+              <!-- 椤堕儴锛氬ご鍍?+ 鐢ㄦ埛鍚?-->
               <div class="dropdown-header" >
                 <img :src="avatarUrl" class="dropdown-avatar" />
                 <span class="username">{{ username }}</span>
               </div>
 
-              <!-- 会员/点数 -->
+              <!-- 浼氬憳/鐐规暟 -->
               <div class="dropdown-vip">
                 <button class="vip-btn" @click.stop="handleCommand('vip')">
                   {{ isVip ? "查看高级会员福利" : "购买高级会员" }}
                 </button>
                 <button class="points-btn" @click.stop="handleCommand('points')">
-                  购买点数
+                  点数记录
                 </button>
               </div>
 
-              <!-- 菜单内容 -->
+              <!-- 鑿滃崟鍐呭 -->
               <ul class="dropdown-list">
                 <li @click="handleCommand('profile')">个人中心</li>
                 <li @click="handleCommand('history')">历史记录</li>
@@ -94,7 +94,7 @@
                 <li @click="handleCommand('settings')">设置</li>
               </ul>
 
-              <!-- 底部：退出 -->
+              <!-- 搴曢儴锛氶€€鍑?-->
               <div
                   v-if="isAdminOrSuper"
                   class="goManage-footer"
@@ -135,24 +135,24 @@ const playerStore = useMusicPlayerStore()
 const settingsStore = useUserSettingsStore()
 const showNavbarPlayer = computed(() => settingsStore.showNavbarPlayer)
 
-// 静态资源建议用 URL 解析，避免在生产环境下相对路径失效
+// 闈欐€佽祫婧愬缓璁敤 URL 瑙ｆ瀽锛岄伩鍏嶅湪鐢熶骇鐜涓嬬浉瀵硅矾寰勫け鏁?
 const logo = new URL("@/assets/logo.png", import.meta.url).href
 const defaultAvatar = new URL("@/assets/avatar.png", import.meta.url).href
 
-// 由 Pinia 驱动的状态
+// 鐢?Pinia 椹卞姩鐨勭姸鎬?
 const isLoggedIn = computed(() => userStore.isLoggedIn || !!getToken())
 const isVip = computed(() => userStore.user?.vip === 1)
 const isAdminOrSuper = computed(() => userStore.isAdminOrSuper)
 const username = computed(() => userStore.user?.nickname || userStore.user?.username || "")
 
-// 头像完整地址：支持 http/https 或相对路径拼 BASE_URL
+// 澶村儚瀹屾暣鍦板潃锛氭敮鎸?http/https 鎴栫浉瀵硅矾寰勬嫾 BASE_URL
 const avatarUrl = computed(() => {
   const a = userStore.user?.avatar
   if (!a) return defaultAvatar
   return /^https?:\/\//i.test(a) ? a : `${BASE_URL}${a}`
 })
 
-// 首次挂载时尝试拉取用户信息
+// 棣栨鎸傝浇鏃跺皾璇曟媺鍙栫敤鎴蜂俊鎭?
 onMounted(async () => {
   const token = getToken()
   const uid = localStorage.getItem("uid")
@@ -161,12 +161,12 @@ onMounted(async () => {
   }
 })
 
-// // 获取用户信息（登录后调用）
+// // 鑾峰彇鐢ㄦ埛淇℃伅锛堢櫥褰曞悗璋冪敤锛?
 // const fetchUserInfo = async () => {
 //   try {
 //     const token = localStorage.getItem("token")
 //     if (!token) {
-//       console.log("未登录，跳过获取用户信息")
+//       console.log("鏈櫥褰曪紝璺宠繃鑾峰彇鐢ㄦ埛淇℃伅")
 //       return
 //     }
 //
@@ -180,7 +180,7 @@ onMounted(async () => {
 //       isLoggedIn.value = true
 //     }
 //   } catch (e) {
-//     console.error("获取用户信息失败", e)
+//     console.error("鑾峰彇鐢ㄦ埛淇℃伅澶辫触", e)
 //   }
 // }
 
@@ -192,7 +192,7 @@ const goUserProfile = () => {
 };
 
 
-// 下拉菜单事件
+// 涓嬫媺鑿滃崟浜嬩欢
 const handleCommand = async (command) => {
   switch (command) {
     case "goManage":
@@ -210,12 +210,12 @@ const handleCommand = async (command) => {
               type: "warning",
             }
         )
-        // 点击确定才会执行下面
+        // 鐐瑰嚮纭畾鎵嶄細鎵ц涓嬮潰
 
         try {
           await request.post("/user/logout")
         } catch (error) {
-          console.warn("调用注销接口失败", error)
+          console.warn("璋冪敤娉ㄩ攢鎺ュ彛澶辫触", error)
         }
 
         clearAuth()
@@ -223,9 +223,15 @@ const handleCommand = async (command) => {
         ElMessage.success("已退出登录")
         router.replace({ name: "LoginRegister" })
       } catch {
-        // 点击取消
+        // 鐐瑰嚮鍙栨秷
         ElMessage.info("已取消退出")
       }
+      break
+    case "vip":
+      router.push({ name: "MembershipCenter" })
+      break
+    case "points":
+      router.push({ name: "MyPointsLogs" })
       break
     case "history":
       goHistory()
@@ -247,11 +253,10 @@ const handleCommand = async (command) => {
   }
 }
 
-// 功能函数
+// 鍔熻兘鍑芥暟
 const goLogin = () => {
   router.push({ name: "LoginRegister", query: { redirect: router.currentRoute.value.fullPath } })
 }
-const goProfile = () => console.log("进入个人中心")
 const goHistory = () => {
   if (!isLoggedIn.value) {
     ElMessage.warning("请先登录后再查看历史记录")
@@ -261,11 +266,6 @@ const goHistory = () => {
   router.push({ name: "History" })
 }
 const goRanking = () => router.push("/ranking")
-const goFavorites = () => console.log("进入收藏夹")
-const goSettings = () => console.log("进入设置")
-const goVipPage = () => console.log("查看会员福利")
-const buyVip = () => console.log("购买会员")
-const buyPoints = () => console.log("购买点数")
 const goHome = () => router.push("/home")
 
 const handleSearch = () => {
@@ -273,22 +273,6 @@ const handleSearch = () => {
   if (!q) return
   router.push({ name: "SearchResult", query: { q, type: "all" } })
 }
-
-// el-dropdown 的命令分发
-// const handleCommand = (cmd) => {
-//   switch (cmd) {
-//     case "vip": isVip.value ? goVipPage() : buyVip(); break
-//     case "points": buyPoints(); break
-//     case "profile": goProfile(); break
-//     case "history": goHistory(); break
-//     case "favorites": goFavorites(); break
-//     case "settings": goSettings(); break
-//     case "logout": logout(); break
-//   }
-//   router.push("/login")
-// }
-
-
 
 </script>
 
@@ -326,7 +310,7 @@ const handleSearch = () => {
   margin-right: 8px;
 }
 
-/* 菜单 */
+/* 鑿滃崟 */
 .menu ul {
   display: flex;
   list-style: none;
@@ -347,16 +331,16 @@ const handleSearch = () => {
 }
 
 
-/* 搜索框容器 */
+/* 鎼滅储妗嗗鍣?*/
 .search-bar {
   flex: 1;
   display: flex;
   justify-content: center;
-  align-items: center; /* 确保输入框和按钮垂直居中 */
+  align-items: center; /* 纭繚杈撳叆妗嗗拰鎸夐挳鍨傜洿灞呬腑 */
   position: relative;
 }
 
-/* 输入框 */
+/* 杈撳叆妗?*/
 .search-bar input {
   padding: 8px 14px;
   width: 360px;
@@ -373,24 +357,24 @@ const handleSearch = () => {
   border-color: #3b82f6;
 }
 
-/* 搜索按钮 - 修改部分 */
+/* 鎼滅储鎸夐挳 - 淇敼閮ㄥ垎 */
 .search-bar .search-button {
-  /* 移除绝对定位，让它自然排在 input 右边 */
+  /* 绉婚櫎缁濆瀹氫綅锛岃瀹冭嚜鐒舵帓鍦?input 鍙宠竟 */
   position: static;
   transform: none;
 
-  /* 添加左边距，与输入框隔开 */
+  /* 娣诲姞宸﹁竟璺濓紝涓庤緭鍏ユ闅斿紑 */
   margin-left: 10px;
 
-  /* 按钮基础样式 */
+  /* 鎸夐挳鍩虹鏍峰紡 */
   border: none;
   background: transparent;
   color: #94a3b8;
   cursor: pointer;
-  padding: 8px; /* 稍微增加点击范围 */
-  border-radius: 50%; /* 圆形悬停效果 */
+  padding: 8px; /* 绋嶅井澧炲姞鐐瑰嚮鑼冨洿 */
+  border-radius: 50%; /* 鍦嗗舰鎮仠鏁堟灉 */
 
-  /* 确保按钮不被压缩 */
+  /* 纭繚鎸夐挳涓嶈鍘嬬缉 */
   flex-shrink: 0;
   display: flex;
   align-items: center;
@@ -399,15 +383,15 @@ const handleSearch = () => {
 
 .search-bar .search-button:hover {
   color: #e2e8f0;
-  background: rgba(148, 163, 184, 0.2); /* 悬停背景色稍微加深 */
+  background: rgba(148, 163, 184, 0.2); /* 鎮仠鑳屾櫙鑹茬◢寰姞娣?*/
 }
 
 .search-bar .icon {
-  width: 20px; /* 稍微调大一点图标 */
+  width: 20px; /* 绋嶅井璋冨ぇ涓€鐐瑰浘鏍?*/
   height: 20px;
 }
 
-/* 用户操作区 */
+/* 鐢ㄦ埛鎿嶄綔鍖?*/
 .user-actions {
   display: flex;
   align-items: center;
@@ -425,7 +409,7 @@ const handleSearch = () => {
   cursor: pointer;
 }
 
-/* 登录按钮 */
+/* 鐧诲綍鎸夐挳 */
 .login-btn {
   padding: 5px 12px;
   border: none;
@@ -434,7 +418,7 @@ const handleSearch = () => {
   cursor: pointer;
 }
 
-/* 菜单容器 */
+/* 鑿滃崟瀹瑰櫒 */
 .dropdown {
   width: 220px;
   background: #fff;
@@ -446,7 +430,7 @@ const handleSearch = () => {
   color: #000;
 }
 
-/* 顶部头像+用户名 */
+/* 椤堕儴澶村儚+鐢ㄦ埛鍚?*/
 .dropdown-header {
   display: flex;
   align-items: center;
@@ -473,7 +457,7 @@ const handleSearch = () => {
   border-radius: 50%;
 }
 
-/* 会员/点数按钮 */
+/* 浼氬憳/鐐规暟鎸夐挳 */
 .dropdown-vip {
   display: flex;
   justify-content: space-around;
@@ -495,7 +479,7 @@ const handleSearch = () => {
   background-color: #e3e3e3;
 }
 
-/* 菜单列表 */
+/* 鑿滃崟鍒楄〃 */
 .dropdown-list {
   list-style: none;
   padding: 0;
@@ -511,7 +495,7 @@ const handleSearch = () => {
   background-color: #f5f5f5;
 }
 
-/* 底部退出 */
+/* 搴曢儴閫€鍑?*/
 .dropdown-footer {
   padding: 10px 15px;
   text-align: center;
@@ -535,3 +519,6 @@ const handleSearch = () => {
   background-color: #f5f5f5;
 }
 </style>
+
+
+

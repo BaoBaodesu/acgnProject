@@ -1,14 +1,11 @@
-<template>
+﻿<template>
   <el-header
-      style="background: #fff; padding: 0 20px; display: flex; justify-content: space-between; align-items: center;"
+    style="background: #fff; padding: 0 20px; display: flex; justify-content: space-between; align-items: center;"
   >
     <h3>{{ pageTitle }}</h3>
 
     <el-dropdown trigger="click">
-      <span
-          class="el-dropdown-link"
-          style="cursor: pointer; display: flex; align-items: center;"
-      >
+      <span class="el-dropdown-link" style="cursor: pointer; display: flex; align-items: center;">
         <el-avatar :src="avatarUrl || defaultAvatar" size="medium" />
       </span>
       <template #dropdown>
@@ -16,9 +13,7 @@
           <el-dropdown-item @click="goHome">主页</el-dropdown-item>
           <el-dropdown-item @click="goGithub">Github</el-dropdown-item>
           <el-dropdown-item @click="goDocs">Docs</el-dropdown-item>
-          <el-dropdown-item divided @click="logout" style="color: red;"
-          >注销登录</el-dropdown-item
-          >
+          <el-dropdown-item divided @click="logout" style="color: red;">注销登录</el-dropdown-item>
         </el-dropdown-menu>
       </template>
     </el-dropdown>
@@ -27,10 +22,10 @@
   <el-container style="height: 100vh;">
     <el-aside width="220px" style="background-color: #f5f5f5;">
       <el-menu
-          :default-active="activeMenu"
-          :default-openeds="openMenus"
-          :router="true"
-          unique-opened
+        :default-active="activeMenu"
+        :default-openeds="openMenus"
+        :router="true"
+        unique-opened
       >
         <el-menu-item index="/admin/dashboard">
           <i class="el-icon-data-analysis"></i>
@@ -44,7 +39,7 @@
           </template>
           <el-menu-item index="/admin/home/carousel">轮播图</el-menu-item>
           <el-menu-item index="/admin/home/today-album">今日推荐专辑</el-menu-item>
-          <el-menu-item index="/admin/home/fortune-date">每日一卦 + 日期</el-menu-item>
+          <el-menu-item index="/admin/home/fortune-date">每日一签 + 日期</el-menu-item>
           <el-menu-item index="/admin/home/recommend">今日推荐</el-menu-item>
           <el-menu-item index="/admin/home/latest">最新更新</el-menu-item>
           <el-menu-item index="/admin/home/hot-anime">热门动画</el-menu-item>
@@ -70,6 +65,8 @@
           </template>
           <el-menu-item index="/admin/users">用户列表</el-menu-item>
           <el-menu-item index="/admin/admins">管理员管理</el-menu-item>
+          <el-menu-item index="/admin/member-plans">会员套餐管理</el-menu-item>
+          <el-menu-item index="/admin/pay-orders">支付订单管理</el-menu-item>
         </el-sub-menu>
 
         <el-sub-menu index="video">
@@ -169,12 +166,11 @@ const pageTitle = computed(() => route.meta?.title || '管理后台')
 const openMenus = computed(() => {
   if (route.path.startsWith('/admin/home')) return ['home']
   if (route.path.startsWith('/admin/ranking')) return ['ranking']
-  if (route.path.startsWith('/admin/users') || route.path.startsWith('/admin/admins')) return ['user']
+  if (route.path.startsWith('/admin/users') || route.path.startsWith('/admin/admins') || route.path.startsWith('/admin/member-plans') || route.path.startsWith('/admin/pay-orders')) return ['user']
   if (route.path.startsWith('/admin/videos')) return ['video']
   if (route.path.startsWith('/admin/anime')) return ['anime']
   if (route.path.startsWith('/admin/comics')) return ['comic']
   if (route.path.startsWith('/admin/games')) return ['game']
-  // 音乐管理匹配逻辑：只要路径以 /admin/music 开头，就展开 music 菜单
   if (route.path.startsWith('/admin/music')) return ['music']
   if (route.path.startsWith('/admin/novel')) return ['novel']
   if (route.path.startsWith('/admin/tags')) return ['tag']
@@ -185,7 +181,6 @@ const openMenus = computed(() => {
 const avatarUrl = ref('')
 const defaultAvatar = '/src/assets/avatar.png'
 
-// 获取管理员信息
 const fetchAdminInfo = async () => {
   try {
     const uid = localStorage.getItem('uid')
@@ -201,7 +196,6 @@ const fetchAdminInfo = async () => {
   }
 }
 
-// 退出登录
 const logout = async () => {
   try {
     await request.post('/user/logout')
@@ -211,13 +205,14 @@ const logout = async () => {
     clearAuth()
     try {
       useAdminStore().clearToken()
-    } catch (_) { /* Pinia 可能未就绪 */ }
+    } catch (_) {
+      // ignore
+    }
     ElMessage.success('已退出登录')
     router.replace({ name: 'LoginRegister' })
   }
 }
 
-// 其他导航
 const goHome = () => {
   window.location.href = '/'
 }
@@ -239,6 +234,7 @@ onMounted(() => {
   height: 60px;
   line-height: 60px;
 }
+
 .page-header {
   background: #fff;
   font-size: 18px;

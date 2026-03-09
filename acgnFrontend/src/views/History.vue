@@ -113,15 +113,6 @@ import { toIdString } from '@/js/id'
 
 type HistoryType = 'all' | 'anime' | 'comic' | 'novel' | 'music' | 'game'
 
-const CONTENT_TYPE_ROUTE: Record<number, string> = {
-  1: '/player',
-  2: '/player',
-  3: '/comic',
-  4: '/novel',
-  5: '/game',
-  6: '/music',
-}
-
 const router = useRouter()
 const route = useRoute()
 
@@ -306,19 +297,42 @@ const handleLoadMore = async () => {
 }
 
 const handleItemClick = (record: HistoryRecord) => {
+  const contentId = toIdString(record.contentId)
+  if (!contentId) return
+
   if (record.contentType === 6) {
-    router.push({ name: 'musicAlbumDetail', params: { id: toIdString(record.contentId) } })
+    router.push({ name: 'musicAlbumDetail', params: { id: contentId } })
     return
   }
-  const preferPlayerRoute = record.episodeId !== undefined || record.contentType === 1 || record.contentType === 2
-  const basePath = preferPlayerRoute ? '/player' : CONTENT_TYPE_ROUTE[record.contentType] || '/player'
-  if (!basePath) return
-  const query: Record<string, string | number> = {}
-  if (record.episodeId !== undefined) query.episodeId = toIdString(record.episodeId)
-  if (record.chapterTitle) query.chapter = record.chapterTitle
-  if (record.pageNo !== undefined) query.page = record.pageNo
+  if (record.contentType === 5) {
+    router.push({ name: 'GameDetail', params: { id: contentId } })
+    return
+  }
+  if (record.contentType === 3) {
+    const query: Record<string, string | number> = {}
+    if (record.chapterId !== undefined && record.chapterId !== null) {
+      query.chapterId = toIdString(record.chapterId)
+    }
+    if (record.pageNo !== undefined && record.pageNo !== null) {
+      query.page = record.pageNo
+    }
+    router.push({ name: 'ReaderModule', params: { id: contentId }, query })
+    return
+  }
+  if (record.contentType === 4) {
+    const query: Record<string, string> = {}
+    if (record.chapterId !== undefined && record.chapterId !== null) {
+      query.chapterId = toIdString(record.chapterId)
+    }
+    router.push({ name: 'NovelReader', params: { id: contentId }, query })
+    return
+  }
 
-  router.push({ path: `${basePath}/${toIdString(record.contentId)}`, query })
+  const query: Record<string, string> = {}
+  if (record.episodeId !== undefined && record.episodeId !== null) {
+    query.episodeId = toIdString(record.episodeId)
+  }
+  router.push({ name: 'Player', params: { id: contentId }, query })
 }
 
 const handleRemoveItem = async (record: HistoryRecord) => {

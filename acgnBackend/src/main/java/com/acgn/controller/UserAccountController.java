@@ -129,13 +129,13 @@ public class UserAccountController {
         redisConfig.saveCode(email, code); // 存到 Redis
         System.out.println("【开发模式】邮箱验证码：" + code);
 
-        //        try {
-        //            // 发送邮件
-        //            sendEmailService.sendSimpleEmail(email, "登录验证码", "您的验证码是：" + code + "（5分钟内有效）");
-        //        } catch (Exception e) {
-        //            log.error("邮件发送失败", e);
-        //            return CustomResponse.error("验证码发送失败，请稍后再试");
-        //        }
+                try {
+                    // 发送邮件
+                    sendEmailService.sendSimpleEmail(email, "登录验证码", "您的验证码是：" + code + "（5分钟内有效）");
+                } catch (Exception e) {
+                    log.error("邮件发送失败", e);
+                    return CustomResponse.error("验证码发送失败，请稍后再试");
+                }
 
         return CustomResponse.success("验证码发送成功", null);
     }

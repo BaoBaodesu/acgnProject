@@ -64,7 +64,7 @@ public class AdminAuthenticationFilter extends OncePerRequestFilter {
     }
 
     private boolean requiresAdmin(HttpServletRequest request, String uri) {
-        return uri.startsWith("/admin/");
+        return uri.startsWith("/admin/") || uri.startsWith("/api/admin/");
     }
 
     private String extractToken(String header) {

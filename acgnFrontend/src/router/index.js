@@ -4,19 +4,19 @@ import { ElMessage } from "element-plus";
 import { useMusicPlayerStore } from "@/stores/useMusicPlayerStore";
 import { useAdminStore } from "@/stores/admin";
 
-// 页面组件
+// Page components
 import LoginRegister from "@/views/LoginRegister.vue";
 import AdminLogin from "@/views/AdminLogin.vue";
 
 const routes = [
     {
         path: "/",
-        // // 根据当前是否已登录，动态重定向
+        // // Dynamic redirect based on login status
         // redirect: () => {
         //     if (!isTokenValid()) return "/login";
         //     return isAdminRole() ? "/admin" : "/home";
         // },
-        // 暂时关闭登录校验后，默认跳转到首页
+        // Temporarily disable login check and default to home
         redirect: () => "/home",
         meta: { requiresAuth: false, breadcrumb: false, hideBreadcrumb: true },
     },
@@ -36,7 +36,7 @@ const routes = [
         path: "/home",
         name: "Home",
         component: () => import("@/views/Home.vue"),
-        meta: { requiresAuth: true, breadcrumb: "首页", breadcrumbRoot: true, breadcrumbLevel: 1 }, // 受保护
+        meta: { requiresAuth: true, breadcrumb: "首页", breadcrumbRoot: true, breadcrumbLevel: 1 },
     },
     {
         path: "/latest",
@@ -92,7 +92,7 @@ const routes = [
             {
                 path: "home/fortune-date",
                 component: () => import("@/components/adminList/HomeManage.vue"),
-                meta: { title: "每日一卦 + 日期", section: "fortune-date", hideNavbar: true, hideFooter: true, requiresAuth: true, breadcrumb: false, hideBreadcrumb: true },
+                meta: { title: "每日一签 + 日期", section: "fortune-date", hideNavbar: true, hideFooter: true, requiresAuth: true, breadcrumb: false, hideBreadcrumb: true },
             },
             {
                 path: "home/recommend",
@@ -143,6 +143,16 @@ const routes = [
                 path: "admins",
                 component: () => import("@/components/adminList/AdminManage.vue"),
                 meta: { title: "管理员管理", requiredPermission: "PERM_USER_WRITE", hideNavbar: true, hideFooter: true, requiresAuth: true, breadcrumb: false, hideBreadcrumb: true },
+            },
+            {
+                path: "member-plans",
+                component: () => import("@/components/adminList/VipPlanManage.vue"),
+                meta: { title: "会员套餐管理", requiredPermission: "PERM_CONTENT_WRITE", hideNavbar: true, hideFooter: true, requiresAuth: true, breadcrumb: false, hideBreadcrumb: true },
+            },
+            {
+                path: "pay-orders",
+                component: () => import("@/components/adminList/AdminPayOrderManage.vue"),
+                meta: { title: "支付订单管理", requiredPermission: "PERM_CONTENT_WRITE", hideNavbar: true, hideFooter: true, requiresAuth: true, breadcrumb: false, hideBreadcrumb: true },
             },
             {
                 path: "videos",
@@ -379,13 +389,13 @@ const routes = [
     },
     {
         path: "/game",
-        component: () => import("@/views/game/Game.vue"), // 布局：带侧边栏
+        component: () => import("@/views/game/Game.vue"), // layout with sidebar
         meta: { hideNavbar: false, hideFooter: false, hideBreadcrumb: true },
         children: [
             {
                 path: "",
                 name: "GameHome",
-                component: () => import("@/views/game/GameHome.vue"), // 游戏首页内容
+                component: () => import("@/views/game/GameHome.vue"), // game home content
                 meta: { breadcrumb: "游戏", breadcrumbParent: "Home", breadcrumbLevel: 1 },
             },
             {
@@ -472,15 +482,45 @@ const routes = [
         name: "UserProfile",
         component: () => import("@/views/UserProfile.vue"),
         props: true,
-        meta: { requiresAuth: true, breadcrumb: (route) => `用户 ${route.params.uid}`, breadcrumbParent: "Home", breadcrumbLevel: 2 }, // 受保护
+        meta: { requiresAuth: true, breadcrumb: (route) => `用户 ${route.params.uid}`, breadcrumbParent: "Home", breadcrumbLevel: 2 }, // protected
+    },
+    {
+        path: "/member-center",
+        name: "MembershipCenter",
+        component: () => import("@/views/MembershipCenter.vue"),
+        meta: { requiresAuth: true, breadcrumb: "会员中心", breadcrumbParent: "Home", breadcrumbLevel: 2 },
+    },
+    {
+        path: "/member/orders",
+        name: "MyMembershipOrders",
+        component: () => import("@/views/MyMembershipOrders.vue"),
+        meta: { requiresAuth: true, breadcrumb: "我的会员订单", breadcrumbParent: "MembershipCenter", breadcrumbLevel: 3 },
+    },
+    {
+        path: "/member/points-logs",
+        name: "MyPointsLogs",
+        component: () => import("@/views/MyPointsLogs.vue"),
+        meta: { requiresAuth: true, breadcrumb: "点数记录", breadcrumbParent: "MembershipCenter", breadcrumbLevel: 3 },
+    },
+    {
+        path: "/member/wechat-coming-soon",
+        name: "WechatPayComingSoon",
+        component: () => import("@/views/WechatPayComingSoon.vue"),
+        meta: { requiresAuth: true, breadcrumb: "微信支付", breadcrumbParent: "MembershipCenter", breadcrumbLevel: 3 },
+    },
+    {
+        path: "/member/pay-result",
+        name: "MemberPayResult",
+        component: () => import("@/views/MemberPayResult.vue"),
+        meta: { requiresAuth: true, breadcrumb: "支付结果", breadcrumbParent: "MembershipCenter", breadcrumbLevel: 3 },
     },
     {
         path: "/user/:uid/edit",
         name: "EditUser",
         component: () => import("@/views/EditUser.vue"),
-        meta: { requiresAuth: true, breadcrumb: "编辑资料", breadcrumbParent: "UserProfile", breadcrumbLevel: 3 }, // 受保护
+        meta: { requiresAuth: true, breadcrumb: "编辑资料", breadcrumbParent: "UserProfile", breadcrumbLevel: 3 }, // protected
     },
-    // 播放页
+    // Player page
     {
         path: "/player/:id",
         name: "Player",
@@ -611,7 +651,16 @@ const router = createRouter({
     },
 });
 
-const contentAuthRoutes = new Set(["Player", "ReaderModule", "NovelReader"]);
+const contentAuthRoutes = new Set([
+    "Player",
+    "ReaderModule",
+    "NovelReader",
+    "MembershipCenter",
+    "MemberPayResult",
+    "MyMembershipOrders",
+    "MyPointsLogs",
+    "WechatPayComingSoon",
+]);
 
 const routeRequiresPermission = (to, adminStore) => {
     const required = to.meta?.requiredPermission;
@@ -703,3 +752,6 @@ router.afterEach((to, from) => {
 });
 
 export default router;
+
+
+

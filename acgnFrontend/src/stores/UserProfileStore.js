@@ -8,6 +8,7 @@ import { fetchMyFavoriteAnime, fetchMyFollowAnime } from '@/api/animeInteraction
 import { fetchMyFavoriteComic, fetchMyFollowComic } from '@/api/comicInteraction';
 import { fetchMyFavoriteNovel, fetchMyFollowNovel } from '@/api/novelInteraction';
 import { fetchMyFavoritePlaylists } from '@/api/musicApi';
+import { toIdString } from '@/js/id';
 import defaultAvatar from '@/assets/avatar.png';
 
 const unwrap = (res) => {
@@ -45,10 +46,62 @@ const toAbsoluteUrl = (url) => {
     return url.startsWith('/') ? `${BASE_URL}${url}` : `${BASE_URL}/${url}`;
 };
 
+const buildHistoryRoute = (record) => {
+    const contentId = toIdString(record?.contentId);
+    if (!contentId) return {};
+    if (record.contentType === 6) {
+        return {
+            routeName: 'musicAlbumDetail',
+            routeParams: { id: contentId },
+        };
+    }
+    if (record.contentType === 5) {
+        return {
+            routeName: 'GameDetail',
+            routeParams: { id: contentId },
+        };
+    }
+    if (record.contentType === 3) {
+        const query = {};
+        if (record.chapterId != null) {
+            query.chapterId = toIdString(record.chapterId);
+        }
+        if (record.pageNo != null) {
+            query.page = String(record.pageNo);
+        }
+        return {
+            routeName: 'ReaderModule',
+            routeParams: { id: contentId },
+            routeQuery: query,
+        };
+    }
+    if (record.contentType === 4) {
+        const query = {};
+        if (record.chapterId != null) {
+            query.chapterId = toIdString(record.chapterId);
+        }
+        return {
+            routeName: 'NovelReader',
+            routeParams: { id: contentId },
+            routeQuery: query,
+        };
+    }
+    const query = {};
+    if (record.episodeId != null) {
+        query.episodeId = toIdString(record.episodeId);
+    }
+    return {
+        routeName: 'Player',
+        routeParams: { id: contentId },
+        routeQuery: query,
+    };
+};
+
 const buildHistoryCard = (record) => {
     const episodeInfo = record.episodeTitle || (record.episodeNo ? `第 ${record.episodeNo} 集` : '');
     const chapterInfo = record.chapterTitle || (record.chapterIndex ? `第 ${record.chapterIndex} 话` : '');
     const progressInfo = record.progressValue ? `进度 ${record.progressValue}` : '';
+    const routeInfo = buildHistoryRoute(record);
 
     return {
         id: record.historyId || record.contentId,
@@ -60,6 +113,9 @@ const buildHistoryCard = (record) => {
         updateTime: record.lastViewedAt ? formatDate(record.lastViewedAt) : '',
         meta: episodeInfo || chapterInfo || progressInfo || '',
         descr: record.media || record.episodeTitle || record.chapterTitle || '',
+        routeName: routeInfo.routeName,
+        routeParams: routeInfo.routeParams || {},
+        routeQuery: routeInfo.routeQuery || {},
     };
 };
 

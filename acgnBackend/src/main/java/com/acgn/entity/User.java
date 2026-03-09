@@ -60,6 +60,13 @@ public class User {
     @TableField("vip")
     private Integer vip;
 
+    @TableField("vip_expire_time")
+    @JsonFormat(pattern = "yyyy-MM-dd HH:mm:ss", timezone = "GMT+8")
+    private Date vipExpireTime;
+
+    @TableField("points_balance")
+    private Integer pointsBalance;
+
     /** 用户状态：0禁用 1正常 */
     @TableField("status")
     private Integer status;
