@@ -54,6 +54,7 @@ import MusicPersonalizedCards from '@/components/music/MusicPersonalizedCards.vu
 import { useMusicPlayerStore } from '@/stores/useMusicPlayerStore';
 import { ElMessage } from 'element-plus';
 import { fetchAlbumDetail, fetchMusicHome, fetchMusicLibrary, fetchPersonalizedRecommend, fetchPlaylistDetail } from '@/api/musicApi';
+import { fetchHistory } from '@/api/historyApi';
 import { toAbsoluteUrl } from '@/api/animeApi.js';
 import { isTokenValid } from '@/js/auth';
 
@@ -65,6 +66,7 @@ const recommendedPlaylists = ref([]);
 const hotAlbums = ref([]);
 const latestReleases = ref([]);
 const recentPlayedFallback = ref([]);
+const recentPlayedFromBackend = ref([]);
 const isLoggedIn = ref(isTokenValid());
 const showRecentPlayed = computed(() => isLoggedIn.value);
 
@@ -120,6 +122,11 @@ const recentPlayedItems = computed(() => {
   if (!isLoggedIn.value) {
     return [];
   }
+
+  if (recentPlayedFromBackend.value.length) {
+    return recentPlayedFromBackend.value;
+  }
+
   // history 项可能为 { track, playedAt }，兼容为 track
   const raw = (playerStore.history || []).slice(0, 10).map((item) => item.track ?? item);
   if (raw.length) {
@@ -141,12 +148,14 @@ const loadHome = async () => {
     const homeRes = await fetchMusicHome().catch(() => ({}));
     const libRes = isLoggedIn.value ? await fetchMusicLibrary().catch(() => ({})) : {};
     const personalizedRes = await fetchPersonalizedRecommend().catch(() => ({ data: [] }));
+    const historyRes = isLoggedIn.value ? await fetchHistory({ type: 'music', page: 1, size: 20 }).catch(() => ({})) : {};
 
     const raw = personalizedRes?.data ?? personalizedRes;
     personalizedCards.value = Array.isArray(raw) ? raw : [];
 
     const homeData = homeRes?.data ?? homeRes ?? {};
     const libData = libRes?.data ?? libRes ?? {};
+    const historyData = historyRes?.data ?? historyRes ?? {};
 
     // 推荐歌单（供其他处使用）
     recommendedPlaylists.value = (homeData.recommendPlaylists || []).map(mapPlaylistCard);
@@ -161,12 +170,37 @@ const loadHome = async () => {
 
     // 兜底最近播放
     recentPlayedFallback.value = albums.slice(0, 6).map(mapAlbumCard);
+
+    // 最近播放：从历史接口按专辑维度构造卡片
+    const historyGroups = Array.isArray(historyData.groups) ? historyData.groups : [];
+    const historyItems = historyGroups.flatMap((g) => Array.isArray(g.items) ? g.items : []);
+    const byAlbum = new Map();
+    for (const item of historyItems) {
+      const aid = item.contentId;
+      if (!aid) continue;
+      const playedAt = item.lastViewedAt ? new Date(item.lastViewedAt).getTime() : 0;
+      const existing = byAlbum.get(aid);
+      if (!existing || playedAt > existing.playedAt) {
+        byAlbum.set(aid, {
+          id: aid,
+          title: item.title || '未知专辑',
+          description: '',
+          coverUrl: item.coverUrl,
+          type: 'album',
+          playedAt,
+        });
+      }
+    }
+    recentPlayedFromBackend.value = Array.from(byAlbum.values())
+      .sort((a, b) => (b.playedAt || 0) - (a.playedAt || 0))
+      .slice(0, 10);
   } catch (error) {
     personalizedCards.value = [];
     recommendedPlaylists.value = [];
     hotAlbums.value = [];
     latestReleases.value = [];
     recentPlayedFallback.value = [];
+    recentPlayedFromBackend.value = [];
   }
 };
 

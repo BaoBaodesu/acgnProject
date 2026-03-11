@@ -31,6 +31,8 @@ import com.acgn.service.portal.HomePageConfigService;
 import com.acgn.service.portal.LatestUpdateService;
 import com.acgn.service.recommend.RecommendItemVO;
 import com.acgn.service.recommend.RecommendService;
+import com.acgn.service.ranking.RankingService;
+import com.acgn.entity.RankingSnapshot;
 import com.acgn.vo.game.news.GameNewsPortalListItemVO;
 import com.baomidou.mybatisplus.core.conditions.query.QueryWrapper;
 import com.baomidou.mybatisplus.core.toolkit.Wrappers;
@@ -81,6 +83,7 @@ public class HomePageConfigServiceImpl implements HomePageConfigService {
     private final HomeSectionConfigMapper homeSectionConfigMapper;
     private final HomeRecommendationItemMapper recommendationItemMapper;
     private final RecommendService recommendService;
+    private final RankingService rankingService;
     private final LoginUserProvider loginUserProvider;
     private final LatestUpdateService latestUpdateService;
 
@@ -436,11 +439,18 @@ public class HomePageConfigServiceImpl implements HomePageConfigService {
 
     @Override
     public HomeConfigDTO getHomeDataForUser() {
-        return getHomeDataForUser(null);
+        return getHomeDataForUser(null, Collections.emptySet(), null);
     }
 
     @Override
     public HomeConfigDTO getHomeDataForUser(Map<String, Integer> typeMinimums) {
+        return getHomeDataForUser(typeMinimums, Collections.emptySet(), null);
+    }
+
+    @Override
+    public HomeConfigDTO getHomeDataForUser(Map<String, Integer> typeMinimums,
+                                            Set<Long> excludeRecommendIds,
+                                            Long recommendNonce) {
         HomePageConfig config = latestByStatus(STATUS_PUBLISHED);
         if (config == null) {
             config = latestByStatus(STATUS_DRAFT);
@@ -458,8 +468,9 @@ public class HomePageConfigServiceImpl implements HomePageConfigService {
         }
         filterDisabledSectionItems(payload);
         injectCarouselSection(payload, config.getId());
-        enrichRecommendSections(payload, config.getId(), typeMinimums);
+        enrichRecommendSections(payload, config.getId(), typeMinimums, excludeRecommendIds, recommendNonce);
         enrichLatestSection(payload);
+        enrichRankingSection(payload);
         enrichContentMeta(payload);
         enrichGameCenter(payload);
         HomeConfigDTO dto = toDto(config, defaultPayload());
@@ -515,6 +526,51 @@ public class HomePageConfigServiceImpl implements HomePageConfigService {
         payload.put("sections", sections);
     }
 
+    /**
+     * 为门户首页的「热门排行」区块注入排行榜数据，供前端首页右下角展示。
+     * 排行数据来自 RankingService 的聚合结果，不需要前端单独调用新接口。
+     */
+    private void enrichRankingSection(Map<String, Object> payload) {
+        if (payload == null) {
+            return;
+        }
+        Object sectionsObj = payload.get("sections");
+        Map<String, Object> sections = sectionsObj instanceof Map ? (Map<String, Object>) sectionsObj : new HashMap<>();
+        Map<String, Object> rankingSection = createEmptySection();
+        try {
+            Map<String, List<RankingSnapshot>> rankingMap = rankingService.getRankingForHome();
+            List<Map<String, Object>> items = new ArrayList<>();
+            for (Map.Entry<String, List<RankingSnapshot>> entry : rankingMap.entrySet()) {
+                String contentType = entry.getKey();
+                List<RankingSnapshot> snapshots = entry.getValue();
+                if (snapshots == null || snapshots.isEmpty()) {
+                    continue;
+                }
+                for (RankingSnapshot snap : snapshots) {
+                    if (snap == null || snap.getContentId() == null) {
+                        continue;
+                    }
+                    Map<String, Object> item = new HashMap<>();
+                    item.put("contentId", snap.getContentId());
+                    item.put("id", snap.getContentId());
+                    // 这里直接使用字符串类型别名，前端会在 normalizeContentType 中做映射
+                    item.put("contentType", contentType);
+                    item.put("title", snap.getTitle());
+                    item.put("coverUrl", snap.getCoverUrl());
+                    item.put("rankType", snap.getRankType());
+                    item.put("rankPosition", snap.getRankPosition());
+                    item.put("hotScore", snap.getHotScore());
+                    items.add(item);
+                }
+            }
+            rankingSection.put("items", items);
+        } catch (Exception e) {
+            log.warn("加载首页热门排行区块失败", e);
+        }
+        sections.put("ranking", rankingSection);
+        payload.put("sections", sections);
+    }
+
     private int resolveTopGameNewsLimit() {
         try {
             HomeSectionConfig section = homeSectionConfigMapper.selectOne(
@@ -538,7 +594,11 @@ public class HomePageConfigServiceImpl implements HomePageConfigService {
         return 6;
     }
 
-    private void enrichRecommendSections(Map<String, Object> payload, Long configId, Map<String, Integer> typeMinimums) {
+    private void enrichRecommendSections(Map<String, Object> payload,
+                                         Long configId,
+                                         Map<String, Integer> typeMinimums,
+                                         Set<Long> excludeRecommendIds,
+                                         Long recommendNonce) {
         if (payload == null || configId == null) {
             return;
         }
@@ -548,11 +608,16 @@ public class HomePageConfigServiceImpl implements HomePageConfigService {
         }
         Map<String, Object> sections = (Map<String, Object>) sectionsObj;
         Long loginUserId = getCurrentUserId();
-        fillRecommendSection(sections, "recommend", loginUserId, configId, "recommend", typeMinimums);
-        fillRecommendSection(sections, "hot-anime", loginUserId, configId, "anime", null);
-        fillRecommendSection(sections, "hot-comic", loginUserId, configId, "comic", null);
-        fillRecommendSection(sections, "hot-novel", loginUserId, configId, "novel", null);
-        fillRecommendSection(sections, "game-center", loginUserId, configId, "game", null);
+        fillRecommendSection(sections, "recommend", loginUserId, configId, "recommend",
+                typeMinimums, excludeRecommendIds, recommendNonce);
+        fillRecommendSection(sections, "hot-anime", loginUserId, configId, "anime",
+                null, Collections.emptySet(), null);
+        fillRecommendSection(sections, "hot-comic", loginUserId, configId, "comic",
+                null, Collections.emptySet(), null);
+        fillRecommendSection(sections, "hot-novel", loginUserId, configId, "novel",
+                null, Collections.emptySet(), null);
+        fillRecommendSection(sections, "game-center", loginUserId, configId, "game",
+                null, Collections.emptySet(), null);
     }
 
     private void fillRecommendSection(Map<String, Object> sections,
@@ -560,7 +625,9 @@ public class HomePageConfigServiceImpl implements HomePageConfigService {
                                       Long loginUserId,
                                       Long configId,
                                       String contentType,
-                                      Map<String, Integer> typeMinimums) {
+                                      Map<String, Integer> typeMinimums,
+                                      Set<Long> excludeRecommendIds,
+                                      Long recommendNonce) {
         Object sectionObj = sections.get(sectionKey);
         Map<String, Object> section = sectionObj instanceof Map ? (Map<String, Object>) sectionObj : createEmptySection();
         int slots = resolveSectionSlots(configId, sectionKey, section);
@@ -570,7 +637,8 @@ public class HomePageConfigServiceImpl implements HomePageConfigService {
         java.util.List<?> recommendItems = java.util.Collections.emptyList();
         try {
             if ("recommend".equals(sectionKey)) {
-                recommendItems = recommendService.getRecommendSection(loginUserId, configId, slots, typeMinimums);
+                recommendItems = recommendService.getRecommendSection(
+                        loginUserId, configId, slots, typeMinimums, excludeRecommendIds, recommendNonce);
             } else {
                 recommendItems = recommendService.getHotSection(contentType, sectionKey, configId, slots);
             }

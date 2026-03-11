@@ -238,13 +238,13 @@ export const useMusicPlayerStore = defineStore('musicPlayer', {
             this.currentTrack = resolvedTrack;
             this.isPlaying = true;
 
-            // 记录专辑播放到历史页（仅登录且存在专辑 ID 时）
-            const albumId = resolvedTrack.albumId ?? resolvedTrack.albumContentId;
-            if (isTokenValid() && albumId != null) {
+            // 记录专辑播放到历史页（仅登录且存在专辑对应的 contentId 时）
+            const contentId = resolvedTrack.albumContentId ?? resolvedTrack.albumId;
+            if (isTokenValid() && contentId != null) {
                 try {
                     recordHistory({
-                        contentId: albumId,
-                        contentType: 6,
+                        contentId,
+                        contentType: 7,
                         progressValue: 0,
                         extra: {
                             title: resolvedTrack.albumName || resolvedTrack.title || '',

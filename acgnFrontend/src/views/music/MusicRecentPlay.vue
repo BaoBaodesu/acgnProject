@@ -74,29 +74,74 @@
 </template>
 
 <script setup>
-import { computed, onBeforeUnmount, onMounted, ref } from 'vue';
+import { computed, onBeforeUnmount, onMounted, ref, watch } from 'vue';
 import { useRouter } from 'vue-router';
 import { Music, Play } from 'lucide-vue-next';
 import MusicCard from '@/components/music/MusicCard.vue';
 import { useMusicPlayerStore } from '@/stores/useMusicPlayerStore';
 import { fetchAlbumDetail } from '@/api/musicApi';
+import { fetchHistory } from '@/api/historyApi';
 import { toAbsoluteUrl } from '@/api/animeApi.js';
 import { isTokenValid } from '@/js/auth';
 
 const router = useRouter();
 const playerStore = useMusicPlayerStore();
 const isLoggedIn = ref(isTokenValid());
+const backendAlbums = ref([]);
 
 const syncLoginState = () => {
   isLoggedIn.value = isTokenValid();
 };
 
+const loadBackendHistory = async () => {
+  if (!isLoggedIn.value) {
+    backendAlbums.value = [];
+    return;
+  }
+  try {
+    const resp = await fetchHistory({ type: 'music', page: 1, size: 50 });
+    const payload = resp?.data ?? resp ?? {};
+    const groups = Array.isArray(payload.groups) ? payload.groups : [];
+    const items = groups.flatMap((g) => Array.isArray(g.items) ? g.items : []);
+
+    const byAlbum = new Map();
+    for (const item of items) {
+      const aid = item.contentId;
+      if (!aid) continue;
+      const playedAt = item.lastViewedAt ? new Date(item.lastViewedAt).getTime() : 0;
+      const existing = byAlbum.get(aid);
+      if (!existing || playedAt > existing.playedAt) {
+        byAlbum.set(aid, {
+          id: aid,
+          title: item.title || '未知专辑',
+          description: '',
+          coverUrl: item.coverUrl,
+          type: 'album',
+          playedAt,
+        });
+      }
+    }
+    backendAlbums.value = Array.from(byAlbum.values()).sort((a, b) => b.playedAt - a.playedAt);
+  } catch (e) {
+    backendAlbums.value = [];
+  }
+};
+
 onMounted(() => {
   window.addEventListener('storage', syncLoginState);
+  loadBackendHistory();
 });
 
 onBeforeUnmount(() => {
   window.removeEventListener('storage', syncLoginState);
+});
+
+watch(isLoggedIn, (loggedIn) => {
+  if (loggedIn) {
+    loadBackendHistory();
+  } else {
+    backendAlbums.value = [];
+  }
 });
 
 const mapTrack = (track) => {
@@ -147,12 +192,20 @@ const historyWithTime = computed(() => {
 
 const recentAlbums = computed(() => {
   const byAlbum = new Map();
+
+  // 1) 后端历史（持久化），优先
+  for (const item of backendAlbums.value) {
+    if (!item?.id) continue;
+    byAlbum.set(String(item.id), item);
+  }
+
+  // 2) 当前会话内存历史（可能尚未落库），补充
   for (const { track, playedAt } of historyWithTime.value) {
-    const aid = track.albumId ?? track.albumContentId;
+    const aid = track.albumContentId ?? track.albumId;
     if (aid == null) continue;
-    const existing = byAlbum.get(aid);
-    if (!existing || playedAt > existing.playedAt) {
-      byAlbum.set(aid, {
+    const key = String(aid);
+    if (!byAlbum.has(key) || playedAt > (byAlbum.get(key)?.playedAt ?? 0)) {
+      byAlbum.set(key, {
         id: aid,
         title: track.albumName || track.title || '未知专辑',
         description: track.artistName || '',
@@ -162,7 +215,9 @@ const recentAlbums = computed(() => {
       });
     }
   }
-  return Array.from(byAlbum.values()).sort((a, b) => b.playedAt - a.playedAt);
+
+  return Array.from(byAlbum.values())
+    .sort((a, b) => (b.playedAt || 0) - (a.playedAt || 0));
 });
 
 const songGroups = computed(() => {

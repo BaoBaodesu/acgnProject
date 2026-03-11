@@ -1,4 +1,4 @@
-<template>
+﻿<template>
   <div class="page-wrap">
     <ContentState
         :loading="isLoading"
@@ -16,6 +16,8 @@
                 :autoPlay="false"
                 :muted="false"
                 :initialTime="0"
+                :sourceScopeKey="currentEpisodeScopeKey"
+                :resumePositionSeconds="resumeStartTime"
                 :qualities="qualityOptions"
                 :quality="quality"
                 :subtitles="subtitleOptions"
@@ -24,6 +26,7 @@
                 @subtitle-change="onSubtitleSelect"
                 @timeupdate="onTime"
                 @ended="onEnded"
+                @pause="onPause"
             />
           </div>
 
@@ -84,7 +87,7 @@
 
         <div class="right">
           <div class="module-box">
-            <div class="aside-title">视频合集</div>
+            <div class="aside-title">瑙嗛鍚堥泦</div>
             <PlaylistSection
                 :episodes="episodeList"
                 :activeId="ep.id"
@@ -93,7 +96,7 @@
           </div>
 
           <div class="module-box" v-if="recommends.length">
-            <div class="aside-title">相关推荐</div>
+            <div class="aside-title">鐩稿叧鎺ㄨ崘</div>
             <RecommendList :list="recommends" @open="openRecommend"/>
           </div>
         </div>
@@ -105,7 +108,7 @@
         <div class="text-base font-semibold text-slate-800">下载确认</div>
       </template>
       <div class="space-y-4 text-sm text-slate-600">
-        <p class="text-slate-700">是否下载{{ downloadTitle }}</p>
+        <p class="text-slate-700">是否下载 {{ downloadTitle }}</p>
         <div>
           <div class="mb-2 text-sm font-medium text-slate-700">选择清晰度</div>
           <el-radio-group v-model="downloadQuality" class="flex flex-wrap gap-2">
@@ -136,12 +139,12 @@
 </template>
 
 <script setup>
-import { ref, computed, nextTick, onMounted, watch } from 'vue'
-import { useRoute, useRouter } from 'vue-router'
+import { ref, computed, nextTick, onMounted, onBeforeUnmount, watch } from 'vue'
+import { useRoute, useRouter, onBeforeRouteLeave } from 'vue-router'
 import { ElMessage } from 'element-plus'
 import { useUserStore } from '@/js/user.js'
 import { useMusicPlayerStore } from '@/stores/useMusicPlayerStore'
-import { isTokenValid } from '@/js/auth'
+import { getToken, isTokenValid } from '@/js/auth'
 import ContentState from '@/components/ContentState.vue'
 import ArtNicoPlayer from '@/components/ArtNicoPlayer.vue'
 
@@ -172,7 +175,7 @@ import {
   reportComment as reportCommentApi
 } from '@/api/comment'
 import { recordHistory } from '@/api/historyApi'
-import { BASE_URL } from '@/api/request'
+import request, { BASE_URL } from '@/api/request'
 import defaultAvatar from '@/assets/avatar.png'
 import { toIdString } from '@/js/id'
 
@@ -207,6 +210,115 @@ let commentFetchId = 0
 let lastHistoryEpisodeId = null
 let lastCommentEpisodeId = null
 let historyLoginPrompted = false
+let lastHistoryProgressValue = 0
+let lastHistoryReportAt = 0
+
+const resumeStartTime = ref(0)
+const watchedEpisodeId = ref(null)
+const watchedProgressSeconds = ref(0)
+const currentEpisodeScopeKey = computed(() => toIdString(ep.value?.id) || '')
+
+const PROGRESS_SAVE_INTERVAL_MS = 15000
+const PROGRESS_SAVE_MIN_DELTA_SECONDS = 5
+const PROGRESS_END_RESET_THRESHOLD_SECONDS = 5
+const RESUME_AUTO_SECONDS = 30
+const PROGRESS_CACHE_STORAGE_KEY = 'acgn:video-progress:v1'
+
+let lastReportedProgress = 0
+let lastProgressSavedAt = 0
+let progressSaveInFlight = false
+let queuedProgress = null
+
+function getProgressCacheMap() {
+  if (typeof window === 'undefined') return {}
+  try {
+    const raw = localStorage.getItem(PROGRESS_CACHE_STORAGE_KEY)
+    if (!raw) return {}
+    const parsed = JSON.parse(raw)
+    return parsed && typeof parsed === 'object' ? parsed : {}
+  } catch (error) {
+    return {}
+  }
+}
+
+function getProgressCacheId(content, episodeId) {
+  const normalizedContent = toIdString(content)
+  const normalizedEpisode = toIdString(episodeId)
+  if (!normalizedContent || !normalizedEpisode) return ''
+  return `${normalizedContent}:${normalizedEpisode}`
+}
+
+function writeLocalEpisodeProgress(episodeId, progressSeconds) {
+  const key = getProgressCacheId(contentId.value, episodeId)
+  if (!key || typeof window === 'undefined') return
+  const nextValue = Math.max(0, Math.floor(Number(progressSeconds || 0)))
+  const map = getProgressCacheMap()
+  if (nextValue <= 0) {
+    delete map[key]
+  } else {
+    map[key] = nextValue
+  }
+  localStorage.setItem(PROGRESS_CACHE_STORAGE_KEY, JSON.stringify(map))
+}
+
+function readLocalEpisodeProgress(episodeId) {
+  const key = getProgressCacheId(contentId.value, episodeId)
+  if (!key) return 0
+  const map = getProgressCacheMap()
+  const seconds = Number(map[key] || 0)
+  if (!Number.isFinite(seconds) || seconds <= 0) return 0
+  return Math.floor(seconds)
+}
+
+function getCurrentVideoSnapshot() {
+  const video = document.querySelector('.art-video-player video')
+  const currentTime = Number(video?.currentTime || 0)
+  const duration = Number(video?.duration || 0)
+  return {
+    currentTime: Number.isFinite(currentTime) ? currentTime : 0,
+    duration: Number.isFinite(duration) ? duration : 0,
+  }
+}
+
+function buildProgressSaveUrl(content, episodeId, epNo, position) {
+  const baseURL = String(request?.defaults?.baseURL || '')
+  let normalizedBase = ''
+  if (baseURL && baseURL !== '/') {
+    normalizedBase = baseURL.endsWith('/') ? baseURL.slice(0, -1) : baseURL
+    if (!/^https?:\/\//i.test(normalizedBase) && !normalizedBase.startsWith('/')) {
+      normalizedBase = `/${normalizedBase}`
+    }
+  }
+  const params = new URLSearchParams({
+    epNo: String(epNo),
+    position: String(Math.max(0, Math.floor(Number(position || 0))))
+  })
+  return `${normalizedBase}/anime/${toIdString(content)}/episodes/${toIdString(episodeId)}/progress?${params.toString()}`
+}
+
+function flushCurrentProgressWithKeepalive() {
+  const targetEpisode = ep.value
+  if (!targetEpisode || !contentId.value) return
+  const { currentTime, duration } = getCurrentVideoSnapshot()
+  const finalProgress = resolveProgressValue(currentTime, duration)
+  writeLocalEpisodeProgress(targetEpisode.id, finalProgress)
+  watchedEpisodeId.value = toIdString(targetEpisode.id)
+  watchedProgressSeconds.value = finalProgress
+  lastReportedProgress = finalProgress
+
+  const token = getToken()
+  if (!token) return
+
+  const url = buildProgressSaveUrl(contentId.value, targetEpisode.id, targetEpisode.epNo, finalProgress)
+  fetch(url, {
+    method: 'POST',
+    keepalive: true,
+    credentials: 'include',
+    headers: {
+      Authorization: `Bearer ${token}`
+    }
+  }).catch(() => {})
+}
 
 function formatQuality(value) {
   const raw = (value ?? '默认').toString().trim()
@@ -218,11 +330,11 @@ function normQ(q) {
 }
 
 function sortSourcesLatestFirst(list = []) {
-  // 用 URL 里的时间戳/文件名做一个“倒序”，新文件在前
+  // 鐢?URL 閲岀殑鏃堕棿鎴?鏂囦欢鍚嶅仛涓€涓€滃€掑簭鈥濓紝鏂版枃浠跺湪鍓?
   const arr = [...list];
   arr.sort((a, b) => {
     const sa = a?.url || '', sb = b?.url || '';
-    return sb.localeCompare(sa); // 字符串倒序：...230530_... 会排在 ...225233_... 前
+    return sb.localeCompare(sa); // 瀛楃涓插€掑簭锛?..230530_... 浼氭帓鍦?...225233_... 鍓?
   });
   return arr;
 }
@@ -267,7 +379,7 @@ function mapComment(item = {}) {
   const replies = Array.isArray(item.replies) ? item.replies.map(mapComment) : []
   return {
     id: toIdString(item.id),
-    username: item.username || '匿名用户',
+    username: item.username || '鍖垮悕鐢ㄦ埛',
     avatar: item.avatar ? toAbsoluteUrl(item.avatar) : defaultAvatar,
     content: item.content || '',
     timeText: item.timeText || '',
@@ -294,7 +406,7 @@ const commentDisplayTotal = ref(0)
 const commentPageTotal = ref(0)
 const commentHasMore = computed(() => commentList.value.length < commentPageTotal.value)
 const replyParentId = ref(null)
-const commentPlaceholder = ref('添加评论…')
+const commentPlaceholder = ref('添加评论...')
 const commentSectionRef = ref(null)
 const displayTags = computed(() => {
   const rawTags = animeDetail.value?.tags ?? animeDetail.value?.tagList ?? animeDetail.value?.tagNames ?? []
@@ -339,6 +451,8 @@ async function loadInteraction() {
       state.value.liked = !!data.liked
       state.value.disliked = !!data.disliked
       state.value.subscribed = !!data.followed
+      watchedEpisodeId.value = data.watchedEpisodeId != null ? toIdString(data.watchedEpisodeId) : null
+      watchedProgressSeconds.value = Math.max(0, Math.floor(Number(data.progressSeconds ?? 0) || 0))
       stats.value.like = Number(data.likeCount ?? 0) || 0
       stats.value.dislike = Number(data.dislikeCount ?? 0) || 0
       commentDisplayTotal.value = Number(data.commentCount ?? commentDisplayTotal.value ?? 0) || 0
@@ -346,6 +460,21 @@ async function loadInteraction() {
         ? data.favoriteEpisodeIds.map(item => toIdString(item)).filter(Boolean)
         : []
       syncEpisodeFavoriteState()
+      const currentEpisodeId = toIdString(ep.value?.id)
+      if (!route.query.episodeId && watchedEpisodeId.value) {
+        if (!currentEpisodeId || currentEpisodeId !== watchedEpisodeId.value) {
+          updateCurrentEpisode(null)
+        }
+      } else if (currentEpisodeId && currentEpisodeId === watchedEpisodeId.value) {
+        const startSeconds = resolveEpisodeStartTime(currentEpisodeId)
+        resumeStartTime.value = startSeconds > 0 ? startSeconds : 0
+        if (resumeStartTime.value > 0) {
+          lastReportedProgress = resumeStartTime.value
+          lastHistoryProgressValue = resumeStartTime.value
+        } else {
+          lastHistoryProgressValue = 0
+        }
+      }
     }
   } catch (error) {
     console.error('加载互动状态失败', error)
@@ -405,8 +534,8 @@ async function loadComments(reset = false) {
       })
     }
   } catch (error) {
-    console.error('加载评论失败', error)
-    ElMessage.error(error?.message || '评论加载失败')
+    console.error('鍔犺浇璇勮澶辫触', error)
+    ElMessage.error(error?.message || '璇勮鍔犺浇澶辫触')
   } finally {
     if (fetchId === commentFetchId) {
       commentLoading.value = false
@@ -421,7 +550,7 @@ async function loadMoreComments() {
 
 async function loadEpisode() {
   if (!contentId.value) {
-    loadError.value = '无效的视频ID'
+    loadError.value = '鏃犳晥鐨勮棰慖D'
     ep.value = null
     return
   }
@@ -455,8 +584,8 @@ async function loadEpisode() {
         : []
     updateCurrentEpisode(pendingEpisodeId.value)
   } catch (error) {
-    console.error('加载剧集信息失败', error)
-    loadError.value = error?.message || '加载失败，请稍后重试'
+    console.error('鍔犺浇鍓ч泦淇℃伅澶辫触', error)
+    loadError.value = error?.message || '鍔犺浇澶辫触锛岃绋嶅悗閲嶈瘯'
     ep.value = null
     episodeList.value = []
     animeDetail.value = null
@@ -466,10 +595,90 @@ async function loadEpisode() {
   }
 }
 
+function resetProgressSaveState() {
+  lastReportedProgress = 0
+  lastProgressSavedAt = 0
+  progressSaveInFlight = false
+  queuedProgress = null
+}
+
+function getEpisodeResumeSeconds(episodeId) {
+  const normalizedEpisodeId = toIdString(episodeId)
+  if (!normalizedEpisodeId || watchedEpisodeId.value !== normalizedEpisodeId) return 0
+  return Math.max(0, Math.floor(Number(watchedProgressSeconds.value || 0)))
+}
+
+function resolveEpisodeStartTime(episodeId) {
+  const serverSeconds = getEpisodeResumeSeconds(episodeId)
+  if (serverSeconds > 0) return serverSeconds
+  const localSeconds = readLocalEpisodeProgress(episodeId)
+  if (localSeconds > 0) return localSeconds
+  return 0
+}
+
+function resolveProgressValue(position, duration = 0) {
+  const safePosition = Math.max(0, Math.floor(Number(position || 0)))
+  const safeDuration = Math.max(0, Number(duration || 0))
+  if (safeDuration > 0 && safeDuration - safePosition <= PROGRESS_END_RESET_THRESHOLD_SECONDS) {
+    return 0
+  }
+  return safePosition
+}
+
+async function persistEpisodeProgress(position, duration = 0, { force = false, syncHistory = true } = {}) {
+  const targetEpisode = ep.value
+  if (!targetEpisode || !contentId.value) return
+
+  const finalProgress = resolveProgressValue(position, duration)
+  writeLocalEpisodeProgress(targetEpisode.id, finalProgress)
+  watchedEpisodeId.value = toIdString(targetEpisode.id)
+  watchedProgressSeconds.value = finalProgress
+
+  const now = Date.now()
+  const changedEnough = Math.abs(finalProgress - lastReportedProgress) >= PROGRESS_SAVE_MIN_DELTA_SECONDS
+  const timedOut = now - lastProgressSavedAt >= PROGRESS_SAVE_INTERVAL_MS
+
+  if (!force && !(changedEnough && timedOut)) {
+    return
+  }
+  if (progressSaveInFlight) {
+    queuedProgress = { value: finalProgress, duration, syncHistory: syncHistory || force }
+    return
+  }
+
+  progressSaveInFlight = true
+  try {
+    await saveEpisodeProgress(
+      toIdString(contentId.value),
+      toIdString(targetEpisode.id),
+      targetEpisode.epNo,
+      finalProgress
+    )
+    lastReportedProgress = finalProgress
+    lastProgressSavedAt = Date.now()
+    if (syncHistory) {
+      void recordHistoryView(targetEpisode, finalProgress, force)
+    }
+  } catch (err) {
+    console.error(err?.response?.status, err?.response?.data || err)
+  } finally {
+    progressSaveInFlight = false
+    if (queuedProgress) {
+      const next = queuedProgress
+      queuedProgress = null
+      await persistEpisodeProgress(next.value, next.duration, { force: true, syncHistory: next.syncHistory })
+    }
+  }
+}
+
 function updateCurrentEpisode(rawId) {
   let targetId = rawId != null ? toIdString(rawId) : null
   let target = targetId ? episodeList.value.find(item => toIdString(item.id) === targetId) : null
 
+  if (!target && watchedEpisodeId.value) {
+    target = episodeList.value.find(item => toIdString(item.id) === watchedEpisodeId.value) || null
+    targetId = target?.id ?? null
+  }
   if (!target) {
     target = episodeList.value[0] || null
     targetId = target?.id ?? null
@@ -495,8 +704,16 @@ function updateCurrentEpisode(rawId) {
     }
   }
   ep.value = target
+  resetProgressSaveState()
+  resumeStartTime.value = resolveEpisodeStartTime(target?.id)
+  if (resumeStartTime.value > 0) {
+    lastReportedProgress = resumeStartTime.value
+    lastHistoryProgressValue = resumeStartTime.value
+  } else {
+    lastHistoryProgressValue = 0
+  }
   if (target) {
-    recordHistoryView(target)
+    recordHistoryView(target, resumeStartTime.value, true)
     const currentEpisodeId = toIdString(target.id)
     if (currentEpisodeId && currentEpisodeId !== lastCommentEpisodeId) {
       lastCommentEpisodeId = currentEpisodeId
@@ -531,7 +748,7 @@ function updateCurrentEpisode(rawId) {
   }
 }
 
-async function recordHistoryView(targetEpisode) {
+async function recordHistoryView(targetEpisode, progressValue = 0, force = false) {
   if (!targetEpisode || !contentId.value) return
   if (!isTokenValid()) {
     if (!historyLoginPrompted) {
@@ -541,13 +758,21 @@ async function recordHistoryView(targetEpisode) {
     return
   }
   const episodeId = toIdString(targetEpisode.id)
-  if (lastHistoryEpisodeId === episodeId) return
+  const now = Date.now()
+  const safeProgress = Math.max(0, Math.floor(Number(progressValue || 0)))
+  const canSkip = !force
+    && lastHistoryEpisodeId === episodeId
+    && Math.abs(safeProgress - lastHistoryProgressValue) < PROGRESS_SAVE_MIN_DELTA_SECONDS
+    && now - lastHistoryReportAt < PROGRESS_SAVE_INTERVAL_MS
+  if (canSkip) return
   lastHistoryEpisodeId = episodeId
+  lastHistoryProgressValue = safeProgress
+  lastHistoryReportAt = now
   try {
     await recordHistory({
       contentId: toIdString(contentId.value),
       contentType: 1,
-      progressValue: 0,
+      progressValue: safeProgress,
       extra: {
         episodeId: toIdString(targetEpisode.id),
         episodeNo: targetEpisode.epNo,
@@ -562,6 +787,7 @@ async function recordHistoryView(targetEpisode) {
 watch(() => route.params.id, (val) => {
   const next = toIdString(val)
   if (next && next !== contentId.value) {
+    void flushCurrentProgress(true)
     contentId.value = next
     pendingEpisodeId.value = route.query.episodeId != null ? toIdString(route.query.episodeId) : null
     loadEpisode()
@@ -573,6 +799,7 @@ watch(() => route.params.id, (val) => {
 watch(() => route.query.episodeId, (val) => {
   const next = val != null ? toIdString(val) : null
   if (pendingEpisodeId.value !== next) {
+    void flushCurrentProgress(true)
     pendingEpisodeId.value = next
     if (!isLoading.value) updateCurrentEpisode(next)
   }
@@ -615,7 +842,7 @@ function onSubtitleSelect(val){
 
 function openDownloadDialog(){
   if (!ep.value) {
-    ElMessage.warning('暂无可下载的剧集')
+    ElMessage.warning('鏆傛棤鍙笅杞界殑鍓ч泦')
     return
   }
   const opts = downloadQualityOptions.value
@@ -643,7 +870,7 @@ function confirmDownload(){
   const match = resolveSourceByQuality(sortSourcesLatestFirst(sources), downloadQuality.value || quality.value)
   const url = match?.url || ep.value?.downloadUrl || currentPlayUrl.value
   if (!url) {
-    ElMessage.warning('暂无可下载的视频链接')
+    ElMessage.warning('鏆傛棤鍙笅杞界殑瑙嗛閾炬帴')
     return
   }
   const a = document.createElement('a')
@@ -654,36 +881,36 @@ function confirmDownload(){
   a.remove()
   downloadDialogVisible.value = false
 }
-let tick = 0
-async function onTime(e){
-  tick++
-  if (tick % 30 === 0 && ep.value) {
-    try {
-      await saveEpisodeProgress(
-        toIdString(contentId.value),
-        toIdString(ep.value.id),
-        ep.value.epNo,
-        e?.target?.currentTime | 0
-      )
-    } catch (err) {
-      console.error(err?.response?.status, err?.response?.data || err)
-    }
+function readEventTime(event) {
+  const target = event?.target
+  const currentTime = Number(target?.currentTime || 0)
+  const duration = Number(target?.duration || 0)
+  return {
+    currentTime: Number.isFinite(currentTime) ? currentTime : 0,
+    duration: Number.isFinite(duration) ? duration : 0,
   }
 }
-async function onEnded(){
-  if (ep.value) {
-    try {
-      await saveEpisodeProgress(
-        toIdString(contentId.value),
-        toIdString(ep.value.id),
-        ep.value.epNo,
-        0
-      )
-    } catch (err) {
-      console.error(err?.response?.status, err?.response?.data || err)
-    }
-  }
+
+async function flushCurrentProgress(force = true) {
+  if (!ep.value) return
+  const { currentTime, duration } = getCurrentVideoSnapshot()
+  await persistEpisodeProgress(currentTime, duration, { force, syncHistory: true })
 }
+
+async function onTime(event) {
+  const { currentTime, duration } = readEventTime(event)
+  await persistEpisodeProgress(currentTime, duration, { force: false, syncHistory: true })
+}
+
+async function onPause(event) {
+  const { currentTime, duration } = readEventTime(event)
+  await persistEpisodeProgress(currentTime, duration, { force: true, syncHistory: true })
+}
+
+async function onEnded() {
+  await persistEpisodeProgress(0, 0, { force: true, syncHistory: true })
+}
+
 
 async function onToggleLikeAction(nextLiked){
   if (!contentId.value || interactionLoading.value) return
@@ -725,8 +952,8 @@ async function onToggleLikeAction(nextLiked){
     state.value.disliked = prevDisliked
     stats.value.like = prevLikeCount
     stats.value.dislike = prevDislikeCount
-    console.error('切换点赞失败', error)
-    ElMessage.error(error?.message || '操作失败')
+    console.error('鍒囨崲鐐硅禐澶辫触', error)
+    ElMessage.error(error?.message || '鎿嶄綔澶辫触')
   } finally {
     interactionLoading.value = false
   }
@@ -772,8 +999,8 @@ async function onToggleDislikeAction(nextDisliked){
     state.value.liked = prevLiked
     stats.value.dislike = prevDislikeCount
     stats.value.like = prevLikeCount
-    console.error('切换点踩失败', error)
-    ElMessage.error(error?.message || '操作失败')
+    console.error('鍒囨崲鐐硅俯澶辫触', error)
+    ElMessage.error(error?.message || '鎿嶄綔澶辫触')
   } finally {
     interactionLoading.value = false
   }
@@ -814,8 +1041,8 @@ async function toggleCollect(next){
     }
   } catch (error) {
     state.value.collected = prev
-    console.error('收藏失败', error)
-    ElMessage.error(error?.message || '收藏失败')
+    console.error('鏀惰棌澶辫触', error)
+    ElMessage.error(error?.message || '鏀惰棌澶辫触')
   } finally {
     interactionLoading.value = false
   }
@@ -841,8 +1068,8 @@ async function toggleSubscribe(next){
     }
   } catch (error) {
     state.value.subscribed = prev
-    console.error('订阅失败', error)
-    ElMessage.error(error?.message || '订阅失败')
+    console.error('璁㈤槄澶辫触', error)
+    ElMessage.error(error?.message || '璁㈤槄澶辫触')
   } finally {
     interactionLoading.value = false
   }
@@ -891,7 +1118,7 @@ async function handlePostComment(text) {
         commentDisplayTotal.value += 1
         commentPageTotal.value += 1
         replyParentId.value = null
-        commentPlaceholder.value = '添加评论…'
+        commentPlaceholder.value = '添加评论...'
       } else {
         commentList.value = [vo, ...commentList.value]
         commentDisplayTotal.value += 1
@@ -900,8 +1127,8 @@ async function handlePostComment(text) {
       ElMessage.success('评论已发布')
     }
   } catch (error) {
-    console.error('发布评论失败', error)
-    ElMessage.error(error?.message || '发布失败')
+    console.error('鍙戝竷璇勮澶辫触', error)
+    ElMessage.error(error?.message || '鍙戝竷澶辫触')
   }
 }
 
@@ -945,8 +1172,8 @@ async function handleCommentLike(id) {
       target.likedByCurrentUser = true
     }
   } catch (error) {
-    console.error('更新评论点赞失败', error)
-    ElMessage.error(error?.message || '操作失败')
+    console.error('鏇存柊璇勮鐐硅禐澶辫触', error)
+    ElMessage.error(error?.message || '鎿嶄綔澶辫触')
   }
 }
 
@@ -969,8 +1196,8 @@ async function handleCommentDislike(id) {
       target.dislikedByCurrentUser = true
     }
   } catch (error) {
-    console.error('更新评论点踩失败', error)
-    ElMessage.error(error?.message || '操作失败')
+    console.error('鏇存柊璇勮鐐硅俯澶辫触', error)
+    ElMessage.error(error?.message || '鎿嶄綔澶辫触')
   }
 }
 
@@ -983,8 +1210,8 @@ async function handleCommentReport(payload) {
     target.reportedByCurrentUser = true
     ElMessage.success('举报已提交')
   } catch (error) {
-    console.error('举报评论失败', error)
-    ElMessage.error(error?.message || '举报失败')
+    console.error('涓炬姤璇勮澶辫触', error)
+    ElMessage.error(error?.message || '涓炬姤澶辫触')
   }
 }
 
@@ -992,7 +1219,7 @@ function handleCommentReply(payload) {
   const id = payload?.commentId ?? payload
   const name = typeof payload === 'object' ? payload?.replyToUsername : ''
   replyParentId.value = id != null ? toIdString(id) : null
-  commentPlaceholder.value = name ? `回复 @${name}` : '添加评论…'
+  commentPlaceholder.value = name ? `回复 @${name}` : '添加评论...'
   nextTick(() => commentSectionRef.value?.focusInput?.())
 }
 
@@ -1016,8 +1243,8 @@ async function handleLoadReplies({ parentCommentId }) {
       }
     }
   } catch (e) {
-    console.error('加载回复失败', e)
-    ElMessage.error(e?.message || '加载失败')
+    console.error('鍔犺浇鍥炲澶辫触', e)
+    ElMessage.error(e?.message || '鍔犺浇澶辫触')
   }
 }
 
@@ -1027,6 +1254,7 @@ async function reloadPage() {
 
 function goEpisode(item){
   if (!item?.id) return
+  void flushCurrentProgress(true)
   router.push({
     name: 'Player',
     params: { id: contentId.value },
@@ -1037,20 +1265,51 @@ function goEpisode(item){
 
 function openRecommend(v){
   if (!v?.id) return
+  void flushCurrentProgress(true)
   router.push({ name: 'AnimeDetail', params: { id: v.id } })
 }
+
+function onVisibilityChange() {
+  if (document.visibilityState === 'hidden') {
+    flushCurrentProgressWithKeepalive()
+  }
+}
+
+function onPageHide() {
+  flushCurrentProgressWithKeepalive()
+}
+
+function onBeforeUnload() {
+  flushCurrentProgressWithKeepalive()
+}
+
+onBeforeRouteLeave((_to, _from, next) => {
+  void flushCurrentProgress(true)
+  next()
+})
 
 onMounted(() => {
   useMusicPlayerStore().pause()
   loadEpisode()
   loadInteraction()
   loadComments(true)
+  window.addEventListener('pagehide', onPageHide)
+  window.addEventListener('beforeunload', onBeforeUnload)
+  document.addEventListener('visibilitychange', onVisibilityChange)
+})
+
+onBeforeUnmount(() => {
+  window.removeEventListener('pagehide', onPageHide)
+  window.removeEventListener('beforeunload', onBeforeUnload)
+  document.removeEventListener('visibilitychange', onVisibilityChange)
+  flushCurrentProgressWithKeepalive()
+  void flushCurrentProgress(true)
 })
 </script>
 
 <style scoped>
-/* —— 基础容器与布局（桌面大屏） —— */
-/* 容器：最大宽度 1600，左右留白 20 */
+/* 鈥斺€?鍩虹瀹瑰櫒涓庡竷灞€锛堟闈㈠ぇ灞忥級 鈥斺€?*/
+/* 瀹瑰櫒锛氭渶澶у搴?1600锛屽乏鍙崇暀鐧?20 */
 .page-wrap {
   width: 100%;
   max-width: 1600px;
@@ -1058,7 +1317,7 @@ onMounted(() => {
   padding: 16px 20px;
 }
 
-/* 网格：主列 + 360px 侧栏，列间距 16 */
+/* 缃戞牸锛氫富鍒?+ 360px 渚ф爮锛屽垪闂磋窛 16 */
 .grid {
   display: grid;
   grid-template-columns: 1fr 360px;
@@ -1075,10 +1334,10 @@ onMounted(() => {
   box-shadow: 0 4px 12px rgba(0,0,0,.06);
 }
 
-.player-box { padding: 0; } /* 播放器容器去内边距 */
+.player-box { padding: 0; } /* 鎾斁鍣ㄥ鍣ㄥ幓鍐呰竟璺?*/
 .aside-title { font-weight: 600; margin-bottom: 8px; }
 
-/* 如果你用了保持 16:9 的外包裹（可选），保持播放器自适应 */
+/* 濡傛灉浣犵敤浜嗕繚鎸?16:9 鐨勫鍖呰９锛堝彲閫夛級锛屼繚鎸佹挱鏀惧櫒鑷€傚簲 */
 .player-aspect {
   position: relative;
   width: 100%;
@@ -1094,28 +1353,28 @@ onMounted(() => {
   width: 100%; height: 100%;
 }
 
-/* —— 断点一：≤1600 —— 适配宽屏到中屏，略缩布局 —— */
+/* 鈥斺€?鏂偣涓€锛氣墹1600 鈥斺€?閫傞厤瀹藉睆鍒颁腑灞忥紝鐣ョ缉甯冨眬 鈥斺€?*/
 @media (max-width: 1600px) {
   .page-wrap { max-width: 1400px; padding: 16px; }
   .grid { grid-template-columns: 1fr 340px; gap: 14px; }
 }
 
-/* —— 断点二：≤1400 —— 常见笔记本 1536/1366 更紧凑 —— */
+/* 鈥斺€?鏂偣浜岋細鈮?400 鈥斺€?甯歌绗旇鏈?1536/1366 鏇寸揣鍑?鈥斺€?*/
 @media (max-width: 1400px) {
   .page-wrap { max-width: 1280px; padding: 14px 16px; }
   .grid { grid-template-columns: 1fr 320px; gap: 14px; }
   .module-box { padding: 10px; }
 }
 
-/* —— 断点三：≤1200 —— 小一点的笔电，侧栏 300，间距 12 —— */
+/* 鈥斺€?鏂偣涓夛細鈮?200 鈥斺€?灏忎竴鐐圭殑绗旂數锛屼晶鏍?300锛岄棿璺?12 鈥斺€?*/
 @media (max-width: 1200px) {
   .page-wrap { max-width: 1140px; padding: 12px 14px; }
   .grid { grid-template-columns: 1fr 300px; gap: 12px; }
-  /* 互动条允许换行，避免溢出（如需放到 InteractionBar.vue 内则忽略这条） */
+  /* 浜掑姩鏉″厑璁告崲琛岋紝閬垮厤婧㈠嚭锛堝闇€鏀惧埌 InteractionBar.vue 鍐呭垯蹇界暐杩欐潯锛?*/
   .interaction-bar { flex-wrap: wrap; }
 }
 
-/* —— 断点四：≤1000 —— 平板/更窄笔记本，单列堆叠 —— */
+/* 鈥斺€?鏂偣鍥涳細鈮?000 鈥斺€?骞虫澘/鏇寸獎绗旇鏈紝鍗曞垪鍫嗗彔 鈥斺€?*/
 @media (max-width: 1000px) {
   .page-wrap { max-width: 100%; padding: 10px 12px; }
   .grid { grid-template-columns: 1fr; gap: 12px; }
@@ -1123,9 +1382,10 @@ onMounted(() => {
   .module-box { padding: 10px; }
 }
 
-/* —— 断点五：≤768 —— 手机进一步紧凑（可选） —— */
+/* 鈥斺€?鏂偣浜旓細鈮?68 鈥斺€?鎵嬫満杩涗竴姝ョ揣鍑戯紙鍙€夛級 鈥斺€?*/
 @media (max-width: 768px) {
   .page-wrap { padding: 8px 10px; }
   .module-box { border-radius: 6px; }
 }
 </style>
+

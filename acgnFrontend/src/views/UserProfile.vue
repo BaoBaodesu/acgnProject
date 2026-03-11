@@ -10,7 +10,7 @@
       <div class="bg-white rounded-2xl shadow-sm p-6 sm:p-8 mb-6 relative overflow-hidden transition-all duration-300 hover:shadow-md">
         <div class="absolute top-0 right-0 w-40 h-40 bg-blue-50 rounded-full blur-3xl -mr-10 -mt-10 pointer-events-none"></div>
 
-        <div class="absolute top-6 right-6 hidden md:block z-20">
+        <div v-if="isSelfProfile" class="absolute top-6 right-6 hidden md:block z-20">
           <el-button type="primary" plain round class="!px-5" @click="editUser">
             <PencilSquareIcon class="w-4 h-4 mr-1.5" />
             编辑资料
@@ -99,7 +99,7 @@
             </div>
           </div>
 
-          <div class="md:hidden mt-2 w-full flex justify-center z-10">
+          <div v-if="isSelfProfile" class="md:hidden mt-2 w-full flex justify-center z-10">
             <el-button type="primary" plain round class="w-full max-w-[200px]" @click="editUser">
               <PencilSquareIcon class="w-4 h-4 mr-1.5" />
               编辑资料

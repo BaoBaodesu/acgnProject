@@ -147,6 +147,7 @@ const interactionLoading = ref(false)
 const interaction = ref({
   followed: false,
   watchedEpNo: 0,
+  watchedEpisodeId: null,
 })
 const relations = ref([])
 const relationButtons = computed(() =>
@@ -161,6 +162,12 @@ const relationButtons = computed(() =>
 const firstEpId = computed(() =>
     Array.isArray(episodes.value) && episodes.value.length ? episodes.value[0].id : null
 )
+const preferredPlayEpisodeId = computed(() => {
+  const watchedId = toIdString(interaction.value?.watchedEpisodeId)
+  if (!watchedId) return firstEpId.value ? toIdString(firstEpId.value) : null
+  const exists = episodes.value.some(item => toIdString(item.id) === watchedId)
+  return exists ? watchedId : (firstEpId.value ? toIdString(firstEpId.value) : null)
+})
 
 const detailTags = computed(() => {
   const raw = detail.value?.tags
@@ -202,7 +209,7 @@ const toggleSummary = () => {
 // 4) 方法：播放、进入详情
 function goPlay() {
   if (!detail.value?.id) return
-  const query = firstEpId.value ? { episodeId: toIdString(firstEpId.value) } : {}
+  const query = preferredPlayEpisodeId.value ? { episodeId: toIdString(preferredPlayEpisodeId.value) } : {}
   if (detail.value?.title) {
     query.title = detail.value.title
   }

@@ -171,7 +171,7 @@
 
     <!-- 添加用户弹窗 -->
     <el-dialog v-model="addDialogVisible" title="添加用户" width="600px" destroy-on-close>
-      <AddUser @success="handleAddSuccess" />
+      <AddUser embedded @success="handleAddSuccess" />
     </el-dialog>
 
     <!--编辑用户弹窗-->

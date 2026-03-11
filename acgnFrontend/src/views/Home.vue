@@ -185,7 +185,8 @@
             今日推荐
           </h2>
           <button
-              @click="shuffleRecommend"
+              @click="handleRecommendRefresh"
+              :disabled="recommendRefreshing"
               class="text-gray-400 hover:text-gray-600 transition-colors"
           >
             <ArrowPathIcon class="w-5 h-5" />
@@ -464,15 +465,21 @@
           <div
               class="bg-gradient-to-br from-yellow-50 to-orange-50 rounded-2xl shadow-sm border border-orange-100 p-6"
           >
-            <h2
-                class="text-xl font-bold text-gray-900 mb-4 flex items-center gap-2"
-            >
-              <TrophyIcon class="w-6 h-6 text-yellow-500" />
-              热门排行
-            </h2>
+            <div class="flex items-center justify-between mb-4">
+              <h2
+                  class="text-xl font-bold text-gray-900 flex items-center gap-2"
+              >
+                <TrophyIcon class="w-6 h-6 text-yellow-500" />
+                热门排行
+              </h2>
+              <button @click="goRankingPage" class="more-btn RankingPage-btn">
+                <span class="more-btn-icon">▷</span>
+                <span>更多</span>
+              </button>
+            </div>
             <ul class="space-y-3">
               <li
-                  v-for="(item, index) in rankingList"
+                  v-for="(item, index) in rankingList.slice(0, 3)"
                   :key="item.contentId || item.id"
                   class="flex items-center gap-3 cursor-pointer"
                   @click="goToContent(item)"
@@ -563,12 +570,13 @@ const {
   date,
   showGames,
   loading,
+  recommendRefreshing,
   error,
   loaded,
 } = storeToRefs(homeStore)
 
 // actions
-const { drawFortune, shuffleRecommend, loadHomeData, refreshHomeData, nextTodayAlbum } = homeStore
+const { drawFortune, loadHomeData, refreshHomeData, nextTodayAlbum, refreshRecommendSection } = homeStore
 const weatherIconComponent = computed(() => {
   const iconMap = {
     sun: SunIcon,
@@ -660,6 +668,11 @@ const normalizeContentType = (rawType) => {
     '音乐专辑': 7,
   }
   return typeAliasMap[textType] ?? null
+}
+
+// 首页热门排行 - 跳转到完整排行榜页面
+const goRankingPage = () => {
+  router.push({ path: '/ranking' })
 }
 const formatContentType = (item) => {
   const contentType = normalizeContentType(resolveContentType(item))
@@ -784,6 +797,14 @@ onUnmounted(() => {
   window.removeEventListener('scroll', handleScroll)
 })
 
+const handleRecommendRefresh = async () => {
+  try {
+    await refreshRecommendSection()
+  } catch (e) {
+    ElMessage.warning('刷新推荐失败，请稍后重试')
+  }
+}
+
 const scrollToTop = () => {
   window.scrollTo({ top: 0, behavior: 'smooth' })
 }
@@ -831,5 +852,11 @@ const scrollToTop = () => {
 }
 .more-btn-icon {
   font-size: 14px;
+}
+.RankingPage-btn {
+  background-color: #fff9e1;
+}
+.RankingPage-btn:hover {
+  background-color: #f6e293;
 }
 </style>

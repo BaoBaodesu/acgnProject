@@ -257,7 +257,8 @@ public class HistoryServiceImpl implements HistoryService {
             case "game":
                 return 5;
             case "music":
-                return 6;
+                // 音乐目前按专辑维度记录历史，专辑在 content 表中的类型为 ALBUM(7)
+                return 7;
             default:
                 return null;
         }

@@ -36,6 +36,7 @@ export const useHomeStore = defineStore('home', {
     rankingList: [],
 
     loading: false,
+    recommendRefreshing: false,
     loaded: false,
     error: null,
     lastLoadedAt: 0
@@ -203,6 +204,41 @@ export const useHomeStore = defineStore('home', {
       this.loaded = false
       this.lastLoadedAt = 0
       await this.loadHomeData(true)
+    },
+
+    async refreshRecommendSection() {
+      if (this.recommendRefreshing) return
+      this.recommendRefreshing = true
+      try {
+        const settingsStore = useUserSettingsStore()
+        const rc = settingsStore.recommendConfig
+        const params = rc
+          ? {
+              animeMin: rc.animeMin ?? 2,
+              comicMin: rc.comicMin ?? 2,
+              novelMin: rc.novelMin ?? 2,
+              gameMin: rc.gameMin ?? 2
+            }
+          : {}
+        const excludeRecommendIds = (Array.isArray(this.recommendList) ? this.recommendList : [])
+          .map((item) => item?.contentId ?? item?.id)
+          .filter((id) => id !== null && id !== undefined && String(id).trim() !== '')
+          .slice(0, 16)
+          .join(',')
+        const res = await getHomeData({
+          ...params,
+          excludeRecommendIds,
+          recommendNonce: Date.now()
+        })
+        if (res.code !== 200) {
+          throw new Error(res.message || '刷新今日推荐失败')
+        }
+        const payload = this.parsePayload(res.data?.payload)
+        const sections = payload.sections || {}
+        this.recommendList = this.filterEnabledItems(sections.recommend?.items || []).map(item => this.normalizeItem(item))
+      } finally {
+        this.recommendRefreshing = false
+      }
     },
 
     setActiveTab(tab) {

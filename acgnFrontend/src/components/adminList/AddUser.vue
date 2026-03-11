@@ -1,90 +1,69 @@
 <template>
   <div class="add-user">
-    <el-card>
+    <!-- 非嵌入时使用卡片与标题；嵌入弹窗时不包 card、不显示标题，避免窗口套窗口 -->
+    <el-card v-if="!embedded">
       <h3 style="margin-bottom: 20px;">添加用户</h3>
-
-      <el-alert
-          v-if="!isSuperAdmin"
-          type="warning"
-          show-icon
-          class="permission-alert"
-          title="仅超级管理员可以新增或分配管理员角色"
-      />
-
-      <el-form :model="form" :rules="rules" ref="formRef" label-width="100px">
-        <!-- 用户账号 -->
-        <el-form-item label="账号" prop="username">
-          <el-input v-model="form.username" placeholder="请输入账号" />
-        </el-form-item>
-
-        <!-- 密码 -->
-        <el-form-item label="密码" prop="password">
-          <el-input v-model="form.password" type="password" placeholder="请输入密码" />
-        </el-form-item>
-
-        <!-- 昵称 -->
-        <el-form-item label="昵称" prop="nickname">
-          <el-input v-model="form.nickname" placeholder="请输入昵称" />
-        </el-form-item>
-
-        <!-- 邮箱 -->
-        <el-form-item label="邮箱" prop="mail">
-          <el-input v-model="form.email" placeholder="请输入邮箱" />
-        </el-form-item>
-
-        <!-- 手机号 -->
-        <el-form-item label="手机号" prop="phone">
-          <el-input v-model="form.phone" placeholder="请输入手机号" />
-        </el-form-item>
-
-        <!-- 性别 -->
-        <el-form-item label="性别" prop="gender">
-          <el-select v-model="form.gender" placeholder="选择性别">
-            <el-option label="女" :value="0" />
-            <el-option label="男" :value="1" />
-            <el-option label="未知" :value="2" />
-          </el-select>
-        </el-form-item>
-
-        <!-- 角色 -->
-        <el-form-item label="角色" prop="role">
-          <el-select v-model="form.role" placeholder="选择角色" :disabled="!isSuperAdmin">
-            <el-option label="普通用户" :value="0" />
-            <el-option label="管理员" :value="1" />
-            <el-option label="超级管理员" :value="2" />
-          </el-select>
-        </el-form-item>
-
-        <!-- 会员 -->
-        <el-form-item label="会员" prop="vip">
-          <el-radio-group v-model="form.vip">
-            <el-radio :label="0">普通</el-radio>
-            <el-radio :label="1">会员</el-radio>
-          </el-radio-group>
-        </el-form-item>
-
-        <!-- 状态 -->
-        <el-form-item label="状态" prop="status">
-          <el-switch v-model="form.status" :active-value="1" :inactive-value="0" />
-        </el-form-item>
-
-        <!-- 头像：外链式 + 裁剪（先裁剪预览，提交后再上传） -->
-        <el-form-item label="头像">
-          <div class="avatar-box" @click="openCropper">
-            <img v-if="avatarPreview" :src="avatarPreview" class="avatar-preview" alt="avatar" />
-            <div v-else class="avatar-uploader-icon">+</div>
-          </div>
-          <!-- 隐藏的文件选择 -->
-          <input ref="fileInputRef" type="file" accept="image/*" class="hidden-file" @change="onFileChange" />
-        </el-form-item>
-
-        <!-- 提交按钮 -->
-        <el-form-item>
-          <el-button type="primary" @click="handleSubmit">提交</el-button>
-          <el-button @click="resetForm">重置</el-button>
-        </el-form-item>
-      </el-form>
     </el-card>
+
+    <el-alert
+        v-if="!isSuperAdmin"
+        type="warning"
+        show-icon
+        class="permission-alert"
+        title="仅超级管理员可以新增或分配管理员角色"
+    />
+
+    <el-form :model="form" :rules="rules" ref="formRef" label-width="100px">
+      <el-form-item label="账号" prop="username">
+        <el-input v-model="form.username" placeholder="请输入账号" />
+      </el-form-item>
+      <el-form-item label="密码" prop="password">
+        <el-input v-model="form.password" type="password" placeholder="请输入密码" show-password />
+      </el-form-item>
+      <el-form-item label="昵称" prop="nickname">
+        <el-input v-model="form.nickname" placeholder="请输入昵称" />
+      </el-form-item>
+      <el-form-item label="邮箱" prop="mail">
+        <el-input v-model="form.email" placeholder="请输入邮箱" />
+      </el-form-item>
+      <el-form-item label="手机号" prop="phone">
+        <el-input v-model="form.phone" placeholder="请输入手机号" />
+      </el-form-item>
+      <el-form-item label="性别" prop="gender">
+        <el-select v-model="form.gender" placeholder="选择性别">
+          <el-option label="女" :value="0" />
+          <el-option label="男" :value="1" />
+          <el-option label="未知" :value="2" />
+        </el-select>
+      </el-form-item>
+      <el-form-item label="角色" prop="role">
+        <el-select v-model="form.role" placeholder="选择角色" :disabled="!isSuperAdmin">
+          <el-option label="普通用户" :value="0" />
+          <el-option label="管理员" :value="1" />
+          <el-option label="超级管理员" :value="2" />
+        </el-select>
+      </el-form-item>
+      <el-form-item label="会员" prop="vip">
+        <el-radio-group v-model="form.vip">
+          <el-radio :label="0">普通</el-radio>
+          <el-radio :label="1">会员</el-radio>
+        </el-radio-group>
+      </el-form-item>
+      <el-form-item label="状态" prop="status">
+        <el-switch v-model="form.status" :active-value="1" :inactive-value="0" />
+      </el-form-item>
+      <el-form-item label="头像">
+        <div class="avatar-box" @click="openCropper">
+          <img v-if="avatarPreview" :src="avatarPreview" class="avatar-preview" alt="avatar" />
+          <div v-else class="avatar-uploader-icon">+</div>
+        </div>
+        <input ref="fileInputRef" type="file" accept="image/*" class="hidden-file" @change="onFileChange" />
+      </el-form-item>
+      <el-form-item>
+        <el-button type="primary" @click="handleSubmit">提交</el-button>
+        <el-button @click="resetForm">重置</el-button>
+      </el-form-item>
+    </el-form>
 
     <!-- 裁剪弹窗 -->
     <el-dialog
@@ -116,6 +95,11 @@ import { ref, computed } from "vue"
 import { ElMessage } from "element-plus"
 import { adminRequest } from "@/api/adminRequest"
 import { useAvatarCropper } from "@/js/useAvatarCropper.js"
+
+defineProps({
+  /** 为 true 时作为弹窗内容使用，不渲染 el-card 与标题，避免窗口套窗口 */
+  embedded: { type: Boolean, default: false }
+})
 
 const formRef = ref(null)
 const emit = defineEmits(["success"])

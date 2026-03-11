@@ -324,7 +324,8 @@ public class RankingServiceImpl implements RankingService {
         String[] types = {"anime", "comic", "novel", "game", "music"};
         Map<String, List<RankingSnapshot>> result = new LinkedHashMap<>();
         for (String type : types) {
-            result.put(type, getRanking(type, "weekly", 1, 10));
+            // 首页热门排行：仅展示最近 24 小时内（daily）热度最高的前 3 条
+            result.put(type, getRanking(type, "daily", 1, 3));
         }
         return result;
     }

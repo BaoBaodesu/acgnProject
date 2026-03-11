@@ -1,12 +1,45 @@
-<template>
-  <div ref="wrap" class="art-wrap"></div>
+﻿<template>
+  <div class="art-player-wrapper">
+    <div ref="wrap" class="art-wrap"></div>
+    <img
+      v-if="showFallbackPoster"
+      class="fallback-poster"
+      :src="props.poster"
+      alt="video poster"
+      @error="onPosterLoadError"
+    />
+    <div
+      v-if="resumePromptVisible"
+      class="resume-prompt"
+      :class="{ 'resume-prompt--fade-out': isFadingOut }"
+    >
+      <button
+        type="button"
+        class="resume-prompt__close"
+        @click="dismissResume"
+      >
+        X
+      </button>
+      <span class="resume-prompt__text">
+        已为您定位至 {{ formattedResumeTime }}
+      </span>
+      <button
+        v-if="showResumeButton"
+        type="button"
+        class="resume-prompt__resume"
+        @click="resumePlayback"
+      >
+        继续播放
+      </button>
+    </div>
+  </div>
 </template>
 
 <script setup>
-import { ref, onMounted, onBeforeUnmount, watch, defineProps, defineEmits, h, render } from 'vue'
+import { ref, computed, onMounted, onBeforeUnmount, watch, defineProps, defineEmits, h, render } from 'vue'
 import Artplayer from 'artplayer'
 import Hls from 'hls.js'
-// 引入 Heroicons
+// 寮曞叆 Heroicons
 import { SignalIcon, ChatBubbleLeftRightIcon } from '@heroicons/vue/24/outline'
 
 const props = defineProps({
@@ -15,21 +48,142 @@ const props = defineProps({
   autoPlay: { type: Boolean, default: false },
   muted: { type: Boolean, default: false },
   initialTime: { type: Number, default: 0 },
+  sourceScopeKey: { type: String, default: '' },
+  resumePositionSeconds: { type: Number, default: 0 },
   qualities: { type: Array, default: () => [] },
   quality: { type: String, default: '' },
   subtitles: { type: Array, default: () => [] },
   subtitle: { type: String, default: '' },
 })
 
-const emit = defineEmits(['quality-change', 'subtitle-change'])
+const emit = defineEmits(['quality-change', 'subtitle-change', 'timeupdate', 'ended', 'pause'])
 
 const wrap = ref(null)
 let art = null
 let extraControlsEl = null
+let lastAppliedInitialTime = -1
+let lastSourceScopeKey = ''
 const dropdownCleanups = []
 const playbackRates = [0.5, 0.75, 1, 1.25, 1.5, 2]
 
-// --- 数据处理工具函数 ---
+const resumePromptVisible = ref(false)
+const isFadingOut = ref(false)
+const isVideoReady = ref(false)
+const posterLoadFailed = ref(false)
+const hasPlayedOnce = ref(false)
+let resumeTimer = null
+let resumeFadeTimer = null
+
+const formattedResumeTime = computed(() => formatResumeTime(props.resumePositionSeconds))
+const showFallbackPoster = computed(() => !!props.poster && (!isVideoReady.value || posterLoadFailed.value))
+const showResumeButton = computed(() => hasPlayedOnce.value && Number(props.resumePositionSeconds || 0) > 0)
+
+function formatResumeTime(seconds) {
+  const total = Math.max(0, Math.floor(Number(seconds) || 0))
+  const m = Math.floor(total / 60)
+  const s = total % 60
+  return `${String(m).padStart(2, '0')}:${String(s).padStart(2, '0')}`
+}
+
+function clearResumeTimers() {
+  if (resumeTimer) {
+    clearTimeout(resumeTimer)
+    resumeTimer = null
+  }
+  if (resumeFadeTimer) {
+    clearTimeout(resumeFadeTimer)
+    resumeFadeTimer = null
+  }
+}
+
+function hideResumePrompt() {
+  clearResumeTimers()
+  resumePromptVisible.value = false
+  isFadingOut.value = false
+}
+
+function scheduleResumeFadeOut() {
+  clearResumeTimers()
+  if (!resumePromptVisible.value) return
+  resumeTimer = setTimeout(() => {
+    isFadingOut.value = true
+    resumeFadeTimer = setTimeout(() => {
+      hideResumePrompt()
+    }, 300)
+  }, 5000)
+}
+
+function maybeShowResumePrompt() {
+  const seconds = Number(props.resumePositionSeconds || 0)
+  if (!Number.isFinite(seconds) || seconds <= 0) {
+    hideResumePrompt()
+    return
+  }
+  resumePromptVisible.value = true
+  isFadingOut.value = false
+}
+
+function dismissResume() {
+  hideResumePrompt()
+}
+
+function resumePlayback() {
+  if (art && art.video) {
+    const target = Math.max(0, Number(props.resumePositionSeconds || 0))
+    const seekToTarget = () => {
+      const video = art.video
+      if (!video || target <= 0) return
+      const duration = Number(video.duration || 0)
+      const safe = duration > 0 ? Math.min(target, Math.max(duration - 0.5, 0)) : target
+      try {
+        art.seek(safe)
+      } catch (e) {
+        // ignore one-off Artplayer seek failures
+      }
+      try {
+        video.currentTime = safe
+      } catch (e) {
+        // ignore one-off native seek failures
+      }
+      setTimeout(() => {
+        const current = Number(video.currentTime || 0)
+        if (!Number.isFinite(current) || Math.abs(current - safe) > 1) {
+          try {
+            video.currentTime = safe
+          } catch (e) {
+            // ignore one-off retry failures
+          }
+        }
+      }, 120)
+    }
+
+    const seekAndPlay = () => {
+      try {
+        seekToTarget()
+        const playPromise = art.video?.play?.()
+        if (playPromise && typeof playPromise.catch === 'function') {
+          playPromise.catch(() => {})
+        }
+      } catch (e) {
+        // ignore one-off resume failures
+      }
+    }
+    const readyState = Number(art.video?.readyState || 0)
+    if (readyState >= 1) {
+      seekAndPlay()
+    } else {
+      art.video?.addEventListener('loadedmetadata', seekAndPlay, { once: true })
+      art.video?.addEventListener('canplay', seekAndPlay, { once: true })
+    }
+  }
+  hideResumePrompt()
+}
+
+function onPosterLoadError() {
+  posterLoadFailed.value = true
+}
+
+// --- 鏁版嵁澶勭悊宸ュ叿鍑芥暟 ---
 function getQualityList() {
   if (!Array.isArray(props.qualities)) return []
   return props.qualities
@@ -69,7 +223,7 @@ function getSubtitleList() {
   return list
 }
 
-// --- DOM 操作逻辑 ---
+// --- DOM 鎿嶄綔閫昏緫 ---
 
 function destroyExtraControls() {
   dropdownCleanups.splice(0).forEach(fn => fn?.())
@@ -79,10 +233,10 @@ function destroyExtraControls() {
   }
 }
 
-// 创建类似原生风格的下拉菜单
+// 鍒涘缓绫讳技鍘熺敓椋庢牸鐨勪笅鎷夎彍鍗?
 function createDropdown({ title, value, items, onSelect, icon: IconComp }) {
   const control = document.createElement('div')
-  // 添加 art-control 类以便继承部分原生行为（如高度对齐）
+  // 娣诲姞 art-control 绫讳互渚跨户鎵块儴鍒嗗師鐢熻涓猴紙濡傞珮搴﹀榻愶級
   control.className = 'extra-control art-control'
 
   const button = document.createElement('div')
@@ -90,27 +244,27 @@ function createDropdown({ title, value, items, onSelect, icon: IconComp }) {
 
   const current = items.find(item => item.value === value) || items[0] || { label: title, value: value }
 
-  // 1. 图标部分
+  // 1. 鍥炬爣閮ㄥ垎
   const iconWrap = document.createElement('span')
   iconWrap.className = 'extra-icon'
   button.appendChild(iconWrap)
 
   if (IconComp) {
-    // 渲染 Heroicons，设置宽高使其与原生图标一致
+    // 娓叉煋 Heroicons锛岃缃楂樹娇鍏朵笌鍘熺敓鍥炬爣涓€鑷?
     render(h(IconComp, { class: 'w-5 h-5' }), iconWrap)
     dropdownCleanups.push(() => render(null, iconWrap))
   }
 
-  // 2. 文本部分 (例如: "1080P")
+  // 2. 鏂囨湰閮ㄥ垎 (渚嬪: "1080P")
   const textWrap = document.createElement('span')
   textWrap.className = 'extra-text'
-  // 简化显示：只显示当前选中的 label，去除 "画质：" 前缀以保持简洁，更像原生风格
+  // 绠€鍖栨樉绀猴細鍙樉绀哄綋鍓嶉€変腑鐨?label锛屽幓闄?"鐢昏川锛? 鍓嶇紑浠ヤ繚鎸佺畝娲侊紝鏇村儚鍘熺敓椋庢牸
   textWrap.textContent = current?.label || title
   button.appendChild(textWrap)
 
   control.appendChild(button)
 
-  // 3. 下拉菜单
+  // 3. 涓嬫媺鑿滃崟
   const menu = document.createElement('ul')
   menu.className = 'extra-menu'
   const menuItems = []
@@ -124,7 +278,7 @@ function createDropdown({ title, value, items, onSelect, icon: IconComp }) {
       e.stopPropagation()
       menuItems.forEach(entry => entry.el.classList.toggle('active', entry.value === item.value))
 
-      // 更新按钮文字
+      // 鏇存柊鎸夐挳鏂囧瓧
       textWrap.textContent = item.label
 
       onSelect?.(item.value)
@@ -171,10 +325,10 @@ function renderExtraControls() {
   if (!qList.length && !sList.length) return
 
   extraControlsEl = document.createElement('div')
-  // 使用 art-controls-left 或 right 的对齐方式
+  // 浣跨敤 art-controls-left 鎴?right 鐨勫榻愭柟寮?
   extraControlsEl.className = 'art-extra-controls'
 
-  // 画质
+  // 鐢昏川
   if (qList.length) {
     const control = createDropdown({
       title: '画质',
@@ -186,7 +340,7 @@ function renderExtraControls() {
     extraControlsEl.appendChild(control)
   }
 
-  // 字幕
+  // 瀛楀箷
   if (sList.length) {
     const control = createDropdown({
       title: '字幕',
@@ -198,7 +352,7 @@ function renderExtraControls() {
     extraControlsEl.appendChild(control)
   }
 
-  // 插入到 Artplayer 控制栏右侧区域的最前面
+  // 鎻掑叆鍒?Artplayer 鎺у埗鏍忓彸渚у尯鍩熺殑鏈€鍓嶉潰
   const rightControls =
       (art?.template && (art.template.$controlsRight || art.template.controlsRight)) ||
       wrap.value.querySelector('.art-controls-right')
@@ -260,9 +414,12 @@ function buildSettings() {
 }
 
 function createArt() {
-  if (!props.src) return
+  if (!wrap.value || !props.src) return
   if (art) { art.destroy(false); art = null }
   destroyExtraControls()
+  isVideoReady.value = false
+  posterLoadFailed.value = false
+  hasPlayedOnce.value = false
 
   art = new Artplayer({
     container: wrap.value,
@@ -296,24 +453,64 @@ function createArt() {
     },
   })
 
-  if (props.initialTime > 0) art.seek(props.initialTime)
+  lastAppliedInitialTime = 0
+  lastSourceScopeKey = props.sourceScopeKey || ''
 
-  art.i18n.update({
-    'Play': '播放', 'Pause': '暂停', 'Speed': '倍速', 'PIP Mode': '画中画',
-    'Web Fullscreen': '网页全屏', 'Fullscreen': '全屏', 'Settings': '设置'
+  art.on('video:timeupdate', (event) => emit('timeupdate', event))
+  art.on('video:ended', () => emit('ended'))
+  art.on('video:pause', (event) => emit('pause', event))
+  art.on('video:loadeddata', () => {
+    isVideoReady.value = true
+    posterLoadFailed.value = false
+  })
+  art.on('video:error', () => {
+    isVideoReady.value = false
+  })
+  art.on('video:play', () => {
+    hasPlayedOnce.value = true
+    isVideoReady.value = true
   })
 
-  // 渲染自定义控件
+  art.i18n.update({
+    'Play': '播放',
+    'Pause': '暂停',
+    'Speed': '倍速',
+    'PIP Mode': '画中画',
+    'Web Fullscreen': '网页全屏',
+    'Fullscreen': '全屏',
+    'Settings': '设置'
+  })
+
+  // 娓叉煋鑷畾涔夋帶浠?
   renderExtraControls()
   applySubtitle()
 }
 
-onMounted(createArt)
-onBeforeUnmount(() => art?.destroy?.())
-onBeforeUnmount(destroyExtraControls)
+onMounted(() => {
+  createArt()
+  maybeShowResumePrompt()
+})
+
+onBeforeUnmount(() => {
+  clearResumeTimers()
+  art?.destroy?.()
+  art = null
+  destroyExtraControls()
+})
 
 watch(() => props.src, (val, oldVal) => {
-  if (!art || !val || val === oldVal) return
+  if (!val) return
+  if (!art) {
+    createArt()
+    return
+  }
+  if (val === oldVal) return
+  const previousScope = lastSourceScopeKey
+  const nextScope = props.sourceScopeKey || ''
+  const sameScope = previousScope === nextScope
+  lastSourceScopeKey = nextScope
+  isVideoReady.value = false
+  posterLoadFailed.value = false
   const video = art.video
   const lastTime = Number(video?.currentTime || 0)
   const wasPlaying = !!video && !video.paused && !video.ended
@@ -324,7 +521,7 @@ watch(() => props.src, (val, oldVal) => {
   if (!nextVideo) return
 
   const restoreProgress = () => {
-    if (lastTime > 0) {
+    if (sameScope && lastTime > 0) {
       const duration = Number(nextVideo.duration || 0)
       const safeTime = duration > 0 ? Math.min(lastTime, Math.max(duration - 0.5, 0)) : lastTime
       nextVideo.currentTime = safeTime
@@ -339,11 +536,34 @@ watch(() => props.src, (val, oldVal) => {
 
   nextVideo.addEventListener('loadedmetadata', restoreProgress, { once: true })
 })
+watch(() => props.poster, () => {
+  posterLoadFailed.value = false
+  if (art && typeof art.poster !== 'undefined') {
+    try {
+      art.poster = props.poster || ''
+    } catch (e) {
+      // ignore one-off poster update failures
+    }
+  }
+})
+watch(() => props.initialTime, (val) => {
+  if (!art) return
+  // disable auto resume seek; jump only when user clicks the resume button
+  lastAppliedInitialTime = Number(val || 0)
+})
+watch(() => props.resumePositionSeconds, () => {
+  maybeShowResumePrompt()
+})
 watch([() => props.qualities, () => props.subtitles], () => { if (art) renderExtraControls() }, { deep: true })
 watch([() => props.quality, () => props.subtitle], () => { if (art) renderExtraControls(); applySubtitle() })
 </script>
 
 <style scoped>
+.art-player-wrapper {
+  position: relative;
+  width: 100%;
+}
+
 .art-wrap {
   width: 100%;
   max-width: 1600px;
@@ -353,29 +573,97 @@ watch([() => props.quality, () => props.subtitle], () => { if (art) renderExtraC
   border-radius: 10px;
   overflow: hidden;
   position: relative;
-  /* 防止图标在外部影响 */
+  /* 闃叉鍥炬爣鍦ㄥ閮ㄥ奖鍝?*/
   --art-theme: #3596e5;
 }
 
-/* --- 自定义控件容器 --- */
+.fallback-poster {
+  position: absolute;
+  inset: 0;
+  width: 100%;
+  height: 100%;
+  object-fit: cover;
+  border-radius: 10px;
+  z-index: 5;
+  pointer-events: none;
+}
+
+.resume-prompt {
+  position: absolute;
+  left: 16px;
+  bottom: 52px;
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  padding: 6px 10px;
+  border-radius: 999px;
+  background: rgba(23, 23, 23, 0.95);
+  color: #f9fafb;
+  font-size: 13px;
+  line-height: 1.4;
+  box-shadow: 0 6px 16px rgba(0, 0, 0, 0.35);
+  opacity: 1;
+  transform: translateY(0);
+  transition: opacity 0.25s ease, transform 0.25s ease;
+  pointer-events: auto;
+  z-index: 40;
+}
+
+.resume-prompt--fade-out {
+  opacity: 0;
+  transform: translateY(4px);
+}
+
+.resume-prompt__close {
+  border: none;
+  background: transparent;
+  color: #9ca3af;
+  cursor: pointer;
+  padding: 0 4px 1px;
+  font-size: 14px;
+  line-height: 1;
+}
+
+.resume-prompt__close:hover {
+  color: #e5e7eb;
+}
+
+.resume-prompt__text {
+  white-space: nowrap;
+}
+
+.resume-prompt__resume {
+  border: none;
+  background: transparent;
+  cursor: pointer;
+  padding: 0 2px;
+  font-size: 13px;
+  color: #60a5fa;
+}
+
+.resume-prompt__resume:hover {
+  color: #93c5fd;
+}
+
+/* --- 鑷畾涔夋帶浠跺鍣?--- */
 .art-wrap :deep(.art-extra-controls) {
   display: flex;
-  height: 100%; /* 填满控制栏高度 */
+  height: 100%; /* 濉弧鎺у埗鏍忛珮搴?*/
   align-items: center;
 }
 
-/* --- 单个控件包装 --- */
+/* --- 鍗曚釜鎺т欢鍖呰 --- */
 .art-wrap :deep(.extra-control) {
   position: relative;
   display: flex;
   align-items: center;
   justify-content: center;
-  height: 100%; /* 关键：高度与原生控件一致 */
+  height: 100%; /* 鍏抽敭锛氶珮搴︿笌鍘熺敓鎺т欢涓€鑷?*/
   cursor: pointer;
-  margin-right: 5px; /* 控件间距 */
+  margin-right: 5px; /* 鎺т欢闂磋窛 */
 }
 
-/* --- 按钮主体 (透明风格) --- */
+/* --- 鎸夐挳涓讳綋 (閫忔槑椋庢牸) --- */
 .art-wrap :deep(.extra-btn) {
   display: flex;
   align-items: center;
@@ -383,41 +671,41 @@ watch([() => props.quality, () => props.subtitle], () => { if (art) renderExtraC
   gap: 6px;
   padding: 0 10px;
   height: 100%;
-  color: rgba(255, 255, 255, 0.8); /* 默认微透明白色 */
+  color: rgba(255, 255, 255, 0.8); /* 榛樿寰€忔槑鐧借壊 */
   font-size: 13px;
   transition: all 0.2s ease;
-  background: transparent; /* 关键：去除背景 */
-  border: none; /* 关键：去除边框 */
+  background: transparent; /* 鍏抽敭锛氬幓闄よ儗鏅?*/
+  border: none; /* 鍏抽敭锛氬幓闄よ竟妗?*/
   border-radius: 0;
 }
 
-/* 悬停效果：变亮，像原生图标一样 */
+/* 鎮仠鏁堟灉锛氬彉浜紝鍍忓師鐢熷浘鏍囦竴鏍?*/
 .art-wrap :deep(.extra-btn:hover),
 .art-wrap :deep(.extra-control.open .extra-btn) {
   color: #fff;
   opacity: 1;
 }
 
-/* 文本微调 */
+/* 鏂囨湰寰皟 */
 .art-wrap :deep(.extra-text) {
   font-weight: 500;
   white-space: nowrap;
 }
 
-/* 图标微调 */
+/* 鍥炬爣寰皟 */
 .art-wrap :deep(.extra-icon) {
   display: flex;
   align-items: center;
   justify-content: center;
 }
 
-/* --- 下拉菜单 (保持原有逻辑，微调位置) --- */
+/* --- 涓嬫媺鑿滃崟 (淇濇寔鍘熸湁閫昏緫锛屽井璋冧綅缃? --- */
 .art-wrap :deep(.extra-menu) {
   position: absolute;
   left: 50%;
   transform: translateX(-50%) translateY(10px);
-  bottom: 45px; /* 控制栏高度之上 */
-  background: rgba(21, 21, 21, 0.9); /* 深色背景 */
+  bottom: 45px; /* 鎺у埗鏍忛珮搴︿箣涓?*/
+  background: rgba(21, 21, 21, 0.9); /* 娣辫壊鑳屾櫙 */
   border: 1px solid rgba(255, 255, 255, 0.1);
   border-radius: 4px;
   padding: 5px 0;
@@ -453,6 +741,9 @@ watch([() => props.quality, () => props.subtitle], () => { if (art) renderExtraC
 }
 
 .art-wrap :deep(.extra-menu li.active) {
-  color: var(--art-theme); /* 选中高亮色 */
+  color: var(--art-theme); /* 閫変腑楂樹寒鑹?*/
 }
 </style>
+
+
+

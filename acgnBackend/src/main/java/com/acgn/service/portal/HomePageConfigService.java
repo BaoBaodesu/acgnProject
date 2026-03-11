@@ -3,6 +3,7 @@ package com.acgn.service.portal;
 import com.acgn.common.Result;
 import com.acgn.dto.HomeConfigDTO;
 
+import java.util.Set;
 import java.util.Map;
 
 public interface HomePageConfigService {
@@ -40,4 +41,6 @@ public interface HomePageConfigService {
      * @param typeMinimums 各类型最小推荐数，key 为 anime/comic/novel/game；null 时使用默认 2,2,2,2
      */
     HomeConfigDTO getHomeDataForUser(Map<String, Integer> typeMinimums);
+
+    HomeConfigDTO getHomeDataForUser(Map<String, Integer> typeMinimums, Set<Long> excludeRecommendIds, Long recommendNonce);
 }

@@ -14,7 +14,6 @@
                   :src="ep.cover || 'https://placehold.co/300x160'"
                   fit="cover"
                   class="thumb"
-                  lazy
               />
               <div class="meta">
                 <div class="title ellipsis-2">{{ ep.title || `第 ${ep.epNo} 话` }}</div>
