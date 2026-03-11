@@ -22,6 +22,13 @@
       </div>
 
       <div class="filter-bar" v-if="!isLoading">
+        <label>搜索</label>
+        <input
+            v-model="searchKeyword"
+            class="search-input"
+            type="text"
+            placeholder="输入番剧标题"
+        />
         <label>地区</label>
         <select v-model="activeRegion">
           <option v-for="region in regionOptions" :key="region" :value="region">{{ region === "all" ? "全部" : region }}</option>
@@ -98,7 +105,7 @@
           <h3 class="history-block-title">{{ season.title }}</h3>
           <ul class="schedule-list">
             <li
-                v-for="item in season.list"
+                v-for="item in getHistoryDisplayList(season)"
                 :key="item.id"
                 class="schedule-row"
                 @click="goDetail(item.id)"
@@ -129,6 +136,30 @@
               </div>
             </li>
           </ul>
+          <div
+              v-if="getHistoryTotal(season) > HISTORY_PREVIEW_COUNT"
+              class="history-footer"
+          >
+            <button
+                type="button"
+                class="more-btn history-more-btn"
+                @click="toggleHistorySeason(season.id)"
+            >
+              {{ isHistoryExpanded(season.id) ? "收起" : "显示更多" }}
+            </button>
+            <div
+                v-if="isHistoryExpanded(season.id) && getHistoryTotal(season) > HISTORY_PAGE_SIZE"
+                class="pagination-wrap"
+            >
+              <el-pagination
+                :current-page="(historyState[season.id] && historyState[season.id].page) || 1"
+                :page-size="HISTORY_PAGE_SIZE"
+                :total="getHistoryTotal(season)"
+                layout="prev, pager, next, jumper"
+                @current-change="page => handleHistoryPageChange(season.id, page)"
+              />
+            </div>
+          </div>
         </div>
       </section>
     </div>
@@ -148,6 +179,7 @@ const fallbackTitle = ref("本季新番")
 const activeSeasonId = ref("")
 const isLoading = ref(false)
 const loadError = ref("")
+const searchKeyword = ref("")
 
 const filteredSeasons = computed(() =>
     seasons.value.filter((season) => Array.isArray(season.list) && season.list.length)
@@ -193,17 +225,35 @@ const typeOptions = computed(() => {
   return Array.from(set)
 })
 
+const HISTORY_PREVIEW_COUNT = 5
+const HISTORY_PAGE_SIZE = 10
+
+const historyState = ref({})
+
+function matchFilters(item) {
+  const region = item.region || item?.raw?.region || ""
+  const type = item.type || item?.raw?.type || ""
+  const weekday = item.weekday ?? item?.raw?.weekday
+  const title = (item.title || item?.raw?.title || "").toString()
+  const kw = searchKeyword.value.trim()
+
+  const regionMatch = activeRegion.value === "all" || region === activeRegion.value
+  const typeMatch = activeType.value === "all" || type === activeType.value
+  const weekdayMatch =
+      activeWeekday.value === "all"
+      || weekday === activeWeekday.value
+
+  const keywordMatch = !kw || title.toLowerCase().includes(kw.toLowerCase())
+  return regionMatch && typeMatch && weekdayMatch && keywordMatch
+}
+
+function filterSeasonItems(list) {
+  return (list || []).filter(matchFilters)
+}
+
 const activeList = computed(() => {
   const list = activeSeason.value?.list ?? []
-  return list.filter((item) => {
-    const regionMatch = activeRegion.value === "all" || item.region === activeRegion.value || item?.raw?.region === activeRegion.value
-    const typeMatch = activeType.value === "all" || item.type === activeType.value || item?.raw?.type === activeType.value
-    const weekdayMatch =
-        activeWeekday.value === "all"
-        || item.weekday === activeWeekday.value
-        || item?.raw?.weekday === activeWeekday.value
-    return regionMatch && typeMatch && weekdayMatch
-  })
+  return filterSeasonItems(list)
 })
 
 const PAGE_SIZE = 10
@@ -219,7 +269,12 @@ const paginatedActiveList = computed(() => {
 })
 
 const historySeasons = computed(() =>
-    filteredSeasons.value.filter((season) => season.id !== (activeSeason.value?.id))
+    filteredSeasons.value
+        .filter((season) => season.id !== (activeSeason.value?.id))
+        .map((season) => ({
+          ...season,
+          filteredList: filterSeasonItems(season.list || []),
+        }))
 )
 const seasonTabs = computed(() => filteredSeasons.value.map((season) => ({
   id: season.id,
@@ -243,6 +298,43 @@ watch(() => route.query.season, (seasonId) => {
 watch([activeSeasonId, activeRegion, activeType, activeWeekday], () => {
   currentPage.value = 1
 })
+
+function isHistoryExpanded(id) {
+  const state = historyState.value[id]
+  return !!(state && state.expanded)
+}
+
+function toggleHistorySeason(id) {
+  const prev = historyState.value[id] || { expanded: false, page: 1 }
+  historyState.value = {
+    ...historyState.value,
+    [id]: { expanded: !prev.expanded, page: 1 },
+  }
+}
+
+function handleHistoryPageChange(id, page) {
+  const prev = historyState.value[id] || { expanded: true, page: 1 }
+  historyState.value = {
+    ...historyState.value,
+    [id]: { ...prev, page },
+  }
+}
+
+function getHistoryTotal(season) {
+  return (season.filteredList || []).length
+}
+
+function getHistoryDisplayList(season) {
+  const list = season.filteredList || []
+  if (!list.length) return []
+  const state = historyState.value[season.id]
+  if (!state || !state.expanded) {
+    return list.slice(0, HISTORY_PREVIEW_COUNT)
+  }
+  const page = state.page || 1
+  const start = (page - 1) * HISTORY_PAGE_SIZE
+  return list.slice(start, start + HISTORY_PAGE_SIZE)
+}
 
 async function loadSeasonConfig() {
   isLoading.value = true
@@ -425,6 +517,15 @@ onMounted(loadSeasonConfig)
 
 .filter-bar select:hover {
   border-color: rgba(15, 23, 42, 0.3);
+}
+
+.filter-bar .search-input {
+  border: 1px solid rgba(15, 23, 42, 0.18);
+  border-radius: 999px;
+  height: 34px;
+  padding: 0 12px;
+  font-size: 13px;
+  min-width: 160px;
 }
 
 .weekday-filter {
@@ -610,6 +711,18 @@ onMounted(loadSeasonConfig)
   font-weight: 600;
   color: #475569;
   margin: 0 0 12px 0;
+}
+
+.history-footer {
+  margin-top: 12px;
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+  align-items: flex-end;
+}
+
+.history-more-btn {
+  padding-inline: 16px;
 }
 
 .pagination-wrap {

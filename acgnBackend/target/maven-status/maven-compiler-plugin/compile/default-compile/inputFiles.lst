@@ -31,6 +31,7 @@ E:\springBootProject\acgnProject\acgnBackend\src\main\java\com\acgn\mapper\Conte
 E:\springBootProject\acgnProject\acgnBackend\src\main\java\com\acgn\vo\member\MemberPortalConfigVO.java
 E:\springBootProject\acgnProject\acgnBackend\src\main\java\com\acgn\service\game\GameNewsAdminService.java
 E:\springBootProject\acgnProject\acgnBackend\src\main\java\com\acgn\controller\PortalNewAnimeController.java
+E:\springBootProject\acgnProject\acgnBackend\src\main\java\com\acgn\controller\admin\AdminCommentController.java
 E:\springBootProject\acgnProject\acgnBackend\src\main\java\com\acgn\service\novel\NovelInteractionService.java
 E:\springBootProject\acgnProject\acgnBackend\src\main\java\com\acgn\controller\HistoryController.java
 E:\springBootProject\acgnProject\acgnBackend\src\main\java\com\acgn\controller\AnimeInteractionController.java
@@ -203,6 +204,7 @@ E:\springBootProject\acgnProject\acgnBackend\src\main\java\com\acgn\controller\V
 E:\springBootProject\acgnProject\acgnBackend\src\main\java\com\acgn\mapper\PersonMapper.java
 E:\springBootProject\acgnProject\acgnBackend\src\main\java\com\acgn\dto\MonthlyHighlightVO.java
 E:\springBootProject\acgnProject\acgnBackend\src\main\java\com\acgn\mapper\ContentStatsMapper.java
+E:\springBootProject\acgnProject\acgnBackend\src\main\java\com\acgn\dto\comment\admin\AdminCommentPinRequest.java
 E:\springBootProject\acgnProject\acgnBackend\src\main\java\com\acgn\vo\game\news\GameNewsAdminDetailVO.java
 E:\springBootProject\acgnProject\acgnBackend\src\main\java\com\acgn\controller\MediaDownloadController.java
 E:\springBootProject\acgnProject\acgnBackend\src\main\java\com\acgn\dto\game\GameStatsVO.java
@@ -237,6 +239,7 @@ E:\springBootProject\acgnProject\acgnBackend\src\main\java\com\acgn\service\noti
 E:\springBootProject\acgnProject\acgnBackend\src\main\java\com\acgn\service\recommend\BanditStrategyService.java
 E:\springBootProject\acgnProject\acgnBackend\src\main\java\com\acgn\entity\UserTagPreference.java
 E:\springBootProject\acgnProject\acgnBackend\src\main\java\com\acgn\service\member\MemberPointsService.java
+E:\springBootProject\acgnProject\acgnBackend\src\main\java\com\acgn\vo\comment\admin\AdminCommentReportItemVO.java
 E:\springBootProject\acgnProject\acgnBackend\src\main\java\com\acgn\service\impl\video\VideoMediaServiceImpl.java
 E:\springBootProject\acgnProject\acgnBackend\src\main\java\com\acgn\mapper\PortalConfigMapper.java
 E:\springBootProject\acgnProject\acgnBackend\src\main\java\com\acgn\service\impl\novel\NovelImportServiceImpl.java
@@ -262,6 +265,7 @@ E:\springBootProject\acgnProject\acgnBackend\src\main\java\com\acgn\service\nove
 E:\springBootProject\acgnProject\acgnBackend\src\main\java\com\acgn\controller\ComicController.java
 E:\springBootProject\acgnProject\acgnBackend\src\main\java\com\acgn\mapper\VideoMediaMapper.java
 E:\springBootProject\acgnProject\acgnBackend\src\main\java\com\acgn\service\impl\novel\NovelChapterContentServiceImpl.java
+E:\springBootProject\acgnProject\acgnBackend\src\main\java\com\acgn\dto\comment\admin\AdminCommentReportQuery.java
 E:\springBootProject\acgnProject\acgnBackend\src\main\java\com\acgn\service\impl\user\UserAccountServiceImpl.java
 E:\springBootProject\acgnProject\acgnBackend\src\main\java\com\acgn\dto\member\AdminPayOrderQueryDTO.java
 E:\springBootProject\acgnProject\acgnBackend\src\main\java\com\acgn\dto\IdNameVO.java
@@ -277,6 +281,7 @@ E:\springBootProject\acgnProject\acgnBackend\src\main\java\com\acgn\mapper\GameT
 E:\springBootProject\acgnProject\acgnBackend\src\main\java\com\acgn\service\impl\content\ContentStatsServiceImpl.java
 E:\springBootProject\acgnProject\acgnBackend\src\main\java\com\acgn\service\game\GameNewsImportService.java
 E:\springBootProject\acgnProject\acgnBackend\src\main\java\com\acgn\dto\music\AlbumAdminQuery.java
+E:\springBootProject\acgnProject\acgnBackend\src\main\java\com\acgn\vo\comment\admin\AdminCommentListItemVO.java
 E:\springBootProject\acgnProject\acgnBackend\src\main\java\com\acgn\config\SevenZipInit.java
 E:\springBootProject\acgnProject\acgnBackend\src\main\java\com\acgn\service\notify\impl\ComicUpdateNotifyServiceImpl.java
 E:\springBootProject\acgnProject\acgnBackend\src\main\java\com\acgn\dto\HomeConfigDTO.java
@@ -329,9 +334,12 @@ E:\springBootProject\acgnProject\acgnBackend\src\main\java\com\acgn\common\Conte
 E:\springBootProject\acgnProject\acgnBackend\src\main\java\com\acgn\vo\CarouselItemVO.java
 E:\springBootProject\acgnProject\acgnBackend\src\main\java\com\acgn\controller\HelloController.java
 E:\springBootProject\acgnProject\acgnBackend\src\main\java\com\acgn\service\member\AlipayGatewayService.java
+E:\springBootProject\acgnProject\acgnBackend\src\main\java\com\acgn\dto\comment\admin\AdminCommentQuery.java
+E:\springBootProject\acgnProject\acgnBackend\src\main\java\com\acgn\vo\comment\admin\AdminCommentDetailVO.java
 E:\springBootProject\acgnProject\acgnBackend\src\main\java\com\acgn\dto\music\ArtistDto.java
 E:\springBootProject\acgnProject\acgnBackend\src\main\java\com\acgn\entity\NovelImportTaskRecord.java
 E:\springBootProject\acgnProject\acgnBackend\src\main\java\com\acgn\mapper\HomeBlacklistMapper.java
+E:\springBootProject\acgnProject\acgnBackend\src\main\java\com\acgn\service\impl\comment\AdminCommentModerationServiceImpl.java
 E:\springBootProject\acgnProject\acgnBackend\src\main\java\com\acgn\mapper\ArtistMapper.java
 E:\springBootProject\acgnProject\acgnBackend\src\main\java\com\acgn\mapper\RankingSnapshotMapper.java
 E:\springBootProject\acgnProject\acgnBackend\src\main\java\com\acgn\service\storage\video\VideoStorageService.java
@@ -369,6 +377,7 @@ E:\springBootProject\acgnProject\acgnBackend\src\main\java\com\acgn\service\impl
 E:\springBootProject\acgnProject\acgnBackend\src\main\java\com\acgn\dto\anime\MyFavoriteAnimeDTO.java
 E:\springBootProject\acgnProject\acgnBackend\src\main\java\com\acgn\mapper\GameTagRelMapper.java
 E:\springBootProject\acgnProject\acgnBackend\src\main\java\com\acgn\dto\game\GameAdminQuery.java
+E:\springBootProject\acgnProject\acgnBackend\src\main\java\com\acgn\vo\comment\admin\AdminCommentReportDetailVO.java
 E:\springBootProject\acgnProject\acgnBackend\src\main\java\com\acgn\entity\enums\FavoriteFolderType.java
 E:\springBootProject\acgnProject\acgnBackend\src\main\java\com\acgn\controller\SearchController.java
 E:\springBootProject\acgnProject\acgnBackend\src\main\java\com\acgn\dto\music\MusicSearchQuery.java
@@ -405,10 +414,12 @@ E:\springBootProject\acgnProject\acgnBackend\src\main\java\com\acgn\dto\game\new
 E:\springBootProject\acgnProject\acgnBackend\src\main\java\com\acgn\mapper\ComicMapper.java
 E:\springBootProject\acgnProject\acgnBackend\src\main\java\com\acgn\dto\game\GamePlatformVO.java
 E:\springBootProject\acgnProject\acgnBackend\src\main\java\com\acgn\entity\NovelChapter.java
+E:\springBootProject\acgnProject\acgnBackend\src\main\java\com\acgn\dto\comment\admin\AdminCommentStatusUpdateRequest.java
 E:\springBootProject\acgnProject\acgnBackend\src\main\java\com\acgn\entity\HomeBlacklist.java
 E:\springBootProject\acgnProject\acgnBackend\src\main\java\com\acgn\mapper\HomeSpecialZoneMapper.java
 E:\springBootProject\acgnProject\acgnBackend\src\main\java\com\acgn\vo\member\AdminPayOrderDetailVO.java
 E:\springBootProject\acgnProject\acgnBackend\src\main\java\com\acgn\entity\AnimeDetail.java
+E:\springBootProject\acgnProject\acgnBackend\src\main\java\com\acgn\dto\comment\admin\AdminCommentReportProcessRequest.java
 E:\springBootProject\acgnProject\acgnBackend\src\main\java\com\acgn\dto\history\HistoryPageDTO.java
 E:\springBootProject\acgnProject\acgnBackend\src\main\java\com\acgn\dto\game\news\GameNewsAdminSaveRequest.java
 E:\springBootProject\acgnProject\acgnBackend\src\main\java\com\acgn\service\impl\novel\NovelInteractionServiceImpl.java
@@ -436,6 +447,7 @@ E:\springBootProject\acgnProject\acgnBackend\src\main\java\com\acgn\mapper\Novel
 E:\springBootProject\acgnProject\acgnBackend\src\main\java\com\acgn\dto\music\TrackAdminQuery.java
 E:\springBootProject\acgnProject\acgnBackend\src\main\java\com\acgn\service\impl\game\GamePlatformCatalog.java
 E:\springBootProject\acgnProject\acgnBackend\src\main\java\com\acgn\service\recommend\impl\BanditStrategyServiceImpl.java
+E:\springBootProject\acgnProject\acgnBackend\src\main\java\com\acgn\service\comment\AdminCommentModerationService.java
 E:\springBootProject\acgnProject\acgnBackend\src\main\java\com\acgn\scheduled\MemberOrderAutoCloseTask.java
 E:\springBootProject\acgnProject\acgnBackend\src\main\java\com\acgn\service\novel\dto\ChapterChunk.java
 E:\springBootProject\acgnProject\acgnBackend\src\main\java\com\acgn\config\CorsFilter.java

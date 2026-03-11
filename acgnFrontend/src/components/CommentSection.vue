@@ -108,6 +108,14 @@
             <button type="button" class="hover:text-slate-700" @click="handleReplyClick(item)">
               回复
             </button>
+            <button
+              type="button"
+              class="hover:text-slate-700 disabled:cursor-not-allowed disabled:text-slate-300"
+              :disabled="item.reportedByCurrentUser"
+              @click="handleReportClick(item)"
+            >
+              {{ item.reportedByCurrentUser ? '已举报' : '举报' }}
+            </button>
             <span v-if="replyTotal(item) > 0" class="text-slate-400">
               {{ replyTotal(item) }} 条回复
             </span>
@@ -148,6 +156,14 @@
                   <button type="button" class="hover:text-slate-700" @click="handleReplyClick(reply)">
                     回复
                   </button>
+                  <button
+                    type="button"
+                    class="hover:text-slate-700 disabled:cursor-not-allowed disabled:text-slate-300"
+                    :disabled="reply.reportedByCurrentUser"
+                    @click="handleReportClick(reply)"
+                  >
+                    {{ reply.reportedByCurrentUser ? '已举报' : '举报' }}
+                  </button>
                 </div>
               </div>
             </div>
@@ -180,6 +196,7 @@
 
 <script setup>
 import { computed, nextTick, onBeforeUnmount, onMounted, ref, watch } from 'vue'
+import { ElMessageBox } from 'element-plus'
 import { BASE_URL } from '@/api/request'
 import defaultAvatar from '@/assets/avatar.png'
 
@@ -200,6 +217,7 @@ const emit = defineEmits([
   'submit',
   'like',
   'dislike',
+  'report',
   'reply',
   'load-more',
   'load-replies'
@@ -250,6 +268,25 @@ function replyToLabel(c) {
 
 function handleReplyClick(c) {
   emit('reply', { commentId: c.id, replyToUsername: replyToLabel(c) })
+}
+
+async function handleReportClick(c) {
+  if (c?.reportedByCurrentUser) return
+  try {
+    const { value } = await ElMessageBox.prompt('请输入举报原因', '举报评论', {
+      confirmButtonText: '提交',
+      cancelButtonText: '取消',
+      inputPlaceholder: '请填写举报原因',
+      inputValidator: (val) => {
+        if (!String(val || '').trim()) return '举报原因不能为空'
+        if (String(val).trim().length > 200) return '举报原因不能超过 200 字'
+        return true
+      }
+    })
+    emit('report', { commentId: c.id, reason: String(value || '').trim() })
+  } catch (_) {
+    // ignore cancel
+  }
 }
 
 function replyTotal(item) {

@@ -13,14 +13,14 @@ import java.time.LocalDateTime;
 @TableName("comment_report")
 public class CommentReport {
 
-    @TableId(value = "id", type = IdType.AUTO)
+    @TableId(value = "id", type = IdType.ASSIGN_ID)
     private Long id;
 
     @TableField("comment_id")
     private Long commentId;
 
-    @TableField("user_id")
-    private Long userId;
+    @TableField("reporter_id")
+    private Long reporterId;
 
     private String reason;
 
@@ -28,4 +28,13 @@ public class CommentReport {
 
     @TableField(value = "create_time", fill = FieldFill.INSERT)
     private LocalDateTime createTime;
+
+    @TableField("processed_by")
+    private Long processedBy;
+
+    @TableField("processed_time")
+    private LocalDateTime processedTime;
+
+    @TableField("process_remark")
+    private String processRemark;
 }

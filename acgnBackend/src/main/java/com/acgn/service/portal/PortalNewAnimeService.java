@@ -90,12 +90,49 @@ public class PortalNewAnimeService {
     public AdminNewAnimeResponse saveSeason(SaveSeasonRequest request) {
         StoredConfig config = loadConfig();
         StoredSeason season = upsertSeason(config, request);
-        config.setActiveSeasonId(season.getId());
-        if (StringUtils.hasText(season.getTitle())) {
-            config.setTitle(season.getTitle());
-        }
         persistConfig(config);
         return buildAdminResponse(config, season.getId());
+    }
+
+    public AdminNewAnimeResponse setActiveSeason(SetActiveSeasonRequest request) {
+        if (request == null || !StringUtils.hasText(request.getSeasonId())) {
+            throw new IllegalArgumentException("seasonId 不能为空");
+        }
+        StoredConfig config = loadConfig();
+        if (CollectionUtils.isEmpty(config.getSeasons())) {
+            return buildAdminResponse(config, null);
+        }
+        String targetId = request.getSeasonId().trim();
+        StoredSeason target = config.getSeasons().stream()
+                .filter(season -> targetId.equals(season.getId()))
+                .findFirst()
+                .orElse(null);
+        if (target == null) {
+            throw new IllegalArgumentException("指定季度不存在");
+        }
+        config.setActiveSeasonId(target.getId());
+        if (StringUtils.hasText(target.getTitle())) {
+            config.setTitle(target.getTitle());
+        }
+        persistConfig(config);
+        return buildAdminResponse(config, target.getId());
+    }
+
+    public AdminNewAnimeResponse deleteSeason(String seasonId) {
+        StoredConfig config = loadConfig();
+        if (!StringUtils.hasText(seasonId) || CollectionUtils.isEmpty(config.getSeasons())) {
+            return buildAdminResponse(config, config.getActiveSeasonId());
+        }
+        String targetId = seasonId.trim();
+        boolean removed = config.getSeasons().removeIf(season -> targetId.equals(season.getId()));
+        if (!removed) {
+            return buildAdminResponse(config, config.getActiveSeasonId());
+        }
+        if (StringUtils.hasText(config.getActiveSeasonId()) && targetId.equals(config.getActiveSeasonId())) {
+            config.setActiveSeasonId(null);
+        }
+        persistConfig(config);
+        return buildAdminResponse(config, config.getActiveSeasonId());
     }
 
     /**
@@ -325,7 +362,7 @@ public class PortalNewAnimeService {
         response.setSeasons(seasonViews);
         response.setTitle(StringUtils.hasText(config.getTitle()) ? config.getTitle() : DEFAULT_TITLE);
 
-        SeasonView activeSeason = findActiveSeason(seasonViews, config.getActiveSeasonId());
+        SeasonView activeSeason = findConfiguredActiveSeason(seasonViews, config.getActiveSeasonId());
         response.setActiveSeasonId(activeSeason != null ? activeSeason.getId() : null);
         response.setSeasonKey(response.getActiveSeasonId());
         response.setActiveTitle(activeSeason != null && StringUtils.hasText(activeSeason.getTitle())
@@ -667,6 +704,21 @@ public class PortalNewAnimeService {
         return seasons.get(0);
     }
 
+    /**
+     * 门户展示只认显式上架的季度，避免“保存配置”触发自动上架。
+     */
+    private SeasonView findConfiguredActiveSeason(List<SeasonView> seasons, String activeSeasonId) {
+        if (CollectionUtils.isEmpty(seasons) || !StringUtils.hasText(activeSeasonId)) {
+            return null;
+        }
+        for (SeasonView season : seasons) {
+            if (activeSeasonId.equals(season.getId())) {
+                return season;
+            }
+        }
+        return null;
+    }
+
     @Data
     public static class SaveSeasonRequest {
         private String seasonId;
@@ -675,6 +727,11 @@ public class PortalNewAnimeService {
         private String title;
         private String description;
         private List<SeasonAnimePayload> list;
+    }
+
+    @Data
+    public static class SetActiveSeasonRequest {
+        private String seasonId;
     }
 
     @Data

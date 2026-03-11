@@ -74,6 +74,7 @@
                 @submit="handlePostComment"
                 @like="handleCommentLike"
                 @dislike="handleCommentDislike"
+                @report="handleCommentReport"
                 @reply="handleCommentReply"
                 @load-more="loadMoreComments"
                 @load-replies="handleLoadReplies"
@@ -167,7 +168,8 @@ import {
   fetchCommentTree,
   fetchReplies,
   likeComment as likeCommentApi,
-  postComment
+  postComment,
+  reportComment as reportCommentApi
 } from '@/api/comment'
 import { recordHistory } from '@/api/historyApi'
 import { BASE_URL } from '@/api/request'
@@ -273,6 +275,7 @@ function mapComment(item = {}) {
     dislikeCount: Number.isFinite(dislike) ? dislike : 0,
     likedByCurrentUser: !!item.likedByCurrentUser,
     dislikedByCurrentUser: !!item.dislikedByCurrentUser,
+    reportedByCurrentUser: !!item.reportedByCurrentUser,
     replyCount: item.replyCount ?? item.replyTotal ?? 0,
     replyTotal: item.replyTotal ?? item.replyCount ?? 0,
     replies,
@@ -968,6 +971,20 @@ async function handleCommentDislike(id) {
   } catch (error) {
     console.error('更新评论点踩失败', error)
     ElMessage.error(error?.message || '操作失败')
+  }
+}
+
+async function handleCommentReport(payload) {
+  const normalizedId = toIdString(payload?.commentId ?? payload)
+  const target = findCommentById(commentList.value, normalizedId)
+  if (!target) return
+  try {
+    await reportCommentApi(normalizedId, { reason: payload?.reason || '' })
+    target.reportedByCurrentUser = true
+    ElMessage.success('举报已提交')
+  } catch (error) {
+    console.error('举报评论失败', error)
+    ElMessage.error(error?.message || '举报失败')
   }
 }
 

@@ -245,6 +245,11 @@ const routes = [
                 component: () => import("@/components/adminList/AdminSetting.vue"),
                 meta: { title: "后台偏好设置", hideNavbar: true, hideFooter: true, requiresAuth: true, breadcrumb: false, hideBreadcrumb: true },
             },
+            {
+                path: "comments",
+                component: () => import("@/components/adminList/CommentManage.vue"),
+                meta: { title: "评论管理", requiredPermission: "PERM_CONTENT_WRITE", hideNavbar: true, hideFooter: true, requiresAuth: true, breadcrumb: false, hideBreadcrumb: true },
+            },
         ],
     },
     {

@@ -28,9 +28,6 @@
         >
           {{ anime.badge }}
         </div>
-        <div v-if="anime.broadcastStatusLabel" class="badge-top-right" :class="anime.broadcastStatusClass">
-          {{ anime.broadcastStatusLabel }}
-        </div>
         <img :src="anime.cover" alt="cover" class="anime-cover" />
         <div class="anime-info">
           <h3 class="anime-title">{{ anime.title }}</h3>
@@ -41,9 +38,18 @@
             <span v-if="anime.date" class="dot-separator">·</span>
             <span v-if="anime.date">{{ anime.date }}</span>
           </p>
-          <p class="anime-desc anime-update-time">
-            {{ anime.weekdayLabel || "放送待定" }}{{ anime.timeOfDay ? " " + anime.timeOfDay : "" }}
-          </p>
+          <div class="anime-update-row">
+            <p class="anime-desc anime-update-time">
+              {{ anime.weekdayLabel || "放送待定" }}{{ anime.timeOfDay ? " " + anime.timeOfDay : "" }}
+            </p>
+            <span
+                v-if="anime.broadcastStatusLabel"
+                class="status-pill"
+                :class="anime.broadcastStatusClass"
+            >
+              {{ anime.broadcastStatusLabel }}
+            </span>
+          </div>
         </div>
       </div>
     </div>
@@ -135,6 +141,34 @@ defineEmits(["more", "enter"])
 .anime-date { font-size: 13px; color: #666; margin: 5px 0; }
 .anime-desc { font-size: 14px; color: #333; }
 .anime-desc.anime-update-time { font-size: 13px; color: #64748b; margin-top: 6px; }
+
+.anime-update-row {
+  margin-top: 6px;
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 8px;
+}
+
+.status-pill {
+  font-size: 12px;
+  padding: 2px 8px;
+  border-radius: 999px;
+  color: #fff;
+  white-space: nowrap;
+}
+
+.status-upcoming {
+  background: #2563eb;
+}
+
+.status-airing {
+  background: #059669;
+}
+
+.status-completed {
+  background: #6b7280;
+}
 
 .anime-tag,
 .anime-badge {

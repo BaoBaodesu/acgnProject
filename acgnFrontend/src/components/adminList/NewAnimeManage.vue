@@ -49,6 +49,7 @@
           <div class="form-actions">
             <el-button @click="resetSeason">重置</el-button>
             <el-button type="primary" plain @click="createNewSeason">新建季度</el-button>
+            <el-button type="primary" @click="saveSeason">保存季度信息</el-button>
           </div>
         </el-form-item>
       </el-form>
@@ -59,6 +60,11 @@
         <div>
           当前季度：<strong>{{ form.title || buildSeasonTitle(form.year, form.season) }}</strong>
           <span class="muted">（{{ editingList.length }} 部番剧）</span>
+          <span v-if="currentSeasonId === activeSeasonId" class="muted active-flag">「已上架」</span>
+          <div v-if="seasonTabs.length > 1" class="season-switch-row">
+            <el-button size="small" :disabled="!hasPrevSeason" @click="switchPrevSeason">上一季度</el-button>
+            <el-button size="small" :disabled="!hasNextSeason" @click="switchNextSeason">下一季度</el-button>
+          </div>
         </div>
         <div class="action-row">
           <AnimeSelectDialog
@@ -79,6 +85,21 @@
               @click="handleClearAll"
           >清空列表</el-button>
           <el-button
+              type="success"
+              plain
+              :disabled="!editingList.length || !currentSeasonId || currentSeasonId === activeSeasonId"
+              :loading="isPublishing"
+              @click="setActiveSeason"
+          >
+            {{ currentSeasonId === activeSeasonId ? "当前已上架" : "上架本季新番" }}
+          </el-button>
+          <el-button
+              type="danger"
+              plain
+              :disabled="!currentSeasonId"
+              @click="handleDeleteSeason"
+          >删除季度</el-button>
+          <el-button
               type="primary"
               :loading="isSaving"
               @click="saveSeason"
@@ -96,48 +117,49 @@
             :key="item.contentId"
             class="anime-card"
         >
-          <el-image :src="item.cover" fit="contain" class="anime-cover">
-            <template #error>
-              <div class="cover-placeholder">暂无封面</div>
-            </template>
-          </el-image>
-          <div class="anime-info">
-            <div class="title-row">
-              <span class="anime-title" :title="item.title">{{ item.title }}</span>
-              <el-tag size="small" :class="['type-tag', item.tagClass]">{{ item.tagLabel }}</el-tag>
+          <div class="anime-card-top">
+            <el-image :src="item.cover" fit="cover" class="anime-cover">
+              <template #error>
+                <div class="cover-placeholder">暂无封面</div>
+              </template>
+            </el-image>
+            <div class="anime-info">
+              <div class="title-row">
+                <span class="anime-title" :title="item.title">{{ item.title }}</span>
+                <el-tag size="small" :class="['type-tag', item.tagClass]">{{ item.tagLabel }}</el-tag>
+              </div>
+              <div class="meta-row">
+                <span class="meta-text" v-if="item.weekdayLabel || item.timeOfDay">
+                  {{ item.weekdayLabel || '放送时间待定' }}
+                  <template v-if="item.timeOfDay"> {{ item.timeOfDay }}</template>
+                </span>
+                <span class="meta-text" v-else>放送时间待定</span>
+                <span class="meta-text episode-text" v-if="item.latestEpisode != null || item.totalEpisodes">
+                  ｜ {{ episodeDisplayText(item) }}
+                </span>
+              </div>
             </div>
-            <div class="meta-row">
-              <span class="meta-text" v-if="item.weekdayLabel || item.timeOfDay">
-                {{ item.weekdayLabel || '放送时间待定' }}
-                <template v-if="item.timeOfDay"> {{ item.timeOfDay }}</template>
-              </span>
-              <span class="meta-text" v-else>放送时间待定</span>
-              <span class="meta-text episode-text" v-if="item.latestEpisode != null || item.totalEpisodes">
-                ｜ {{ episodeDisplayText(item) }}
-              </span>
-            </div>
-            <div class="anime-actions">
-              <el-radio-group
-                  size="small"
-                  v-model="item.type"
-                  @change="(val) => handleTypeChange(item, val)"
-              >
-                <el-radio-button label="new">新作</el-radio-button>
-                <el-radio-button label="continue">续作</el-radio-button>
-              </el-radio-group>
-              <el-select
-                  v-model="item.broadcastStatus"
-                  placeholder="放送状态"
-                  size="small"
-                  class="status-select"
-              >
-                <el-option label="即将开播" value="upcoming" />
-                <el-option label="连载中" value="airing" />
-                <el-option label="已完结" value="completed" />
-              </el-select>
-              <span class="episode-display" v-if="item.latestEpisode != null || item.totalEpisodes">{{ episodeDisplayText(item) }}</span>
-              <el-button type="danger" text @click="handleRemove(item)">移除</el-button>
-            </div>
+          </div>
+          <div class="anime-card-bottom">
+            <el-radio-group
+                size="small"
+                v-model="item.type"
+                @change="(val) => handleTypeChange(item, val)"
+            >
+              <el-radio-button label="new">新作</el-radio-button>
+              <el-radio-button label="continue">续作</el-radio-button>
+            </el-radio-group>
+            <el-select
+                v-model="item.broadcastStatus"
+                placeholder="放送状态"
+                size="small"
+                class="status-select"
+            >
+              <el-option label="即将开播" value="upcoming" />
+              <el-option label="连载中" value="airing" />
+              <el-option label="已完结" value="completed" />
+            </el-select>
+            <el-button type="danger" text @click="handleRemove(item)">移除</el-button>
           </div>
         </div>
       </div>
@@ -149,7 +171,13 @@
 import { computed, onMounted, reactive, ref } from "vue"
 import { ElMessage, ElMessageBox } from "element-plus"
 import AnimeSelectDialog from "@/components/video/AnimeSelect.vue"
-import { getAdminSeasonAnimeConfig, saveAdminSeasonAnimeConfig, toAbsoluteUrl } from "@/api/animeApi.js"
+import {
+  getAdminSeasonAnimeConfig,
+  saveAdminSeasonAnimeConfig,
+  setAdminActiveSeasonAnimeConfig,
+  deleteAdminSeasonAnimeConfig,
+  toAbsoluteUrl,
+} from "@/api/animeApi.js"
 
 const DEFAULT_SEASON_OPTIONS = [
   { value: "winter", label: "冬季" },
@@ -163,6 +191,8 @@ const isSaving = ref(false)
 const seasons = ref([])
 const seasonOptions = ref([...DEFAULT_SEASON_OPTIONS])
 const currentSeasonId = ref("")
+const activeSeasonId = ref("")
+const isPublishing = ref(false)
 const editingList = ref([])
 const form = reactive({
   year: new Date().getFullYear(),
@@ -188,6 +218,20 @@ const seasonTabs = computed(() => seasons.value.map((season) => ({
   id: season.id,
   title: season.title || buildSeasonTitle(season.year, season.season),
 })))
+
+const hasPrevSeason = computed(() => {
+  const list = seasonTabs.value
+  if (!list.length) return false
+  const index = list.findIndex((tab) => tab.id === currentSeasonId.value)
+  return index > 0
+})
+
+const hasNextSeason = computed(() => {
+  const list = seasonTabs.value
+  if (!list.length) return false
+  const index = list.findIndex((tab) => tab.id === currentSeasonId.value)
+  return index >= 0 && index < list.length - 1
+})
 
 const normalizeType = (type) => (type === "continue" ? "continue" : "new")
 
@@ -261,11 +305,16 @@ function applyResponse(data) {
   if (Array.isArray(data?.seasonPresets) && data.seasonPresets.length) {
     seasonOptions.value = data.seasonPresets.map((item) => ({ value: item.value, label: item.label }))
   }
-  const meta = data?.currentSeason
-      || seasons.value.find((season) => season.id === data?.currentSeasonId)
-      || seasons.value[0]
-      || null
-  applySeasonMeta(meta, meta?.list || [])
+
+  const seasonList = seasons.value || []
+  const currentId = data?.currentSeasonId || data?.currentSeason?.id
+  const currentSeasonView = seasonList.find((season) => season.id === currentId) || seasonList[0] || null
+
+  const meta = data?.currentSeason || currentSeasonView || null
+  const list = currentSeasonView?.list || []
+
+  applySeasonMeta(meta, list)
+  activeSeasonId.value = data?.activeSeasonId || ""
 }
 
 async function loadConfig() {
@@ -360,6 +409,22 @@ function createNewSeason() {
   editingList.value = []
 }
 
+function switchPrevSeason() {
+  const list = seasonTabs.value
+  if (!list.length) return
+  const index = list.findIndex((tab) => tab.id === currentSeasonId.value)
+  if (index <= 0) return
+  handleSwitchSeason(list[index - 1].id)
+}
+
+function switchNextSeason() {
+  const list = seasonTabs.value
+  if (!list.length) return
+  const index = list.findIndex((tab) => tab.id === currentSeasonId.value)
+  if (index < 0 || index >= list.length - 1) return
+  handleSwitchSeason(list[index + 1].id)
+}
+
 async function saveSeason() {
   const payload = {
     seasonId: currentSeasonId.value,
@@ -384,6 +449,54 @@ async function saveSeason() {
     ElMessage.error(error?.message || "保存失败")
   } finally {
     isSaving.value = false
+  }
+}
+
+async function setActiveSeason() {
+  if (!currentSeasonId.value || currentSeasonId.value === activeSeasonId.value) return
+  try {
+    await ElMessageBox.confirm("确定将当前季度上架为「本季新番」吗？", "上架确认", {
+      type: "warning",
+      confirmButtonText: "上架",
+      cancelButtonText: "取消",
+    })
+  } catch {
+    return
+  }
+  isPublishing.value = true
+  try {
+    const data = await setAdminActiveSeasonAnimeConfig(currentSeasonId.value)
+    applyResponse(data)
+    ElMessage.success("已上架当前季度新番")
+  } catch (error) {
+    console.error("上架本季新番失败", error)
+    ElMessage.error(error?.message || "上架失败")
+  } finally {
+    isPublishing.value = false
+  }
+}
+
+async function handleDeleteSeason() {
+  if (!currentSeasonId.value) return
+  try {
+    await ElMessageBox.confirm("确定删除当前季度配置吗？此操作不会删除番剧本身。", "删除季度确认", {
+      type: "warning",
+      confirmButtonText: "删除",
+      cancelButtonText: "取消",
+    })
+  } catch {
+    return
+  }
+  isLoading.value = true
+  try {
+    const data = await deleteAdminSeasonAnimeConfig(currentSeasonId.value)
+    applyResponse(data)
+    ElMessage.success("已删除季度配置")
+  } catch (error) {
+    console.error("删除季度配置失败", error)
+    ElMessage.error(error?.message || "删除失败")
+  } finally {
+    isLoading.value = false
   }
 }
 
@@ -471,6 +584,13 @@ onMounted(loadConfig)
   align-items: center;
 }
 
+.season-switch-row {
+  margin-top: 8px;
+  display: flex;
+  flex-wrap: wrap;
+  gap: 8px;
+}
+
 .anime-card-grid {
   display: grid;
   grid-template-columns: repeat(auto-fill, minmax(320px, 1fr));
@@ -478,18 +598,36 @@ onMounted(loadConfig)
   margin-top: 16px;
 }
 
+.status-select{
+  max-width: 100px;
+}
+
 .anime-card {
   display: flex;
-  gap: 14px;
-  padding: 14px;
+  flex-direction: column;
+  gap: 8px;
+  padding: 12px;
   border: 1px solid #ebeef5;
   border-radius: 12px;
   background: #fafafa;
 }
 
+.anime-card-top {
+  display: flex;
+  gap: 12px;
+}
+
+.anime-card-bottom {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  flex-wrap: wrap;
+  gap: 8px;
+}
+
 .anime-cover {
-  width: 96px;
-  height: 128px;
+  width: 120px;
+  aspect-ratio: 16 / 9;
   border-radius: 8px;
   overflow: hidden;
   background: #f2f2f2;
@@ -509,7 +647,7 @@ onMounted(loadConfig)
   flex: 1;
   display: flex;
   flex-direction: column;
-  gap: 10px;
+  gap: 6px;
 }
 
 .title-row {
@@ -540,13 +678,6 @@ onMounted(loadConfig)
 .tag-continue {
   background: #fef0f0;
   color: #f56c6c;
-}
-
-.anime-actions {
-  display: flex;
-  justify-content: space-between;
-  align-items: center;
-  gap: 10px;
 }
 
 .episode-display {

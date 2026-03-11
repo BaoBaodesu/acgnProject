@@ -139,6 +139,14 @@
           </template>
           <el-menu-item index="/admin/settings">后台偏好设置</el-menu-item>
         </el-sub-menu>
+
+        <el-sub-menu index="comment">
+          <template #title>
+            <i class="el-icon-chat-dot-round"></i>
+            <span>评论管理</span>
+          </template>
+          <el-menu-item index="/admin/comments">评论与举报</el-menu-item>
+        </el-sub-menu>
       </el-menu>
     </el-aside>
 
@@ -175,6 +183,7 @@ const openMenus = computed(() => {
   if (route.path.startsWith('/admin/novel')) return ['novel']
   if (route.path.startsWith('/admin/tags')) return ['tag']
   if (route.path.startsWith('/admin/settings')) return ['setting']
+  if (route.path.startsWith('/admin/comments')) return ['comment']
   return []
 })
 

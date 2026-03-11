@@ -94,6 +94,7 @@ request.interceptors.response.use(
         const status = error?.response?.status;
         const url = error?.config?.url || '';
         const method = (error?.config?.method || '').toLowerCase();
+        const backendMessage = error?.response?.data?.message;
 
         // 对于「我的」类可选模块（未登录时允许正常浏览页面，只是没有个性化数据），不强制跳登录
         const isOptionalUserEndpoint =
@@ -132,6 +133,9 @@ request.interceptors.response.use(
             ElMessage.error('登录已过期，请重新登录');
             clearSession();
             router.replace({ name: 'LoginRegister', query: { redirect: router.currentRoute.value.fullPath } });
+        }
+        if (backendMessage) {
+            return Promise.reject(new Error(backendMessage));
         }
         return Promise.reject(error);
     }

@@ -399,6 +399,22 @@ export async function saveAdminSeasonAnimeConfig(payload) {
     return res?.data ?? res ?? {}
 }
 
+export async function setAdminActiveSeasonAnimeConfig(seasonId) {
+    if (!seasonId) {
+        throw new Error("缺少 seasonId")
+    }
+    const res = await adminRequest.put("/new-anime/active", { seasonId })
+    return res?.data ?? res ?? {}
+}
+
+export async function deleteAdminSeasonAnimeConfig(seasonId) {
+    if (!seasonId) {
+        throw new Error("缺少 seasonId")
+    }
+    const res = await adminRequest.delete(`/new-anime/${seasonId}`)
+    return res?.data ?? res ?? {}
+}
+
 export async function getAnimeList(params = {}) {
     const {
         page = 1,

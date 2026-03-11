@@ -48,11 +48,11 @@ import java.time.format.DateTimeFormatter;
 import java.util.ArrayList;
 import java.util.Collections;
 import java.util.HashMap;
-import java.util.HashSet;
 import java.util.List;
 import java.util.Map;
 import java.util.Objects;
 import java.util.Set;
+import java.util.HashSet;
 import java.util.function.Function;
 import java.util.stream.Collectors;
 
@@ -117,7 +117,8 @@ public class CommentServiceImpl implements CommentService {
                 userMap.put(parent.getUserId(), fetchUser(parent.getUserId()));
             }
         }
-        return buildCommentVO(comment, userMap, Collections.emptySet(), Collections.emptySet(), 0, parent);
+        return buildCommentVO(comment, userMap, Collections.emptySet(), Collections.emptySet(),
+                Collections.emptySet(), 0, parent);
     }
 
     @Override
@@ -297,14 +298,25 @@ public class CommentServiceImpl implements CommentService {
 
     @Override
     public void reportComment(Long userId, Long commentId, String reason) {
-        requireActiveComment(commentId);
         if (!StringUtils.hasText(reason)) {
             throw new IllegalArgumentException("举报原因不能为空");
         }
+        Comment comment = requireActiveComment(commentId);
+        if (Objects.equals(comment.getUserId(), userId)) {
+            throw new IllegalArgumentException("不能举报自己的评论");
+        }
+        CommentReport existing = commentReportMapper.selectOne(new LambdaQueryWrapper<CommentReport>()
+                .eq(CommentReport::getCommentId, commentId)
+                .eq(CommentReport::getReporterId, userId)
+                .eq(CommentReport::getStatus, 0)
+                .last("limit 1"));
+        if (existing != null) {
+            throw new IllegalArgumentException("该评论已举报，请勿重复提交");
+        }
         CommentReport report = new CommentReport();
         report.setCommentId(commentId);
-        report.setUserId(userId);
-        report.setReason(reason);
+        report.setReporterId(userId);
+        report.setReason(reason.trim());
         report.setStatus(0);
         report.setCreateTime(LocalDateTime.now());
         commentReportMapper.insert(report);
@@ -439,6 +451,7 @@ public class CommentServiceImpl implements CommentService {
 
             Set<Long> likedIds = new HashSet<>();
             Set<Long> dislikedIds = new HashSet<>();
+            Set<Long> reportedIds = new HashSet<>();
             if (currentUserId != null) {
                 List<Long> commentIds = records.stream().map(Comment::getId).collect(Collectors.toList());
                 List<UserAction> actions = userActionMapper.selectList(new LambdaQueryWrapper<UserAction>()
@@ -452,6 +465,10 @@ public class CommentServiceImpl implements CommentService {
                         dislikedIds.add(action.getContentId());
                     }
                 }
+                List<CommentReport> reports = commentReportMapper.selectList(new LambdaQueryWrapper<CommentReport>()
+                        .eq(CommentReport::getReporterId, currentUserId)
+                        .in(CommentReport::getCommentId, commentIds));
+                reportedIds.addAll(reports.stream().map(CommentReport::getCommentId).collect(Collectors.toSet()));
             }
 
             Set<Long> parentIds = records.stream().map(Comment::getParentId).filter(Objects::nonNull).collect(Collectors.toSet());
@@ -472,7 +489,7 @@ public class CommentServiceImpl implements CommentService {
                         .eq(Comment::getStatus, 0)
                         .eq(Comment::getIsDeleted, 0)));
                 Comment parent = comment.getParentId() != null ? parentMap.get(comment.getParentId()) : null;
-                list.add(buildCommentVO(comment, userMap, likedIds, dislikedIds, replyCount, parent));
+                list.add(buildCommentVO(comment, userMap, likedIds, dislikedIds, reportedIds, replyCount, parent));
             }
         }
 
@@ -485,7 +502,7 @@ public class CommentServiceImpl implements CommentService {
     }
 
     private CommentVO buildCommentVO(Comment comment, Map<Long, User> userMap, Set<Long> likedIds,
-                                     Set<Long> dislikedIds, int replyCount, Comment parent) {
+                                     Set<Long> dislikedIds, Set<Long> reportedIds, int replyCount, Comment parent) {
         CommentVO vo = new CommentVO();
         vo.setId(comment.getId());
         vo.setUserId(comment.getUserId());
@@ -503,6 +520,7 @@ public class CommentServiceImpl implements CommentService {
         vo.setReplyCount(replyCount);
         vo.setLikedByCurrentUser(likedIds.contains(comment.getId()));
         vo.setDislikedByCurrentUser(dislikedIds.contains(comment.getId()));
+        vo.setReportedByCurrentUser(reportedIds.contains(comment.getId()));
         if (comment.getParentId() != null) {
             vo.setParentId(comment.getParentId());
             if (parent != null && parent.getUserId() != null) {

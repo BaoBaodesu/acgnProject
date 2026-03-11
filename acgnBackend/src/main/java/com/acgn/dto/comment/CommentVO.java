@@ -19,6 +19,7 @@ public class CommentVO {
     private Integer replyCount;
     private Boolean likedByCurrentUser;
     private Boolean dislikedByCurrentUser;
+    private Boolean reportedByCurrentUser;
     private List<CommentVO> replies;
     private Integer replyTotal;
     /** 父评论ID，回复时非空 */

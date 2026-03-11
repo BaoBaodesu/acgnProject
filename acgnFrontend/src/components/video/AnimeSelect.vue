@@ -116,6 +116,7 @@ const props = defineProps({
 const visible = ref(false)
 const keyword = ref('')
 const animeList = ref([])
+const animeMap = ref(new Map())
 const selectedAnime = ref(null)
 const loading = ref(false)
 const selectedIds = ref(new Set())
@@ -131,7 +132,8 @@ const totalNum = computed(() => {
 
 const selectedList = computed(() => {
   const ids = Array.from(selectedIds.value)
-  return ids.map(id => animeList.value.find(a => a.id === id)).filter(Boolean)
+  const map = animeMap.value
+  return ids.map(id => map.get(id)).filter(Boolean)
 })
 
 function isSelected(id) {
@@ -227,6 +229,7 @@ function handlePageChange(page) {
 function resetSearch() {
   keyword.value = ''
   animeList.value = []
+  animeMap.value = new Map()
   total.value = 0
   currentPage.value = 1
   selectedIds.value = new Set()
@@ -241,7 +244,7 @@ async function fetchAnimeList() {
       keyword: keyword.value || undefined,
     })
     const items = res?.items || []
-    animeList.value = items.map(a => ({
+    const mapped = items.map(a => ({
       id: a.id,
       title: a.title,
       cover: a.cover,
@@ -249,6 +252,15 @@ async function fetchAnimeList() {
       region: a.region,
       summary: a.summary,
     }))
+    animeList.value = mapped
+
+    const map = new Map(animeMap.value)
+    mapped.forEach(anime => {
+      if (!anime || anime.id == null) return
+      map.set(anime.id, anime)
+    })
+    animeMap.value = map
+
     const rawTotal = res?.total ?? res?.totalCount ?? items.length
     const n = Number(rawTotal)
     total.value = Number.isFinite(n) ? n : items.length
