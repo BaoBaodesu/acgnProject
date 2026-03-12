@@ -26,7 +26,6 @@ public class AdminAnimeEpisodeNotifyController {
     private final VideoEpisodeService videoEpisodeService;
     private final AnimeUpdateNotifyService animeUpdateNotifyService;
 
-    /** 绠＄悊绔垹闄ょ暘鍓э細浠呮牎楠岀鐞嗗憳 Token锛屼笉璧扮敤鎴风 LoginUserProvider銆?*/
     @DeleteMapping("/{id:\\d+}")
     @PreAuthorize("hasAnyRole('ADMIN', 'SUPER_ADMIN')")
     public boolean delete(@PathVariable Long id) {
@@ -69,5 +68,6 @@ public class AdminAnimeEpisodeNotifyController {
         private Boolean online;
     }
 }
+
 
 

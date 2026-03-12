@@ -7,104 +7,83 @@
         <span class="site-name">ACGN Station</span>
       </div>
 
-      <!-- 菜单 -->
+      <!-- 导航菜单 -->
       <nav class="menu">
         <ul>
-          <li>
-            <router-link to="/home">首页</router-link>
-          </li>
-          <li>
-            <router-link to="/anime">番剧</router-link>
-          </li>
-          <li>
-            <router-link to="/comic">漫画</router-link>
-          </li>
-          <li>
-            <router-link to="/novel">轻小说</router-link>
-          </li>
-          <li>
-            <router-link to="/game">游戏</router-link>
-          </li>
-          <li>
-            <router-link to="/music">音乐</router-link>
-          </li>
+          <li><router-link to="/home">首页</router-link></li>
+          <li><router-link to="/anime">动画</router-link></li>
+          <li><router-link to="/comic">漫画</router-link></li>
+          <li><router-link to="/novel">轻小说</router-link></li>
+          <li><router-link to="/game">游戏</router-link></li>
+          <li><router-link to="/music">音乐</router-link></li>
         </ul>
       </nav>
 
-
-      <!-- 搜索框 -->
+      <!-- 搜索栏 -->
       <form class="search-bar" @submit.prevent="handleSearch">
         <input
-            type="text"
-            v-model="searchQuery"
-            placeholder="搜索番剧 / 漫画 / 小说 / 游戏 / 音乐 / 用户"
+          type="text"
+          v-model="searchQuery"
+          placeholder="搜索番剧 / 漫画 / 小说 / 游戏 / 音乐 / 用户"
         />
         <button type="submit" class="search-button">
           <MagnifyingGlassIcon class="icon" />
         </button>
       </form>
 
-      <!-- 迷你音乐播放器：登录且设置开启并有当前歌曲时显示 -->
+      <!-- 顶部迷你播放器：仅登录且开启显示时出现 -->
       <NavbarMiniPlayer v-if="isLoggedIn && showNavbarPlayer && playerStore.currentTrack" />
 
-      <!-- 功能按钮 -->
+      <!-- 用户操作区 -->
       <div class="user-actions">
         <span class="action" @click="goRanking">排行榜</span>
         <span v-if="isLoggedIn" class="action" @click="goHistory">历史</span>
         <NotifyBell v-if="isLoggedIn" />
 
-        <!-- 用户未登录 -->
+        <!-- 未登录 -->
         <button v-if="!isLoggedIn" class="login-btn" @click="goLogin">登录</button>
 
-        <!-- 用户已登录 -->
+        <!-- 已登录 -->
         <el-dropdown
-            v-if="isLoggedIn"
-            trigger="hover"
-            placement="bottom-end"
-            @command="handleCommand"
-            :show-timeout="200"
-            :hide-timeout="300"
+          v-if="isLoggedIn"
+          trigger="hover"
+          placement="bottom-end"
+          @command="handleCommand"
+          :show-timeout="200"
+          :hide-timeout="300"
         >
-      <span class="el-dropdown-link" @click="goUserProfile">
-        <img :src="avatarUrl" alt="用户头像" class="avatar" />
-      </span>
+          <span class="el-dropdown-link" @click="goUserProfile">
+            <img :src="avatarUrl" alt="用户头像" class="avatar" />
+          </span>
           <template #dropdown>
             <div class="dropdown">
               <!-- 头部：头像 + 用户名 -->
-              <div class="dropdown-header" >
+              <div class="dropdown-header">
                 <img :src="avatarUrl" class="dropdown-avatar" />
                 <span class="username">{{ username }}</span>
               </div>
 
-              <!-- 会员 / 点数 -->
+              <!-- 会员 / 积分 -->
               <div class="dropdown-vip">
                 <button class="vip-btn" @click.stop="handleCommand('vip')">
-                  {{ isVip ? "查看高级会员福利" : "购买高级会员" }}
+                  {{ isVip ? "会员中心（已开通）" : "开通会员" }}
                 </button>
-                <button class="points-btn" @click.stop="handleCommand('points')">
-                  点数记录
-                </button>
+                <button class="points-btn" @click.stop="handleCommand('points')">积分中心</button>
               </div>
 
-              <!-- 菜单内容 -->
+              <!-- 菜单列表 -->
               <ul class="dropdown-list">
-                <li @click="handleCommand('profile')">个人中心</li>
-                <li @click="handleCommand('history')">历史记录</li>
-                <li @click="handleCommand('favorites')">收藏夹</li>
-                <li @click="handleCommand('settings')">设置</li>
+                <li @click="handleCommand('profile')">个人主页</li>
+                <li @click="handleCommand('history')">观看历史</li>
+                <li @click="handleCommand('favorites')">我的收藏</li>
+                <li @click="handleCommand('settings')">账号设置</li>
               </ul>
 
-              <!-- 底部：退出 -->
-              <div
-                  v-if="isAdminOrSuper"
-                  class="goManage-footer"
-                  @click="handleCommand('goManage')"
-              >
+              <!-- 底部 -->
+              <div v-if="isAdminOrSuper" class="goManage-footer" @click="handleCommand('goManage')">
                 返回管理平台
               </div>
-              <div class="dropdown-footer" @click="handleCommand('logout')">
-                退出登录
-              </div>
+              <div class="dropdown-footer" @click="handleCommand('logout')">退出登录</div>
             </div>
           </template>
         </el-dropdown>
@@ -115,7 +94,7 @@
 
 <script setup>
 import { ref, computed, onMounted } from "vue"
-import { useRoute, useRouter } from "vue-router";
+import { useRoute, useRouter } from "vue-router"
 import request, { BASE_URL } from "@/api/request.js"
 import { ElMessageBox, ElMessage } from "element-plus"
 import { useUserStore } from "@/js/user.js"
@@ -128,7 +107,6 @@ import { MagnifyingGlassIcon } from "@heroicons/vue/24/outline"
 
 const router = useRouter()
 const route = useRoute()
-const menuItems = ["首页", "动画", "漫画", "游戏"]
 const searchQuery = ref(route.query.q ? String(route.query.q) : "")
 const userStore = useUserStore()
 const playerStore = useMusicPlayerStore()
@@ -139,7 +117,6 @@ const showNavbarPlayer = computed(() => settingsStore.showNavbarPlayer)
 const logo = new URL("@/assets/logo.png", import.meta.url).href
 const defaultAvatar = new URL("@/assets/avatar.png", import.meta.url).href
 
-// 使用 Pinia 驱动的状态
 const isLoggedIn = computed(() => userStore.isLoggedIn || !!getToken())
 const isVip = computed(() => userStore.user?.vip === 1)
 const isAdminOrSuper = computed(() => userStore.isAdminOrSuper)
@@ -152,7 +129,7 @@ const avatarUrl = computed(() => {
   return /^https?:\/\//i.test(a) ? a : `${BASE_URL}${a}`
 })
 
-// 首次加载时尝试拉取用户信息
+// 首次加载时，若本地有登录态则尝试拉取用户信息
 onMounted(async () => {
   const token = getToken()
   const uid = localStorage.getItem("uid")
@@ -161,36 +138,10 @@ onMounted(async () => {
   }
 })
 
-// // 获取用户信息（登录后调用）
-// const fetchUserInfo = async () => {
-//   try {
-//     const token = localStorage.getItem("token")
-//     if (!token) {
-//       console.log("鏈櫥褰曪紝璺宠繃鑾峰彇鐢ㄦ埛淇℃伅")
-//       return
-//     }
-//
-//     const res = await request.get("/user/info")
-//     if (res.code === 200) {
-//       const user = res.data
-//       avatarUrl.value = user.avatar ? `${BASE_URL}${user.avatar}` : defaultAvatar
-//       avatar.value = user.avatar
-//       username.value = user.nickname || user.username
-//       isVip.value = user.vip === 1
-//       isLoggedIn.value = true
-//     }
-//   } catch (e) {
-//     console.error("鑾峰彇鐢ㄦ埛淇℃伅澶辫触", e)
-//   }
-// }
-
-
-
 const goUserProfile = () => {
-  const uid = localStorage.getItem("uid") || userStore.user?.uid || "0";
-  router.push(`/user/${uid}`);
-};
-
+  const uid = localStorage.getItem("uid") || userStore.user?.uid || "0"
+  router.push(`/user/${uid}`)
+}
 
 // 下拉菜单事件
 const handleCommand = async (command) => {
@@ -201,21 +152,16 @@ const handleCommand = async (command) => {
       break
     case "logout":
       try {
-        await ElMessageBox.confirm(
-            "确定要退出登录吗？",
-            "提示",
-            {
-              confirmButtonText: "确定",
-              cancelButtonText: "取消",
-              type: "warning",
-            }
-        )
-        // 点击“确定”后才会执行下面逻辑
+        await ElMessageBox.confirm("确定要退出登录吗？", "提示", {
+          confirmButtonText: "确定",
+          cancelButtonText: "取消",
+          type: "warning",
+        })
 
         try {
           await request.post("/user/logout")
         } catch (error) {
-          console.warn("璋冪敤娉ㄩ攢鎺ュ彛澶辫触", error)
+          console.warn("调用注销接口失败", error)
         }
 
         clearAuth()
@@ -223,7 +169,6 @@ const handleCommand = async (command) => {
         ElMessage.success("已退出登录")
         router.replace({ name: "LoginRegister" })
       } catch {
-        // 点击“取消”
         ElMessage.info("已取消退出")
       }
       break
@@ -237,26 +182,27 @@ const handleCommand = async (command) => {
       goHistory()
       break
     case "profile":
-      const uid = localStorage.getItem("uid")
-      router.push(`/user/${uid}`)
+      router.push(`/user/${localStorage.getItem("uid")}`)
       break
-    case "settings":
+    case "settings": {
       const settingsUid = localStorage.getItem("uid") || userStore.user?.uid || "0"
       router.push({ path: `/user/${settingsUid}`, query: { tab: "settings" } })
       break
-    case "favorites":
+    }
+    case "favorites": {
       const favUid = localStorage.getItem("uid") || userStore.user?.uid || "0"
       router.push({ path: `/user/${favUid}`, query: { tab: "favorite" } })
       break
+    }
     default:
       console.log("Command:", command)
   }
 }
 
-// 功能函数
 const goLogin = () => {
   router.push({ name: "LoginRegister", query: { redirect: router.currentRoute.value.fullPath } })
 }
+
 const goHistory = () => {
   if (!isLoggedIn.value) {
     ElMessage.warning("请先登录后再查看历史记录")
@@ -265,6 +211,7 @@ const goHistory = () => {
   }
   router.push({ name: "History" })
 }
+
 const goRanking = () => router.push("/ranking")
 const goHome = () => router.push("/home")
 
@@ -273,7 +220,6 @@ const handleSearch = () => {
   if (!q) return
   router.push({ name: "SearchResult", query: { q, type: "all" } })
 }
-
 </script>
 
 <style scoped>
@@ -283,6 +229,7 @@ const handleSearch = () => {
   display: block;
   width: 100%;
 }
+
 .navbar {
   background: #000;
   color: #fff;
@@ -298,19 +245,19 @@ const handleSearch = () => {
   z-index: 800;
 }
 
-
 /* logo */
 .logo {
   display: flex;
   align-items: center;
   cursor: pointer;
 }
+
 .logo img {
   height: 35px;
   margin-right: 8px;
 }
 
-/* 菜单 */
+/* 导航菜单 */
 .menu ul {
   display: flex;
   list-style: none;
@@ -325,22 +272,22 @@ const handleSearch = () => {
   color: #fff;
   text-decoration: none;
 }
+
 .menu ul li a.router-link-active {
   font-weight: bold;
   border-bottom: 2px solid #ffcc00;
 }
 
-
-/* 搜索框容器 */
+/* 搜索栏 */
 .search-bar {
   flex: 1;
   display: flex;
   justify-content: center;
-  align-items: center; /* 纭繚杈撳叆妗嗗拰鎸夐挳鍨傜洿灞呬腑 */
+  align-items: center;
   position: relative;
 }
 
-/* 输入框 */
+/* 搜索输入框 */
 .search-bar input {
   padding: 8px 14px;
   width: 360px;
@@ -357,24 +304,17 @@ const handleSearch = () => {
   border-color: #3b82f6;
 }
 
-/* 搜索按钮 - 调整部分 */
+/* 搜索按钮 */
 .search-bar .search-button {
-  /* 去掉绝对定位，让它自然排在 input 右侧 */
   position: static;
   transform: none;
-
-  /* 增加左侧间距，与输入框分开 */
   margin-left: 10px;
-
-  /* 按钮基础样式 */
   border: none;
   background: transparent;
   color: #94a3b8;
   cursor: pointer;
-  padding: 8px; /* 稍微增大点击范围 */
-  border-radius: 50%; /* 圆形悬停效果 */
-
-  /* 确保按钮不被挤压 */
+  padding: 8px;
+  border-radius: 50%;
   flex-shrink: 0;
   display: flex;
   align-items: center;
@@ -383,11 +323,11 @@ const handleSearch = () => {
 
 .search-bar .search-button:hover {
   color: #e2e8f0;
-  background: rgba(148, 163, 184, 0.2); /* 悬停背景色稍微增强 */
+  background: rgba(148, 163, 184, 0.2);
 }
 
 .search-bar .icon {
-  width: 20px; /* 略微调大一点图标 */
+  width: 20px;
   height: 20px;
 }
 
@@ -399,9 +339,11 @@ const handleSearch = () => {
   margin-right: 5%;
   position: relative;
 }
+
 .user-actions .action {
   cursor: pointer;
 }
+
 .user-actions .avatar {
   width: 35px;
   height: 35px;
@@ -418,29 +360,31 @@ const handleSearch = () => {
   cursor: pointer;
 }
 
-/* 下拉菜单容器 */
+/* 下拉容器 */
 .dropdown {
   width: 220px;
   background: #fff;
   border: 1px solid #eee;
   border-radius: 8px;
-  box-shadow: 0 4px 10px rgba(0,0,0,0.1);
+  box-shadow: 0 4px 10px rgba(0, 0, 0, 0.1);
   z-index: 100;
   padding: 10px 0;
   color: #000;
 }
 
-/* 头部头像 + 用户名 */
+/* 头部：头像 + 用户名 */
 .dropdown-header {
   display: flex;
   align-items: center;
   padding: 10px;
 }
+
 .dropdown-avatar {
   width: 40px;
   height: 40px;
   border-radius: 50%;
 }
+
 .username {
   margin-left: 10px;
   font-weight: bold;
@@ -451,19 +395,22 @@ const handleSearch = () => {
   height: 36px;
   border-radius: 50%;
 }
+
 .dropdown-avatar {
   width: 60px;
   height: 60px;
   border-radius: 50%;
 }
 
-/* 会员 / 点数按钮 */
+/* 会员/积分按钮区 */
 .dropdown-vip {
   display: flex;
   justify-content: space-around;
   margin: 10px 0;
 }
-.vip-btn, .points-btn {
+
+.vip-btn,
+.points-btn {
   padding: 5px 8px;
   font-size: 12px;
   border: none;
@@ -472,9 +419,11 @@ const handleSearch = () => {
   border-radius: 4px;
   cursor: pointer;
 }
+
 .vip-btn {
   background-color: #ffcc00;
 }
+
 .points-btn {
   background-color: #e3e3e3;
 }
@@ -485,17 +434,19 @@ const handleSearch = () => {
   padding: 0;
   margin: 0;
 }
+
 .dropdown-list li {
   padding: 8px 15px;
   cursor: pointer;
   font-weight: bold;
   color: #454545;
 }
+
 .dropdown-list li:hover {
   background-color: #f5f5f5;
 }
 
-/* 底部退出 */
+/* 底部操作 */
 .dropdown-footer {
   padding: 10px 15px;
   text-align: center;
@@ -504,9 +455,11 @@ const handleSearch = () => {
   font-weight: bold;
   border-top: 1px solid #eee;
 }
+
 .dropdown-footer:hover {
   background-color: #f5f5f5;
 }
+
 .goManage-footer {
   padding: 10px 15px;
   text-align: center;
@@ -515,10 +468,8 @@ const handleSearch = () => {
   font-weight: bold;
   border-top: 1px solid #eee;
 }
+
 .goManage-footer:hover {
   background-color: #f5f5f5;
 }
 </style>
-
-
-

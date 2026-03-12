@@ -1,4 +1,4 @@
-﻿<template>
+<template>
   <div class="art-player-wrapper">
     <div ref="wrap" class="art-wrap"></div>
     <img
@@ -183,7 +183,7 @@ function onPosterLoadError() {
   posterLoadFailed.value = true
 }
 
-// --- 鏁版嵁澶勭悊宸ュ叿鍑芥暟 ---
+// --- 数据处理工具函数 ---
 function getQualityList() {
   if (!Array.isArray(props.qualities)) return []
   return props.qualities
@@ -223,7 +223,7 @@ function getSubtitleList() {
   return list
 }
 
-// --- DOM 鎿嶄綔閫昏緫 ---
+// --- DOM 操作逻辑 ---
 
 function destroyExtraControls() {
   dropdownCleanups.splice(0).forEach(fn => fn?.())
@@ -233,10 +233,10 @@ function destroyExtraControls() {
   }
 }
 
-// 鍒涘缓绫讳技鍘熺敓椋庢牸鐨勪笅鎷夎彍鍗?
+// 创建类似原生风格的下拉菜单
 function createDropdown({ title, value, items, onSelect, icon: IconComp }) {
   const control = document.createElement('div')
-  // 娣诲姞 art-control 绫讳互渚跨户鎵块儴鍒嗗師鐢熻涓猴紙濡傞珮搴﹀榻愶級
+  // 添加 art-control 类以继承原生控件的对齐行为
   control.className = 'extra-control art-control'
 
   const button = document.createElement('div')
@@ -244,27 +244,27 @@ function createDropdown({ title, value, items, onSelect, icon: IconComp }) {
 
   const current = items.find(item => item.value === value) || items[0] || { label: title, value: value }
 
-  // 1. 鍥炬爣閮ㄥ垎
+  // 1. 图标部分
   const iconWrap = document.createElement('span')
   iconWrap.className = 'extra-icon'
   button.appendChild(iconWrap)
 
   if (IconComp) {
-    // 娓叉煋 Heroicons锛岃缃楂樹娇鍏朵笌鍘熺敓鍥炬爣涓€鑷?
+    // 渲染 Heroicons，并设置宽高使其与原生图标一致
     render(h(IconComp, { class: 'w-5 h-5' }), iconWrap)
     dropdownCleanups.push(() => render(null, iconWrap))
   }
 
-  // 2. 鏂囨湰閮ㄥ垎 (渚嬪: "1080P")
+  // 2. 文本部分（例如: "1080P"）
   const textWrap = document.createElement('span')
   textWrap.className = 'extra-text'
-  // 绠€鍖栨樉绀猴細鍙樉绀哄綋鍓嶉€変腑鐨?label锛屽幓闄?"鐢昏川锛? 鍓嶇紑浠ヤ繚鎸佺畝娲侊紝鏇村儚鍘熺敓椋庢牸
+  // 简化显示：只显示当前选中的 label，去掉“画质：”前缀
   textWrap.textContent = current?.label || title
   button.appendChild(textWrap)
 
   control.appendChild(button)
 
-  // 3. 涓嬫媺鑿滃崟
+  // 3. 下拉菜单
   const menu = document.createElement('ul')
   menu.className = 'extra-menu'
   const menuItems = []
@@ -278,7 +278,7 @@ function createDropdown({ title, value, items, onSelect, icon: IconComp }) {
       e.stopPropagation()
       menuItems.forEach(entry => entry.el.classList.toggle('active', entry.value === item.value))
 
-      // 鏇存柊鎸夐挳鏂囧瓧
+      // 更新按钮文本
       textWrap.textContent = item.label
 
       onSelect?.(item.value)
@@ -325,7 +325,7 @@ function renderExtraControls() {
   if (!qList.length && !sList.length) return
 
   extraControlsEl = document.createElement('div')
-  // 浣跨敤 art-controls-left 鎴?right 鐨勫榻愭柟寮?
+  // 使用 art-controls-right 的对齐方式
   extraControlsEl.className = 'art-extra-controls'
 
   // 鐢昏川
@@ -340,7 +340,7 @@ function renderExtraControls() {
     extraControlsEl.appendChild(control)
   }
 
-  // 瀛楀箷
+  // 字幕
   if (sList.length) {
     const control = createDropdown({
       title: '字幕',
@@ -352,7 +352,7 @@ function renderExtraControls() {
     extraControlsEl.appendChild(control)
   }
 
-  // 鎻掑叆鍒?Artplayer 鎺у埗鏍忓彸渚у尯鍩熺殑鏈€鍓嶉潰
+  // 插入到 Artplayer 控制栏右侧区域的最前面
   const rightControls =
       (art?.template && (art.template.$controlsRight || art.template.controlsRight)) ||
       wrap.value.querySelector('.art-controls-right')
@@ -481,7 +481,7 @@ function createArt() {
     'Settings': '设置'
   })
 
-  // 娓叉煋鑷畾涔夋帶浠?
+  // 渲染自定义控件
   renderExtraControls()
   applySubtitle()
 }
@@ -573,7 +573,7 @@ watch([() => props.quality, () => props.subtitle], () => { if (art) renderExtraC
   border-radius: 10px;
   overflow: hidden;
   position: relative;
-  /* 闃叉鍥炬爣鍦ㄥ閮ㄥ奖鍝?*/
+  /* 防止图标在外部溢出 */
   --art-theme: #3596e5;
 }
 
@@ -645,25 +645,25 @@ watch([() => props.quality, () => props.subtitle], () => { if (art) renderExtraC
   color: #93c5fd;
 }
 
-/* --- 鑷畾涔夋帶浠跺鍣?--- */
+/* --- 自定义控件容器 --- */
 .art-wrap :deep(.art-extra-controls) {
   display: flex;
-  height: 100%; /* 濉弧鎺у埗鏍忛珮搴?*/
+  height: 100%; /* 填满控制栏高度 */
   align-items: center;
 }
 
-/* --- 鍗曚釜鎺т欢鍖呰 --- */
+/* --- 单个控件包装 --- */
 .art-wrap :deep(.extra-control) {
   position: relative;
   display: flex;
   align-items: center;
   justify-content: center;
-  height: 100%; /* 鍏抽敭锛氶珮搴︿笌鍘熺敓鎺т欢涓€鑷?*/
+  height: 100%; /* 关键：高度与原生控件一致 */
   cursor: pointer;
-  margin-right: 5px; /* 鎺т欢闂磋窛 */
+  margin-right: 5px; /* 控件间距 */
 }
 
-/* --- 鎸夐挳涓讳綋 (閫忔槑椋庢牸) --- */
+/* --- 按钮主体（透明风格） --- */
 .art-wrap :deep(.extra-btn) {
   display: flex;
   align-items: center;
@@ -671,41 +671,41 @@ watch([() => props.quality, () => props.subtitle], () => { if (art) renderExtraC
   gap: 6px;
   padding: 0 10px;
   height: 100%;
-  color: rgba(255, 255, 255, 0.8); /* 榛樿寰€忔槑鐧借壊 */
+  color: rgba(255, 255, 255, 0.8); /* 默认微透明白色 */
   font-size: 13px;
   transition: all 0.2s ease;
-  background: transparent; /* 鍏抽敭锛氬幓闄よ儗鏅?*/
-  border: none; /* 鍏抽敭锛氬幓闄よ竟妗?*/
+  background: transparent; /* 关键：去除背景 */
+  border: none; /* 关键：去除边框 */
   border-radius: 0;
 }
 
-/* 鎮仠鏁堟灉锛氬彉浜紝鍍忓師鐢熷浘鏍囦竴鏍?*/
+/* 悬停效果：变亮，接近原生图标风格 */
 .art-wrap :deep(.extra-btn:hover),
 .art-wrap :deep(.extra-control.open .extra-btn) {
   color: #fff;
   opacity: 1;
 }
 
-/* 鏂囨湰寰皟 */
+/* 文本微调 */
 .art-wrap :deep(.extra-text) {
   font-weight: 500;
   white-space: nowrap;
 }
 
-/* 鍥炬爣寰皟 */
+/* 图标微调 */
 .art-wrap :deep(.extra-icon) {
   display: flex;
   align-items: center;
   justify-content: center;
 }
 
-/* --- 涓嬫媺鑿滃崟 (淇濇寔鍘熸湁閫昏緫锛屽井璋冧綅缃? --- */
+/* --- 下拉菜单（保留原有逻辑，仅微调位置） --- */
 .art-wrap :deep(.extra-menu) {
   position: absolute;
   left: 50%;
   transform: translateX(-50%) translateY(10px);
-  bottom: 45px; /* 鎺у埗鏍忛珮搴︿箣涓?*/
-  background: rgba(21, 21, 21, 0.9); /* 娣辫壊鑳屾櫙 */
+  bottom: 45px; /* 位于控制栏上方 */
+  background: rgba(21, 21, 21, 0.9); /* 深色背景 */
   border: 1px solid rgba(255, 255, 255, 0.1);
   border-radius: 4px;
   padding: 5px 0;

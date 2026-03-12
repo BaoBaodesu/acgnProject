@@ -109,7 +109,7 @@ const goDetail = (id) => {
 const goScheduleMore = () => router.push("/anime/update")
 const activeSeasonKey = ref("")
 const goNewAnimeView = () => router.push({ path: "/anime/new", query: activeSeasonKey.value ? { season: activeSeasonKey.value } : undefined })
-const goNewRank = () => router.push("/new-rank")
+const goNewRank = () => router.push({ path: "/anime/new", query: activeSeasonKey.value ? { season: activeSeasonKey.value } : undefined })
 const goHotRank = () => router.push("/hot-rank")
 const goEpisode = (animeId, episode) => {
   if (!animeId) return
@@ -186,7 +186,7 @@ const buildRankList = (items) =>
     items.map((item, index) => ({
       id: item.id,
       title: item.title,
-      extra: item.releaseDate ? `开播：${item.releaseDate}` : `排名 ${index + 1}`,
+      extra: (item.extra != null && item.extra !== '') ? item.extra : (item.releaseDate ? `开播：${item.releaseDate}` : `排名 ${index + 1}`),
       cover: item.cover,
     }))
 

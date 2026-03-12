@@ -127,7 +127,7 @@ public class AdminCommentModerationServiceImpl implements AdminCommentModeration
             throw new IllegalArgumentException("评论状态不合法");
         }
         if ((Objects.equals(comment.getStatus(), 2) || Objects.equals(comment.getIsDeleted(), 1)) && nextStatus != 2) {
-            throw new IllegalArgumentException("宸插垹闄よ瘎璁轰笉鍙仮澶?");
+            throw new IllegalArgumentException("已删除评论不可恢复");
         }
         boolean wasVisible = isVisible(comment);
         Comment update = new Comment();
@@ -244,7 +244,7 @@ public class AdminCommentModerationServiceImpl implements AdminCommentModeration
         update.setId(reportId);
         update.setStatus(2);
         applyReportProcessMetadata(update, operatorId, StringUtils.hasText(request == null ? null : request.getRemark())
-                ? request.getRemark().trim() : "???");
+                ? request.getRemark().trim() : "审核驳回");
         commentReportMapper.updateById(update);
     }
 
@@ -688,3 +688,5 @@ public class AdminCommentModerationServiceImpl implements AdminCommentModeration
         }
     }
 }
+
+

@@ -428,7 +428,7 @@ export async function getAnimeRanking() {
         id: item.id,
         title: item.title || "未命名番剧",
         cover: toAbsoluteUrl(item.cover),
-        extra: item.extra != null ? item.extra : (item.releaseDate ? `开播：${item.releaseDate}` : ""),
+        extra: (item.extra != null && item.extra !== "") ? item.extra : (item.releaseDate ? `开播：${item.releaseDate}` : ""),
     })
     return {
         newRank: Array.isArray(payload.newRank) ? payload.newRank.map(mapItem) : [],

@@ -1,4 +1,4 @@
-﻿<template>
+<template>
   <div class="page-wrap">
     <ContentState
         :loading="isLoading"
@@ -96,7 +96,7 @@
           </div>
 
           <div class="module-box" v-if="recommends.length">
-            <div class="aside-title">鐩稿叧鎺ㄨ崘</div>
+            <div class="aside-title">相关推荐</div>
             <RecommendList :list="recommends" @open="openRecommend"/>
           </div>
         </div>
@@ -330,11 +330,11 @@ function normQ(q) {
 }
 
 function sortSourcesLatestFirst(list = []) {
-  // 鐢?URL 閲岀殑鏃堕棿鎴?鏂囦欢鍚嶅仛涓€涓€滃€掑簭鈥濓紝鏂版枃浠跺湪鍓?
+  // 用 URL 里的时间戳/文件名做倒序，新文件排在前面
   const arr = [...list];
   arr.sort((a, b) => {
     const sa = a?.url || '', sb = b?.url || '';
-    return sb.localeCompare(sa); // 瀛楃涓插€掑簭锛?..230530_... 浼氭帓鍦?...225233_... 鍓?
+    return sb.localeCompare(sa); // 字符串倒序：...230530_... 会排在 ...225233_... 前
   });
   return arr;
 }
@@ -379,7 +379,7 @@ function mapComment(item = {}) {
   const replies = Array.isArray(item.replies) ? item.replies.map(mapComment) : []
   return {
     id: toIdString(item.id),
-    username: item.username || '鍖垮悕鐢ㄦ埛',
+    username: item.username || '匿名用户',
     avatar: item.avatar ? toAbsoluteUrl(item.avatar) : defaultAvatar,
     content: item.content || '',
     timeText: item.timeText || '',
@@ -534,8 +534,8 @@ async function loadComments(reset = false) {
       })
     }
   } catch (error) {
-    console.error('鍔犺浇璇勮澶辫触', error)
-    ElMessage.error(error?.message || '璇勮鍔犺浇澶辫触')
+    console.error('加载评论失败', error)
+    ElMessage.error(error?.message || '评论加载失败')
   } finally {
     if (fetchId === commentFetchId) {
       commentLoading.value = false
@@ -550,7 +550,7 @@ async function loadMoreComments() {
 
 async function loadEpisode() {
   if (!contentId.value) {
-    loadError.value = '鏃犳晥鐨勮棰慖D'
+    loadError.value = '无效的视频ID'
     ep.value = null
     return
   }
@@ -584,8 +584,8 @@ async function loadEpisode() {
         : []
     updateCurrentEpisode(pendingEpisodeId.value)
   } catch (error) {
-    console.error('鍔犺浇鍓ч泦淇℃伅澶辫触', error)
-    loadError.value = error?.message || '鍔犺浇澶辫触锛岃绋嶅悗閲嶈瘯'
+    console.error('加载剧集信息失败', error)
+    loadError.value = error?.message || '加载失败，请稍后重试'
     ep.value = null
     episodeList.value = []
     animeDetail.value = null
@@ -870,7 +870,7 @@ function confirmDownload(){
   const match = resolveSourceByQuality(sortSourcesLatestFirst(sources), downloadQuality.value || quality.value)
   const url = match?.url || ep.value?.downloadUrl || currentPlayUrl.value
   if (!url) {
-    ElMessage.warning('鏆傛棤鍙笅杞界殑瑙嗛閾炬帴')
+    ElMessage.warning('暂无可下载的视频链接')
     return
   }
   const a = document.createElement('a')
@@ -952,8 +952,8 @@ async function onToggleLikeAction(nextLiked){
     state.value.disliked = prevDisliked
     stats.value.like = prevLikeCount
     stats.value.dislike = prevDislikeCount
-    console.error('鍒囨崲鐐硅禐澶辫触', error)
-    ElMessage.error(error?.message || '鎿嶄綔澶辫触')
+    console.error('切换点赞失败', error)
+    ElMessage.error(error?.message || '操作失败')
   } finally {
     interactionLoading.value = false
   }
@@ -999,8 +999,8 @@ async function onToggleDislikeAction(nextDisliked){
     state.value.liked = prevLiked
     stats.value.dislike = prevDislikeCount
     stats.value.like = prevLikeCount
-    console.error('鍒囨崲鐐硅俯澶辫触', error)
-    ElMessage.error(error?.message || '鎿嶄綔澶辫触')
+    console.error('切换点踩失败', error)
+    ElMessage.error(error?.message || '操作失败')
   } finally {
     interactionLoading.value = false
   }
@@ -1041,8 +1041,8 @@ async function toggleCollect(next){
     }
   } catch (error) {
     state.value.collected = prev
-    console.error('鏀惰棌澶辫触', error)
-    ElMessage.error(error?.message || '鏀惰棌澶辫触')
+    console.error('收藏失败', error)
+    ElMessage.error(error?.message || '收藏失败')
   } finally {
     interactionLoading.value = false
   }
@@ -1068,8 +1068,8 @@ async function toggleSubscribe(next){
     }
   } catch (error) {
     state.value.subscribed = prev
-    console.error('璁㈤槄澶辫触', error)
-    ElMessage.error(error?.message || '璁㈤槄澶辫触')
+    console.error('订阅失败', error)
+    ElMessage.error(error?.message || '订阅失败')
   } finally {
     interactionLoading.value = false
   }
@@ -1127,8 +1127,8 @@ async function handlePostComment(text) {
       ElMessage.success('评论已发布')
     }
   } catch (error) {
-    console.error('鍙戝竷璇勮澶辫触', error)
-    ElMessage.error(error?.message || '鍙戝竷澶辫触')
+    console.error('发布评论失败', error)
+    ElMessage.error(error?.message || '发布失败')
   }
 }
 
@@ -1172,8 +1172,8 @@ async function handleCommentLike(id) {
       target.likedByCurrentUser = true
     }
   } catch (error) {
-    console.error('鏇存柊璇勮鐐硅禐澶辫触', error)
-    ElMessage.error(error?.message || '鎿嶄綔澶辫触')
+    console.error('更新评论点赞失败', error)
+    ElMessage.error(error?.message || '操作失败')
   }
 }
 
@@ -1196,8 +1196,8 @@ async function handleCommentDislike(id) {
       target.dislikedByCurrentUser = true
     }
   } catch (error) {
-    console.error('鏇存柊璇勮鐐硅俯澶辫触', error)
-    ElMessage.error(error?.message || '鎿嶄綔澶辫触')
+    console.error('更新评论点踩失败', error)
+    ElMessage.error(error?.message || '操作失败')
   }
 }
 
@@ -1210,8 +1210,8 @@ async function handleCommentReport(payload) {
     target.reportedByCurrentUser = true
     ElMessage.success('举报已提交')
   } catch (error) {
-    console.error('涓炬姤璇勮澶辫触', error)
-    ElMessage.error(error?.message || '涓炬姤澶辫触')
+    console.error('举报评论失败', error)
+    ElMessage.error(error?.message || '举报失败')
   }
 }
 
@@ -1243,8 +1243,8 @@ async function handleLoadReplies({ parentCommentId }) {
       }
     }
   } catch (e) {
-    console.error('鍔犺浇鍥炲澶辫触', e)
-    ElMessage.error(e?.message || '鍔犺浇澶辫触')
+    console.error('加载回复失败', e)
+    ElMessage.error(e?.message || '加载失败')
   }
 }
 
@@ -1308,8 +1308,8 @@ onBeforeUnmount(() => {
 </script>
 
 <style scoped>
-/* 鈥斺€?鍩虹瀹瑰櫒涓庡竷灞€锛堟闈㈠ぇ灞忥級 鈥斺€?*/
-/* 瀹瑰櫒锛氭渶澶у搴?1600锛屽乏鍙崇暀鐧?20 */
+/* 基础容器与布局（桌面大屏） */
+/* 容器：最大宽度 1600，左右留白 20 */
 .page-wrap {
   width: 100%;
   max-width: 1600px;
@@ -1317,7 +1317,7 @@ onBeforeUnmount(() => {
   padding: 16px 20px;
 }
 
-/* 缃戞牸锛氫富鍒?+ 360px 渚ф爮锛屽垪闂磋窛 16 */
+/* 网格：主列 + 360px 侧栏，列间距 16 */
 .grid {
   display: grid;
   grid-template-columns: 1fr 360px;
@@ -1334,10 +1334,10 @@ onBeforeUnmount(() => {
   box-shadow: 0 4px 12px rgba(0,0,0,.06);
 }
 
-.player-box { padding: 0; } /* 鎾斁鍣ㄥ鍣ㄥ幓鍐呰竟璺?*/
+.player-box { padding: 0; } /* 播放器容器去内边距 */
 .aside-title { font-weight: 600; margin-bottom: 8px; }
 
-/* 濡傛灉浣犵敤浜嗕繚鎸?16:9 鐨勫鍖呰９锛堝彲閫夛級锛屼繚鎸佹挱鏀惧櫒鑷€傚簲 */
+/* 如果使用了 16:9 外包裹（可选），保持播放器自适应 */
 .player-aspect {
   position: relative;
   width: 100%;
@@ -1353,28 +1353,28 @@ onBeforeUnmount(() => {
   width: 100%; height: 100%;
 }
 
-/* 鈥斺€?鏂偣涓€锛氣墹1600 鈥斺€?閫傞厤瀹藉睆鍒颁腑灞忥紝鐣ョ缉甯冨眬 鈥斺€?*/
+/* 断点一：<=1600，适配宽屏到中屏，略缩布局 */
 @media (max-width: 1600px) {
   .page-wrap { max-width: 1400px; padding: 16px; }
   .grid { grid-template-columns: 1fr 340px; gap: 14px; }
 }
 
-/* 鈥斺€?鏂偣浜岋細鈮?400 鈥斺€?甯歌绗旇鏈?1536/1366 鏇寸揣鍑?鈥斺€?*/
+/* 断点二：<=1400，常见笔记本 1536/1366 更紧凑 */
 @media (max-width: 1400px) {
   .page-wrap { max-width: 1280px; padding: 14px 16px; }
   .grid { grid-template-columns: 1fr 320px; gap: 14px; }
   .module-box { padding: 10px; }
 }
 
-/* 鈥斺€?鏂偣涓夛細鈮?200 鈥斺€?灏忎竴鐐圭殑绗旂數锛屼晶鏍?300锛岄棿璺?12 鈥斺€?*/
+/* 断点三：<=1200，较小笔记本，侧栏 300，间距 12 */
 @media (max-width: 1200px) {
   .page-wrap { max-width: 1140px; padding: 12px 14px; }
   .grid { grid-template-columns: 1fr 300px; gap: 12px; }
-  /* 浜掑姩鏉″厑璁告崲琛岋紝閬垮厤婧㈠嚭锛堝闇€鏀惧埌 InteractionBar.vue 鍐呭垯蹇界暐杩欐潯锛?*/
+  /* 互动栏允许换行，避免溢出（若已在 InteractionBar.vue 处理可删除） */
   .interaction-bar { flex-wrap: wrap; }
 }
 
-/* 鈥斺€?鏂偣鍥涳細鈮?000 鈥斺€?骞虫澘/鏇寸獎绗旇鏈紝鍗曞垪鍫嗗彔 鈥斺€?*/
+/* 断点四：<=1000，平板/小屏笔记本，单列堆叠 */
 @media (max-width: 1000px) {
   .page-wrap { max-width: 100%; padding: 10px 12px; }
   .grid { grid-template-columns: 1fr; gap: 12px; }
@@ -1382,7 +1382,7 @@ onBeforeUnmount(() => {
   .module-box { padding: 10px; }
 }
 
-/* 鈥斺€?鏂偣浜旓細鈮?68 鈥斺€?鎵嬫満杩涗竴姝ョ揣鍑戯紙鍙€夛級 鈥斺€?*/
+/* 断点五：<=768，手机端进一步紧凑（可选） */
 @media (max-width: 768px) {
   .page-wrap { padding: 8px 10px; }
   .module-box { border-radius: 6px; }

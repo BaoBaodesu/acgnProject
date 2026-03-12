@@ -136,64 +136,130 @@ public class PortalNewAnimeService {
     }
 
     /**
-     * 新番排行榜：按开播日期倒序、播放量倒序；热门番剧榜：按历史热度（观看+点赞+收藏）倒序。
+     * 新番排行榜：优先从活跃季度取新番 ID，按综合热度排序；无季度时兜底为最近更新番剧按热度排序。
+     * 热门番剧榜：全量番剧按综合热度排序。
      */
     public AnimeRankingResponse getAnimeRanking() {
+        StoredConfig config = loadConfig();
+        List<Long> newAnimeIds = getActiveSeasonContentIds(config);
+
+        List<AnimeRankItem> newRank;
+        if (!CollectionUtils.isEmpty(newAnimeIds)) {
+            newRank = buildRankByIds(newAnimeIds);
+        } else {
+            newRank = buildRankByLatestUpdated();
+        }
+
+        List<AnimeRankItem> hotRank = buildHotRank();
+
+        AnimeRankingResponse resp = new AnimeRankingResponse();
+        resp.setNewRank(newRank != null ? newRank : Collections.emptyList());
+        resp.setHotRank(hotRank != null ? hotRank : Collections.emptyList());
+        return resp;
+    }
+
+    /** 从配置中提取活跃季度下所有 contentId */
+    private List<Long> getActiveSeasonContentIds(StoredConfig config) {
+        if (config == null || !StringUtils.hasText(config.getActiveSeasonId()) || CollectionUtils.isEmpty(config.getSeasons())) {
+            return Collections.emptyList();
+        }
+        String activeId = config.getActiveSeasonId().trim();
+        return config.getSeasons().stream()
+                .filter(season -> activeId.equals(season.getId()))
+                .findFirst()
+                .map(season -> {
+                    if (CollectionUtils.isEmpty(season.getList())) {
+                        return Collections.<Long>emptyList();
+                    }
+                    return season.getList().stream()
+                            .map(StoredSeasonItem::getContentId)
+                            .filter(Objects::nonNull)
+                            .collect(Collectors.toList());
+                })
+                .orElse(Collections.emptyList());
+    }
+
+    /** 综合热度分：view*0.8 + like*1.5 + collect*3.0 + comment*1.2 + share*1.0 */
+    private double calcHotScore(ContentStats stats) {
+        if (stats == null) {
+            return 0.0;
+        }
+        long v = stats.getViewCount() != null ? stats.getViewCount() : 0L;
+        long like = stats.getLikeCount() != null ? stats.getLikeCount() : 0L;
+        long collect = stats.getCollectCount() != null ? stats.getCollectCount() : 0L;
+        long comment = stats.getCommentCount() != null ? stats.getCommentCount() : 0L;
+        long share = stats.getShareCount() != null ? stats.getShareCount() : 0L;
+        return v * 0.8 + like * 1.5 + collect * 3.0 + comment * 1.2 + share * 1.0;
+    }
+
+    /** 给定番剧 ID 列表，查 content_stats 计算热度分并排序，取前 RANKING_LIMIT */
+    private List<AnimeRankItem> buildRankByIds(List<Long> ids) {
+        if (CollectionUtils.isEmpty(ids)) {
+            return Collections.emptyList();
+        }
         List<Content> contents = contentService.lambdaQuery()
+                .in(Content::getId, ids)
                 .eq(Content::getContentType, ContentType.ANIME.getCode())
                 .list();
         if (CollectionUtils.isEmpty(contents)) {
-            AnimeRankingResponse resp = new AnimeRankingResponse();
-            resp.setNewRank(Collections.emptyList());
-            resp.setHotRank(Collections.emptyList());
-            return resp;
+            return Collections.emptyList();
         }
-        List<Long> ids = contents.stream().map(Content::getId).filter(Objects::nonNull).collect(Collectors.toList());
+        List<Long> contentIds = contents.stream().map(Content::getId).filter(Objects::nonNull).collect(Collectors.toList());
         Map<Long, Content> contentMap = contents.stream().collect(Collectors.toMap(Content::getId, Function.identity(), (a, b) -> a));
-        Map<Long, Anime> animeMap = animeMapper.selectBatchIds(ids).stream().collect(Collectors.toMap(Anime::getId, Function.identity(), (a, b) -> a));
-        List<ContentStats> statsList = contentStatsService.lambdaQuery().in(ContentStats::getContentId, ids).list();
+        Map<Long, Anime> animeMap = animeMapper.selectBatchIds(contentIds).stream().collect(Collectors.toMap(Anime::getId, Function.identity(), (a, b) -> a));
+        List<ContentStats> statsList = contentStatsService.lambdaQuery().in(ContentStats::getContentId, contentIds).list();
         Map<Long, ContentStats> statsMap = statsList.stream().collect(Collectors.toMap(ContentStats::getContentId, Function.identity(), (a, b) -> a));
 
-        List<AnimeRankItem> candidates = new ArrayList<>();
-        for (Long id : ids) {
+        List<AnimeRankItem> items = new ArrayList<>();
+        for (Long id : contentIds) {
             Content c = contentMap.get(id);
             if (c == null) continue;
             Anime a = animeMap.get(id);
             ContentStats s = statsMap.get(id);
+            double hotScore = calcHotScore(s);
             AnimeRankItem item = new AnimeRankItem();
             item.setId(id);
             item.setTitle(c.getTitle() != null ? c.getTitle() : "未命名番剧");
             item.setCover(c.getCoverUrl());
             item.setReleaseDate(a != null && a.getReleaseDate() != null ? a.getReleaseDate().toString() : null);
-            item.setViewCount(s != null && s.getViewCount() != null ? s.getViewCount() : 0L);
+            long viewCount = s != null && s.getViewCount() != null ? s.getViewCount() : 0L;
+            item.setViewCount(viewCount);
             item.setLikeCount(s != null && s.getLikeCount() != null ? s.getLikeCount() : 0L);
             item.setCollectCount(s != null && s.getCollectCount() != null ? s.getCollectCount() : 0L);
-            item.setExtra(item.getReleaseDate() != null ? "开播：" + item.getReleaseDate() : "");
-            candidates.add(item);
+            item.setHotScore(hotScore);
+            item.setExtra("热度：" + Math.round(hotScore) + " | 播放：" + viewCount);
+            items.add(item);
         }
-
-        List<AnimeRankItem> newRank = candidates.stream()
-                .sorted(Comparator
-                        .comparing(AnimeRankItem::getReleaseDate, Comparator.nullsLast(Comparator.naturalOrder()))
-                        .reversed()
-                        .thenComparing(AnimeRankItem::getViewCount, Comparator.nullsLast(Comparator.naturalOrder()))
-                        .reversed())
+        return items.stream()
+                .sorted(Comparator.comparingDouble((AnimeRankItem item) -> item.getHotScore() != null ? item.getHotScore() : 0.0).reversed())
                 .limit(RANKING_LIMIT)
                 .collect(Collectors.toList());
+    }
 
-        List<AnimeRankItem> hotRank = candidates.stream()
-                .sorted(Comparator.comparingLong((AnimeRankItem item) ->
-                        (item.getViewCount() != null ? item.getViewCount() : 0L)
-                                + (item.getLikeCount() != null ? item.getLikeCount() : 0L)
-                                + (item.getCollectCount() != null ? item.getCollectCount() : 0L))
-                        .reversed())
-                .limit(RANKING_LIMIT)
-                .collect(Collectors.toList());
+    /** 兜底：最近更新的番剧，按综合热度排序取前 RANKING_LIMIT */
+    private List<AnimeRankItem> buildRankByLatestUpdated() {
+        List<Content> contents = contentService.lambdaQuery()
+                .eq(Content::getContentType, ContentType.ANIME.getCode())
+                .orderByDesc(Content::getUpdateTime)
+                .last("LIMIT 100")
+                .list();
+        if (CollectionUtils.isEmpty(contents)) {
+            return Collections.emptyList();
+        }
+        List<Long> ids = contents.stream().map(Content::getId).filter(Objects::nonNull).collect(Collectors.toList());
+        return buildRankByIds(ids);
+    }
 
-        AnimeRankingResponse resp = new AnimeRankingResponse();
-        resp.setNewRank(newRank);
-        resp.setHotRank(hotRank);
-        return resp;
+    /** 全量番剧按综合热度排序取前 RANKING_LIMIT */
+    private List<AnimeRankItem> buildHotRank() {
+        List<Content> contents = contentService.lambdaQuery()
+                .eq(Content::getContentType, ContentType.ANIME.getCode())
+                .list();
+        if (CollectionUtils.isEmpty(contents)) {
+            return Collections.emptyList();
+        }
+        List<Long> ids = contents.stream().map(Content::getId).filter(Objects::nonNull).collect(Collectors.toList());
+        return buildRankByIds(ids);
     }
 
     private StoredConfig loadConfig() {
@@ -863,5 +929,7 @@ public class PortalNewAnimeService {
         private Long viewCount;
         private Long likeCount;
         private Long collectCount;
+        /** 综合热度分，用于排序与展示 */
+        private Double hotScore;
     }
 }
