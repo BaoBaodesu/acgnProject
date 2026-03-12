@@ -17,7 +17,7 @@
         <template #default="{ row }">¥{{ toYuan(row.priceCent) }}</template>
       </el-table-column>
       <el-table-column prop="bonusPoints" label="赠送点数" width="110" />
-      <el-table-column label="状态" width="120">
+      <el-table-column label="状态" width="200">
         <template #default="{ row }">
           <el-switch
             :model-value="Number(row.status)"

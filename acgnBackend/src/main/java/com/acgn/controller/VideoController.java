@@ -96,7 +96,26 @@ public class VideoController {
 
     @PostMapping("/{contentId:\\d+}/episodes")
     public boolean addEpisode(@PathVariable Long contentId, @RequestBody VideoEpisode ep) {
+        // 避免违反 (content_id, ep_no) 唯一约束：先检查是否已存在同集数分集
+        Integer epNo = ep.getEpNo();
+        if (epNo != null && epNo > 0) {
+            VideoEpisode existing = episodeService.lambdaQuery()
+                    .eq(VideoEpisode::getContentId, contentId)
+                    .eq(VideoEpisode::getEpNo, epNo)
+                    .one();
+            if (existing != null) {
+                // 已存在则走更新逻辑，沿用统一的状态/通知处理
+                return updateEpisode(existing.getId(), ep);
+            }
+        }
+
         ep.setContentId(contentId);
+        if (ep.getStatus() == null) {
+            ep.setStatus(1);
+        }
+        if (ep.getNotified() == null) {
+            ep.setNotified(0);
+        }
         if (ep.getScheduledPublishTime() != null) {
             ep.setStatus(0);
             ep.setNotified(0);

@@ -154,19 +154,42 @@ public class AnimeServiceImpl extends ServiceImpl<AnimeMapper, Anime> implements
     }
 
     @Override
-    public Page<Anime> pageQuery(Page<Anime> page, String keyword, Integer status, String region) {
+    public Page<Anime> pageQuery(Page<Anime> page, String keyword, Integer status, String region, boolean includeAll) {
         LambdaQueryWrapper<Anime> qw = new LambdaQueryWrapper<Anime>();
         boolean hasKeyword = keyword != null && !keyword.trim().isEmpty();
         boolean hasRegion = region != null && !region.trim().isEmpty();
 
         qw.like(hasKeyword, Anime::getTitleCn, keyword)
                 .eq(status != null, Anime::getStatus, status)
+                .in(status == null && !includeAll, Anime::getStatus, java.util.Arrays.asList(1, 2))
                 .eq(hasRegion, Anime::getRegion, region)
                 .orderByDesc(Anime::getUpdateTime)
                 .orderByDesc(Anime::getCreateTime)
                 .orderByDesc(Anime::getId);
 
         return this.page(page, qw);
+    }
+
+    @Override
+    @Transactional
+    public boolean updateShelfStatus(Long id, boolean online) {
+        if (id == null) {
+            return false;
+        }
+        Anime anime = this.getById(id);
+        if (anime == null) {
+            return false;
+        }
+
+        anime.setStatus(online ? 1 : 3);
+        this.updateById(anime);
+
+        if (online) {
+            contentService.restoreById(id, 1);
+        } else {
+            contentService.markDeletedById(id);
+        }
+        return true;
     }
 
     @Override

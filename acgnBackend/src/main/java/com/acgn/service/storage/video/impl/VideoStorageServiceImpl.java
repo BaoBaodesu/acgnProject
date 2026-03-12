@@ -25,8 +25,6 @@ import java.nio.file.Files;
 import java.nio.file.Path;
 import java.nio.file.Paths;
 import java.nio.file.StandardCopyOption;
-import java.time.LocalDate;
-import java.time.format.DateTimeFormatter;
 import java.util.Comparator;
 import java.util.Locale;
 import java.util.stream.Stream;
@@ -35,8 +33,6 @@ import java.util.stream.Stream;
 @Service
 @RequiredArgsConstructor
 public class VideoStorageServiceImpl implements VideoStorageService {
-
-    private static final DateTimeFormatter DATE_FORMATTER = DateTimeFormatter.BASIC_ISO_DATE;
 
     private final StorageProperties storageProperties;
     private final VideoMediaService videoMediaService;
@@ -59,10 +55,10 @@ public class VideoStorageServiceImpl implements VideoStorageService {
                 : null;
 
         Path base = Paths.get(storageProperties.getLocalRoot()).toAbsolutePath().normalize();
+        // 目录结构：/video/{contentId}/ep{episodeNo}
         Path dir = base.resolve("video")
                 .resolve(String.valueOf(contentId))
-                .resolve("ep" + episodeNo)
-                .resolve(LocalDate.now().format(DATE_FORMATTER));
+                .resolve("ep" + episodeNo);
         Files.createDirectories(dir);
 
         String orig = StringUtils.cleanPath(file.getOriginalFilename() == null ? "video.mp4" : file.getOriginalFilename());

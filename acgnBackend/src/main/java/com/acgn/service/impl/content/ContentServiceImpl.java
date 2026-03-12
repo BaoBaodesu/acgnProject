@@ -46,4 +46,21 @@ public class ContentServiceImpl extends ServiceImpl<ContentMapper, Content> impl
         }
         return SqlHelper.retBool(this.getBaseMapper().deletePhysicalById(id));
     }
+
+    @Override
+    public boolean markDeletedById(Long id) {
+        if (id == null) {
+            return false;
+        }
+        return SqlHelper.retBool(this.getBaseMapper().markDeletedById(id));
+    }
+
+    @Override
+    public boolean restoreById(Long id, Integer status) {
+        if (id == null) {
+            return false;
+        }
+        int restoreStatus = status == null ? 1 : status;
+        return SqlHelper.retBool(this.getBaseMapper().restoreById(id, restoreStatus));
+    }
 }

@@ -170,6 +170,11 @@ public class ComicServiceImpl extends ServiceImpl<ComicMapper, Comic> implements
             wrapper.in(Comic::getId, contentIds);
         }
 
+        // 按最新更新时间倒序排序，最新更新的漫画排在前面
+        wrapper.orderByDesc(Comic::getUpdateTime)
+                .orderByDesc(Comic::getUploadTime)
+                .orderByDesc(Comic::getId);
+
         return this.page(page, wrapper);
     }
 

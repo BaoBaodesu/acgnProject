@@ -98,7 +98,18 @@ public class HistoryServiceImpl implements HistoryService {
             records.add(dto);
         }
 
-        Map<LocalDate, List<HistoryRecordDTO>> grouped = records.stream()
+        // 去重：同一天内，同一内容/同一集只保留最新一条记录
+        Map<String, HistoryRecordDTO> uniqueByKey = new LinkedHashMap<>();
+        for (HistoryRecordDTO record : records) {
+            String key = buildDedupKey(record);
+            if (!uniqueByKey.containsKey(key)) {
+                uniqueByKey.put(key, record);
+            }
+        }
+
+        List<HistoryRecordDTO> uniqueRecords = new ArrayList<>(uniqueByKey.values());
+
+        Map<LocalDate, List<HistoryRecordDTO>> grouped = uniqueRecords.stream()
                 .collect(Collectors.groupingBy(
                         r -> r.getLastViewedAt().toLocalDate(),
                         LinkedHashMap::new,
@@ -224,6 +235,28 @@ public class HistoryServiceImpl implements HistoryService {
         if (contentType != null && contentType != 5) {
             incrementContentViewCount(contentId, contentType);
         }
+    }
+
+    /**
+     * 构造用于历史记录去重的 key，同一内容/同一集认为是同一条记录。
+     */
+    private String buildDedupKey(HistoryRecordDTO dto) {
+        StringBuilder key = new StringBuilder();
+        key.append(dto.getContentType() == null ? 0 : dto.getContentType())
+                .append('#')
+                .append(dto.getContentId() == null ? 0L : dto.getContentId());
+
+        if (dto.getEpisodeId() != null) {
+            key.append("#epId:").append(dto.getEpisodeId());
+        } else if (dto.getEpisodeNo() != null) {
+            key.append("#epNo:").append(dto.getEpisodeNo());
+        } else if (dto.getChapterId() != null) {
+            key.append("#chId:").append(dto.getChapterId());
+        } else if (dto.getPageNo() != null) {
+            key.append("#page:").append(dto.getPageNo());
+        }
+
+        return key.toString();
     }
 
     private void incrementContentViewCount(Long contentId, Integer contentType) {

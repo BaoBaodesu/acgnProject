@@ -16,4 +16,8 @@ public interface ContentService extends IService<Content> {
 
 
     boolean removeByIdForce(Long id);
+
+    boolean markDeletedById(Long id);
+
+    boolean restoreById(Long id, Integer status);
 }

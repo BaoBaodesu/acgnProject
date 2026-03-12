@@ -97,8 +97,9 @@ public class AnimeController {
                                   @RequestParam(defaultValue = "10") long pageSize,
                                   @RequestParam(required = false) String keyword,
                                   @RequestParam(required = false) Integer status,
-                                  @RequestParam(required = false) String region) {
-        return page(pageNum, pageSize, keyword, status, region);
+                                  @RequestParam(required = false) String region,
+                                  @RequestParam(defaultValue = "false") boolean includeAll) {
+        return page(pageNum, pageSize, keyword, status, region, includeAll);
     }
 
     @GetMapping
@@ -106,9 +107,10 @@ public class AnimeController {
                             @RequestParam(defaultValue = "10") long pageSize,
                             @RequestParam(required = false) String keyword,
                             @RequestParam(required = false) Integer status,
-                            @RequestParam(required = false) String region) {
+                            @RequestParam(required = false) String region,
+                            @RequestParam(defaultValue = "false") boolean includeAll) {
         // 返回 Page<Anime>，前端再通过 /content/{id} 补标题/封面/内容状态
-        return animeService.pageQuery(new Page<>(pageNum, pageSize), keyword, status, region);
+        return animeService.pageQuery(new Page<>(pageNum, pageSize), keyword, status, region, includeAll);
     }
 
     @DeleteMapping("/{id:\\d+}")

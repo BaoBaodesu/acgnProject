@@ -138,7 +138,11 @@
         <div class="form-grid">
           <!-- 关联番剧 -->
           <el-form-item label="关联番剧" class="full">
-            <AnimeSelectDialog @selected="onAnimeSelected" />
+            <AnimeSelectDialog
+              :button-text="form.animeTitle || '选择关联番剧'"
+              :display-selected-title="false"
+              @selected="onAnimeSelected"
+            />
           </el-form-item>
 
           <!-- 标题 -->
@@ -231,7 +235,7 @@
             </div>
           </template>
         </el-table-column>
-        <el-table-column prop="title" label="标题" min-width="200">
+        <el-table-column prop="title" label="标题" min-width="120">
           <template #default="{ row }">
             <span>{{ row.title }}</span>
             <el-tag v-if="row.scheduledPublishTime" type="info" size="small" class="episode-schedule-tag">定时 {{ row.scheduledPublishTime }}</el-tag>
@@ -243,12 +247,12 @@
           </template>
         </el-table-column>
         <el-table-column prop="publishTime" label="发布时间" width="180" />
-        <el-table-column label="清晰度" width="160">
+        <el-table-column label="清晰度" width="260">
           <template #default="scope">
             <el-tag v-for="src in scope.row.sources" :key="src.id" class="quality-tag">{{ src.quality }}</el-tag>
           </template>
         </el-table-column>
-        <el-table-column label="操作" width="240">
+        <el-table-column label="操作" width="340">
           <template #default="scope">
             <el-button type="primary" size="small" @click="openEpisodeDialog('edit', scope.row)">编辑</el-button>
             <el-button type="primary" size="small" @click="openMediaDialog(scope.row)">媒资</el-button>
@@ -367,13 +371,18 @@
             <div v-if="videoUploadLoading || uploadPercentMedia > 0" class="media-progress">
               <div class="progress-row">
                 <span class="progress-label">上传进度</span>
-                <el-progress :percentage="uploadPercentMedia" :status="uploadPercentMedia === 100 ? 'success' : undefined" />
+                <el-progress
+                    style="width: 320px"
+                    :percentage="uploadPercentMedia"
+                    :status="uploadPercentMedia === 100 ? 'success' : undefined"
+                />
               </div>
             </div>
             <div v-if="transcodeProgress.length" class="media-progress">
               <div class="progress-row" v-for="item in transcodeProgress" :key="item.quality">
                 <div class="progress-label">{{ item.quality }}<span class="progress-status">{{ progressStatusText(item) }}</span></div>
                 <el-progress
+                    style="width: 320px"
                     :percentage="normalizeProgress(item.progress)"
                     :status="progressStatusType(item)"
                     striped
@@ -452,8 +461,11 @@ const adminSettings = getSettings()
 
 function onAnimeSelected(anime) {
   form.animeId = anime.id
-  form.title = anime.title
-  ElMessage.success(`已选择番剧：${anime.title}`)
+  form.animeTitle = anime.title || ''
+  if (!form.title) {
+    form.title = anime.title || ''
+  }
+  ElMessage.success(`已选择番剧：${form.animeTitle || anime.title}`)
 }
 
 /* ───────────────── 筛选与列表 ───────────────── */
@@ -605,6 +617,7 @@ const dialogMode = ref('create')
 const form = reactive({
   id: null,
   animeId: null,
+  animeTitle: '',
   title: '',
   coverUrl: '',
   status: 1,
@@ -771,6 +784,7 @@ async function openEditDialog(row) {
     Object.assign(form, {
       id: row.id,
       animeId: row.id,
+      animeTitle: detail?.title || meta?.title || row.title || '',
       title: detail?.title || meta?.title || '',
       coverUrl: meta?.raw?.coverUrl || meta?.coverUrl || '',
       status: meta?.raw?.status ?? row.statusCode ?? 1,
@@ -1142,12 +1156,19 @@ async function saveEpisode() {
   if (episodeForm.schedulePublish) {
     episodeForm.status = 0
   }
+  const normalizedStatus = episodeForm.status === 0 || episodeForm.status === 1
+      ? episodeForm.status
+      : (episodeForm.schedulePublish ? 0 : 1)
+  const normalizedSendNotify = episodeForm.sendNotify === true
+  episodeForm.status = normalizedStatus
+  episodeForm.sendNotify = normalizedSendNotify
+
   const payload = {
     epNo: episodeForm.epNo,
     title: episodeForm.title,
     publishTime: episodeForm.schedulePublish && episodeForm.publishTime ? episodeForm.publishTime : null,
-    status: episodeForm.status,
-    sendNotify: episodeForm.sendNotify,
+    status: normalizedStatus,
+    sendNotify: normalizedSendNotify,
   }
   if (episodeForm.schedulePublish && episodeForm.publishTime) {
     payload.scheduledPublishTime = episodeForm.publishTime

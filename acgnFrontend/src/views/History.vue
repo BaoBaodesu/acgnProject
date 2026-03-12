@@ -1,12 +1,12 @@
-﻿<template>
+<template>
   <main class="w-full flex justify-center pt-6 pb-12 bg-gray-50 dark:bg-gray-950">
     <div class="max-w-6xl w-full px-4 lg:px-6 xl:px-8">
       <div class="flex flex-col gap-2">
         <div class="flex items-start justify-between gap-4">
           <div class="flex-1 min-w-0">
-            <h1 class="text-3xl font-bold tracking-tight text-gray-900 dark:text-gray-100">瑙傜湅璁板綍</h1>
+            <h1 class="text-3xl font-bold tracking-tight text-gray-900 dark:text-gray-100">观看记录</h1>
             <p v-if="activeType !== 'all'" class="mt-1 text-sm text-gray-500">
-              褰撳墠绛涢€夛細{{ activeTypeLabel }}
+              当前筛选：{{ activeTypeLabel }}
             </p>
           </div>
         </div>
@@ -130,12 +130,12 @@ const fetchError = ref<boolean>(false)
 
 const activeTypeLabel = computed(() => {
   const map: Record<HistoryType, string> = {
-    all: '鍏ㄩ儴',
-    anime: '鐣墽',
-    comic: '婕敾',
-    novel: '灏忚',
-    music: '闊充箰',
-    game: '娓告垙',
+    all: '全部',
+    anime: '番剧',
+    comic: '漫画',
+    novel: '小说',
+    music: '音乐',
+    game: '游戏',
   }
   return map[activeType.value]
 })

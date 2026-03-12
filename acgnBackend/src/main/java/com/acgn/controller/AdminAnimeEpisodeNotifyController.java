@@ -7,9 +7,11 @@ import com.acgn.service.video.VideoEpisodeService;
 import lombok.RequiredArgsConstructor;
 import org.springframework.security.access.prepost.PreAuthorize;
 import org.springframework.http.HttpStatus;
+import org.springframework.web.bind.annotation.RequestBody;
 import org.springframework.web.bind.annotation.DeleteMapping;
 import org.springframework.web.bind.annotation.PathVariable;
 import org.springframework.web.bind.annotation.PostMapping;
+import org.springframework.web.bind.annotation.PutMapping;
 import org.springframework.web.bind.annotation.RequestMapping;
 import org.springframework.web.bind.annotation.RequestParam;
 import org.springframework.web.bind.annotation.RestController;
@@ -24,11 +26,24 @@ public class AdminAnimeEpisodeNotifyController {
     private final VideoEpisodeService videoEpisodeService;
     private final AnimeUpdateNotifyService animeUpdateNotifyService;
 
-    /** 管理端删除番剧：仅校验管理员 Token，不走用户端 LoginUserProvider。 */
+    /** 绠＄悊绔垹闄ょ暘鍓э細浠呮牎楠岀鐞嗗憳 Token锛屼笉璧扮敤鎴风 LoginUserProvider銆?*/
     @DeleteMapping("/{id:\\d+}")
     @PreAuthorize("hasAnyRole('ADMIN', 'SUPER_ADMIN')")
     public boolean delete(@PathVariable Long id) {
         return animeService.removeAll(id);
+    }
+
+    @PutMapping("/{id:\\d+}/shelf")
+    @PreAuthorize("hasAnyRole('ADMIN', 'SUPER_ADMIN')")
+    public Boolean updateShelf(@PathVariable Long id, @RequestBody ShelfPayload payload) {
+        if (payload == null || payload.getOnline() == null) {
+            throw new ResponseStatusException(HttpStatus.BAD_REQUEST, "Missing online parameter");
+        }
+        boolean updated = animeService.updateShelfStatus(id, payload.getOnline());
+        if (!updated) {
+            throw new ResponseStatusException(HttpStatus.NOT_FOUND, "Anime not found");
+        }
+        return true;
     }
 
     @PostMapping("/{animeId:\\d+}/episodes/{epNo:\\d+}/notify")
@@ -43,9 +58,16 @@ public class AdminAnimeEpisodeNotifyController {
                 .last("limit 1")
                 .one();
         if (episode == null) {
-            throw new ResponseStatusException(HttpStatus.NOT_FOUND, "分集不存在");
+            throw new ResponseStatusException(HttpStatus.NOT_FOUND, "Episode not found");
         }
         animeUpdateNotifyService.onEpisodePublished(episode, force);
         return true;
     }
+
+    @lombok.Data
+    public static class ShelfPayload {
+        private Boolean online;
+    }
 }
+
+

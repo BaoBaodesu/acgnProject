@@ -48,12 +48,12 @@
 
             <!-- 信息部分 -->
             <div class="admin-card-info">
-              <div class="admin-card-title-row">
+            <div class="admin-card-title-row">
                 <div class="admin-card-title" :title="row.title">
                   {{ row.title || '未命名番剧' }}
                 </div>
-                <el-tag size="small" :type="statusTagType(row.status)">
-                  {{ animeStatusMap[row.status] || '未知状态' }}
+                <el-tag size="small" :type="statusTagType(row.statusCode)">
+                  {{ animeStatusMap[row.statusCode] || '未知状态' }}
                 </el-tag>
               </div>
 
@@ -80,25 +80,11 @@
                   </el-button>
                   <el-button
                     class="admin-action-btn"
-                    type="success"
+                    :type="isAnimeOnline(row) ? 'warning' : 'success'"
                     size="small"
-                    :loading="shelfUpdatingId === row.id"
-                    :disabled="shelfUpdatingId === row.id"
-                    v-show="row.status === 0 || row.status === 3"
-                    @click="setAnimeShelfStatus(row, 1)"
+                    @click="toggleAnimeShelfStatus(row)"
                   >
-                    上架
-                  </el-button>
-                  <el-button
-                    class="admin-action-btn"
-                    type="warning"
-                    size="small"
-                    :loading="shelfUpdatingId === row.id"
-                    :disabled="shelfUpdatingId === row.id"
-                    v-show="row.status === 1 || row.status === 2"
-                    @click="setAnimeShelfStatus(row, 3)"
-                  >
-                    下架
+                    {{ isAnimeOnline(row) ? '下架' : '上架' }}
                   </el-button>
                   <el-button class="admin-action-btn" size="small" @click="openRelationDialog(row)">
                     关联内容
@@ -377,6 +363,7 @@ import {
   createAnime,
   updateAnime,
   deleteAnimeAdmin,
+  setAnimeShelfStatusAdmin,
   getContentMeta,
   uploadCover,
   toAbsoluteUrl,
@@ -412,10 +399,15 @@ const adminSettings = getSettings()
 
 const animeStatusMap = { 0: '草稿', 1: '上架', 2: '上架', 3: '下架' }
 
-function statusTagType(status) {
-  if (status === 1 || status === 2) return 'success'
-  if (status === 3) return 'warning'
+function statusTagType(statusCode) {
+  if (statusCode === 1 || statusCode === 2) return 'success'
+  if (statusCode === 3) return 'warning'
   return 'info'
+}
+
+function isAnimeOnline(row) {
+  const code = row?.statusCode
+  return code === 1 || code === 2
 }
 
 function openStats(row) {
@@ -430,51 +422,33 @@ function openRelationDialog(row) {
 }
 
 async function setAnimeShelfStatus(row, newStatus) {
-  const actionText = newStatus === 1 ? '上架' : '下架'
+  if (shelfUpdatingId.value === row.id) return
+  const actionLabel = newStatus === 1 ? '上架' : '下架'
   try {
     shelfUpdatingId.value = row.id
-    const [detail, meta] = await Promise.all([
-      getAnimeDetail(row.id),
-      getContentMeta(row.id),
-    ])
-    const base = detail
-    const anime = {
-      id: row.id,
-      titleCn: base?.titleCn ?? '',
-      titleJp: base?.titleJp ?? '',
-      titleEn: base?.titleEn ?? '',
-      region: base?.region ?? '',
-      type: base?.type ?? '',
-      totalEpisodes: base?.totalEpisodes ?? 0,
-      releaseDate: base?.releaseDate ?? null,
+    await setAnimeShelfStatusAdmin(row.id, newStatus === 1)
+
+    row.statusCode = newStatus
+    row.status = animeStatusMap[newStatus] || row.status
+
+    // 命中当前状态筛选时，状态切换后应即时移出列表，避免额外整表重载造成闪烁
+    if (statusFilter.value != null && newStatus !== statusFilter.value) {
+      tableData.value = tableData.value.filter(item => item.id !== row.id)
+      total.value = Math.max(0, Number(total.value || 0) - 1)
     }
-    const detailEntity = {
-      animeId: row.id,
-      summary: base?.summary ?? '',
-      director: base?.director ?? '',
-      producer: base?.producer ?? '',
-      studio: base?.studio ?? '',
-      mainCharacters: base?.mainCharacters ?? '',
-      mainCv: base?.mainCv ?? '',
-    }
-    const tagList = detail?.tagObjects ?? meta?.tagObjects ?? []
-    const tags = tagList.map(t => ({ id: t.id, name: t.name }))
-    const dto = {
-      anime,
-      detail: detailEntity,
-      title: meta?.title ?? base?.title ?? row.title ?? '',
-      coverUrl: meta?.raw?.coverUrl ?? meta?.coverUrl ?? '',
-      status: newStatus,
-      tags,
-    }
-    await updateAnime(row.id, dto)
-    row.status = newStatus
-    ElMessage.success(`${actionText}成功`)
+
+    ElMessage.success(`${actionLabel}成功`)
   } catch (error) {
-    ElMessage.error(error?.message ?? `${actionText}失败`)
+    ElMessage.error(error?.message ?? `${actionLabel}失败`)
   } finally {
     shelfUpdatingId.value = null
   }
+}
+
+function toggleAnimeShelfStatus(row) {
+  const online = isAnimeOnline(row)
+  const targetStatus = online ? 3 : 1
+  setAnimeShelfStatus(row, targetStatus)
 }
 
 const statusOptions = [
@@ -762,12 +736,15 @@ function resolveSelectedTags() {
 
 const selectedTags = computed(() => resolveSelectedTags())
 
-async function fetchAnimes() {
-  isLoading.value = true
+async function fetchAnimes(showLoading = true) {
+  if (showLoading) {
+    isLoading.value = true
+  }
   try {
     const { items, total: totalCount } = await getAnimeList({
       page: currentPage.value,
       pageSize: pageSize.value,
+      includeAll: true,
       kw: keyword.value || undefined,
       status: statusFilter.value ?? undefined,
       region: regionFilter.value || undefined,
@@ -779,7 +756,9 @@ async function fetchAnimes() {
     console.error('获取番剧列表失败', error)
     ElMessage.error(error?.message || '获取番剧列表失败')
   } finally {
-    isLoading.value = false
+    if (showLoading) {
+      isLoading.value = false
+    }
   }
 }
 
@@ -901,7 +880,7 @@ async function openEditDialog(row) {
       ...(row?.tagObjects || []),
     ])
 
-    const rawStatus = meta?.raw?.status ?? row.status ?? row.statusCode ?? 1
+    const rawStatus = meta?.raw?.status ?? row.statusCode ?? row.status ?? 1
     Object.assign(form, {
       id: row.id,
       title: detail?.title || meta?.title || '',

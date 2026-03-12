@@ -386,7 +386,7 @@
             </el-tag>
           </template>
         </el-table-column>
-        <el-table-column label="操作" width="360" align="right">
+        <el-table-column label="操作" width="460" align="right">
           <template #default="{ row }">
             <el-button size="small" text type="primary" @click="openChapterUploadDialog(row)">上传压缩包</el-button>
             <el-button size="small" @click="openPageDrawer(row)">图片管理</el-button>

@@ -102,6 +102,50 @@ const formatDate = (val) => {
     }
 }
 
+// 带时间的日期格式化：优先输出 "YYYY-MM-DD HH:mm:ss"
+const formatDateTime = (val) => {
+    if (!val) return ""
+    // 已经是字符串，兼容 "2025-03-10T12:00:00" 这种 ISO 格式
+    if (typeof val === "string") {
+        const trimmed = val.trim()
+        if (!trimmed) return ""
+        // 把 T 替换成空格，保留到秒
+        if (trimmed.includes("T")) {
+            const [d, t] = trimmed.split("T")
+            return `${d} ${t.slice(0, 8)}`
+        }
+        return trimmed
+    }
+    // 后端可能返回 LocalDateTime 对象 {year, monthValue, dayOfMonth, hour, minute, second}
+    if (typeof val === "object" && "year" in val) {
+        const { year, monthValue, dayOfMonth, hour, minute, second } = val
+        const datePart = [
+            year,
+            monthValue?.toString().padStart(2, "0"),
+            dayOfMonth?.toString().padStart(2, "0"),
+        ].filter(Boolean).join("-")
+        const hasTime = hour != null || minute != null || second != null
+        if (!hasTime) return datePart
+        const h = (hour ?? 0).toString().padStart(2, "0")
+        const m = (minute ?? 0).toString().padStart(2, "0")
+        const s = (second ?? 0).toString().padStart(2, "0")
+        return `${datePart} ${h}:${m}:${s}`
+    }
+    try {
+        const date = new Date(val)
+        if (!Number.isFinite(date.getTime())) return ""
+        const y = date.getFullYear()
+        const m = (date.getMonth() + 1).toString().padStart(2, "0")
+        const d = date.getDate().toString().padStart(2, "0")
+        const hh = date.getHours().toString().padStart(2, "0")
+        const mm = date.getMinutes().toString().padStart(2, "0")
+        const ss = date.getSeconds().toString().padStart(2, "0")
+        return `${y}-${m}-${d} ${hh}:${mm}:${ss}`
+    } catch {
+        return ""
+    }
+}
+
 const calcQuarter = (dateStr) => {
     if (!dateStr) return ""
     const month = Number(dateStr.split("-")?.[1]) || 0
@@ -203,17 +247,20 @@ const buildStaff = (detail) => {
 const mapAnimeBase = (base, meta) => {
     if (!base) return null
     const releaseDate = formatDate(base.releaseDate)
+    // 状态优先以 anime 表为准（包含下架 3），content 仅用来兜底
+    const mergedStatus = base.status != null ? base.status : (meta?.status ?? null)
     return {
         id: base.id,
         title: pickTitle(meta, base),
         originalTitle: base.titleJp || base.titleEn || "",
+        // 封面优先用 content 的 coverUrl；即便内容被逻辑删除，若有缓存也能保留图片
         cover: meta?.coverUrl || PLACEHOLDER_COVER,
         releaseDate,
         date: releaseDate,
         region: base.region || "",
         type: base.type || "",
-        statusCode: meta?.status ?? base.status ?? null,
-        status: statusLabelMap.get(meta?.status ?? base.status ?? -1) || "",
+        statusCode: mergedStatus,
+        status: statusLabelMap.get(mergedStatus ?? -1) || "",
         totalEpisodes: base.totalEpisodes ?? 0,
     }
 }
@@ -419,6 +466,7 @@ export async function getAnimeList(params = {}) {
     const {
         page = 1,
         pageSize = 12,
+        includeAll = false,
         kw,
         keyword,
         region,
@@ -433,6 +481,7 @@ export async function getAnimeList(params = {}) {
     const query = {
         pageNum: page,
         pageSize,
+        includeAll,
         keyword: kw ?? keyword,
         region,
         status,
@@ -577,16 +626,24 @@ const mapMediaSource = (raw = {}) => ({
     status: raw.status,
 })
 
-const mapEpisodeEntry = (ep = {}) => ({
-    id: ep.id,
-    epNo: ep.epNo,
-    title: ep.title,
-    duration: ep.durationSeconds ?? ep.duration ?? null,
-    publishTime: formatDate(ep.publishTime),
-    status: ep.status,
-    sources: Array.isArray(ep.sources) ? ep.sources.map(mapMediaSource) : [],
-    subtitles: Array.isArray(ep.subtitles) ? ep.subtitles : [],
-})
+const mapEpisodeEntry = (ep = {}) => {
+    const publish = ep.publishTime || ep.scheduledPublishTime
+    return {
+        id: ep.id,
+        epNo: ep.epNo,
+        title: ep.title,
+        duration: ep.durationSeconds ?? ep.duration ?? null,
+        // 前端展示用的发布时间：优先实际 publishTime，其次 scheduledPublishTime
+        publishTime: formatDateTime(publish),
+        // 额外保留定时发布时间字段，供表格 Tag 与编辑弹窗使用
+        scheduledPublishTime: formatDateTime(ep.scheduledPublishTime),
+        status: ep.status,
+        sources: Array.isArray(ep.sources) ? ep.sources.map(mapMediaSource) : [],
+        subtitles: Array.isArray(ep.subtitles) ? ep.subtitles : [],
+        rawPublishTime: ep.publishTime,
+        rawScheduledPublishTime: ep.scheduledPublishTime,
+    }
+}
 
 
 export async function getAnimeEpisodes(animeId) {
@@ -771,6 +828,13 @@ export async function deleteAnimeAdmin(id) {
     if (id != null) {
         contentCache.delete(id)
     }
+    return res
+}
+
+export async function setAnimeShelfStatusAdmin(id, online) {
+    if (!id) throw new Error("缺少番剧ID")
+    const res = await adminRequest.put(`/anime/${id}/shelf`, { online: !!online })
+    // 不清空 contentCache，这样逻辑删除后依然可以复用旧的封面地址
     return res
 }
 
