@@ -58,7 +58,7 @@ const CONTENT_TYPE_MAP = {
     comic: 3,
     novel: 4,
     game: 5,
-    music: 6,
+    music: 7,
 }
 
 const normalizeContentType = (v) => {

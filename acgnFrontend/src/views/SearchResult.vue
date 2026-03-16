@@ -1,4 +1,4 @@
-﻿<template>
+<template>
   <div class="min-h-screen bg-white text-gray-900">
     <div class="border-b border-gray-200 px-4 py-3 flex items-center gap-2 sticky top-0 bg-white/95 backdrop-blur z-20 shadow-sm">
       <form class="flex-1 flex items-center gap-0" @submit.prevent="handleSearchSubmit">
@@ -182,9 +182,19 @@ const allBlocks = computed(() => [
 
 const allUserList = computed(() => mergeUsers(resultAll.value?.userList || [], allMusicArtists.value));
 
+function normalizeKeywordForSearch(raw: string): string {
+  const s = (raw || "").trim();
+  if (!s) return s;
+  // 仅当包含中文时才做拼音尾巴裁剪，避免影响纯英文搜索
+  const hasHan = /[\u4e00-\u9fff]/.test(s);
+  if (!hasHan) return s;
+  const trimmed = s.replace(/[a-zA-Z]+$/, "").trim();
+  return trimmed || s;
+}
+
 function buildReq(): SearchRequest {
   return {
-    q: q.value.trim(),
+    q: normalizeKeywordForSearch(q.value),
     type: typeMap[activeTab.value],
     page: page.value,
     size: 20,
@@ -255,7 +265,7 @@ function normalizeContentRecords(records: any[]) {
 
 async function loadMusicExtra(keyword: string, musicPageNo = 1, musicPageSize = 20) {
   try {
-    const res = await searchMusic({ keyword, pageNo: musicPageNo, pageSize: musicPageSize });
+    const res = await searchMusic({ keyword: normalizeKeywordForSearch(keyword), pageNo: musicPageNo, pageSize: musicPageSize });
     const data = res?.data ?? res ?? {};
     const tracks = Array.isArray(data?.tracks) ? data.tracks : [];
     const artists = Array.isArray(data?.artists) ? data.artists : [];

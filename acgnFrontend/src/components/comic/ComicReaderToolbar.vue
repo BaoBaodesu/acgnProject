@@ -326,7 +326,6 @@
       >
         <div class="flex items-center justify-between mb-6">
           <h2 class="text-xl">全部章节 ({{ chapters.length }})</h2>
-          <button class="px-4 py-2 bg-orange-500 rounded text-sm">批量购买</button>
         </div>
 
         <div class="space-y-2">

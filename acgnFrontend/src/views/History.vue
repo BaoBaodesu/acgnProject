@@ -300,7 +300,7 @@ const handleItemClick = (record: HistoryRecord) => {
   const contentId = toIdString(record.contentId)
   if (!contentId) return
 
-  if (record.contentType === 6) {
+  if (record.contentType === 7) {
     router.push({ name: 'musicAlbumDetail', params: { id: contentId } })
     return
   }

@@ -49,7 +49,12 @@ const detailPath = computed(() => {
   const typeKey = typeof rawType === "string" ? rawType.toLowerCase() : "";
 
   if (type === 6 || typeKey === "music") {
-    const albumContentId = props.item?.albumContentId ?? props.item?.album_content_id;
+    const albumContentId =
+      props.item?.albumContentId ??
+      props.item?.album_content_id ??
+      props.item?.albumId ??
+      props.item?.album_id ??
+      id;
     if (!albumContentId) return "";
     return { name: "musicAlbumDetail", params: { id: String(albumContentId) } };
   }
