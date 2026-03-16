@@ -50,8 +50,10 @@ const detailPath = computed(() => {
 
   if (type === 6 || typeKey === "music") {
     const albumContentId =
+      props.item?.albumRouteId ??
       props.item?.albumContentId ??
       props.item?.album_content_id ??
+      props.item?.albumContent ??
       props.item?.albumId ??
       props.item?.album_id ??
       id;

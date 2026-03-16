@@ -121,6 +121,7 @@ import SearchContentCard from "../components/search/SearchContentCard.vue";
 import SearchUserCard from "../components/search/SearchUserCard.vue";
 import SearchSection from "../components/search/SearchSection.vue";
 import { toAbsoluteUrl } from "@/api/animeApi.js";
+import { normalizeKeywordForSearch } from "@/utils/searchKeyword";
 
 const route = useRoute();
 const router = useRouter();
@@ -182,16 +183,6 @@ const allBlocks = computed(() => [
 
 const allUserList = computed(() => mergeUsers(resultAll.value?.userList || [], allMusicArtists.value));
 
-function normalizeKeywordForSearch(raw: string): string {
-  const s = (raw || "").trim();
-  if (!s) return s;
-  // 仅当包含中文时才做拼音尾巴裁剪，避免影响纯英文搜索
-  const hasHan = /[\u4e00-\u9fff]/.test(s);
-  if (!hasHan) return s;
-  const trimmed = s.replace(/[a-zA-Z]+$/, "").trim();
-  return trimmed || s;
-}
-
 function buildReq(): SearchRequest {
   return {
     q: normalizeKeywordForSearch(q.value),
@@ -218,8 +209,24 @@ function mapMusicTrackToSearchItem(track: any) {
     artistName: track?.primaryArtistName ?? track?.artistName ?? "",
     albumTitle: track?.albumTitle ?? track?.albumName ?? "",
     albumContentId,
+    albumRouteId: albumContentId,
     albumId,
     subTitle: [track?.primaryArtistName ?? track?.artistName, track?.albumTitle ?? track?.albumName].filter(Boolean).join(" · "),
+  };
+}
+
+function mapMusicAlbumToSearchItem(album: any) {
+  const id = album?.id ?? album?.contentId ?? album?.content_id;
+  return {
+    id,
+    title: album?.title,
+    contentType: 7,
+    coverUrl: toAbsoluteUrl(album?.coverUrl),
+    viewCount: null,
+    score: null,
+    createTime: null,
+    artistName: album?.artistName ?? "",
+    subTitle: [album?.artistName, album?.releaseDate].filter(Boolean).join(" · "),
   };
 }
 
@@ -268,13 +275,15 @@ async function loadMusicExtra(keyword: string, musicPageNo = 1, musicPageSize = 
     const res = await searchMusic({ keyword: normalizeKeywordForSearch(keyword), pageNo: musicPageNo, pageSize: musicPageSize });
     const data = res?.data ?? res ?? {};
     const tracks = Array.isArray(data?.tracks) ? data.tracks : [];
+    const albums = Array.isArray(data?.albums) ? data.albums : [];
     const artists = Array.isArray(data?.artists) ? data.artists : [];
     return {
       tracks: tracks.map(mapMusicTrackToSearchItem),
+      albums: albums.map(mapMusicAlbumToSearchItem),
       artists: artists.map(mapMusicArtistToUserItem),
     };
   } catch (error) {
-    return { tracks: [], artists: [] };
+    return { tracks: [], albums: [], artists: [] };
   }
 }
 
@@ -292,12 +301,21 @@ async function loadAll() {
     resultAll.value.comicList = normalizeContentRecords(resultAll.value.comicList || []);
     resultAll.value.novelList = normalizeContentRecords(resultAll.value.novelList || []);
     resultAll.value.gameList = normalizeContentRecords(resultAll.value.gameList || []);
-    resultAll.value.musicList = musicExtra.tracks.slice(0, 6);
+    const mixedMusicList = [...musicExtra.albums, ...musicExtra.tracks];
+    resultAll.value.musicList = mixedMusicList.slice(0, 6);
     if (Number(resultAll.value?.topResult?.contentType) === 6) {
       const topId = String(resultAll.value.topResult?.id ?? "");
       const topTitle = String(resultAll.value.topResult?.title ?? "").trim().toLowerCase();
       const matched = musicExtra.tracks.find((item: any) => String(item?.id ?? "") === topId)
         || musicExtra.tracks.find((item: any) => String(item?.title ?? "").trim().toLowerCase() === topTitle);
+      if (matched) {
+        resultAll.value.topResult = { ...resultAll.value.topResult, ...matched };
+      }
+    } else if (Number(resultAll.value?.topResult?.contentType) === 7) {
+      const topId = String(resultAll.value.topResult?.id ?? "");
+      const topTitle = String(resultAll.value.topResult?.title ?? "").trim().toLowerCase();
+      const matched = musicExtra.albums.find((item: any) => String(item?.id ?? "") === topId)
+        || musicExtra.albums.find((item: any) => String(item?.title ?? "").trim().toLowerCase() === topTitle);
       if (matched) {
         resultAll.value.topResult = { ...resultAll.value.topResult, ...matched };
       }
@@ -332,9 +350,12 @@ async function loadList(reset = true) {
 
     if (activeTab.value === "music") {
       const musicExtra = await loadMusicExtra(q.value.trim(), page.value, 20);
-      const records = musicExtra.tracks;
+      // 专辑列表当前接口非分页数据，只在第一页展示，避免“加载更多”重复专辑
+      const records = reset
+        ? [...musicExtra.albums, ...musicExtra.tracks]
+        : musicExtra.tracks;
       list.value = reset ? records : list.value.concat(records);
-      hasMore.value = records.length === 20;
+      hasMore.value = musicExtra.tracks.length === 20;
       return;
     }
 

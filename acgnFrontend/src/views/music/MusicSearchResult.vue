@@ -120,6 +120,7 @@ import { useMusicPlayerStore } from '@/stores/useMusicPlayerStore';
 import { SearchX, Music2, Disc, User } from 'lucide-vue-next';
 import { fetchAlbumDetail, fetchPlaylistDetail, searchMusic as searchMusicApi } from '@/api/musicApi';
 import { toAbsoluteUrl } from '@/api/animeApi.js';
+import { normalizeKeywordForSearch } from '@/utils/searchKeyword';
 
 // 引入子组件
 import MusicSearchBar from '@/components/music/MusicSearchBar.vue';
@@ -204,7 +205,7 @@ const searchMusic = async (kw) => {
   }
 
   try {
-    const response = await searchMusicApi({ keyword: kw });
+    const response = await searchMusicApi({ keyword: normalizeKeywordForSearch(kw) });
     const data = response?.data ?? response;
     searchResult.value = {
       tracks: (data?.tracks || []).map(mapTrack),

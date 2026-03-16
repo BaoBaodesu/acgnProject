@@ -705,6 +705,23 @@ public class MusicServiceImpl implements MusicService {
         Album album = albumMapper.selectOne(new QueryWrapper<Album>()
                 .eq("content_id", contentId)
                 .eq("is_deleted", 0));
+        if ((content == null || !ContentType.isAnyOf(content.getContentType(), ContentType.ALBUM))
+                && (album == null || Objects.equals(album.getIsDeleted(), 1))) {
+            Album albumById = albumMapper.selectById(contentId);
+            if (albumById != null && !Objects.equals(albumById.getIsDeleted(), 1)) {
+                album = albumById;
+                content = contentMapper.selectById(albumById.getContentId());
+            } else if (content != null && ContentType.isAnyOf(content.getContentType(), ContentType.MUSIC)) {
+                Music music = musicMapper.selectById(content.getId());
+                if (music != null && music.getAlbumId() != null) {
+                    Album linkedAlbum = albumMapper.selectById(music.getAlbumId());
+                    if (linkedAlbum != null && !Objects.equals(linkedAlbum.getIsDeleted(), 1)) {
+                        album = linkedAlbum;
+                        content = contentMapper.selectById(linkedAlbum.getContentId());
+                    }
+                }
+            }
+        }
 
         // 兼容历史数据：
         // - content 记录存在且类型为 ALBUM，但 album 表中没有对应 content_id 的记录
@@ -714,8 +731,8 @@ public class MusicServiceImpl implements MusicService {
         }
         if (album == null || Objects.equals(album.getIsDeleted(), 1)) {
             album = new Album();
-            album.setId(contentId);
-            album.setContentId(contentId);
+            album.setId(content.getId());
+            album.setContentId(content.getId());
             album.setTitle(content.getTitle());
             album.setCoverUrl(content.getCoverUrl());
             // 其他字段保持默认值，主要用于保证后续查询和 DTO 构造不抛异常
@@ -859,6 +876,7 @@ public class MusicServiceImpl implements MusicService {
     @Override
     public MusicSearchResultDto search(MusicSearchQuery query, Long currentUserId) {
         String keyword = query == null ? null : query.getKeyword();
+        String normalizedKeyword = normalizeMixedKeyword(keyword);
         int pageNo = query == null || query.getPageNo() == null || query.getPageNo() <= 0 ? 1 : query.getPageNo();
         int pageSize = query == null || query.getPageSize() == null || query.getPageSize() <= 0 ? 20 : query.getPageSize();
         int offset = (pageNo - 1) * pageSize;
@@ -879,6 +897,23 @@ public class MusicServiceImpl implements MusicService {
             playlists = playlistMapper.selectPlaylistsByKeyword(keyword);
             albums = albumMapper.selectAlbumsByKeyword(keyword);
             artists = personMapper.search(keyword, 20);
+
+            if (isSearchEmpty(tracks, playlists, albums, artists)
+                    && org.springframework.util.StringUtils.hasText(normalizedKeyword)
+                    && !normalizedKeyword.equals(keyword)) {
+                List<Long> fallbackIds = contentMapper.selectList(new QueryWrapper<Content>()
+                                .eq("content_type", 6)
+                                .eq("is_deleted", 0)
+                                .ne("status", STATUS_OFFLINE)
+                                .like("title", normalizedKeyword)
+                                .orderByDesc("update_time")
+                                .last("limit " + offset + "," + pageSize))
+                        .stream().map(Content::getId).collect(Collectors.toList());
+                tracks = buildTracksByContentIds(fallbackIds);
+                playlists = playlistMapper.selectPlaylistsByKeyword(normalizedKeyword);
+                albums = albumMapper.selectAlbumsByKeyword(normalizedKeyword);
+                artists = personMapper.search(normalizedKeyword, 20);
+            }
         }
         return MusicSearchResultDto.builder()
                 .tracks(defaultList(tracks))
@@ -886,6 +921,30 @@ public class MusicServiceImpl implements MusicService {
                 .albums(defaultList(albums))
                 .artists(defaultList(artists))
                 .build();
+    }
+
+    private boolean isSearchEmpty(List<TrackDto> tracks,
+                                  List<PlaylistCardDto> playlists,
+                                  List<AlbumCardDto> albums,
+                                  List<ArtistDto> artists) {
+        return CollectionUtils.isEmpty(tracks)
+                && CollectionUtils.isEmpty(playlists)
+                && CollectionUtils.isEmpty(albums)
+                && CollectionUtils.isEmpty(artists);
+    }
+
+    private String normalizeMixedKeyword(String keyword) {
+        if (!org.springframework.util.StringUtils.hasText(keyword)) {
+            return keyword;
+        }
+        String source = keyword.trim();
+        boolean hasHan = source.codePoints().anyMatch(cp -> cp >= 0x4E00 && cp <= 0x9FFF);
+        boolean hasLatin = source.codePoints().anyMatch(cp -> (cp >= 'a' && cp <= 'z') || (cp >= 'A' && cp <= 'Z'));
+        if (!hasHan || !hasLatin) {
+            return source;
+        }
+        String trimmed = source.replaceAll("[A-Za-z]+$", "").trim();
+        return org.springframework.util.StringUtils.hasText(trimmed) ? trimmed : source;
     }
 
     @Override
