@@ -39,15 +39,11 @@ public class AnimeController {
     private final ContentWeeklyScheduleService scheduleService;
     private final ContentService contentService;
 
-    // ============ CRUD ============
-
     @PostMapping
     public Long create(@RequestBody CreateAnimeReq req) {
-        // 前端按照 { anime:{...}, detail:{...}, title, coverUrl, status } 发送
         if (req.getAnime() == null || req.getDetail() == null) {
             throw new IllegalArgumentException("anime/detail 不能为空");
         }
-        // Service 内部会生成 content.id，并复用为 anime.id / anime_detail.anime_id
         return animeService.createWithContent(
                 req.getAnime(),
                 req.getDetail(),
@@ -63,7 +59,6 @@ public class AnimeController {
         if (req.getAnime() == null || req.getDetail() == null) {
             throw new IllegalArgumentException("anime/detail 不能为空");
         }
-        // 关键：把 path 里的 id 设置到 Anime/AnimeDetail 上
         Anime a = req.getAnime();
         a.setId(id);
 
@@ -109,7 +104,6 @@ public class AnimeController {
                             @RequestParam(required = false) Integer status,
                             @RequestParam(required = false) String region,
                             @RequestParam(defaultValue = "false") boolean includeAll) {
-        // 返回 Page<Anime>，前端再通过 /content/{id} 补标题/封面/内容状态
         return animeService.pageQuery(new Page<>(pageNum, pageSize), keyword, status, region, includeAll);
     }
 

@@ -152,21 +152,18 @@
       "name": "payment.alipay.charset",
       "type": "java.lang.String",
       "description": "默认 UTF-8",
-      "sourceType": "com.acgn.config.AlipayProperties",
-      "defaultValue": "UTF-8"
+      "sourceType": "com.acgn.config.AlipayProperties"
     },
     {
       "name": "payment.alipay.enabled",
       "type": "java.lang.Boolean",
       "description": "支付总开关，默认关闭，避免未配置沙箱时运行报错",
-      "sourceType": "com.acgn.config.AlipayProperties",
-      "defaultValue": false
+      "sourceType": "com.acgn.config.AlipayProperties"
     },
     {
       "name": "payment.alipay.gateway",
       "type": "java.lang.String",
-      "sourceType": "com.acgn.config.AlipayProperties",
-      "defaultValue": "https:\/\/openapi-sandbox.dl.alipaydev.com\/gateway.do"
+      "sourceType": "com.acgn.config.AlipayProperties"
     },
     {
       "name": "payment.alipay.notify-url",
@@ -193,8 +190,7 @@
       "name": "payment.alipay.sandbox",
       "type": "java.lang.Boolean",
       "description": "是否沙箱环境，仅做标记展示",
-      "sourceType": "com.acgn.config.AlipayProperties",
-      "defaultValue": true
+      "sourceType": "com.acgn.config.AlipayProperties"
     },
     {
       "name": "payment.alipay.seller-id",
@@ -206,138 +202,117 @@
       "name": "payment.alipay.sign-type",
       "type": "java.lang.String",
       "description": "默认 RSA2",
-      "sourceType": "com.acgn.config.AlipayProperties",
-      "defaultValue": "RSA2"
+      "sourceType": "com.acgn.config.AlipayProperties"
     },
     {
       "name": "search.ranking.bm25.b",
       "type": "java.lang.Double",
       "description": "BM25 B 参数。",
-      "sourceType": "com.acgn.config.SearchRankingProperties$Bm25",
-      "defaultValue": 0.75
+      "sourceType": "com.acgn.config.SearchRankingProperties$Bm25"
     },
     {
       "name": "search.ranking.bm25.k1",
       "type": "java.lang.Double",
       "description": "BM25 K1 参数。",
-      "sourceType": "com.acgn.config.SearchRankingProperties$Bm25",
-      "defaultValue": 1.5
+      "sourceType": "com.acgn.config.SearchRankingProperties$Bm25"
     },
     {
       "name": "search.ranking.mix.fresh",
       "type": "java.lang.Double",
       "description": "默认场景下 finalScore 的新鲜度权重。",
-      "sourceType": "com.acgn.config.SearchRankingProperties$Mix",
-      "defaultValue": 0.1
+      "sourceType": "com.acgn.config.SearchRankingProperties$Mix"
     },
     {
       "name": "search.ranking.mix.hot",
       "type": "java.lang.Double",
       "description": "默认场景下 finalScore 的热度权重。",
-      "sourceType": "com.acgn.config.SearchRankingProperties$Mix",
-      "defaultValue": 0.25
+      "sourceType": "com.acgn.config.SearchRankingProperties$Mix"
     },
     {
       "name": "search.ranking.mix.relevance",
       "type": "java.lang.Double",
       "description": "默认场景下 finalScore 的相关性权重。",
-      "sourceType": "com.acgn.config.SearchRankingProperties$Mix",
-      "defaultValue": 0.65
+      "sourceType": "com.acgn.config.SearchRankingProperties$Mix"
     },
     {
       "name": "search.ranking.recall.fuzzy-max-candidates",
       "type": "java.lang.Integer",
       "description": "拼音\/编辑距离候选 SQL 的最大拉取数量，避免在大表上全表扫描。",
-      "sourceType": "com.acgn.config.SearchRankingProperties$Recall",
-      "defaultValue": 1000
+      "sourceType": "com.acgn.config.SearchRankingProperties$Recall"
     },
     {
       "name": "search.ranking.recall.fuzzy-trigger-threshold",
       "type": "java.lang.Integer",
       "description": "触发拼音\/编辑距离模糊召回的最小候选数量。",
-      "sourceType": "com.acgn.config.SearchRankingProperties$Recall",
-      "defaultValue": 3
+      "sourceType": "com.acgn.config.SearchRankingProperties$Recall"
     },
     {
       "name": "search.ranking.recall.max-edit-distance",
       "type": "java.lang.Integer",
       "description": "编辑距离允许的最大距离。",
-      "sourceType": "com.acgn.config.SearchRankingProperties$Recall",
-      "defaultValue": 2
+      "sourceType": "com.acgn.config.SearchRankingProperties$Recall"
     },
     {
       "name": "search.ranking.recall.max-edit-keyword-length",
       "type": "java.lang.Integer",
       "description": "参与编辑距离计算的最长关键字长度，再长则直接跳过以避免 O(n^2) 开销。",
-      "sourceType": "com.acgn.config.SearchRankingProperties$Recall",
-      "defaultValue": 20
+      "sourceType": "com.acgn.config.SearchRankingProperties$Recall"
     },
     {
       "name": "search.ranking.recall.recall-limit",
       "type": "java.lang.Integer",
       "description": "单类型最大召回数量。",
-      "sourceType": "com.acgn.config.SearchRankingProperties$Recall",
-      "defaultValue": 50
+      "sourceType": "com.acgn.config.SearchRankingProperties$Recall"
     },
     {
       "name": "search.ranking.weights.bonus-contains",
       "type": "java.lang.Double",
-      "sourceType": "com.acgn.config.SearchRankingProperties$Weights",
-      "defaultValue": 2
+      "sourceType": "com.acgn.config.SearchRankingProperties$Weights"
     },
     {
       "name": "search.ranking.weights.bonus-exact",
       "type": "java.lang.Double",
-      "sourceType": "com.acgn.config.SearchRankingProperties$Weights",
-      "defaultValue": 10
+      "sourceType": "com.acgn.config.SearchRankingProperties$Weights"
     },
     {
       "name": "search.ranking.weights.bonus-prefix",
       "type": "java.lang.Double",
-      "sourceType": "com.acgn.config.SearchRankingProperties$Weights",
-      "defaultValue": 5
+      "sourceType": "com.acgn.config.SearchRankingProperties$Weights"
     },
     {
       "name": "search.ranking.weights.bonus-tag-hit",
       "type": "java.lang.Double",
-      "sourceType": "com.acgn.config.SearchRankingProperties$Weights",
-      "defaultValue": 3
+      "sourceType": "com.acgn.config.SearchRankingProperties$Weights"
     },
     {
       "name": "search.ranking.weights.category",
       "type": "java.lang.Double",
-      "sourceType": "com.acgn.config.SearchRankingProperties$Weights",
-      "defaultValue": 1.5
+      "sourceType": "com.acgn.config.SearchRankingProperties$Weights"
     },
     {
       "name": "search.ranking.weights.creator",
       "type": "java.lang.Double",
-      "sourceType": "com.acgn.config.SearchRankingProperties$Weights",
-      "defaultValue": 2.5
+      "sourceType": "com.acgn.config.SearchRankingProperties$Weights"
     },
     {
       "name": "search.ranking.weights.desc",
       "type": "java.lang.Double",
-      "sourceType": "com.acgn.config.SearchRankingProperties$Weights",
-      "defaultValue": 1
+      "sourceType": "com.acgn.config.SearchRankingProperties$Weights"
     },
     {
       "name": "search.ranking.weights.main-title",
       "type": "java.lang.Double",
-      "sourceType": "com.acgn.config.SearchRankingProperties$Weights",
-      "defaultValue": 4
+      "sourceType": "com.acgn.config.SearchRankingProperties$Weights"
     },
     {
       "name": "search.ranking.weights.tag",
       "type": "java.lang.Double",
-      "sourceType": "com.acgn.config.SearchRankingProperties$Weights",
-      "defaultValue": 3
+      "sourceType": "com.acgn.config.SearchRankingProperties$Weights"
     },
     {
       "name": "search.ranking.weights.title-cn",
       "type": "java.lang.Double",
-      "sourceType": "com.acgn.config.SearchRankingProperties$Weights",
-      "defaultValue": 3.5
+      "sourceType": "com.acgn.config.SearchRankingProperties$Weights"
     }
   ],
   "hints": []
