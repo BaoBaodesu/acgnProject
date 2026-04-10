@@ -87,7 +87,7 @@
 
         <div class="right">
           <div class="module-box">
-            <div class="aside-title">瑙嗛鍚堥泦</div>
+            <div class="aside-title">视频合集</div>
             <PlaylistSection
                 :episodes="episodeList"
                 :activeId="ep.id"

@@ -2,7 +2,7 @@
 <template>
   <div class="module-box">
     <div class="section-header">
-      <h3>{{ title }}</h3>
+      <h2 class="rank-section-title">{{ title }}</h2>
       <button class="more-btn" type="button" @click="emit('more')">▷ 更多</button>
     </div>
 
@@ -68,6 +68,13 @@ const safeItems = computed(() => (Array.isArray(props.items) ? props.items : [])
   justify-content: space-between;
   align-items: center;
   margin-bottom: 10px;
+}
+
+.rank-section-title {
+  font-size: clamp(1.1rem, 1rem + 0.2vw, 1.35rem);
+  font-weight: 700;
+  color: #1f2933;
+  line-height: 1.2;
 }
 
 .more-btn {
