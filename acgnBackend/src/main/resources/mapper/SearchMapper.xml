@@ -92,10 +92,34 @@
                         #{titleWeight} * (
                             COALESCE(MATCH(c.title) AGAINST(#{q} IN NATURAL LANGUAGE MODE), 0)
                             + CASE WHEN c.title LIKE CONCAT('%', #{q}, '%') THEN 1 ELSE 0 END
-                            + CASE WHEN c.content_type = 1 THEN COALESCE(MATCH(a.title_cn, a.title_jp, a.title_en) AGAINST(#{q} IN NATURAL LANGUAGE MODE), 0) ELSE 0 END
-                            + CASE WHEN c.content_type = 4 THEN COALESCE(MATCH(n.title, n.description) AGAINST(#{q} IN NATURAL LANGUAGE MODE), 0) ELSE 0 END
-                            + CASE WHEN c.content_type = 5 THEN COALESCE(MATCH(g.descr_brief) AGAINST(#{q} IN NATURAL LANGUAGE MODE), 0) ELSE 0 END
-                            + CASE WHEN c.content_type = 6 THEN COALESCE(MATCH(m.artist, m.composer, m.lyricist, m.album) AGAINST(#{q} IN NATURAL LANGUAGE MODE), 0) ELSE 0 END
+                            + CASE WHEN c.content_type = 1 THEN (
+                                COALESCE(MATCH(a.title_cn, a.title_jp, a.title_en) AGAINST(#{q} IN NATURAL LANGUAGE MODE), 0)
+                                + CASE
+                                    WHEN a.title_cn LIKE CONCAT('%', #{q}, '%')
+                                      OR a.title_jp LIKE CONCAT('%', #{q}, '%')
+                                      OR a.title_en LIKE CONCAT('%', #{q}, '%') THEN 1 ELSE 0
+                                  END
+                            ) ELSE 0 END
+                            + CASE WHEN c.content_type = 4 THEN (
+                                COALESCE(MATCH(n.title, n.description) AGAINST(#{q} IN NATURAL LANGUAGE MODE), 0)
+                                + CASE
+                                    WHEN n.title LIKE CONCAT('%', #{q}, '%')
+                                      OR n.description LIKE CONCAT('%', #{q}, '%') THEN 1 ELSE 0
+                                  END
+                            ) ELSE 0 END
+                            + CASE WHEN c.content_type = 5 THEN (
+                                COALESCE(MATCH(g.descr_brief) AGAINST(#{q} IN NATURAL LANGUAGE MODE), 0)
+                                + CASE WHEN g.descr_brief LIKE CONCAT('%', #{q}, '%') THEN 1 ELSE 0 END
+                            ) ELSE 0 END
+                            + CASE WHEN c.content_type = 6 THEN (
+                                COALESCE(MATCH(m.artist, m.composer, m.lyricist, m.album) AGAINST(#{q} IN NATURAL LANGUAGE MODE), 0)
+                                + CASE
+                                    WHEN m.artist LIKE CONCAT('%', #{q}, '%')
+                                      OR m.composer LIKE CONCAT('%', #{q}, '%')
+                                      OR m.lyricist LIKE CONCAT('%', #{q}, '%')
+                                      OR m.album LIKE CONCAT('%', #{q}, '%') THEN 1 ELSE 0
+                                  END
+                            ) ELSE 0 END
                         )
                         + #{creatorWeight} * (
                             CASE WHEN c.content_type = 4 THEN CASE WHEN n.author LIKE CONCAT('%', #{q}, '%') THEN 1 ELSE 0 END ELSE 0 END
@@ -153,10 +177,34 @@
                         #{titleWeight} * (
                             COALESCE(MATCH(c.title) AGAINST(#{q} IN NATURAL LANGUAGE MODE), 0)
                             + CASE WHEN c.title LIKE CONCAT('%', #{q}, '%') THEN 1 ELSE 0 END
-                            + CASE WHEN c.content_type = 1 THEN COALESCE(MATCH(a.title_cn, a.title_jp, a.title_en) AGAINST(#{q} IN NATURAL LANGUAGE MODE), 0) ELSE 0 END
-                            + CASE WHEN c.content_type = 4 THEN COALESCE(MATCH(n.title, n.description) AGAINST(#{q} IN NATURAL LANGUAGE MODE), 0) ELSE 0 END
-                            + CASE WHEN c.content_type = 5 THEN COALESCE(MATCH(g.descr_brief) AGAINST(#{q} IN NATURAL LANGUAGE MODE), 0) ELSE 0 END
-                            + CASE WHEN c.content_type = 6 THEN COALESCE(MATCH(m.artist, m.composer, m.lyricist, m.album) AGAINST(#{q} IN NATURAL LANGUAGE MODE), 0) ELSE 0 END
+                            + CASE WHEN c.content_type = 1 THEN (
+                                COALESCE(MATCH(a.title_cn, a.title_jp, a.title_en) AGAINST(#{q} IN NATURAL LANGUAGE MODE), 0)
+                                + CASE
+                                    WHEN a.title_cn LIKE CONCAT('%', #{q}, '%')
+                                      OR a.title_jp LIKE CONCAT('%', #{q}, '%')
+                                      OR a.title_en LIKE CONCAT('%', #{q}, '%') THEN 1 ELSE 0
+                                  END
+                            ) ELSE 0 END
+                            + CASE WHEN c.content_type = 4 THEN (
+                                COALESCE(MATCH(n.title, n.description) AGAINST(#{q} IN NATURAL LANGUAGE MODE), 0)
+                                + CASE
+                                    WHEN n.title LIKE CONCAT('%', #{q}, '%')
+                                      OR n.description LIKE CONCAT('%', #{q}, '%') THEN 1 ELSE 0
+                                  END
+                            ) ELSE 0 END
+                            + CASE WHEN c.content_type = 5 THEN (
+                                COALESCE(MATCH(g.descr_brief) AGAINST(#{q} IN NATURAL LANGUAGE MODE), 0)
+                                + CASE WHEN g.descr_brief LIKE CONCAT('%', #{q}, '%') THEN 1 ELSE 0 END
+                            ) ELSE 0 END
+                            + CASE WHEN c.content_type = 6 THEN (
+                                COALESCE(MATCH(m.artist, m.composer, m.lyricist, m.album) AGAINST(#{q} IN NATURAL LANGUAGE MODE), 0)
+                                + CASE
+                                    WHEN m.artist LIKE CONCAT('%', #{q}, '%')
+                                      OR m.composer LIKE CONCAT('%', #{q}, '%')
+                                      OR m.lyricist LIKE CONCAT('%', #{q}, '%')
+                                      OR m.album LIKE CONCAT('%', #{q}, '%') THEN 1 ELSE 0
+                                  END
+                            ) ELSE 0 END
                         )
                         + #{creatorWeight} * (
                             CASE WHEN c.content_type = 4 THEN CASE WHEN n.author LIKE CONCAT('%', #{q}, '%') THEN 1 ELSE 0 END ELSE 0 END
