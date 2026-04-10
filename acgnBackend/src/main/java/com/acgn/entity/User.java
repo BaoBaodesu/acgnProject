@@ -60,7 +60,7 @@ public class User {
     @TableField("vip")
     private Integer vip;
 
-    @TableField("vip_expire_time")
+    @TableField(value = "vip_expire_time", updateStrategy = FieldStrategy.IGNORED)
     @JsonFormat(pattern = "yyyy-MM-dd HH:mm:ss", timezone = "GMT+8")
     private Date vipExpireTime;
 

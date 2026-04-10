@@ -85,13 +85,13 @@
         </el-table-column>
         <el-table-column prop="vip" label="会员" width="80">
           <template #default="scope">
-            <el-tag type="info" v-if="scope.row.vip === 0">普通</el-tag>
-            <el-tag type="success" v-else>会员</el-tag>
+            <el-tag type="success" v-if="isVipActiveRow(scope.row)">会员</el-tag>
+            <el-tag type="info" v-else>普通</el-tag>
           </template>
         </el-table-column>
         <el-table-column prop="vipExpireTime" label="到期时间" width="180">
           <template #default="scope">
-            <span v-if="scope.row.vip === 1">
+            <span v-if="isVipActiveRow(scope.row)">
               {{ scope.row.vipExpireTime ? formatVipExpireTime(scope.row.vipExpireTime) : '永久' }}
             </span>
             <span v-else>--</span>
@@ -383,7 +383,13 @@ const resetSearch = () => {
 
 // 打开编辑
 const editUser = (row) => {
-  editForm.value = { ...row }
+  const normalized = { ...row }
+  // 会员已过期时，管理端按“非会员”展示，避免误导
+  if (normalized.vip === 1 && !isVipActiveRow(normalized)) {
+    normalized.vip = 0
+    normalized.vipExpireTime = null
+  }
+  editForm.value = normalized
   dialogVisible.value = true
 }
 
@@ -612,6 +618,26 @@ onMounted(() => {
 const formatVipExpireTime = (value) => {
   if (!value) return ""
   return String(value).replace("T", " ").slice(0, 19)
+}
+
+const parseVipExpireToDate = (value) => {
+  if (!value) return null
+  if (value instanceof Date) return value
+  const s = String(value).trim()
+  if (!s) return null
+  // 兼容后端返回 "2026-04-30 00:25:09" 或 "2026-04-30T00:25:09"
+  const normalized = s.replace("T", " ").replace(/\.\d+$/, "")
+  const d = new Date(normalized.replace(/-/g, "/"))
+  return Number.isNaN(d.getTime()) ? null : d
+}
+
+const isVipActiveRow = (row) => {
+  const vip = Number(row?.vip ?? 0)
+  if (vip !== 1) return false
+  const expire = parseVipExpireToDate(row?.vipExpireTime)
+  // expire 为空 => 永久会员
+  if (!expire) return true
+  return expire.getTime() > Date.now()
 }
 </script>
 
