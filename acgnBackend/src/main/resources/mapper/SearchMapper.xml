@@ -6,6 +6,38 @@
 
     <sql id="contentWhere">
         c.is_deleted = 0
+        AND c.status = 1
+        AND (
+            (c.content_type = 1 AND EXISTS (
+                SELECT 1
+                FROM anime a0
+                WHERE a0.id = c.id
+                  AND a0.is_deleted = 0
+                  AND a0.status = 1
+            ))
+            OR (c.content_type = 4 AND EXISTS (
+                SELECT 1
+                FROM novel n0
+                WHERE n0.id = c.id
+                  AND n0.is_deleted = 0
+                  AND n0.status = 1
+            ))
+            OR (c.content_type = 5 AND EXISTS (
+                SELECT 1
+                FROM game g0
+                WHERE g0.id = c.id
+                  AND g0.is_deleted = 0
+                  AND g0.status = 1
+            ))
+            OR (c.content_type = 6 AND EXISTS (
+                SELECT 1
+                FROM music m0
+                WHERE m0.id = c.id
+                  AND m0.is_deleted = 0
+                  AND m0.status = 1
+            ))
+            OR (c.content_type NOT IN (1, 4, 5, 6))
+        )
         <if test="q != null and q != ''">
             AND (
             MATCH(c.title) AGAINST(#{q} IN BOOLEAN MODE)
@@ -14,6 +46,8 @@
                 SELECT 1
                 FROM anime a
                 WHERE a.id = c.id
+                  AND a.is_deleted = 0
+                  AND a.status = 1
                   AND (
                     a.title_cn LIKE CONCAT('%', #{q}, '%')
                     OR a.title_jp LIKE CONCAT('%', #{q}, '%')
@@ -25,6 +59,7 @@
                 FROM novel n
                 WHERE n.id = c.id
                   AND n.is_deleted = 0
+                  AND n.status = 1
                   AND (
                     n.title LIKE CONCAT('%', #{q}, '%')
                     OR n.author LIKE CONCAT('%', #{q}, '%')
@@ -36,6 +71,7 @@
                 FROM game g
                 WHERE g.id = c.id
                   AND g.is_deleted = 0
+                  AND g.status = 1
                   AND (
                     g.developer LIKE CONCAT('%', #{q}, '%')
                     OR g.descr_brief LIKE CONCAT('%', #{q}, '%')
@@ -46,6 +82,7 @@
                 FROM music m
                 WHERE m.id = c.id
                   AND m.is_deleted = 0
+                  AND m.status = 1
                   AND (
                     m.artist LIKE CONCAT('%', #{q}, '%')
                     OR m.composer LIKE CONCAT('%', #{q}, '%')
@@ -142,10 +179,10 @@
                 END AS score
             FROM content c
             LEFT JOIN content_stats cs ON cs.content_id = c.id
-            LEFT JOIN anime a ON a.id = c.id AND c.content_type = 1
-            LEFT JOIN novel n ON n.id = c.id AND n.is_deleted = 0 AND c.content_type = 4
-            LEFT JOIN game g ON g.id = c.id AND g.is_deleted = 0 AND c.content_type = 5
-            LEFT JOIN music m ON m.id = c.id AND m.is_deleted = 0 AND c.content_type = 6
+            LEFT JOIN anime a ON a.id = c.id AND a.is_deleted = 0 AND a.status = 1 AND c.content_type = 1
+            LEFT JOIN novel n ON n.id = c.id AND n.is_deleted = 0 AND n.status = 1 AND c.content_type = 4
+            LEFT JOIN game g ON g.id = c.id AND g.is_deleted = 0 AND g.status = 1 AND c.content_type = 5
+            LEFT JOIN music m ON m.id = c.id AND m.is_deleted = 0 AND m.status = 1 AND c.content_type = 6
             WHERE
                 <include refid="contentWhere" />
         ) t
@@ -226,10 +263,10 @@
                     )
                 END AS score
             FROM content c
-            LEFT JOIN anime a ON a.id = c.id AND c.content_type = 1
-            LEFT JOIN novel n ON n.id = c.id AND n.is_deleted = 0 AND c.content_type = 4
-            LEFT JOIN game g ON g.id = c.id AND g.is_deleted = 0 AND c.content_type = 5
-            LEFT JOIN music m ON m.id = c.id AND m.is_deleted = 0 AND c.content_type = 6
+            LEFT JOIN anime a ON a.id = c.id AND a.is_deleted = 0 AND a.status = 1 AND c.content_type = 1
+            LEFT JOIN novel n ON n.id = c.id AND n.is_deleted = 0 AND n.status = 1 AND c.content_type = 4
+            LEFT JOIN game g ON g.id = c.id AND g.is_deleted = 0 AND g.status = 1 AND c.content_type = 5
+            LEFT JOIN music m ON m.id = c.id AND m.is_deleted = 0 AND m.status = 1 AND c.content_type = 6
             WHERE
                 <include refid="contentWhere" />
         ) t
@@ -267,6 +304,37 @@
         SELECT c.title
         FROM content c
         WHERE c.status = 1 AND c.is_deleted = 0
+          AND (
+            (c.content_type = 1 AND EXISTS (
+                SELECT 1
+                FROM anime a
+                WHERE a.id = c.id
+                  AND a.is_deleted = 0
+                  AND a.status = 1
+            ))
+            OR (c.content_type = 4 AND EXISTS (
+                SELECT 1
+                FROM novel n
+                WHERE n.id = c.id
+                  AND n.is_deleted = 0
+                  AND n.status = 1
+            ))
+            OR (c.content_type = 5 AND EXISTS (
+                SELECT 1
+                FROM game g
+                WHERE g.id = c.id
+                  AND g.is_deleted = 0
+                  AND g.status = 1
+            ))
+            OR (c.content_type = 6 AND EXISTS (
+                SELECT 1
+                FROM music m
+                WHERE m.id = c.id
+                  AND m.is_deleted = 0
+                  AND m.status = 1
+            ))
+            OR (c.content_type NOT IN (1, 4, 5, 6))
+          )
           AND c.title LIKE CONCAT(#{q}, '%')
         ORDER BY c.create_time DESC
         LIMIT #{limit}
