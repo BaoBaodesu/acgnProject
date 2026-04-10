@@ -24,7 +24,7 @@
         <span>类型: {{ formatType(item?.contentType) }}</span>
         <span v-if="item?.viewCount !== null && item?.viewCount !== undefined">播放 {{ item.viewCount }}</span>
         <span v-if="item?.createTime">发布于 {{ (item.createTime as string)?.slice(0, 10) }}</span>
-        <span v-if="item?.score !== null && item?.score !== undefined">相关度 {{ formatScore(item.score) }}</span>
+        <span v-if="item?.score !== null && item?.score !== undefined">相关度分 {{ formatScore(item.score) }}</span>
       </div>
     </div>
   </component>
