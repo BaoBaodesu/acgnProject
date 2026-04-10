@@ -12,7 +12,6 @@
                 SELECT 1
                 FROM anime a0
                 WHERE a0.id = c.id
-                  AND a0.is_deleted = 0
                   AND a0.status = 1
             ))
             OR (c.content_type = 4 AND EXISTS (
@@ -20,7 +19,7 @@
                 FROM novel n0
                 WHERE n0.id = c.id
                   AND n0.is_deleted = 0
-                  AND n0.status = 1
+                  AND n0.status != 2
             ))
             OR (c.content_type = 5 AND EXISTS (
                 SELECT 1
@@ -46,7 +45,6 @@
                 SELECT 1
                 FROM anime a
                 WHERE a.id = c.id
-                  AND a.is_deleted = 0
                   AND a.status = 1
                   AND (
                     a.title_cn LIKE CONCAT('%', #{q}, '%')
@@ -59,7 +57,7 @@
                 FROM novel n
                 WHERE n.id = c.id
                   AND n.is_deleted = 0
-                  AND n.status = 1
+                  AND n.status != 2
                   AND (
                     n.title LIKE CONCAT('%', #{q}, '%')
                     OR n.author LIKE CONCAT('%', #{q}, '%')
@@ -179,8 +177,8 @@
                 END AS score
             FROM content c
             LEFT JOIN content_stats cs ON cs.content_id = c.id
-            LEFT JOIN anime a ON a.id = c.id AND a.is_deleted = 0 AND a.status = 1 AND c.content_type = 1
-            LEFT JOIN novel n ON n.id = c.id AND n.is_deleted = 0 AND n.status = 1 AND c.content_type = 4
+            LEFT JOIN anime a ON a.id = c.id AND a.status = 1 AND c.content_type = 1
+            LEFT JOIN novel n ON n.id = c.id AND n.is_deleted = 0 AND n.status != 2 AND c.content_type = 4
             LEFT JOIN game g ON g.id = c.id AND g.is_deleted = 0 AND g.status = 1 AND c.content_type = 5
             LEFT JOIN music m ON m.id = c.id AND m.is_deleted = 0 AND m.status = 1 AND c.content_type = 6
             WHERE
@@ -263,8 +261,8 @@
                     )
                 END AS score
             FROM content c
-            LEFT JOIN anime a ON a.id = c.id AND a.is_deleted = 0 AND a.status = 1 AND c.content_type = 1
-            LEFT JOIN novel n ON n.id = c.id AND n.is_deleted = 0 AND n.status = 1 AND c.content_type = 4
+            LEFT JOIN anime a ON a.id = c.id AND a.status = 1 AND c.content_type = 1
+            LEFT JOIN novel n ON n.id = c.id AND n.is_deleted = 0 AND n.status != 2 AND c.content_type = 4
             LEFT JOIN game g ON g.id = c.id AND g.is_deleted = 0 AND g.status = 1 AND c.content_type = 5
             LEFT JOIN music m ON m.id = c.id AND m.is_deleted = 0 AND m.status = 1 AND c.content_type = 6
             WHERE
@@ -309,7 +307,6 @@
                 SELECT 1
                 FROM anime a
                 WHERE a.id = c.id
-                  AND a.is_deleted = 0
                   AND a.status = 1
             ))
             OR (c.content_type = 4 AND EXISTS (
@@ -317,7 +314,7 @@
                 FROM novel n
                 WHERE n.id = c.id
                   AND n.is_deleted = 0
-                  AND n.status = 1
+                  AND n.status != 2
             ))
             OR (c.content_type = 5 AND EXISTS (
                 SELECT 1
