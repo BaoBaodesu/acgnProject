@@ -71,26 +71,145 @@
 
     <select id="searchContent" resultType="com.acgn.dto.search.ContentCardVO">
         SELECT
-            c.id,
-            c.title,
-            c.content_type AS contentType,
-            c.cover_url AS coverUrl,
-            c.create_time AS createTime,
-            COALESCE(cs.view_count, 0) AS viewCount,
-            MATCH(c.title) AGAINST(#{q} IN BOOLEAN MODE) AS score
-        FROM content c
-        LEFT JOIN content_stats cs ON cs.content_id = c.id
-        WHERE
-            <include refid="contentWhere" />
+            t.id,
+            t.title,
+            t.contentType,
+            t.coverUrl,
+            t.createTime,
+            t.viewCount,
+            t.score
+        FROM (
+            SELECT
+                c.id,
+                c.title,
+                c.content_type AS contentType,
+                c.cover_url AS coverUrl,
+                c.create_time AS createTime,
+                COALESCE(cs.view_count, 0) AS viewCount,
+                CASE
+                    WHEN #{q} IS NULL OR #{q} = '' THEN 0
+                    ELSE (
+                        (CASE
+                            WHEN MATCH(c.title) AGAINST(#{q} IN BOOLEAN MODE) &gt; 0 THEN MATCH(c.title) AGAINST(#{q} IN BOOLEAN MODE) * 3.0
+                            WHEN c.title LIKE CONCAT('%', #{q}, '%') THEN 2.0
+                            ELSE 0
+                        END)
+                        +
+                        (CASE
+                            WHEN c.content_type = 1 THEN COALESCE(
+                                (CASE
+                                    WHEN a.title_cn LIKE CONCAT('%', #{q}, '%') THEN 1.2
+                                    ELSE 0
+                                END)
+                                +
+                                (CASE
+                                    WHEN a.title_jp LIKE CONCAT('%', #{q}, '%') THEN 1.0
+                                    ELSE 0
+                                END)
+                                +
+                                (CASE
+                                    WHEN a.title_en LIKE CONCAT('%', #{q}, '%') THEN 1.0
+                                    ELSE 0
+                                END), 0
+                            )
+                            ELSE 0
+                        END)
+                        +
+                        (CASE
+                            WHEN c.content_type = 4 THEN COALESCE(
+                                (CASE WHEN n.title LIKE CONCAT('%', #{q}, '%') THEN 1.5 ELSE 0 END)
+                                + (CASE WHEN n.author LIKE CONCAT('%', #{q}, '%') THEN 1.0 ELSE 0 END)
+                                + (CASE WHEN n.description LIKE CONCAT('%', #{q}, '%') THEN 0.6 ELSE 0 END), 0
+                            )
+                            ELSE 0
+                        END)
+                        +
+                        (CASE
+                            WHEN c.content_type = 5 THEN COALESCE(
+                                (CASE WHEN c.title LIKE CONCAT('%', #{q}, '%') THEN 1.2 ELSE 0 END)
+                                + (CASE WHEN g.descr_brief LIKE CONCAT('%', #{q}, '%') THEN 0.8 ELSE 0 END)
+                                + (CASE WHEN g.developer LIKE CONCAT('%', #{q}, '%') THEN 1.0 ELSE 0 END), 0
+                            )
+                            ELSE 0
+                        END)
+                        +
+                        (CASE
+                            WHEN c.content_type = 6 THEN COALESCE(
+                                (CASE WHEN c.title LIKE CONCAT('%', #{q}, '%') THEN 1.2 ELSE 0 END)
+                                + (CASE WHEN m.artist LIKE CONCAT('%', #{q}, '%') THEN 1.0 ELSE 0 END)
+                                + (CASE WHEN m.album LIKE CONCAT('%', #{q}, '%') THEN 0.8 ELSE 0 END)
+                                + (CASE WHEN m.composer LIKE CONCAT('%', #{q}, '%') THEN 0.6 ELSE 0 END)
+                                + (CASE WHEN m.lyricist LIKE CONCAT('%', #{q}, '%') THEN 0.6 ELSE 0 END), 0
+                            )
+                            ELSE 0
+                        END)
+                    )
+                END AS score,
+                CASE
+                    WHEN #{q} IS NULL OR #{q} = '' THEN 0
+                    WHEN MATCH(c.title) AGAINST(#{q} IN BOOLEAN MODE) &gt; 0 THEN MATCH(c.title) AGAINST(#{q} IN BOOLEAN MODE) * 3.0
+                    WHEN c.title LIKE CONCAT('%', #{q}, '%') THEN 2.0
+                    ELSE 0
+                END AS titleScore,
+                CASE
+                    WHEN #{q} IS NULL OR #{q} = '' THEN 0
+                    WHEN c.content_type = 1 THEN COALESCE(
+                        (CASE WHEN a.title_cn LIKE CONCAT('%', #{q}, '%') THEN 1.2 ELSE 0 END)
+                        + (CASE WHEN a.title_jp LIKE CONCAT('%', #{q}, '%') THEN 1.0 ELSE 0 END)
+                        + (CASE WHEN a.title_en LIKE CONCAT('%', #{q}, '%') THEN 1.0 ELSE 0 END), 0
+                    )
+                    ELSE 0
+                END AS animeTitleScore,
+                CASE
+                    WHEN #{q} IS NULL OR #{q} = '' THEN 0
+                    WHEN c.content_type = 4 THEN COALESCE(
+                        (CASE WHEN n.title LIKE CONCAT('%', #{q}, '%') THEN 1.5 ELSE 0 END)
+                        + (CASE WHEN n.author LIKE CONCAT('%', #{q}, '%') THEN 1.0 ELSE 0 END)
+                        + (CASE WHEN n.description LIKE CONCAT('%', #{q}, '%') THEN 0.6 ELSE 0 END), 0
+                    )
+                    ELSE 0
+                END AS novelMetaScore,
+                CASE
+                    WHEN #{q} IS NULL OR #{q} = '' THEN 0
+                    WHEN c.content_type = 5 THEN COALESCE(
+                        (CASE WHEN c.title LIKE CONCAT('%', #{q}, '%') THEN 1.2 ELSE 0 END)
+                        + (CASE WHEN g.descr_brief LIKE CONCAT('%', #{q}, '%') THEN 0.8 ELSE 0 END)
+                        + (CASE WHEN g.developer LIKE CONCAT('%', #{q}, '%') THEN 1.0 ELSE 0 END), 0
+                    )
+                    ELSE 0
+                END AS gameMetaScore,
+                CASE
+                    WHEN #{q} IS NULL OR #{q} = '' THEN 0
+                    WHEN c.content_type = 6 THEN COALESCE(
+                        (CASE WHEN c.title LIKE CONCAT('%', #{q}, '%') THEN 1.2 ELSE 0 END)
+                        + (CASE WHEN m.artist LIKE CONCAT('%', #{q}, '%') THEN 1.0 ELSE 0 END)
+                        + (CASE WHEN m.album LIKE CONCAT('%', #{q}, '%') THEN 0.8 ELSE 0 END)
+                        + (CASE WHEN m.composer LIKE CONCAT('%', #{q}, '%') THEN 0.6 ELSE 0 END)
+                        + (CASE WHEN m.lyricist LIKE CONCAT('%', #{q}, '%') THEN 0.6 ELSE 0 END), 0
+                    )
+                    ELSE 0
+                END AS musicMetaScore
+            FROM content c
+            LEFT JOIN content_stats cs ON cs.content_id = c.id
+            LEFT JOIN anime a ON a.id = c.id AND c.content_type = 1
+            LEFT JOIN novel n ON n.id = c.id AND n.is_deleted = 0 AND c.content_type = 4
+            LEFT JOIN game g ON g.id = c.id AND g.is_deleted = 0 AND c.content_type = 5
+            LEFT JOIN music m ON m.id = c.id AND m.is_deleted = 0 AND c.content_type = 6
+            WHERE
+                <include refid="contentWhere" />
+        ) t
+        <if test="q != null and q != ''">
+            WHERE t.score &gt; 0
+        </if>
         <choose>
             <when test="sort != null and sort == 'newest'">
-                ORDER BY c.create_time DESC
+                ORDER BY t.createTime DESC
             </when>
             <when test="sort != null and sort == 'popular'">
-                ORDER BY cs.view_count DESC, c.create_time DESC
+                ORDER BY t.viewCount DESC, t.createTime DESC
             </when>
             <otherwise>
-                ORDER BY score DESC, cs.view_count DESC, c.create_time DESC
+                ORDER BY t.score DESC, t.viewCount DESC, t.createTime DESC
             </otherwise>
         </choose>
         LIMIT #{offset}, #{size}
@@ -98,9 +217,68 @@
 
     <select id="countContent" resultType="long">
         SELECT COUNT(*)
-        FROM content c
-        WHERE
-            <include refid="contentWhere" />
+        FROM (
+            SELECT
+                c.id,
+                CASE
+                    WHEN #{q} IS NULL OR #{q} = '' THEN 0
+                    ELSE (
+                        (CASE
+                            WHEN MATCH(c.title) AGAINST(#{q} IN BOOLEAN MODE) &gt; 0 THEN MATCH(c.title) AGAINST(#{q} IN BOOLEAN MODE) * 3.0
+                            WHEN c.title LIKE CONCAT('%', #{q}, '%') THEN 2.0
+                            ELSE 0
+                        END)
+                        +
+                        (CASE
+                            WHEN c.content_type = 1 THEN COALESCE(
+                                (CASE WHEN a.title_cn LIKE CONCAT('%', #{q}, '%') THEN 1.2 ELSE 0 END)
+                                + (CASE WHEN a.title_jp LIKE CONCAT('%', #{q}, '%') THEN 1.0 ELSE 0 END)
+                                + (CASE WHEN a.title_en LIKE CONCAT('%', #{q}, '%') THEN 1.0 ELSE 0 END), 0
+                            )
+                            ELSE 0
+                        END)
+                        +
+                        (CASE
+                            WHEN c.content_type = 4 THEN COALESCE(
+                                (CASE WHEN n.title LIKE CONCAT('%', #{q}, '%') THEN 1.5 ELSE 0 END)
+                                + (CASE WHEN n.author LIKE CONCAT('%', #{q}, '%') THEN 1.0 ELSE 0 END)
+                                + (CASE WHEN n.description LIKE CONCAT('%', #{q}, '%') THEN 0.6 ELSE 0 END), 0
+                            )
+                            ELSE 0
+                        END)
+                        +
+                        (CASE
+                            WHEN c.content_type = 5 THEN COALESCE(
+                                (CASE WHEN c.title LIKE CONCAT('%', #{q}, '%') THEN 1.2 ELSE 0 END)
+                                + (CASE WHEN g.descr_brief LIKE CONCAT('%', #{q}, '%') THEN 0.8 ELSE 0 END)
+                                + (CASE WHEN g.developer LIKE CONCAT('%', #{q}, '%') THEN 1.0 ELSE 0 END), 0
+                            )
+                            ELSE 0
+                        END)
+                        +
+                        (CASE
+                            WHEN c.content_type = 6 THEN COALESCE(
+                                (CASE WHEN c.title LIKE CONCAT('%', #{q}, '%') THEN 1.2 ELSE 0 END)
+                                + (CASE WHEN m.artist LIKE CONCAT('%', #{q}, '%') THEN 1.0 ELSE 0 END)
+                                + (CASE WHEN m.album LIKE CONCAT('%', #{q}, '%') THEN 0.8 ELSE 0 END)
+                                + (CASE WHEN m.composer LIKE CONCAT('%', #{q}, '%') THEN 0.6 ELSE 0 END)
+                                + (CASE WHEN m.lyricist LIKE CONCAT('%', #{q}, '%') THEN 0.6 ELSE 0 END), 0
+                            )
+                            ELSE 0
+                        END)
+                    )
+                END AS score
+            FROM content c
+            LEFT JOIN anime a ON a.id = c.id AND c.content_type = 1
+            LEFT JOIN novel n ON n.id = c.id AND n.is_deleted = 0 AND c.content_type = 4
+            LEFT JOIN game g ON g.id = c.id AND g.is_deleted = 0 AND c.content_type = 5
+            LEFT JOIN music m ON m.id = c.id AND m.is_deleted = 0 AND c.content_type = 6
+            WHERE
+                <include refid="contentWhere" />
+        ) t
+        <if test="q != null and q != ''">
+            WHERE t.score &gt; 0
+        </if>
     </select>
 
     <select id="searchUsers" resultType="com.acgn.dto.search.UserCardVO">
