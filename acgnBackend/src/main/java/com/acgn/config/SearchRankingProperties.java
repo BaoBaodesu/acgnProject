@@ -42,6 +42,11 @@ public class SearchRankingProperties {
     private Mix mix = new Mix();
 
     /**
+     * 搜索卡片（searchContent/searchAll）统一评分模型权重。
+     */
+    private CardScore cardScore = new CardScore();
+
+    /**
      * 召回与模糊搜索相关参数。
      */
     private Recall recall = new Recall();
@@ -123,5 +128,33 @@ public class SearchRankingProperties {
          */
         private int maxEditKeywordLength = 20;
     }
-}
 
+    @Getter
+    @Setter
+    public static class CardScore {
+        /**
+         * 相关性中标题字段权重（最高）。
+         */
+        private double title = 4.0;
+
+        /**
+         * 相关性中作者/创作者字段权重（次高）。
+         */
+        private double creator = 2.5;
+
+        /**
+         * 相关性中标签字段权重（次高）。
+         */
+        private double tag = 2.0;
+
+        /**
+         * 最终分中热度项权重。
+         */
+        private double hot = 0.25;
+
+        /**
+         * 最终分中新鲜度项权重。
+         */
+        private double fresh = 0.10;
+    }
+}

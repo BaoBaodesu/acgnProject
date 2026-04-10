@@ -12,6 +12,8 @@ import com.acgn.mapper.RankingSnapshotMapper;
 import com.acgn.mapper.SearchMapper;
 import com.acgn.service.search.SearchService;
 import java.math.BigDecimal;
+import java.time.Duration;
+import java.time.LocalDateTime;
 import java.util.ArrayList;
 import java.util.Arrays;
 import java.util.Collections;
@@ -99,12 +101,26 @@ public class SearchServiceImpl implements SearchService {
         int offset = (page - 1) * size;
         KeywordProfile keywordProfile = analyzeKeyword(normalized.getQ());
 
-        List<ContentCardVO> items = searchMapper.searchContent(normalized.getQ(), contentType, sort, timeRange, offset, size);
-        Long total = searchMapper.countContent(normalized.getQ(), contentType, timeRange);
+        List<ContentCardVO> items = searchMapper.searchContent(normalized.getQ(), contentType, sort, timeRange,
+            rankingProperties.getCardScore().getTitle(),
+            rankingProperties.getCardScore().getCreator(),
+            rankingProperties.getCardScore().getTag(),
+            offset, size);
+        Long total = searchMapper.countContent(normalized.getQ(), contentType, timeRange,
+            rankingProperties.getCardScore().getTitle(),
+            rankingProperties.getCardScore().getCreator(),
+            rankingProperties.getCardScore().getTag());
         if ((total == null || total <= 0) && keywordProfile.shouldFallbackToChinese()) {
             String fallbackKeyword = keywordProfile.getChineseKeyword();
-            items = searchMapper.searchContent(fallbackKeyword, contentType, sort, timeRange, offset, size);
-            total = searchMapper.countContent(fallbackKeyword, contentType, timeRange);
+            items = searchMapper.searchContent(fallbackKeyword, contentType, sort, timeRange,
+                rankingProperties.getCardScore().getTitle(),
+                rankingProperties.getCardScore().getCreator(),
+                rankingProperties.getCardScore().getTag(),
+                offset, size);
+            total = searchMapper.countContent(fallbackKeyword, contentType, timeRange,
+                rankingProperties.getCardScore().getTitle(),
+                rankingProperties.getCardScore().getCreator(),
+                rankingProperties.getCardScore().getTag());
         }
         if (items == null) {
             items = Collections.emptyList();
@@ -112,6 +128,7 @@ public class SearchServiceImpl implements SearchService {
         if (total == null) {
             total = 0L;
         }
+        items = applyUnifiedCardRanking(items);
         if (items.isEmpty()) {
             List<ContentCardVO> recalled = recallContentCards(normalized.getQ(), contentType, page, size);
             if (!recalled.isEmpty()) {
@@ -889,11 +906,54 @@ public class SearchServiceImpl implements SearchService {
                                                   int offset,
                                                   int size,
                                                   KeywordProfile keywordProfile) {
-        List<ContentCardVO> list = searchMapper.searchContent(keyword, contentType, sort, timeRange, offset, size);
+        List<ContentCardVO> list = searchMapper.searchContent(keyword, contentType, sort, timeRange,
+            rankingProperties.getCardScore().getTitle(),
+            rankingProperties.getCardScore().getCreator(),
+            rankingProperties.getCardScore().getTag(),
+            offset, size);
+        list = applyUnifiedCardRanking(list);
         if ((list == null || list.isEmpty()) && keywordProfile.shouldFallbackToChinese()) {
-            list = searchMapper.searchContent(keywordProfile.getChineseKeyword(), contentType, sort, timeRange, offset, size);
+            list = searchMapper.searchContent(keywordProfile.getChineseKeyword(), contentType, sort, timeRange,
+                rankingProperties.getCardScore().getTitle(),
+                rankingProperties.getCardScore().getCreator(),
+                rankingProperties.getCardScore().getTag(),
+                offset, size);
+            list = applyUnifiedCardRanking(list);
         }
         return list == null ? Collections.emptyList() : list;
+    }
+
+    private List<ContentCardVO> applyUnifiedCardRanking(List<ContentCardVO> items) {
+        if (items == null || items.isEmpty()) {
+            return Collections.emptyList();
+        }
+        double maxHot = items.stream()
+            .mapToDouble(card -> card.getViewCount() == null ? 0D : card.getViewCount().doubleValue())
+            .max()
+            .orElse(1D);
+        if (maxHot <= 0) {
+            maxHot = 1D;
+        }
+        for (ContentCardVO item : items) {
+            if (item == null) {
+                continue;
+            }
+            double relevance = item.getScore() == null ? 0D : item.getScore();
+            double hotNorm = (item.getViewCount() == null ? 0D : item.getViewCount().doubleValue()) / maxHot;
+            double freshNorm = 0D;
+            LocalDateTime createTime = item.getCreateTime();
+            if (createTime != null) {
+                long days = Math.max(0, Duration.between(createTime, LocalDateTime.now()).toDays());
+                freshNorm = 1.0 / Math.pow(days + 1, 0.3);
+            }
+            double finalScore = relevance * rankingProperties.getMix().getRelevance()
+                + hotNorm * rankingProperties.getCardScore().getHot()
+                + freshNorm * rankingProperties.getCardScore().getFresh();
+            item.setScore(finalScore);
+        }
+        return items.stream()
+            .filter(item -> item != null && item.getScore() != null && item.getScore() > 0D)
+            .collect(Collectors.toList());
     }
 
     private List<UserCardVO> fetchUserSlice(String keyword) {
