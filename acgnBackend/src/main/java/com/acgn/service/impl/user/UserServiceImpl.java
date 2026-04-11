@@ -3,6 +3,7 @@ package com.acgn.service.impl.user;
 import com.acgn.config.StorageProperties;
 import com.acgn.entity.User;
 import com.acgn.service.storage.local.LocalStorageService;
+import com.acgn.service.storage.support.StorageFileUtils;
 import com.acgn.service.storage.support.StoragePathUtils;
 import com.acgn.service.user.UserService;
 import com.acgn.mapper.UserMapper;
@@ -15,7 +16,6 @@ import org.springframework.stereotype.Service;
 import org.springframework.web.multipart.MultipartFile;
 
 import java.io.IOException;
-import java.util.UUID;
 
 @RequiredArgsConstructor
 @Service
@@ -30,13 +30,13 @@ public class UserServiceImpl extends ServiceImpl<UserMapper, User> implements Us
         LambdaQueryWrapper<User> wrapper = new LambdaQueryWrapper<>();
 
         if (keyword != null && !keyword.trim().isEmpty()) {
-            // 判断是否为纯数字
+            // 闁告帇鍊栭弻鍥及椤栨碍鍎婂☉鎾规閸戜粙寮弶璺ㄦ憻
             if (keyword.matches("\\d+")) {
-                // 数字 → 优先精确匹配 uid 或 role_id
+                // 闁轰焦婢橀悺?闁?濞村吋锚閸樻稓鍒掗崜褉鈧﹢宕犺ぐ鎺戝赋 uid 闁?role_id
                 wrapper.eq(User::getUid, Integer.parseInt(keyword))
                         .or().eq(User::getRoleId, Integer.parseInt(keyword));
             } else {
-                // 非数字 → 模糊搜索 username / nickname / mail
+                // 闂傚牏鍋為弳鐔衡偓?闁?婵☆垽绱曠涵锕傚箹濠婂懎鍋?username / nickname / mail
                 wrapper.like(User::getUsername, keyword)
                         .or().like(User::getNickname, keyword)
                         .or().like(User::getEmail, keyword);
@@ -53,13 +53,13 @@ public class UserServiceImpl extends ServiceImpl<UserMapper, User> implements Us
 
     @Override
     public boolean deleteUser(Integer uid) {
-        // 先查出用户
+        // 闁稿繐鐗婇悡锟犲礄閾忚鏆忛柟?
         User user = this.getById(uid);
         if (user == null) {
             return false;
         }
 
-        // 删除头像文件（如果存在且不是默认头像）
+        // 闁告帞濞€濞呭孩寰勯弶鎴濆壖闁哄倸娲ｅ▎銏ゆ晬閸繍娲ら柡瀣矊閻°劑宕烽妸銈囩懍濞戞挸绉靛Σ鍛婎渶濡鍚囧鑸垫綑閸庢岸鏁?
         if (user.getAvatar() != null && !user.getAvatar().isEmpty()) {
             String relativePath = resolveRelativePath(user.getAvatar());
             if (relativePath != null) {
@@ -70,7 +70,7 @@ public class UserServiceImpl extends ServiceImpl<UserMapper, User> implements Us
             }
         }
 
-        // 删除数据库记录
+        // 闁告帞濞€濞呭酣寮悧鍫濈ウ閹煎瓨鎹侀鍥亹?
         return this.removeById(uid);
     }
 
@@ -88,36 +88,39 @@ public class UserServiceImpl extends ServiceImpl<UserMapper, User> implements Us
 
     @Override
     public String saveUserAvatar(Integer uid, MultipartFile file) throws IOException {
-        String originalFilename = file.getOriginalFilename();
-        String suffix = originalFilename.substring(originalFilename.lastIndexOf("."));
-        String fileName = UUID.randomUUID().toString() + suffix;
+        User user = this.getById(uid);
+        if (user == null) {
+            throw new IllegalArgumentException("User not found");
+        }
 
-        String relativePath = localStorageService.save(file, "avatar", fileName);
+        String ext = StorageFileUtils.getExt(file.getOriginalFilename());
+        if (ext.isEmpty()) {
+            ext = "jpg";
+        }
+        String safeUsername = StorageFileUtils.sanitizeForFileName(user.getUsername(), "account");
+        String safeNickname = StorageFileUtils.sanitizeForFileName(user.getNickname(), "nickname");
+        String fileName = uid + "_" + safeUsername + "_" + safeNickname + "." + ext;
 
-        // 构造访问 URL
+        String relativePath = localStorageService.saveWithoutDate(file, "avatar", fileName);
         String url = StoragePathUtils.normalizeUrl(storageProperties.getPublicPrefix(), relativePath);
 
-        // 更新数据库用户头像
-        User user = this.getById(uid);
-        if (user != null) {
-            // 删除旧文件
-            String oldAvatar = user.getAvatar();
-            if (oldAvatar != null && !oldAvatar.isEmpty()) {
-                String avatarUrl = oldAvatar.trim();
-                if (avatarUrl.startsWith("//")) avatarUrl = avatarUrl.substring(1);
-                if (!avatarUrl.startsWith("/")) avatarUrl = "/" + avatarUrl;
-                String oldRelative = resolveRelativePath(avatarUrl);
-                if (oldRelative != null) {
-                    try {
-                        localStorageService.delete(oldRelative);
-                    } catch (IOException ignored) {
-                    }
+
+        String oldAvatar = user.getAvatar();
+        if (oldAvatar != null && !oldAvatar.isEmpty()) {
+            String avatarUrl = oldAvatar.trim();
+            if (avatarUrl.startsWith("//")) avatarUrl = avatarUrl.substring(1);
+            if (!avatarUrl.startsWith("/")) avatarUrl = "/" + avatarUrl;
+            String oldRelative = resolveRelativePath(avatarUrl);
+            if (oldRelative != null) {
+                try {
+                    localStorageService.delete(oldRelative);
+                } catch (IOException ignored) {
                 }
             }
-
-            user.setAvatar(url);
-            this.updateById(user);
         }
+
+        user.setAvatar(url);
+        this.updateById(user);
 
         return url;
     }

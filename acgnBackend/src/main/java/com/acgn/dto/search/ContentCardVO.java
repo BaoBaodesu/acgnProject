@@ -24,4 +24,6 @@ public class ContentCardVO {
     private LocalDateTime createTime;
 
     private Double score;
+
+    private String matchMode;
 }

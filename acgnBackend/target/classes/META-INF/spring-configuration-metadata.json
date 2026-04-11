@@ -26,6 +26,11 @@
       "sourceType": "com.acgn.config.SearchRankingProperties"
     },
     {
+      "name": "search.ranking.card-score",
+      "type": "com.acgn.config.SearchRankingProperties$CardScore",
+      "sourceType": "com.acgn.config.SearchRankingProperties"
+    },
+    {
       "name": "search.ranking.mix",
       "type": "com.acgn.config.SearchRankingProperties$Mix",
       "sourceType": "com.acgn.config.SearchRankingProperties"

@@ -416,10 +416,10 @@ public class AdminCommentModerationServiceImpl implements AdminCommentModeration
         }
         if (Objects.equals(targetType, CommentTargetType.EPISODE.getCode())) {
             VideoEpisode episode = videoEpisodeMapper.selectById(targetId);
-            if (episode != null && episode.getContentId() != null) {
-                return resolveContentTitle(episode.getContentId(), ContentType.ANIME.getCode(), "视频分集");
+            if (episode != null) {
+                return resolveEpisodeTargetLabel(episode);
             }
-            return "视频分集#" + targetId;
+            return resolveLegacyEpisodeTargetLabel(targetId);
         }
         if (Objects.equals(targetType, CommentTargetType.COMIC.getCode())) {
             return resolveContentTitle(targetId, ContentType.COMIC.getCode(), "漫画");
@@ -451,6 +451,14 @@ public class AdminCommentModerationServiceImpl implements AdminCommentModeration
     }
 
     private String resolveContentTitle(Long targetId, Integer contentType, String fallbackPrefix) {
+        String title = tryResolveContentTitle(targetId, contentType);
+        if (StringUtils.hasText(title)) {
+            return title;
+        }
+        return fallbackPrefix + "#" + targetId;
+    }
+
+    private String tryResolveContentTitle(Long targetId, Integer contentType) {
         Content content = contentMapper.selectById(targetId);
         if (content != null && Objects.equals(content.getContentType(), contentType) && StringUtils.hasText(content.getTitle())) {
             return content.getTitle();
@@ -473,7 +481,58 @@ public class AdminCommentModerationServiceImpl implements AdminCommentModeration
                 return game.getTitle();
             }
         }
-        return fallbackPrefix + "#" + targetId;
+        return null;
+    }
+
+    private String resolveEpisodeTargetLabel(VideoEpisode episode) {
+        String contentTitle = episode.getContentId() == null ? null
+                : tryResolveContentTitle(episode.getContentId(), ContentType.ANIME.getCode());
+        if (!StringUtils.hasText(contentTitle)) {
+            contentTitle = "视频未知";
+        }
+        Integer epNo = episode.getEpNo();
+        if (epNo == null || epNo <= 0) {
+            epNo = extractEpisodeNoFromTitle(episode.getTitle());
+        }
+        if (epNo != null && epNo > 0) {
+            return contentTitle + "_第" + epNo + "集";
+        }
+        return contentTitle + "_第?集";
+    }
+
+    private String resolveLegacyEpisodeTargetLabel(Long targetId) {
+        String contentTitle = tryResolveContentTitle(targetId, ContentType.ANIME.getCode());
+        if (!StringUtils.hasText(contentTitle)) {
+            contentTitle = "视频未知";
+        }
+        return contentTitle + "_第?集";
+    }
+
+    private Integer extractEpisodeNoFromTitle(String title) {
+        if (!StringUtils.hasText(title)) {
+            return null;
+        }
+        int jiIndex = title.indexOf('集');
+        if (jiIndex <= 0) {
+            return null;
+        }
+        int end = jiIndex - 1;
+        while (end >= 0 && !Character.isDigit(title.charAt(end))) {
+            end--;
+        }
+        if (end < 0) {
+            return null;
+        }
+        int start = end;
+        while (start >= 0 && Character.isDigit(title.charAt(start))) {
+            start--;
+        }
+        String digits = title.substring(start + 1, end + 1);
+        try {
+            return Integer.parseInt(digits);
+        } catch (NumberFormatException ignored) {
+            return null;
+        }
     }
 
     private void adjustContentCommentCount(Comment comment, boolean wasVisible, boolean nowVisible) {

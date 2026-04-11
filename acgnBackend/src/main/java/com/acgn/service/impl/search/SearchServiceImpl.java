@@ -41,6 +41,9 @@ import org.springframework.util.StringUtils;
 public class SearchServiceImpl implements SearchService {
 
     private static final HanyuPinyinOutputFormat PINYIN_FORMAT;
+    private static final String MATCH_MODE_TITLE = "TITLE";
+    private static final String MATCH_MODE_EXPANDED = "EXPANDED";
+    private static final int MIN_EDIT_DISTANCE_KEYWORD_LENGTH = 3;
 
     static {
         PINYIN_FORMAT = new HanyuPinyinOutputFormat();
@@ -101,42 +104,21 @@ public class SearchServiceImpl implements SearchService {
         int offset = (page - 1) * size;
         KeywordProfile keywordProfile = analyzeKeyword(normalized.getQ());
 
-        List<ContentCardVO> items = searchMapper.searchContent(normalized.getQ(), contentType, sort, timeRange,
-            rankingProperties.getCardScore().getTitle(),
-            rankingProperties.getCardScore().getCreator(),
-            rankingProperties.getCardScore().getTag(),
-            offset, size);
-        Long total = searchMapper.countContent(normalized.getQ(), contentType, timeRange,
-            rankingProperties.getCardScore().getTitle(),
-            rankingProperties.getCardScore().getCreator(),
-            rankingProperties.getCardScore().getTag());
-        if ((total == null || total <= 0) && keywordProfile.shouldFallbackToChinese()) {
-            String fallbackKeyword = keywordProfile.getChineseKeyword();
-            items = searchMapper.searchContent(fallbackKeyword, contentType, sort, timeRange,
-                rankingProperties.getCardScore().getTitle(),
-                rankingProperties.getCardScore().getCreator(),
-                rankingProperties.getCardScore().getTag(),
-                offset, size);
-            total = searchMapper.countContent(fallbackKeyword, contentType, timeRange,
-                rankingProperties.getCardScore().getTitle(),
-                rankingProperties.getCardScore().getCreator(),
-                rankingProperties.getCardScore().getTag());
+        ContentPageResult titleResult = queryContentPage(normalized.getQ(), contentType, sort, timeRange, offset, size, keywordProfile, true);
+        if (titleResult.total > 0) {
+            return new PageResult<ContentCardVO>()
+                .setTotal(titleResult.total)
+                .setPage(page)
+                .setPageSize(size)
+                .setItems(titleResult.items);
         }
-        if (items == null) {
-            items = Collections.emptyList();
-        }
-        if (total == null) {
-            total = 0L;
-        }
-        items = applyUnifiedCardRanking(items);
-        if (items.isEmpty()) {
-            List<ContentCardVO> recalled = recallContentCards(normalized.getQ(), contentType, page, size);
-            if (!recalled.isEmpty()) {
-                items = recalled;
-                total = Math.max(total, (long) ((page - 1) * size + recalled.size()));
-            }
-        }
-        return new PageResult<ContentCardVO>().setTotal(total).setPage(page).setPageSize(size).setItems(items);
+
+        ContentPageResult expandedResult = queryContentPage(normalized.getQ(), contentType, sort, timeRange, offset, size, keywordProfile, false);
+        return new PageResult<ContentCardVO>()
+            .setTotal(expandedResult.total)
+            .setPage(page)
+            .setPageSize(size)
+            .setItems(expandedResult.items);
     }
 
     @Override
@@ -191,7 +173,7 @@ public class SearchServiceImpl implements SearchService {
         }
 
         String suggestKeyword = null;
-        if (candidates.size() < rankingProperties.getRecall().getFuzzyTriggerThreshold()) {
+        if (candidates.size() < rankingProperties.getRecall().getFuzzyTriggerThreshold() && shouldUseEditDistanceFuzzy(kw)) {
             FuzzyResult fuzzy = recallByEditDistance(kw, types);
             suggestKeyword = fuzzy.suggestKeyword;
             mergeIntoCandidates(candidates, fuzzy.items);
@@ -238,9 +220,9 @@ public class SearchServiceImpl implements SearchService {
             return Collections.emptyList();
         }
         String kw = keyword.trim();
-        String sql = "SELECT DISTINCT title FROM content WHERE title LIKE ? AND status = 1 AND is_deleted = 0 ORDER BY update_time DESC LIMIT 10";
+        String sql = "SELECT DISTINCT title FROM content WHERE title LIKE ? AND status IN (1, 2) AND is_deleted = 0 ORDER BY update_time DESC LIMIT 10";
         List<String> byTitle = jdbcTemplate.queryForList(sql, String.class, kw + "%");
-        String animeSql = "SELECT DISTINCT a.title_cn FROM anime a JOIN content c ON c.id = a.id WHERE a.title_cn LIKE ? AND c.status = 1 AND c.is_deleted = 0 ORDER BY a.update_time DESC LIMIT 5";
+        String animeSql = "SELECT DISTINCT a.title_cn FROM anime a JOIN content c ON c.id = a.id WHERE a.title_cn LIKE ? AND c.status IN (1, 2) AND c.is_deleted = 0 ORDER BY a.update_time DESC LIMIT 5";
         List<String> byAnime = jdbcTemplate.queryForList(animeSql, String.class, kw + "%");
         LinkedHashSet<String> merged = new LinkedHashSet<>(byTitle);
         merged.addAll(byAnime);
@@ -270,7 +252,7 @@ public class SearchServiceImpl implements SearchService {
         String sql = "SELECT a.id AS content_id, c.title, c.cover_url, a.title_cn, a.title_jp, a.title_en, a.status AS biz_status, "
             + "MATCH(c.title) AGAINST (? IN NATURAL LANGUAGE MODE) AS s_main, "
             + "MATCH(a.title_cn,a.title_jp,a.title_en) AGAINST (? IN NATURAL LANGUAGE MODE) AS s_anime "
-            + "FROM anime a JOIN content c ON c.id = a.id WHERE c.status = 1 AND c.is_deleted = 0 "
+            + "FROM anime a JOIN content c ON c.id = a.id WHERE c.status IN (1, 2) AND c.is_deleted = 0 AND a.status IN (1, 2) "
             + "AND (MATCH(c.title) AGAINST (? IN BOOLEAN MODE) OR MATCH(a.title_cn,a.title_jp,a.title_en) AGAINST (? IN BOOLEAN MODE) OR c.title LIKE ? OR a.title_cn LIKE ?) "
             + "ORDER BY (s_main*" + rankingProperties.getWeights().getMainTitle() + "+s_anime*" + rankingProperties.getWeights().getTitleCn() + ") DESC LIMIT "
             + rankingProperties.getRecall().getRecallLimit();
@@ -298,7 +280,7 @@ public class SearchServiceImpl implements SearchService {
     private List<com.acgn.service.search.SearchResultVO> recallComic(String kw) {
         String likeKw = "%" + kw + "%";
         String sql = "SELECT co.id AS content_id, c.title, c.cover_url, co.status AS biz_status, MATCH(c.title) AGAINST (? IN NATURAL LANGUAGE MODE) AS s_main "
-            + "FROM comic co JOIN content c ON c.id = co.id WHERE c.status = 1 AND c.is_deleted = 0 "
+            + "FROM comic co JOIN content c ON c.id = co.id WHERE c.status IN (1, 2) AND c.is_deleted = 0 AND co.status IN (1, 2) "
             + "AND (MATCH(c.title) AGAINST (? IN BOOLEAN MODE) OR c.title LIKE ?) ORDER BY s_main DESC LIMIT "
             + rankingProperties.getRecall().getRecallLimit();
         List<Map<String, Object>> rows = jdbcTemplate.queryForList(sql, kw, kw, likeKw);
@@ -322,7 +304,7 @@ public class SearchServiceImpl implements SearchService {
         String likeKw = "%" + kw + "%";
         String sql = "SELECT n.id AS content_id, c.title, c.cover_url, n.author, n.category, n.description, n.status AS biz_status, "
             + "MATCH(c.title) AGAINST (? IN NATURAL LANGUAGE MODE) AS s_title, MATCH(n.title,n.description) AGAINST (? IN NATURAL LANGUAGE MODE) AS s_desc "
-            + "FROM novel n JOIN content c ON c.id = n.id WHERE c.status = 1 AND n.is_deleted = 0 "
+            + "FROM novel n JOIN content c ON c.id = n.id WHERE c.status IN (1, 2) AND n.is_deleted = 0 AND n.status IN (1, 2) "
             + "AND (MATCH(c.title) AGAINST (? IN BOOLEAN MODE) OR MATCH(n.title,n.description) AGAINST (? IN BOOLEAN MODE) OR n.author LIKE ? OR c.title LIKE ?) "
             + "ORDER BY (s_title*" + rankingProperties.getWeights().getMainTitle() + "+s_desc*" + rankingProperties.getWeights().getDesc() + ") DESC LIMIT "
             + rankingProperties.getRecall().getRecallLimit();
@@ -354,7 +336,7 @@ public class SearchServiceImpl implements SearchService {
         String likeKw = "%" + kw + "%";
         String sql = "SELECT g.id AS content_id, c.title, c.cover_url, g.developer, g.descr_brief, g.status AS biz_status, "
             + "MATCH(c.title) AGAINST (? IN NATURAL LANGUAGE MODE) AS s_title, MATCH(g.descr_brief) AGAINST (? IN NATURAL LANGUAGE MODE) AS s_desc "
-            + "FROM game g JOIN content c ON c.id = g.id WHERE c.status = 1 AND g.is_deleted = 0 "
+            + "FROM game g JOIN content c ON c.id = g.id WHERE c.status IN (1, 2) AND g.is_deleted = 0 AND g.status IN (1, 2) "
             + "AND (MATCH(c.title) AGAINST (? IN BOOLEAN MODE) OR MATCH(g.descr_brief) AGAINST (? IN BOOLEAN MODE) OR g.developer LIKE ? OR c.title LIKE ?) "
             + "ORDER BY (s_title*" + rankingProperties.getWeights().getMainTitle() + "+s_desc*" + rankingProperties.getWeights().getDesc() + ") DESC LIMIT "
             + rankingProperties.getRecall().getRecallLimit();
@@ -385,7 +367,7 @@ public class SearchServiceImpl implements SearchService {
         String likeKw = "%" + kw + "%";
         String sql = "SELECT m.id AS content_id, c.title, c.cover_url, m.artist, m.album, m.status AS biz_status, "
             + "MATCH(c.title) AGAINST (? IN NATURAL LANGUAGE MODE) AS s_title, MATCH(m.artist,m.composer,m.lyricist,m.album) AGAINST (? IN NATURAL LANGUAGE MODE) AS s_meta "
-            + "FROM music m JOIN content c ON c.id = m.id WHERE c.status = 1 AND m.is_deleted = 0 "
+            + "FROM music m JOIN content c ON c.id = m.id WHERE c.status IN (1, 2) AND m.is_deleted = 0 AND m.status IN (1, 2) "
             + "AND (MATCH(c.title) AGAINST (? IN BOOLEAN MODE) OR MATCH(m.artist,m.composer,m.lyricist,m.album) AGAINST (? IN BOOLEAN MODE) OR c.title LIKE ? OR m.artist LIKE ?) "
             + "ORDER BY (s_title*" + rankingProperties.getWeights().getMainTitle() + "+s_meta*" + rankingProperties.getWeights().getCreator() + ") DESC LIMIT "
             + rankingProperties.getRecall().getRecallLimit();
@@ -420,7 +402,7 @@ public class SearchServiceImpl implements SearchService {
             return Collections.emptyList();
         }
         int maxCandidates = rankingProperties.getRecall().getFuzzyMaxCandidates();
-        String sql = "SELECT id, title, cover_url, content_type FROM content WHERE status = 1 AND is_deleted = 0"
+        String sql = "SELECT id, title, cover_url, content_type FROM content WHERE status IN (1, 2) AND is_deleted = 0"
             + buildTypeFilterSql(types)
             + " ORDER BY update_time DESC LIMIT " + maxCandidates;
         List<Map<String, Object>> allTitles = jdbcTemplate.queryForList(sql);
@@ -466,7 +448,7 @@ public class SearchServiceImpl implements SearchService {
         int keywordLen = kw.length();
         int minTitleLen = Math.max(1, keywordLen - maxEditDistance);
         int maxTitleLen = keywordLen + maxEditDistance;
-        String sql = "SELECT id, title, cover_url, content_type FROM content WHERE status = 1 AND is_deleted = 0"
+        String sql = "SELECT id, title, cover_url, content_type FROM content WHERE status IN (1, 2) AND is_deleted = 0"
             + buildTypeFilterSql(types)
             + " AND CHAR_LENGTH(title) BETWEEN ? AND ?"
             + " ORDER BY update_time DESC LIMIT " + maxCandidates;
@@ -906,27 +888,108 @@ public class SearchServiceImpl implements SearchService {
                                                   int offset,
                                                   int size,
                                                   KeywordProfile keywordProfile) {
-        List<ContentCardVO> list = searchMapper.searchContent(keyword, contentType, sort, timeRange,
-            rankingProperties.getCardScore().getTitle(),
-            rankingProperties.getCardScore().getCreator(),
-            rankingProperties.getCardScore().getTag(),
-            offset, size);
-        list = applyUnifiedCardRanking(list);
-        if ((list == null || list.isEmpty()) && keywordProfile.shouldFallbackToChinese()) {
-            list = searchMapper.searchContent(keywordProfile.getChineseKeyword(), contentType, sort, timeRange,
-                rankingProperties.getCardScore().getTitle(),
-                rankingProperties.getCardScore().getCreator(),
-                rankingProperties.getCardScore().getTag(),
-                offset, size);
-            list = applyUnifiedCardRanking(list);
+        List<ContentCardVO> list = fetchContentSliceByMode(keyword, contentType, sort, timeRange, offset, size, keywordProfile, true);
+        if (list.isEmpty()) {
+            list = fetchContentSliceByMode(keyword, contentType, sort, timeRange, offset, size, keywordProfile, false);
         }
         return list == null ? Collections.emptyList() : list;
     }
 
-    private List<ContentCardVO> applyUnifiedCardRanking(List<ContentCardVO> items) {
+    private ContentPageResult queryContentPage(String keyword,
+                                               Integer contentType,
+                                               String sort,
+                                               String timeRange,
+                                               int offset,
+                                               int size,
+                                               KeywordProfile keywordProfile,
+                                               boolean titleOnly) {
+        List<ContentCardVO> items = searchContentByMode(keyword, contentType, sort, timeRange, offset, size, titleOnly);
+        Long total = countContentByMode(keyword, contentType, timeRange, titleOnly);
+        if ((total == null || total <= 0) && keywordProfile.shouldFallbackToChinese()) {
+            String fallbackKeyword = keywordProfile.getChineseKeyword();
+            items = searchContentByMode(fallbackKeyword, contentType, sort, timeRange, offset, size, titleOnly);
+            total = countContentByMode(fallbackKeyword, contentType, timeRange, titleOnly);
+        }
+        if (items == null) {
+            items = Collections.emptyList();
+        }
+        if (total == null) {
+            total = 0L;
+        }
+        items = applyUnifiedCardRanking(items, keywordProfile, titleOnly);
+        markMatchMode(items, titleOnly ? MATCH_MODE_TITLE : MATCH_MODE_EXPANDED);
+        return new ContentPageResult(items, total);
+    }
+
+    private List<ContentCardVO> fetchContentSliceByMode(String keyword,
+                                                        Integer contentType,
+                                                        String sort,
+                                                        String timeRange,
+                                                        int offset,
+                                                        int size,
+                                                        KeywordProfile keywordProfile,
+                                                        boolean titleOnly) {
+        List<ContentCardVO> list = searchContentByMode(keyword, contentType, sort, timeRange, offset, size, titleOnly);
+        list = applyUnifiedCardRanking(list, keywordProfile, titleOnly);
+        if ((list == null || list.isEmpty()) && keywordProfile.shouldFallbackToChinese()) {
+            list = searchContentByMode(keywordProfile.getChineseKeyword(), contentType, sort, timeRange, offset, size, titleOnly);
+            list = applyUnifiedCardRanking(list, keywordProfile, titleOnly);
+        }
+        markMatchMode(list, titleOnly ? MATCH_MODE_TITLE : MATCH_MODE_EXPANDED);
+        return list == null ? Collections.emptyList() : list;
+    }
+
+    private List<ContentCardVO> searchContentByMode(String keyword,
+                                                    Integer contentType,
+                                                    String sort,
+                                                    String timeRange,
+                                                    int offset,
+                                                    int size,
+                                                    boolean titleOnly) {
+        if (titleOnly) {
+            return searchMapper.searchContent(keyword, contentType, sort, timeRange,
+                rankingProperties.getCardScore().getTitle(),
+                rankingProperties.getCardScore().getCreator(),
+                rankingProperties.getCardScore().getTag(),
+                offset, size);
+        }
+        return searchMapper.searchContentExpanded(keyword, contentType, sort, timeRange,
+            rankingProperties.getCardScore().getTitle(),
+            rankingProperties.getCardScore().getCreator(),
+            rankingProperties.getCardScore().getTag(),
+            offset, size);
+    }
+
+    private Long countContentByMode(String keyword, Integer contentType, String timeRange, boolean titleOnly) {
+        if (titleOnly) {
+            return searchMapper.countContent(keyword, contentType, timeRange,
+                rankingProperties.getCardScore().getTitle(),
+                rankingProperties.getCardScore().getCreator(),
+                rankingProperties.getCardScore().getTag());
+        }
+        return searchMapper.countContentExpanded(keyword, contentType, timeRange,
+            rankingProperties.getCardScore().getTitle(),
+            rankingProperties.getCardScore().getCreator(),
+            rankingProperties.getCardScore().getTag());
+    }
+
+    private void markMatchMode(List<ContentCardVO> items, String matchMode) {
+        if (items == null || items.isEmpty()) {
+            return;
+        }
+        for (ContentCardVO item : items) {
+            if (item != null) {
+                item.setMatchMode(matchMode);
+            }
+        }
+    }
+
+    private List<ContentCardVO> applyUnifiedCardRanking(List<ContentCardVO> items, KeywordProfile keywordProfile, boolean enforceTitleMatch) {
         if (items == null || items.isEmpty()) {
             return Collections.emptyList();
         }
+        String requiredTitleToken = enforceTitleMatch ? buildRequiredTitleToken(keywordProfile) : "";
+        boolean shouldFilterByTitle = enforceTitleMatch && StringUtils.hasText(requiredTitleToken);
         double maxHot = items.stream()
             .mapToDouble(card -> card.getViewCount() == null ? 0D : card.getViewCount().doubleValue())
             .max()
@@ -953,7 +1016,48 @@ public class SearchServiceImpl implements SearchService {
         }
         return items.stream()
             .filter(item -> item != null && item.getScore() != null && item.getScore() > 0D)
+            .filter(item -> !shouldFilterByTitle || titleContainsKeyword(item.getTitle(), requiredTitleToken))
             .collect(Collectors.toList());
+    }
+
+    private String buildRequiredTitleToken(KeywordProfile keywordProfile) {
+        if (keywordProfile == null) {
+            return "";
+        }
+        if (keywordProfile.hasChinese()) {
+            return normalizeMatchText(keywordProfile.getChineseKeyword());
+        }
+        if (keywordProfile.hasLatin()) {
+            return normalizeMatchText(keywordProfile.getLatinKeyword());
+        }
+        return "";
+    }
+
+    private boolean titleContainsKeyword(String title, String keywordToken) {
+        if (!StringUtils.hasText(keywordToken)) {
+            return true;
+        }
+        if (!StringUtils.hasText(title)) {
+            return false;
+        }
+        return normalizeMatchText(title).contains(keywordToken);
+    }
+
+    private String normalizeMatchText(String text) {
+        if (!StringUtils.hasText(text)) {
+            return "";
+        }
+        StringBuilder normalized = new StringBuilder(text.length());
+        for (char c : text.toLowerCase().toCharArray()) {
+            if (Character.isLetterOrDigit(c) || isChineseChar(c)) {
+                normalized.append(c);
+            }
+        }
+        return normalized.toString();
+    }
+
+    private boolean shouldUseEditDistanceFuzzy(String keyword) {
+        return normalizeMatchText(keyword).length() >= MIN_EDIT_DISTANCE_KEYWORD_LENGTH;
     }
 
     private List<UserCardVO> fetchUserSlice(String keyword) {
@@ -1078,6 +1182,16 @@ public class SearchServiceImpl implements SearchService {
         return script == Character.UnicodeScript.HAN;
     }
 
+    private static class ContentPageResult {
+        private final List<ContentCardVO> items;
+        private final long total;
+
+        private ContentPageResult(List<ContentCardVO> items, Long total) {
+            this.items = items == null ? Collections.emptyList() : items;
+            this.total = total == null ? 0L : total;
+        }
+    }
+
     private static class FuzzyResult {
         private final List<com.acgn.service.search.SearchResultVO> items = new ArrayList<>();
         private String suggestKeyword;
@@ -1104,12 +1218,20 @@ public class SearchServiceImpl implements SearchService {
             return StringUtils.hasText(latinKeyword);
         }
 
+        private boolean hasChinese() {
+            return StringUtils.hasText(chineseKeyword);
+        }
+
         private boolean shouldFallbackToChinese() {
             return StringUtils.hasText(chineseKeyword) && hasLatin();
         }
 
         private String getChineseKeyword() {
             return chineseKeyword;
+        }
+
+        private String getLatinKeyword() {
+            return latinKeyword;
         }
 
         private String getPinyinKeyword() {

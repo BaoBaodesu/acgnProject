@@ -26,6 +26,23 @@ public interface SearchMapper {
                       @Param("creatorWeight") double creatorWeight,
                       @Param("tagWeight") double tagWeight);
 
+    List<ContentCardVO> searchContentExpanded(@Param("q") String keyword,
+                                              @Param("contentType") Integer contentType,
+                                              @Param("sort") String sort,
+                                              @Param("timeRange") String timeRange,
+                                              @Param("titleWeight") double titleWeight,
+                                              @Param("creatorWeight") double creatorWeight,
+                                              @Param("tagWeight") double tagWeight,
+                                              @Param("offset") int offset,
+                                              @Param("size") int size);
+
+    Long countContentExpanded(@Param("q") String keyword,
+                              @Param("contentType") Integer contentType,
+                              @Param("timeRange") String timeRange,
+                              @Param("titleWeight") double titleWeight,
+                              @Param("creatorWeight") double creatorWeight,
+                              @Param("tagWeight") double tagWeight);
+
     List<UserCardVO> searchUsers(@Param("q") String keyword,
                                  @Param("offset") int offset,
                                  @Param("size") int size);
