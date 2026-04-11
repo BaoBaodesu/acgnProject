@@ -68,6 +68,7 @@ spring:
 jwt:
   secret: acgn-secret-key-123456
   expiration: 86400000
+  refresh-expiration: 604800000
 
 file:
   upload:
