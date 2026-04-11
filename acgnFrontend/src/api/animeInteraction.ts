@@ -26,12 +26,13 @@ export function saveEpisodeProgress(
   position: number
 ) {
   return request.post(`/anime/${toIdString(contentId)}/episodes/${toIdString(episodeId)}/progress`, null, {
-    params: { epNo, position }
+    params: { epNo, position },
+    authMode: 'optional',
   });
 }
 
 export function fetchAnimeInteraction(contentId: string) {
-  return request.get(`/anime/${toIdString(contentId)}/interaction`);
+  return request.get(`/anime/${toIdString(contentId)}/interaction`, { authMode: 'optional' });
 }
 
 export function fetchMyFollowAnime(pageNo = 1, pageSize = 20) {

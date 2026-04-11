@@ -1,4 +1,3 @@
-// src/js/auth.js
 import { getActivePinia } from 'pinia';
 import { useAdminStore } from '@/stores/admin';
 
@@ -6,93 +5,208 @@ const KEY_TOKEN = 'token';
 const KEY_EXPIRES_AT = 'token_expires_at';
 const KEY_UID = 'uid';
 const KEY_ROLE = 'role';
+const KEY_REFRESH_TOKEN = 'refresh_token';
+const KEY_REFRESH_EXPIRES_AT = 'refresh_token_expires_at';
 
-// 解析 JWT 的 exp（秒）-> 毫秒时间戳
+const CLOCK_SKEW_MS = 5000;
+
 function decodeExpFromJWT(token) {
-    try {
-        const payload = JSON.parse(
-            decodeURIComponent(escape(atob(token.split('.')[1].replace(/-/g, '+').replace(/_/g, '/'))))
-        );
-        if (payload?.exp) return payload.exp * 1000;
-    } catch (e) {
-        console.warn('JWT 解析失败:', e);
+  try {
+    if (!token || token.split('.').length < 2) return 0;
+    const payloadPart = token.split('.')[1]
+      .replace(/-/g, '+')
+      .replace(/_/g, '/');
+    const padded = payloadPart.padEnd(payloadPart.length + (4 - payloadPart.length % 4) % 4, '=');
+    const payload = JSON.parse(decodeURIComponent(escape(atob(padded))));
+    if (payload?.exp) {
+      return Number(payload.exp) * 1000;
     }
-    return 0;
+  } catch (err) {
+    console.warn('Failed to decode JWT exp:', err);
+  }
+  return 0;
 }
 
-export function saveAuth({ token, expiresAt, user }) {
-    if (token) {
-        localStorage.setItem(KEY_TOKEN, token);
-        // 后端没给 expiresAt 就从 token 解
-        const exp = expiresAt ?? decodeExpFromJWT(token);
-        if (exp) localStorage.setItem(KEY_EXPIRES_AT, String(exp));
-    }
-    if (user?.uid != null) localStorage.setItem(KEY_UID, String(user.uid));
-    if (user?.role != null) localStorage.setItem(KEY_ROLE, String(user.role));
+function normalizeExpiry(expiry) {
+  if (expiry == null || expiry === '') return 0;
+  const n = Number(expiry);
+  return Number.isFinite(n) ? n : 0;
 }
 
-export function clearAuth() {
+function resolveAccessExpiry({ accessToken, accessExpiresAt, expiresAt }) {
+  return normalizeExpiry(accessExpiresAt ?? expiresAt) || decodeExpFromJWT(accessToken);
+}
+
+function resolveRefreshExpiry({ refreshToken, refreshExpiresAt }) {
+  return normalizeExpiry(refreshExpiresAt) || decodeExpFromJWT(refreshToken);
+}
+
+export function saveAuth(payload = {}) {
+  const accessToken = payload.accessToken || payload.token || '';
+  const refreshToken = payload.refreshToken || '';
+  const accessExp = resolveAccessExpiry({
+    accessToken,
+    accessExpiresAt: payload.accessExpiresAt,
+    expiresAt: payload.expiresAt,
+  });
+  const refreshExp = resolveRefreshExpiry({
+    refreshToken,
+    refreshExpiresAt: payload.refreshExpiresAt,
+  });
+
+  if (accessToken) {
+    localStorage.setItem(KEY_TOKEN, accessToken);
+  } else {
     localStorage.removeItem(KEY_TOKEN);
     localStorage.removeItem(KEY_EXPIRES_AT);
-    localStorage.removeItem(KEY_UID);
-    localStorage.removeItem(KEY_ROLE);
+  }
+  if (accessExp > 0) {
+    localStorage.setItem(KEY_EXPIRES_AT, String(accessExp));
+  } else if (accessToken) {
+    localStorage.removeItem(KEY_EXPIRES_AT);
+  }
+
+  if (refreshToken) {
+    localStorage.setItem(KEY_REFRESH_TOKEN, refreshToken);
+  } else {
+    localStorage.removeItem(KEY_REFRESH_TOKEN);
+    localStorage.removeItem(KEY_REFRESH_EXPIRES_AT);
+  }
+  if (refreshExp > 0) {
+    localStorage.setItem(KEY_REFRESH_EXPIRES_AT, String(refreshExp));
+  } else if (refreshToken) {
+    localStorage.removeItem(KEY_REFRESH_EXPIRES_AT);
+  }
+
+  const user = payload.user || {};
+  if (user.uid != null) localStorage.setItem(KEY_UID, String(user.uid));
+  if (user.role != null) localStorage.setItem(KEY_ROLE, String(user.role));
+}
+
+export function clearAuth(options = {}) {
+  const keepAdmin = options.keepAdmin === true;
+
+  localStorage.removeItem(KEY_TOKEN);
+  localStorage.removeItem(KEY_EXPIRES_AT);
+  localStorage.removeItem(KEY_UID);
+  localStorage.removeItem(KEY_ROLE);
+  localStorage.removeItem(KEY_REFRESH_TOKEN);
+  localStorage.removeItem(KEY_REFRESH_EXPIRES_AT);
+
+  if (!keepAdmin) {
     localStorage.removeItem('adminToken');
     try {
-        if (getActivePinia()) {
-            useAdminStore().clearToken();
-        }
+      if (getActivePinia()) {
+        useAdminStore().clearToken();
+      }
     } catch (_) {
-        // Pinia 链路未就绪时仅清理本地存储
+      // ignore pinia-not-ready case
     }
+  }
 }
 
 export function getToken() {
-    return localStorage.getItem(KEY_TOKEN) || '';
+  return localStorage.getItem(KEY_TOKEN) || '';
+}
+
+export function getAccessToken() {
+  return getToken();
+}
+
+export function getRefreshToken() {
+  return localStorage.getItem(KEY_REFRESH_TOKEN) || '';
 }
 
 export function getExpiresAt() {
-    const v = localStorage.getItem(KEY_EXPIRES_AT);
-    return v ? Number(v) : 0;
+  return normalizeExpiry(localStorage.getItem(KEY_EXPIRES_AT));
+}
+
+export function getAccessExpiresAt() {
+  return getExpiresAt();
+}
+
+export function getRefreshExpiresAt() {
+  return normalizeExpiry(localStorage.getItem(KEY_REFRESH_EXPIRES_AT));
 }
 
 export function getRole() {
-    const v = localStorage.getItem(KEY_ROLE);
-    if (v == null || v === '') return null;
-    const num = Number(v);
-    return Number.isNaN(num) ? null : num;
+  const value = localStorage.getItem(KEY_ROLE);
+  if (value == null || value === '') return null;
+  const num = Number(value);
+  return Number.isNaN(num) ? null : num;
 }
 
 export function isAdminRole(role) {
-    const normalized = role != null ? Number(role) : getRole();
-    return normalized === 1 || normalized === 2;
+  const normalized = role != null ? Number(role) : getRole();
+  return normalized === 1 || normalized === 2;
 }
 
+export function isAccessTokenValid() {
+  const token = getToken();
+  if (!token) return false;
 
-export function isTokenValid() {
-    const t = getToken();
-    let exp = getExpiresAt();
-    // 兜底：万一本地没存过期时间，再从 token 解一次
-    if (t && !exp) {
-        exp = decodeExpFromJWT(t);
-        if (exp) localStorage.setItem(KEY_EXPIRES_AT, String(exp));
+  let exp = getExpiresAt();
+  if (!exp) {
+    exp = decodeExpFromJWT(token);
+    if (exp) {
+      localStorage.setItem(KEY_EXPIRES_AT, String(exp));
     }
-    return Boolean(t) && exp > Date.now();
+  }
+  return exp > Date.now() + CLOCK_SKEW_MS;
+}
+
+export function isRefreshTokenValid() {
+  const token = getRefreshToken();
+  if (!token) return false;
+
+  let exp = getRefreshExpiresAt();
+  if (!exp) {
+    exp = decodeExpFromJWT(token);
+    if (exp) {
+      localStorage.setItem(KEY_REFRESH_EXPIRES_AT, String(exp));
+    }
+  }
+  return exp > Date.now() + CLOCK_SKEW_MS;
+}
+
+export function isSessionValid() {
+  return isAccessTokenValid() || isRefreshTokenValid();
+}
+
+// Backward-compatible alias used by many views/stores.
+export function isTokenValid() {
+  return isSessionValid();
 }
 
 export function authHeader() {
-    const t = getToken();
-    return t ? { Authorization: `Bearer ${t}` } : {};
+  const token = getAccessToken();
+  return token ? { Authorization: `Bearer ${token}` } : {};
 }
 
 let logoutTimer = null;
+
 export function scheduleAutoLogout(onExpire) {
-    if (logoutTimer) clearTimeout(logoutTimer);
-    const exp = getExpiresAt();
-    const ms = Math.max(0, exp - Date.now());
-    if (ms > 0) {
-        logoutTimer = setTimeout(() => {
-            clearAuth();
-            if (typeof onExpire === 'function') onExpire();
-        }, ms);
+  if (logoutTimer) {
+    clearTimeout(logoutTimer);
+    logoutTimer = null;
+  }
+
+  const now = Date.now();
+  const accessExp = getAccessExpiresAt();
+  const refreshExp = getRefreshExpiresAt();
+  const target = Math.max(accessExp, refreshExp);
+
+  if (target <= now) {
+    if (typeof onExpire === 'function') {
+      onExpire();
     }
+    return;
+  }
+
+  logoutTimer = setTimeout(() => {
+    clearAuth();
+    if (typeof onExpire === 'function') {
+      onExpire();
+    }
+  }, target - now);
 }

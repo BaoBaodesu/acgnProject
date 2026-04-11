@@ -318,7 +318,7 @@ export const useUserProfileStore = defineStore('userProfile', () => {
     // 加载用户信息
     const fetchUser = async (uid) => {
         try {
-            const res = await request.get(`/user/${uid}`);
+            const res = await request.get(`/user/${uid}`, { authMode: 'none' });
             const data = unwrap(res);
             user.value = data;
         } catch (error) {

@@ -39,6 +39,8 @@ import { useRouter } from "vue-router"
 import { useEmailCode } from "@/js/useEmailCode.js"
 import PasswordResetCore from "./PasswordResetCore.vue"
 import request from "@/api/request.js"
+import { saveAuth } from "@/js/auth"
+import { useUserStore } from "@/js/user"
 
 const props = defineProps({ modelValue: { type: Boolean, default: false } })
 const emit = defineEmits(["update:modelValue", "success"])
@@ -85,9 +87,27 @@ const handleCoreSuccess = async ({ email, username, password }) => {
   try {
     const res = await request.post("/user/login", { username, password })
     if (res.code === 200) {
-      const { token, user } = res.data || {}
-      if (token) localStorage.setItem("token", token)
-      if (user?.uid) localStorage.setItem("uid", user.uid)
+      const {
+        token,
+        accessToken,
+        refreshToken,
+        expiresAt,
+        accessExpiresAt,
+        refreshExpiresAt,
+        user,
+      } = res.data || {}
+      if (user && (accessToken || token)) {
+        saveAuth({
+          token,
+          accessToken,
+          refreshToken,
+          expiresAt,
+          accessExpiresAt,
+          refreshExpiresAt,
+          user,
+        })
+        useUserStore().setUser(user)
+      }
       visibleLocal.value = false
       emit("success")
       router.push("/home")

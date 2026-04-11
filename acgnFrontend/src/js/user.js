@@ -19,7 +19,7 @@ export const useUserStore = defineStore("user", {
         // 从后端拉取，常用于登录后或手动刷新
         async fetchByUid(uid) {
             if (!uid) return
-            const res = await request.get(`/user/${uid}`)
+            const res = await request.get(`/user/${uid}`, { authMode: 'none' })
             if (res.code === 200) {
                 this.user = res.data
             }

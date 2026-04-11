@@ -70,15 +70,33 @@ const handleAdminLogin = async () => {
     });
 
     if (res.code === 200) {
-      const { token, user, expiresAt } = res.data || {};
-      if (!token || !user) {
+      const {
+        token,
+        accessToken,
+        refreshToken,
+        expiresAt,
+        accessExpiresAt,
+        refreshExpiresAt,
+        user,
+      } = res.data || {};
+      const access = accessToken || token;
+
+      if (!access || !user) {
         ElMessage.error("登录数据异常，请稍后重试");
         return;
       }
 
       // 1) 保存认证信息（expiresAt 若后端未返回，会从 JWT exp 解出）
-      saveAuth({ token, expiresAt, user });
-      useAdminStore().setToken(token);
+      saveAuth({
+        token,
+        accessToken,
+        refreshToken,
+        expiresAt,
+        accessExpiresAt,
+        refreshExpiresAt,
+        user,
+      });
+      useAdminStore().setToken(access);
 
       // 2) 同步到 Pinia
       const store = useUserStore();
@@ -100,7 +118,7 @@ const handleAdminLogin = async () => {
         router.replace({ name: "LoginRegister", query: { redirect: "/admin" } });
       });
 
-      ElMessage.success(res.message || "管理员登录成功");
+      ElMessage.success("管理员登录成功");
       // 跳转后台首页
       router.replace("/admin");
     } else {

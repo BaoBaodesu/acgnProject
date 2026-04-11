@@ -146,7 +146,7 @@ export const recordHistory = async (payload) => {
     if (await shouldSkipRecord()) {
         return Promise.resolve(normalizeHistoryResponse({ data: null }))
     }
-    return normalizeHistoryResponse(await request.post('/history/record', safe))
+    return normalizeHistoryResponse(await request.post('/history/record', safe, { authMode: 'optional' }))
 }
 
 export const setHistoryPreference = (paused) => {

@@ -1,7 +1,7 @@
 import request from '@/api/request'
 
 export function getContentRelations(contentId) {
-  return request.get(`/content/${contentId}/relations`)
+  return request.get(`/content/${contentId}/relations`, { authMode: 'none' })
 }
 
 export function setContentRelation(sourceId, sourceType, targetId, targetType) {

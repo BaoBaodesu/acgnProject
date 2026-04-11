@@ -1,146 +1,227 @@
-import axios from "axios";
-import { authHeader, isTokenValid, clearAuth } from '@/js/auth';
+import axios from 'axios';
+import {
+  authHeader,
+  clearAuth,
+  getRefreshToken,
+  isRefreshTokenValid,
+  saveAuth,
+} from '@/js/auth';
 import router from '@/router';
 import { ElMessage } from 'element-plus';
 import { useUserStore } from '@/js/user';
 import { getActivePinia } from 'pinia';
 
-const API_BASE = import.meta.env?.VITE_API_BASE_URL || ""
+const API_BASE = import.meta.env?.VITE_API_BASE_URL || '';
 
-const normalizeBaseUrl = (url) => {
-    if (!url) return ""
-    // 允许 http/https 全路径，也允许以 / 开头的相对路径
-    const trimmed = url.replace(/\/$/, "")
-    if (/^https?:\/\//i.test(trimmed)) {
-        return trimmed
-    }
-    return trimmed.startsWith("/") ? trimmed : `/${trimmed}`
-}
-
-const BASE = normalizeBaseUrl(API_BASE)
-const request = axios.create({
-    baseURL: BASE || "/",
-    timeout: 15000,
-    withCredentials: true
-});
-
-// 请求拦截器
-const clearSession = () => {
-    clearAuth();
-    if (getActivePinia()) {
-        const userStore = useUserStore();
-        userStore.clear();
-    }
+const AUTH_MODE = {
+  REQUIRED: 'required',
+  OPTIONAL: 'optional',
+  NONE: 'none',
 };
 
+const normalizeBaseUrl = (url) => {
+  if (!url) return '';
+  const trimmed = url.replace(/\/$/, '');
+  if (/^https?:\/\//i.test(trimmed)) {
+    return trimmed;
+  }
+  return trimmed.startsWith('/') ? trimmed : `/${trimmed}`;
+};
 
-request.interceptors.request.use(config => {
-    const header = authHeader();
-    const adminToken = localStorage.getItem('adminToken');
-    const currentPath = (typeof router?.currentRoute?.value?.path === 'string')
-        ? router.currentRoute.value.path
-        : (typeof window !== 'undefined' ? window.location?.pathname || '' : '');
-    const isAdminRoute = typeof currentPath === 'string' && currentPath.startsWith('/admin');
-    const isAdminRequest = typeof config.url === 'string' && config.url.startsWith('/admin/');
-    // 管理端请求优先使用 adminToken，避免被普通用户 token 覆盖
-    if (adminToken && (isAdminRequest || isAdminRoute)) {
-        config.headers = {
-            ...(config.headers || {}),
-            Authorization: `Bearer ${adminToken}`,
-        };
-        return config;
-    }
-    if (header.Authorization && !isAdminRequest) {
-        config.headers = {
-            ...(config.headers || {}),
-            ...header,
-        };
+const normalizePath = (url) => {
+  if (!url || typeof url !== 'string') return '';
+  return url.replace(/^https?:\/\/[^/]+/i, '').replace(/^\/+/, '').split('?')[0];
+};
 
-        if (!isTokenValid()) {
-            clearSession();
-            // // 立刻跳转登录，带上当前路由作为回跳
-            //     router.replace({ name: 'LoginRegister', query: { redirect: router.currentRoute.value.fullPath } });
-            // // 中断这次请求，避免继续发到服务端
-            //     return Promise.reject(new axios.Cancel('Token expired'));
+const isOptionalEndpointByConvention = (url, method) => {
+  const pathPart = normalizePath(url);
+  const lowerMethod = String(method || '').toLowerCase();
 
-            // 路由守卫关闭后，提示后终止本次请求即可
-            return Promise.reject(new axios.Cancel('Token expired'));
+  const isOptionalUserEndpoint =
+    pathPart.startsWith('novel/my/') ||
+    pathPart.startsWith('anime/my/') ||
+    pathPart.startsWith('comic/my/');
+
+  const isOptionalInteractionEndpoint =
+    lowerMethod === 'get' &&
+    (/^anime\/\d+\/interaction$/.test(pathPart) ||
+      /^comic\/\d+\/interaction$/.test(pathPart) ||
+      /^game\/\d+\/interaction$/.test(pathPart));
+
+  const isOptionalMusicEndpoint =
+    lowerMethod === 'get' &&
+    (pathPart === 'music' ||
+      pathPart.startsWith('music/recommend/personalized') ||
+      pathPart.startsWith('music/library') ||
+      pathPart.startsWith('music/discover'));
+
+  return isOptionalUserEndpoint || isOptionalInteractionEndpoint || isOptionalMusicEndpoint;
+};
+
+const resolveAuthMode = (config) => {
+  const mode = config?.authMode;
+  if (mode === AUTH_MODE.REQUIRED || mode === AUTH_MODE.OPTIONAL || mode === AUTH_MODE.NONE) {
+    return mode;
+  }
+  if (isOptionalEndpointByConvention(config?.url, config?.method)) {
+    return AUTH_MODE.OPTIONAL;
+  }
+  return AUTH_MODE.REQUIRED;
+};
+
+const BASE = normalizeBaseUrl(API_BASE);
+
+const request = axios.create({
+  baseURL: BASE || '/',
+  timeout: 15000,
+  withCredentials: true,
+});
+
+const refreshClient = axios.create({
+  baseURL: BASE || '/',
+  timeout: 15000,
+  withCredentials: true,
+});
+
+const clearSession = ({ keepAdmin = false } = {}) => {
+  clearAuth({ keepAdmin });
+  if (getActivePinia()) {
+    const userStore = useUserStore();
+    userStore.clear();
+  }
+};
+
+const isAdminRequest = (url = '') => typeof url === 'string' && normalizePath(url).startsWith('admin/');
+
+const isAdminRoute = () => {
+  const currentPath = typeof router?.currentRoute?.value?.path === 'string'
+    ? router.currentRoute.value.path
+    : (typeof window !== 'undefined' ? window.location?.pathname || '' : '');
+  return typeof currentPath === 'string' && currentPath.startsWith('/admin');
+};
+
+let refreshPromise = null;
+
+const refreshAccessToken = async () => {
+  const refreshToken = getRefreshToken();
+  if (!refreshToken || !isRefreshTokenValid()) {
+    throw new Error('NO_REFRESH_TOKEN');
+  }
+
+  if (!refreshPromise) {
+    refreshPromise = refreshClient
+      .post('/user/refresh', { refreshToken })
+      .then((resp) => {
+        const body = resp?.data ?? resp;
+        if (!body || body.code !== 200 || !body.data) {
+          throw new Error(body?.message || 'Refresh failed');
         }
-    }
+        saveAuth(body.data);
+        return body.data;
+      })
+      .finally(() => {
+        refreshPromise = null;
+      });
+  }
 
-    return config
-})
+  return refreshPromise;
+};
 
-// 响应拦截器
+request.interceptors.request.use((config) => {
+  const adminToken = localStorage.getItem('adminToken');
+  const mode = resolveAuthMode(config);
+  config.authMode = mode;
+
+  if (adminToken && isAdminRequest(config.url)) {
+    config.headers = {
+      ...(config.headers || {}),
+      Authorization: `Bearer ${adminToken}`,
+    };
+    return config;
+  }
+
+  if (mode === AUTH_MODE.NONE || isAdminRequest(config.url)) {
+    return config;
+  }
+
+  const header = authHeader();
+  if (header.Authorization) {
+    config.headers = {
+      ...(config.headers || {}),
+      ...header,
+    };
+  }
+
+  return config;
+});
+
 request.interceptors.response.use(
-    (resp) => {
-        // 后端格式 { code, message, data }
-        const body = resp?.data ?? resp
-        if (body && body.code === 401) {
-            const rawUrl = resp?.config?.url || '';
-            const pathPart = String(rawUrl).replace(/^\/+/, '').split('?')[0];
-            const isOptionalMusic = (pathPart === 'music' || pathPart.startsWith('music/')) &&
-                (pathPart === 'music' || pathPart.startsWith('music/recommend/personalized') || pathPart.startsWith('music/library') || pathPart.startsWith('music/discover'));
-            if (isOptionalMusic) {
-                return Promise.reject(new Error(body.message || 'Unauthorized'));
-            }
-            ElMessage.error(body.message || '登录已过期，请重新登录');
-            clearSession();
-            router.replace({ name: 'LoginRegister', query: { redirect: router.currentRoute.value.fullPath } });
-        }
-        return body;
-    },
-    (error) => {
-        const status = error?.response?.status;
-        const url = error?.config?.url || '';
-        const method = (error?.config?.method || '').toLowerCase();
-        const backendMessage = error?.response?.data?.message;
-
-        // 对于「我的」类可选模块（未登录时允许正常浏览页面，只是没有个性化数据），不强制跳登录
-        const isOptionalUserEndpoint =
-            status === 401 &&
-            typeof url === 'string' &&
-            (url.startsWith('/novel/my/')
-                || url.startsWith('/anime/my/')
-                || url.startsWith('/comic/my/'));
-
-        // 番剧 / 漫画详情页上的互动状态（like/follow 等概览）在未登录时是可选信息：
-        // 未登录只需让请求失败即可，不能全局跳转到登录页
-        const isOptionalInteractionEndpoint =
-            status === 401 &&
-            method === 'get' &&
-            typeof url === 'string' &&
-            (
-                /\/anime\/\d+\/interaction$/.test(url.replace(/^\/backend/, '')) ||
-                /\/comic\/\d+\/interaction$/.test(url.replace(/^\/backend/, '')) ||
-                /\/game\/\d+\/interaction$/.test(url.replace(/^\/backend/, ''))
-            );
-
-        // 音乐主页、专属推荐、新发现、曲库等：未登录或 Token 无效时仍可展示页面（冷启动/空数据），不强制跳登录
-        const pathPart = (typeof url === 'string' ? url : '').replace(/^\/+/, '').split('?')[0];
-        const isOptionalMusicEndpoint =
-            status === 401 &&
-            method === 'get' &&
-            (pathPart === 'music' || pathPart.startsWith('music/')) &&
-            (pathPart === 'music' || pathPart.startsWith('music/recommend/personalized') || pathPart.startsWith('music/library') || pathPart.startsWith('music/discover'));
-
-        if (isOptionalUserEndpoint || isOptionalInteractionEndpoint || isOptionalMusicEndpoint) {
-            // 交给调用方自行处理 401（通常视为未登录用户，无个性化数据）
-            return Promise.reject(error);
-        }
-
-        if (status === 401) {
-            ElMessage.error('登录已过期，请重新登录');
-            clearSession();
-            router.replace({ name: 'LoginRegister', query: { redirect: router.currentRoute.value.fullPath } });
-        }
-        if (backendMessage) {
-            return Promise.reject(new Error(backendMessage));
-        }
-        return Promise.reject(error);
+  (resp) => {
+    const body = resp?.data ?? resp;
+    if (body && body.code === 401) {
+      const error = new Error(body.message || 'Unauthorized');
+      error.response = { status: 401, data: body };
+      error.config = resp?.config || {};
+      return Promise.reject(error);
     }
+    return body;
+  },
+  async (error) => {
+    const status = error?.response?.status;
+    const config = error?.config || {};
+    const url = config?.url || '';
+    const mode = resolveAuthMode(config);
+    const backendMessage = error?.response?.data?.message;
+
+    if (status === 401 && !isAdminRequest(url)) {
+      const canRefresh = mode !== AUTH_MODE.NONE;
+
+      const shouldTryRefresh =
+        !config._retry &&
+        !config.skipAuthRefresh &&
+        canRefresh &&
+        isRefreshTokenValid();
+
+      if (shouldTryRefresh) {
+        try {
+          await refreshAccessToken();
+          config._retry = true;
+          config.headers = {
+            ...(config.headers || {}),
+            ...authHeader(),
+          };
+          return request(config);
+        } catch (_) {
+          // fall through to mode-based handling below
+        }
+      }
+
+      if (mode === AUTH_MODE.REQUIRED) {
+        ElMessage.error(backendMessage || '登录已失效，请重新登录');
+        clearSession({ keepAdmin: isAdminRoute() });
+        if (router.currentRoute.value.name !== 'LoginRegister') {
+          router.replace({
+            name: 'LoginRegister',
+            query: { redirect: router.currentRoute.value.fullPath },
+          });
+        }
+      }
+
+      return Promise.reject(error);
+    }
+
+    if (status === 401 && isAdminRequest(url)) {
+      return Promise.reject(error);
+    }
+
+    if (backendMessage) {
+      return Promise.reject(new Error(backendMessage));
+    }
+
+    return Promise.reject(error);
+  }
 );
 
-export const BASE_URL = "http://localhost:8080"
+export const BASE_URL = 'http://localhost:8080';
 
 export default request;

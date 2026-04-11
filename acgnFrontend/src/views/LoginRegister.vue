@@ -247,16 +247,33 @@ const doLogin = async ({ username, password, email, code, loginType = "account" 
     }
 
     if (res.code === 200 && res.data) {
-      const { token, user, expiresAt } = res.data
+      const {
+        token,
+        accessToken,
+        refreshToken,
+        expiresAt,
+        accessExpiresAt,
+        refreshExpiresAt,
+        user,
+      } = res.data
+      const access = accessToken || token
 
-      if (!token || !user) {
-        console.error("登录接口返回缺少 token 或 user", res.data)
+      if (!access || !user) {
+        console.error("登录接口返回缺少 token/accessToken 或 user", res.data)
         ElMessage.error("登录数据异常")
         return false
       }
 
       // 1) 保存认证信息（expiresAt 后端若未返回，会从 JWT exp 解出）
-      saveAuth({ token, expiresAt, user });
+      saveAuth({
+        token,
+        accessToken,
+        refreshToken,
+        expiresAt,
+        accessExpiresAt,
+        refreshExpiresAt,
+        user,
+      });
 
       // 2) 同步到 Pinia，便于全局使用
       const store = useUserStore();
@@ -273,7 +290,7 @@ const doLogin = async ({ username, password, email, code, loginType = "account" 
         });
       });
 
-      ElMessage.success(res.message || "登录成功")
+      ElMessage.success("登录成功")
       const redirect = router.currentRoute.value.query.redirect;
       if (redirect) {
         router.replace(redirect);

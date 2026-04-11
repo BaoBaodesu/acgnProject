@@ -46,7 +46,7 @@ async function fetchContentMeta(id) {
     if (!id) return null
     if (contentCache.has(id)) return contentCache.get(id)
     try {
-        const res = await request.get(`/content/${id}`)
+        const res = await request.get(`/content/${id}`, { authMode: "none" })
         const data = res?.data ?? res
         if (!data) {
             contentCache.set(id, null)
@@ -368,7 +368,7 @@ const normalizeSeasonList = (list = []) => {
 }
 
 export async function getSeasonAnimeConfig() {
-    const res = await request.get("/portal/new-anime")
+    const res = await request.get("/portal/new-anime", { authMode: "none" })
     const payload = res?.data ?? res ?? {}
     const rawSeasons = Array.isArray(payload.seasons)
         ? payload.seasons
@@ -422,7 +422,7 @@ export async function getSeasonAnimeConfig() {
 }
 
 export async function getAnimeRanking() {
-    const res = await request.get("/portal/anime-ranking")
+    const res = await request.get("/portal/anime-ranking", { authMode: "none" })
     const payload = res?.data ?? res ?? {}
     const mapItem = (item) => ({
         id: item.id,
@@ -512,7 +512,7 @@ export async function getAnimeList(params = {}) {
     }
 
     // 兼容后端返回 { data: { records, total, ... } } 或 { records, total, ... }
-    const res = await request.get("/anime", { params: query })
+    const res = await request.get("/anime", { params: query, authMode: "none" })
     const records = Array.isArray(res?.records)
         ? res.records
         : Array.isArray(res?.data?.records)
@@ -574,7 +574,7 @@ export async function getAnimeList(params = {}) {
 
 export async function getAnimeDetail(id) {
     if (!id) throw new Error("缺少番剧ID")
-    const res = await request.get(`/anime/${id}`)
+    const res = await request.get(`/anime/${id}`, { authMode: "none" })
     const base = res?.base ?? res
     const detail = res?.detail ?? null
     const meta = await fetchContentMeta(id)
@@ -649,7 +649,7 @@ const mapEpisodeEntry = (ep = {}) => {
 export async function getAnimeEpisodes(animeId) {
     if (!animeId) return []
     try {
-        const res = await request.get(`/anime/${animeId}/episodes`)
+        const res = await request.get(`/anime/${animeId}/episodes`, { authMode: "none" })
         const normalized = unwrap(res)
         const list = Array.isArray(normalized)
             ? normalized
@@ -667,8 +667,8 @@ export async function getAnimeEpisodes(animeId) {
 
     try {
         const [episodesRes, mediaRes] = await Promise.all([
-            request.get(`/video/${animeId}/episodes`).catch(() => []),
-            request.get(`/video/${animeId}/media`).catch(() => []),
+            request.get(`/video/${animeId}/episodes`, { authMode: "none" }).catch(() => []),
+            request.get(`/video/${animeId}/media`, { authMode: "none" }).catch(() => []),
         ])
         const normalizedEpisodes = unwrap(episodesRes)
         const normalizedMedia = unwrap(mediaRes)
@@ -734,7 +734,7 @@ function unwrap(res) {
 export async function getVideoDetail(id) {
     if (!id) throw new Error("缺少视频ID")
     const [video, meta] = await Promise.all([
-        request.get(`/video/${id}`),
+        request.get(`/video/${id}`, { authMode: "none" }),
         fetchContentMeta(id),
     ])
     return {
@@ -771,6 +771,7 @@ export async function getVideoList(params = {}) {
             status,
             sourceType,
         },
+        authMode: "none",
     })
     const body = unwrap(res)
     const records = Array.isArray(body?.records) ? body.records
@@ -840,7 +841,7 @@ export async function setAnimeShelfStatusAdmin(id, online) {
 
 export async function getAnimeWeeklySchedule(animeId) {
     if (!animeId) return []
-    const res = await request.get(`/anime/${animeId}/weekly-schedule`)
+    const res = await request.get(`/anime/${animeId}/weekly-schedule`, { authMode: "none" })
     const data = unwrap(res)
     return Array.isArray(data) ? data : []
 }
@@ -903,13 +904,13 @@ export async function deleteVideoMedia(mediaId) {
 
 // === 替换：getVideoMediaList，兼容 {code,data} 包装 ===
 export async function getVideoMediaList(contentId, episodeId) {
-    const res = await request.get(`/video/${contentId}/media`, { params: { episodeId } })
+    const res = await request.get(`/video/${contentId}/media`, { params: { episodeId }, authMode: "none" })
     const data = unwrap(res)
     return Array.isArray(data) ? data : []
 }
 
 export async function getTranscodeProgress(contentId, episodeId) {
-    const res = await request.get(`/video/${contentId}/transcode/progress`, { params: { episodeId } })
+    const res = await request.get(`/video/${contentId}/transcode/progress`, { params: { episodeId }, authMode: "none" })
     return unwrap(res) || []
 }
 
