@@ -143,6 +143,10 @@ const resolveLabel = (record, activeRoute, fallbackLabel) => {
   const metaValue = record.meta?.breadcrumb;
   if (metaValue === false) return false;
   if (typeof metaValue === "function") {
+    // 展示 referrer 链时 activeRoute 是当前页（如 Player），不能用其 params 去跑「个人空间」等其它路由的函数型 breadcrumb，否则会出「用户 undefined」。有缓存 label 时优先用。
+    if (record.name !== activeRoute?.name && fallbackLabel) {
+      return String(fallbackLabel);
+    }
     try {
       const result = metaValue(activeRoute);
       if (result != null) return String(result);

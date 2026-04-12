@@ -31,6 +31,11 @@ const statusLabelMap = new Map([
 
 const contentCache = new Map()
 
+const isValidAnimeId = (value) => {
+    const text = String(value ?? "").trim()
+    return /^\d+$/.test(text) && text !== "0"
+}
+
 const toAbsoluteUrl = (url) => {
     if (!url) return ""
     if (/^https?:/i.test(url)) return url
@@ -245,7 +250,7 @@ const buildStaff = (detail) => {
 }
 
 const mapAnimeBase = (base, meta) => {
-    if (!base) return null
+    if (!base || !isValidAnimeId(base.id)) return null
     const releaseDate = formatDate(base.releaseDate)
     // 状态优先以 anime 表为准（包含下架 3），content 仅用来兜底
     const mergedStatus = base.status != null ? base.status : (meta?.status ?? null)
@@ -520,16 +525,23 @@ export async function getAnimeList(params = {}) {
             : []
 
     // content 元信息（拿标题/封面/内容状态）
-    const metas = await Promise.all(records.map(r => fetchContentMeta(r.id)))
+    const metas = await Promise.all(records.map((record) => {
+        const recordId = record?.anime?.id ?? record?.id ?? record?.contentId
+        if (!isValidAnimeId(recordId)) return Promise.resolve(null)
+        return fetchContentMeta(recordId)
+    }))
 
     const items = records.map((record, idx) => {
         // 关键：后端是 { anime:{...} } 结构时取 anime；否则取自身
         const base = record.anime ?? record
         const det  = record.detail
+        const baseId = base?.id ?? record?.id ?? record?.contentId
+        if (!isValidAnimeId(baseId)) return null
 
         // 如果后端还把 region/type/... 放在顶层，也做一次兜底合并
         const mergedBase = {
             ...base,
+            id: baseId,
             region: base?.region ?? record.region ?? "",
             type: base?.type ?? record.type ?? "",
             totalEpisodes: base?.totalEpisodes ?? record.totalEpisodes ?? 0,
@@ -573,12 +585,19 @@ export async function getAnimeList(params = {}) {
 
 
 export async function getAnimeDetail(id) {
-    if (!id) throw new Error("缺少番剧ID")
-    const res = await request.get(`/anime/${id}`, { authMode: "none" })
+    if (!isValidAnimeId(id)) throw new Error("番剧ID无效")
+    const animeId = String(id).trim()
+    const res = await request.get(`/anime/${animeId}`, { authMode: "none" })
     const base = res?.base ?? res
+    if (!isValidAnimeId(base?.id)) {
+        throw new Error("番剧不存在或已下架")
+    }
     const detail = res?.detail ?? null
-    const meta = await fetchContentMeta(id)
+    const meta = await fetchContentMeta(base.id)
     const mapped = mapAnimeBase(base, meta)
+    if (!mapped) {
+        throw new Error("番剧不存在或已下架")
+    }
     const releaseDate = mapped?.releaseDate || ""
     const { tagObjects, tagNames } = parseTags(
         res?.tags,
@@ -592,7 +611,7 @@ export async function getAnimeDetail(id) {
     if (meta) {
         meta.tagObjects = tagObjects.map(tag => ({ ...tag }))
         meta.tags = [...tagNames]
-        contentCache.set(id, meta)
+        contentCache.set(base.id, meta)
     }
     return {
         ...mapped,

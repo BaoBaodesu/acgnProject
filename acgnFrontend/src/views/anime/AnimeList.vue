@@ -147,8 +147,13 @@ import { useRouter } from 'vue-router'
 import AnimeCard from '@/components/anime/AnimeCard.vue'
 import { getAnimeList } from '@/api/animeApi.js'
 import { listTagsByContentType } from '@/api/tag.js'
+import { ElMessage } from 'element-plus'
 
 const router = useRouter()
+const normalizeAnimeId = (value) => {
+  const text = String(value ?? '').trim()
+  return /^\d+$/.test(text) && text !== '0' ? text : ''
+}
 
 /* ---------------- 列表数据：用 animeApi.js 的 allAnimeData ---------------- */
 const rawList = ref([])
@@ -490,7 +495,14 @@ const pagedAnime = computed(() => {
 })
 
 /* 路由跳转 */
-const goDetail = (id) => router.push(`/anime/${id}`)
+const goDetail = (id) => {
+  const normalizedId = normalizeAnimeId(id)
+  if (!normalizedId) {
+    ElMessage.warning('番剧ID无效，无法跳转')
+    return
+  }
+  router.push(`/anime/${normalizedId}`)
+}
 
 /* 重置 */
 const resetFilters = () => {
@@ -548,7 +560,7 @@ async function fetchAll() {
     syncSelectedTagNames()
   } catch (error) {
     console.error('Failed to load anime list', error)
-    loadError.value = error?.message || 'Failed to load data, please retry later.'
+    loadError.value = error?.message || '加载数据失败，请稍后重试'
     rawList.value = []
   } finally {
     isLoading.value = false

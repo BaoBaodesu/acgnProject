@@ -315,6 +315,7 @@ import { fetchMemberMe, fetchMyMemberOrders, fetchPortalMemberConfig } from '@/a
 import ContentState from '@/components/ContentState.vue'; // 假设你已有此组件
 import defaultAvatar from '@/assets/avatar.png'; // 确保路径正确
 import { BASE_URL } from '@/api/request';
+import { ElMessage } from 'element-plus';
 
 // 引入 Heroicons
 import {
@@ -365,6 +366,14 @@ const onRecommendMinChange = (key, value) => {
 
 const handleCardClick = (card) => {
   if (!card?.routeName) return;
+  const rawId = card?.routeParams?.id;
+  if (rawId != null) {
+    const normalizedId = String(rawId).trim();
+    if (!/^\d+$/.test(normalizedId) || normalizedId === '0') {
+      ElMessage.warning('内容ID无效，无法跳转');
+      return;
+    }
+  }
   router.push({
     name: card.routeName,
     params: card.routeParams || {},

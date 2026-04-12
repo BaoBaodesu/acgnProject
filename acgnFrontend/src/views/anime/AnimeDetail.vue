@@ -1,13 +1,12 @@
 <template>
   <div class="page-wrap">
     <ContentState
-        :loading="isLoading"
-        :error="loadError"
-        :empty="!detail"
-        empty-description="未找到番剧详情"
-        @retry="loadDetail"
+      :loading="isLoading"
+      :error="loadError"
+      :empty="!detail"
+      empty-description="未找到番剧详情"
+      @retry="loadDetail"
     >
-      <!-- 顶部信息 -->
       <div class="page" v-if="detail">
         <div class="top module-box">
           <img class="cover" :src="detail.cover" :alt="detail.title" />
@@ -24,18 +23,14 @@
             </div>
 
             <div class="mt-4 flex flex-wrap items-center gap-3 text-sm">
-              <!-- 追番 -->
               <button
                 class="inline-flex items-center gap-1 rounded-full border px-3 py-1 transition hover:bg-slate-100 disabled:opacity-60"
                 :class="interaction.followed ? 'border-emerald-500 text-emerald-600 bg-emerald-50' : 'border-slate-300 text-slate-700'"
                 @click="onToggleFollow"
                 :disabled="interactionLoading"
               >
-                <component
-                  :is="interaction.followed ? BellIcon : BellOutline"
-                  class="h-5 w-5"
-                />
-                <span>{{ interaction.followed ? "已追番" : "追番" }}</span>
+                <component :is="interaction.followed ? BellIcon : BellOutline" class="h-5 w-5" />
+                <span>{{ interaction.followed ? '已追番' : '追番' }}</span>
               </button>
 
               <button
@@ -63,16 +58,13 @@
         </div>
       </div>
 
-      <!-- 分集列表 -->
       <div class="module-box" v-if="Array.isArray(episodes) && episodes.length">
         <EpisodeList :episodes="episodes" :content-id="detail?.id" />
       </div>
-      <!-- 无媒资占位 -->
       <div class="module-box" v-else>
         <div class="coming-soon">敬请期待</div>
       </div>
 
-      <!-- 制作/主创 -->
       <div class="module-box" v-if="Array.isArray(detail?.staff) && detail.staff.length">
         <h3 class="module-title">制作/主创</h3>
         <ul class="staff">
@@ -82,44 +74,36 @@
         </ul>
       </div>
 
-      <!-- 相关作品 -->
       <div class="module-box" v-if="Array.isArray(related) && related.length">
         <h3 class="module-title">相关作品</h3>
         <div class="grid">
           <AnimeCard
-              v-for="a in related"
-              :key="a.id"
-              :cover="a.cover"
-              :title="a.title"
-              :date="`${a.seasonYear} ${a.seasonQuarter}`"
-              :desc="a.summary"
-              :tag="a.tag"
-              :score="a.score"
-              :score-label="a.scoreLabel"
-              @click="goDetail(a.id)"
+            v-for="a in related"
+            :key="a.id"
+            :cover="a.cover"
+            :title="a.title"
+            :date="`${a.seasonYear} ${a.seasonQuarter}`"
+            :desc="a.summary"
+            :tag="a.tag"
+            :score="a.score"
+            :score-label="a.scoreLabel"
+            @click="goDetail(a.id)"
           />
         </div>
       </div>
     </ContentState>
   </div>
-
 </template>
-
 
 <script setup>
 import { ref, computed, onMounted, watch } from 'vue'
 import { useRoute, useRouter } from 'vue-router'
 import { BellIcon } from '@heroicons/vue/24/solid'
-import {
-  BellIcon as BellOutline,
-  LinkIcon,
-} from '@heroicons/vue/24/outline'
+import { BellIcon as BellOutline, LinkIcon } from '@heroicons/vue/24/outline'
+import { ElMessage } from 'element-plus'
 import { getAnimeDetail, getAnimeEpisodes, toAbsoluteUrl } from '@/api/animeApi.js'
 import { getRelatedAnime } from '@/api/portal/recommendApi'
-import {
-  fetchAnimeInteraction,
-  toggleAnimeFollow,
-} from '@/api/animeInteraction'
+import { fetchAnimeInteraction, toggleAnimeFollow } from '@/api/animeInteraction'
 import EpisodeList from '@/components/anime/EpisodeList.vue'
 import AnimeCard from '@/components/anime/AnimeCard.vue'
 import ContentState from '@/components/ContentState.vue'
@@ -130,16 +114,19 @@ import { getContentRelations, CONTENT_TYPE_LABEL, CONTENT_TYPE_ROUTE } from '@/a
 const route = useRoute()
 const router = useRouter()
 const breadcrumbTitles = useBreadcrumbTitlesStore()
+let detailRequestSeq = 0
 
-// 1) 从路由获取 id，并做健壮性处理
-const id = ref(toIdString(route.params.id))
-const contentId = computed(() => toIdString(route.params.id))
+const normalizeAnimeId = (value) => {
+  const text = String(value ?? '').trim()
+  return /^\d+$/.test(text) && text !== '0' ? text : ''
+}
 
+const id = ref(normalizeAnimeId(route.params.id))
+const contentId = computed(() => normalizeAnimeId(route.params.id))
 
-// 2) 页面状态
-const detail = ref(null)     // { cover,title,originalTitle,seasonYear,seasonQuarter,region,tags,status,score,summary,staff:[] }
-const episodes = ref([])     // [{ id, epNo, ... }]
-const related = ref([])      // [{ id, title, cover, ... }]
+const detail = ref(null)
+const episodes = ref([])
+const related = ref([])
 const clipSummary = ref(true)
 const isLoading = ref(true)
 const loadError = ref(null)
@@ -150,33 +137,34 @@ const interaction = ref({
   watchedEpisodeId: null,
 })
 const relations = ref([])
+
 const relationButtons = computed(() =>
-  relations.value.map(r => ({
+  relations.value.map((r) => ({
     type: r.target_type,
     label: '相关' + (CONTENT_TYPE_LABEL[r.target_type] || ''),
     route: (CONTENT_TYPE_ROUTE[r.target_type] || '/') + String(r.target_id ?? ''),
   }))
 )
 
-// 3) 计算首集 id（用于“播放”按钮）
 const firstEpId = computed(() =>
-    Array.isArray(episodes.value) && episodes.value.length ? episodes.value[0].id : null
+  Array.isArray(episodes.value) && episodes.value.length ? episodes.value[0].id : null
 )
+
 const preferredPlayEpisodeId = computed(() => {
   const watchedId = toIdString(interaction.value?.watchedEpisodeId)
   if (!watchedId) return firstEpId.value ? toIdString(firstEpId.value) : null
-  const exists = episodes.value.some(item => toIdString(item.id) === watchedId)
+  const exists = episodes.value.some((item) => toIdString(item.id) === watchedId)
   return exists ? watchedId : (firstEpId.value ? toIdString(firstEpId.value) : null)
 })
 
 const detailTags = computed(() => {
   const raw = detail.value?.tags
-
   let tags = []
+
   if (Array.isArray(raw)) {
     tags = raw
   } else if (typeof raw === 'string') {
-    tags = raw.split(/[,，]/)
+    tags = raw.split(/[\s,，、]+/)
   }
 
   const normalized = []
@@ -205,8 +193,6 @@ const toggleSummary = () => {
   clipSummary.value = !clipSummary.value
 }
 
-
-// 4) 方法：播放、进入详情
 function goPlay() {
   if (!detail.value?.id) return
   const query = preferredPlayEpisodeId.value ? { episodeId: toIdString(preferredPlayEpisodeId.value) } : {}
@@ -215,13 +201,21 @@ function goPlay() {
   }
   router.push({ name: 'Player', params: { id: detail.value.id }, query })
 }
+
 function goDetail(animeId) {
-  const normalizedId = toIdString(animeId)
-  if (normalizedId) router.push(`/anime/${normalizedId}`)
+  const normalizedId = normalizeAnimeId(animeId)
+  if (!normalizedId) {
+    ElMessage.warning('番剧ID无效，无法跳转')
+    return
+  }
+  router.push(`/anime/${normalizedId}`)
 }
 
 async function loadRelations() {
-  if (!contentId.value) return
+  if (!contentId.value) {
+    relations.value = []
+    return
+  }
   try {
     const res = await getContentRelations(contentId.value)
     relations.value = Array.isArray(res?.data) ? res.data : (Array.isArray(res) ? res : [])
@@ -231,14 +225,20 @@ async function loadRelations() {
 }
 
 async function loadInteraction() {
-  if (!contentId.value) return
+  if (!contentId.value) {
+    interaction.value = {
+      followed: false,
+      watchedEpNo: 0,
+      watchedEpisodeId: null,
+    }
+    return
+  }
   try {
-    const res = await fetchAnimeInteraction(toIdString(contentId.value))
+    const res = await fetchAnimeInteraction(contentId.value)
     if (res.code === 200 && res.data) {
       interaction.value = res.data
     }
   } catch (error) {
-    // 未登录时后端会返回 401，这里忽略错误即可，让未登录用户正常浏览详情页
     console.warn('加载番剧互动状态失败（可能未登录）', error)
   }
 }
@@ -256,42 +256,59 @@ async function onToggleFollow() {
   }
 }
 
-// 5) 加载逻辑（并行请求 + 兜底）
 async function loadDetail() {
+  const currentId = id.value
+  const requestSeq = ++detailRequestSeq
+  if (!currentId) {
+    loadError.value = '番剧ID无效'
+    detail.value = null
+    episodes.value = []
+    related.value = []
+    isLoading.value = false
+    return
+  }
+
   isLoading.value = true
   loadError.value = null
 
   try {
     const [detailData, episodesData, relatedData] = await Promise.all([
-      getAnimeDetail(id.value),
-      getAnimeEpisodes(id.value),
-      getRelatedAnime(id.value, 4),
+      getAnimeDetail(currentId),
+      getAnimeEpisodes(currentId),
+      getRelatedAnime(currentId, 4),
     ])
+    if (requestSeq !== detailRequestSeq) return
 
     detail.value = detailData || null
     if (detail.value?.id != null && detail.value?.title != null) {
       breadcrumbTitles.setAnimeTitle(detail.value.id, detail.value.title)
     }
+
     episodes.value = Array.isArray(episodesData) ? episodesData : []
     const relatedItems = Array.isArray(relatedData?.data) ? relatedData.data : []
-    related.value = relatedItems.slice(0, 4).map(item => ({
-      id: item.contentId ?? item.id,
-      cover: toAbsoluteUrl(item.coverUrl || item.cover || item.image || item.pic || ''),
-      title: item.title || item.name || '',
-      summary: item.reasonText ?? item.summary ?? '',
-      score: item.hotScore != null ? formatHotValue(item.hotScore) : (item.score ?? ''),
-      scoreLabel: item.hotScore != null ? '热度' : '评分',
-      seasonYear: '',
-      seasonQuarter: '',
-      tag: item.badgeText || item.tag || ''
-    }))
+    related.value = relatedItems
+      .slice(0, 4)
+      .map((item) => ({
+        id: normalizeAnimeId(item.contentId ?? item.id),
+        cover: toAbsoluteUrl(item.coverUrl || item.cover || item.image || item.pic || ''),
+        title: item.title || item.name || '',
+        summary: item.reasonText ?? item.summary ?? '',
+        score: item.hotScore != null ? formatHotValue(item.hotScore) : (item.score ?? ''),
+        scoreLabel: item.hotScore != null ? '热度' : '评分',
+        seasonYear: '',
+        seasonQuarter: '',
+        tag: item.badgeText || item.tag || '',
+      }))
+      .filter((item) => item.id)
   } catch (error) {
+    if (requestSeq !== detailRequestSeq) return
     console.error('加载番剧详情失败', error)
     loadError.value = error?.message || '加载失败，请稍后重试'
     detail.value = null
     episodes.value = []
     related.value = []
   } finally {
+    if (requestSeq !== detailRequestSeq) return
     isLoading.value = false
   }
 }
@@ -302,20 +319,18 @@ onMounted(() => {
   loadRelations()
 })
 
-// 6) 若该组件会在同一路由复用（仅 params 变化），监听 id 变化重新拉取
-watch(() => route.params.id, (next) => {
-  if (next != null) {
-      id.value = toIdString(next)
-      loadDetail()
-      loadInteraction()
-      loadRelations()
-    }
-})
+watch(
+  () => route.params.id,
+  (next) => {
+    id.value = normalizeAnimeId(next)
+    loadDetail()
+    loadInteraction()
+    loadRelations()
+  }
+)
 </script>
 
-
 <style scoped>
-/* 主容器 */
 .page-wrap {
   width: 100%;
   max-width: 1600px;
@@ -330,11 +345,11 @@ watch(() => route.params.id, (next) => {
   min-height: inherit;
 }
 
-/* 页面与模块 */
 .page {
   max-width: 1600px;
   padding: 16px;
 }
+
 .module-box {
   margin-top: 10px;
   background: #fff;
@@ -344,12 +359,12 @@ watch(() => route.params.id, (next) => {
   border: 1px solid #eaeaea;
 }
 
-/* 顶部信息 */
 .top {
   display: flex;
   align-items: center;
   gap: 14px;
 }
+
 .cover {
   width: 100%;
   max-width: 600px;
@@ -360,20 +375,24 @@ watch(() => route.params.id, (next) => {
   border: 1px solid #eaeaea;
   overflow: hidden;
 }
-/* 文字信息 */
-.info { width: 100%; max-width: 1100px; }
+
+.info {
+  width: 100%;
+  max-width: 1100px;
+}
+
 h1 {
   margin: .2em 0 .1em;
   font-size: clamp(22px, 2.4vw, 34px);
   line-height: 1.2;
   font-weight: 800;
 }
+
 .sub {
   color: #666;
   font-size: clamp(13px, 1.2vw, 15px);
 }
 
-/* 芯片 */
 .chips {
   display: flex;
   gap: 8px;
@@ -381,6 +400,7 @@ h1 {
   margin: 10px 0 6px;
   justify-content: left;
 }
+
 .chip {
   background: #f7f7f7;
   border: 1px solid #ddd;
@@ -389,14 +409,24 @@ h1 {
   font-size: 12px;
   line-height: 1.2;
 }
-.chip.type { background: #e6f0ff; border-color: #99b9ff; color: #2b4ca1; }
-.chip.score { background: #ffe08a; border-color: #ffd36a; color: #3b2f00; }
 
-/* 操作与简介 */
+.chip.type {
+  background: #e6f0ff;
+  border-color: #99b9ff;
+  color: #2b4ca1;
+}
+
+.chip.score {
+  background: #ffe08a;
+  border-color: #ffd36a;
+  color: #3b2f00;
+}
+
 .ops {
   margin: 6px 0 4px;
   padding-top: 10px;
 }
+
 .btn.primary {
   background: #2ee59d;
   color: #111;
@@ -408,15 +438,25 @@ h1 {
   transition: all 0.2s ease;
   box-shadow: 0 6px 14px rgba(46, 229, 157, .25);
 }
-.btn.primary:hover{ transform: scale(1.05); }
-.btn.primary:active { transform: translateY(1px); }
 
-.sum { margin-top: 6px; }
+.btn.primary:hover {
+  transform: scale(1.05);
+}
+
+.btn.primary:active {
+  transform: translateY(1px);
+}
+
+.sum {
+  margin-top: 6px;
+}
+
 .sum p {
   color: #444;
   line-height: 1.8;
   font-size: clamp(14px, 1.3vw, 16px);
 }
+
 .clip {
   display: -webkit-box;
   -webkit-box-orient: vertical;
@@ -424,6 +464,7 @@ h1 {
   line-clamp: 1;
   overflow: hidden;
 }
+
 .link {
   background: #fff;
   border: 1px solid #ddd;
@@ -434,15 +475,22 @@ h1 {
   font-size: 12px;
   transition: all 0.2s ease;
 }
-.link:hover{
+
+.link:hover {
   transform: scale(1.05);
 }
 
-/* 标题、主创、相关 */
-.module-title { margin: 4px 0 12px; font-weight: 700; }
-.staff { color: #333; line-height: 1.8; padding-left: 18px; }
+.module-title {
+  margin: 4px 0 12px;
+  font-weight: 700;
+}
 
-/* 无媒资占位 */
+.staff {
+  color: #333;
+  line-height: 1.8;
+  padding-left: 18px;
+}
+
 .coming-soon {
   color: #999;
   font-size: 16px;
@@ -450,36 +498,58 @@ h1 {
   padding: 32px 0;
 }
 
-/* 相关作品栅格*/
 .grid {
   display: grid;
   grid-template-columns: repeat(4, 1fr);
   gap: 16px;
 }
+
 @media (max-width: 1024px) {
-  .top { flex-direction: column; }
-  .grid { grid-template-columns: repeat(2, 1fr); }
+  .top {
+    flex-direction: column;
+  }
+
+  .grid {
+    grid-template-columns: repeat(2, 1fr);
+  }
 }
 
-/* —— 响应式 —— */
 @media (max-width: 1600px) {
   .page-wrap {
     max-width: 1400px;
     padding: 16px 20px;
   }
 }
-/* <= 1200px：封面和摘要收紧，网格降到 4 列 */
+
 @media (max-width: 1200px) {
-  .cover { max-width: 500px; }
-  .info { max-width: 700px; }
-  .grid { grid-template-columns: repeat(4, 1fr); }
+  .cover {
+    max-width: 500px;
+  }
+
+  .info {
+    max-width: 700px;
+  }
+
+  .grid {
+    grid-template-columns: repeat(4, 1fr);
+  }
 }
 
-/* <= 1000px：边距缩小，标题略小，网格降到 2 列 */
 @media (max-width: 1000px) {
-  .main-container { padding: 14px; }
-  .module-box { padding: 14px; }
-  h1 { font-size: clamp(20px, 5.2vw, 26px); }
-  .grid { grid-template-columns: repeat(2, 1fr); }
+  .main-container {
+    padding: 14px;
+  }
+
+  .module-box {
+    padding: 14px;
+  }
+
+  h1 {
+    font-size: clamp(20px, 5.2vw, 26px);
+  }
+
+  .grid {
+    grid-template-columns: repeat(2, 1fr);
+  }
 }
 </style>

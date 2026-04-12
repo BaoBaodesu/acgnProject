@@ -25,6 +25,7 @@ import java.time.LocalDateTime;
 import java.util.Collections;
 import java.util.List;
 import java.util.Map;
+import java.util.NoSuchElementException;
 import java.util.Objects;
 import java.util.stream.Collectors;
 
@@ -77,6 +78,9 @@ public class AnimeController {
     @GetMapping("/{id:\\d+}")
     public AnimeWithDetail get(@PathVariable Long id) {
         Anime base = animeService.getById(id);
+        if (base == null) {
+            throw new NoSuchElementException("番剧不存在");
+        }
         AnimeDetail detail = animeService.getDetail(id);
         AnimeWithDetail vo = new AnimeWithDetail();
         String sid = String.format("%06d", Math.floorMod(id, 1_000_000L));

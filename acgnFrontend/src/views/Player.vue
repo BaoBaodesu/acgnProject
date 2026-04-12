@@ -183,6 +183,8 @@ const route = useRoute()
 const router = useRouter()
 const userStore = useUserStore()
 
+const isPlayerRouteActive = () => route.name === 'Player'
+
 const contentId = ref(toIdString(route.params.id))
 const pendingEpisodeId = ref(route.query.episodeId != null ? toIdString(route.query.episodeId) : null)
 
@@ -207,6 +209,7 @@ const commentOrder = ref('hot')
 const commentPage = ref(1)
 const commentPageSize = ref(COMMENT_PAGE_SIZE)
 let commentFetchId = 0
+let episodeLoadSeq = 0
 let lastHistoryEpisodeId = null
 let lastCommentEpisodeId = null
 let historyLoginPrompted = false
@@ -431,6 +434,7 @@ const resolveTitleQuery = () => {
   return title ? { title } : {}
 }
 const syncTitleQuery = () => {
+  if (!isPlayerRouteActive()) return
   const currentTitle = typeof route.query?.title === 'string' ? route.query.title : ''
   const nextTitle = animeDetail.value?.title ? String(animeDetail.value.title) : ''
   if (nextTitle && nextTitle !== currentTitle) {
@@ -554,6 +558,7 @@ async function loadEpisode() {
     ep.value = null
     return
   }
+  const requestSeq = ++episodeLoadSeq
   isLoading.value = true
   loadError.value = null
   ep.value = null
@@ -563,6 +568,7 @@ async function loadEpisode() {
       getAnimeEpisodes(contentId.value),
       getRelatedAnimes(contentId.value, 6)
     ])
+    if (requestSeq !== episodeLoadSeq) return
     animeDetail.value = detailData || null
     syncTitleQuery()
     episodeList.value = Array.isArray(episodesData)
@@ -575,7 +581,7 @@ async function loadEpisode() {
 
     recommends.value = Array.isArray(relatedData)
         ? relatedData.map(item => ({
-          id: item.id,
+          id: toIdString(item.id ?? item.contentId ?? '').trim(),
           title: item.title,
           duration: item.totalEpisodes ? `${item.totalEpisodes} 集` : '',
           author: item.region || '',
@@ -584,6 +590,7 @@ async function loadEpisode() {
         : []
     updateCurrentEpisode(pendingEpisodeId.value)
   } catch (error) {
+    if (requestSeq !== episodeLoadSeq) return
     console.error('加载剧集信息失败', error)
     loadError.value = error?.message || '加载失败，请稍后重试'
     ep.value = null
@@ -591,7 +598,9 @@ async function loadEpisode() {
     animeDetail.value = null
     recommends.value = []
   } finally {
-    isLoading.value = false
+    if (requestSeq === episodeLoadSeq) {
+      isLoading.value = false
+    }
   }
 }
 
@@ -672,6 +681,7 @@ async function persistEpisodeProgress(position, duration = 0, { force = false, s
 }
 
 function updateCurrentEpisode(rawId) {
+  if (!isPlayerRouteActive()) return
   let targetId = rawId != null ? toIdString(rawId) : null
   let target = targetId ? episodeList.value.find(item => toIdString(item.id) === targetId) : null
 
@@ -785,6 +795,7 @@ async function recordHistoryView(targetEpisode, progressValue = 0, force = false
 }
 
 watch(() => route.params.id, (val) => {
+  if (!isPlayerRouteActive()) return
   const next = toIdString(val)
   if (next && next !== contentId.value) {
     void flushCurrentProgress(true)
@@ -797,6 +808,7 @@ watch(() => route.params.id, (val) => {
 })
 
 watch(() => route.query.episodeId, (val) => {
+  if (!isPlayerRouteActive()) return
   const next = val != null ? toIdString(val) : null
   if (pendingEpisodeId.value !== next) {
     void flushCurrentProgress(true)
@@ -1264,9 +1276,13 @@ function goEpisode(item){
 
 
 function openRecommend(v){
-  if (!v?.id) return
+  const normalizedId = String(v?.id ?? v?.contentId ?? '').trim()
+  if (!/^\d+$/.test(normalizedId) || normalizedId === '0') {
+    ElMessage.warning('番剧ID无效，无法跳转')
+    return
+  }
   void flushCurrentProgress(true)
-  router.push({ name: 'AnimeDetail', params: { id: v.id } })
+  router.push({ name: 'AnimeDetail', params: { id: normalizedId } })
 }
 
 function onVisibilityChange() {
