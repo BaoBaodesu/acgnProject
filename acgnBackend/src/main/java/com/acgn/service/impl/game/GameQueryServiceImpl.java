@@ -17,9 +17,12 @@ import com.acgn.mapper.ContentStatsMapper;
 import com.acgn.mapper.ContentTagMapper;
 import com.acgn.mapper.GameMapper;
 import com.acgn.mapper.TagMapper;
+import com.acgn.service.cache.PortalCacheKey;
+import com.acgn.service.cache.PortalCacheService;
 import com.acgn.service.game.GameQueryService;
 import com.baomidou.mybatisplus.core.conditions.query.LambdaQueryWrapper;
 import com.baomidou.mybatisplus.core.conditions.update.UpdateWrapper;
+import java.time.Duration;
 import java.time.LocalDate;
 import java.util.ArrayList;
 import java.util.Arrays;
@@ -46,6 +49,8 @@ public class GameQueryServiceImpl implements GameQueryService {
 
     private static final int GAME_TYPE = ContentType.GAME.getCode();
     private static final int PUBLISHED_STATUS = 1;
+    private static final Duration GAME_DETAIL_CACHE_TTL = Duration.ofSeconds(300);
+    private static final Duration NEGATIVE_CACHE_TTL = Duration.ofSeconds(30);
 
     private final ContentMapper contentMapper;
     private final GameMapper gameMapper;
@@ -53,6 +58,7 @@ public class GameQueryServiceImpl implements GameQueryService {
     private final TagMapper tagMapper;
     private final ContentStatsMapper contentStatsMapper;
     private final GamePlatformPersistenceSupport gamePlatformPersistenceSupport;
+    private final PortalCacheService portalCacheService;
 
     @Override
     public PageResult<GameBriefVO> searchGames(GameSearchQuery query) {
@@ -155,12 +161,26 @@ public class GameQueryServiceImpl implements GameQueryService {
 
     @Override
     public GameDetailVO getGameDetail(Long gameId) {
+        GameDetailVO cached = portalCacheService.getOrLoad(
+                PortalCacheKey.gameDetail(gameId),
+                GAME_DETAIL_CACHE_TTL,
+                NEGATIVE_CACHE_TTL,
+                GameDetailVO.class,
+                () -> buildGameDetail(gameId)
+        );
+        if (cached == null) {
+            throw new NoSuchElementException("游戏不存在");
+        }
+        return cached;
+    }
+
+    private GameDetailVO buildGameDetail(Long gameId) {
         if (gameId == null) {
-            throw new IllegalArgumentException("缺少游戏ID");
+            return null;
         }
         GameAggregate aggregate = loadGameAggregate(gameId);
         if (aggregate == null) {
-            throw new NoSuchElementException("游戏不存在");
+            return null;
         }
         Game game = aggregate.getGame();
         Content content = aggregate.getContent();

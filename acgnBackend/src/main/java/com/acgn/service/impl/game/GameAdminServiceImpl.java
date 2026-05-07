@@ -16,6 +16,7 @@ import com.acgn.mapper.ContentStatsMapper;
 import com.acgn.mapper.ContentTagMapper;
 import com.acgn.mapper.GameMapper;
 import com.acgn.mapper.TagMapper;
+import com.acgn.service.cache.ContentCacheInvalidationService;
 import com.acgn.util.FileUploadUtil;
 import com.acgn.service.game.GameAdminService;
 import com.baomidou.mybatisplus.core.conditions.query.LambdaQueryWrapper;
@@ -51,6 +52,7 @@ public class GameAdminServiceImpl implements GameAdminService {
     private final ContentStatsMapper contentStatsMapper;
     private final FileUploadUtil fileUploadUtil;
     private final GamePlatformPersistenceSupport gamePlatformPersistenceSupport;
+    private final ContentCacheInvalidationService contentCacheInvalidationService;
 
     @Override
     public IPage<GameAdminVO> pageGames(GameAdminQuery query) {
@@ -227,6 +229,7 @@ public class GameAdminServiceImpl implements GameAdminService {
         stats.setCollectCount(0L);
         stats.setCommentCount(0L);
         contentStatsMapper.insert(stats);
+        contentCacheInvalidationService.evictGame(content.getId());
         return content.getId();
     }
 
@@ -270,6 +273,7 @@ public class GameAdminServiceImpl implements GameAdminService {
                 .eq(ContentTag::getContentId, form.getId())
                 .eq(ContentTag::getContentType, CONTENT_TYPE_GAME));
         bindTags(form.getId(), form.getTagIds());
+        contentCacheInvalidationService.evictGame(form.getId());
     }
 
     @Override
@@ -289,6 +293,7 @@ public class GameAdminServiceImpl implements GameAdminService {
         game.setId(id);
         game.setStatus(status);
         gameMapper.updateById(game);
+        contentCacheInvalidationService.evictGame(id);
     }
 
     @Override
@@ -344,6 +349,7 @@ public class GameAdminServiceImpl implements GameAdminService {
         game.setCoverBannerUrl(null);
         gameMapper.updateById(game);
         cleanupOldImage(oldBanner, null);
+        contentCacheInvalidationService.evictGame(gameId);
     }
 
     @Override
@@ -365,6 +371,7 @@ public class GameAdminServiceImpl implements GameAdminService {
 
         cleanupOldImage(oldCover, null);
         cleanupOldImage(oldBanner, null);
+        contentCacheInvalidationService.evictGame(id);
     }
 
     private Map<Long, List<String>> buildTagNames(List<Long> contentIds) {

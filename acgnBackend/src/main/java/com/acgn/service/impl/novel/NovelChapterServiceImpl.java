@@ -2,6 +2,7 @@ package com.acgn.service.impl.novel;
 
 import com.acgn.entity.NovelChapter;
 import com.acgn.mapper.NovelChapterMapper;
+import com.acgn.service.cache.ContentCacheInvalidationService;
 import com.acgn.service.novel.NovelChapterContentService;
 import com.acgn.service.novel.NovelChapterService;
 import com.baomidou.mybatisplus.core.conditions.query.LambdaQueryWrapper;
@@ -17,13 +18,13 @@ import java.util.ArrayList;
 import java.util.Collections;
 import java.util.List;
 import java.util.Objects;
-import java.util.Optional;
 
 @Service
 @RequiredArgsConstructor
 public class NovelChapterServiceImpl extends ServiceImpl<NovelChapterMapper, NovelChapter> implements NovelChapterService {
 
     private final NovelChapterContentService chapterContentService;
+    private final ContentCacheInvalidationService contentCacheInvalidationService;
 
     @Override
     public List<NovelChapter> listByNovel(Long novelId) {
@@ -100,21 +101,28 @@ public class NovelChapterServiceImpl extends ServiceImpl<NovelChapterMapper, Nov
                 }
             }
         }
-        // 保留未出现在 ordered 列表的章节顺序
         for (NovelChapter chapter : chapters) {
             if (!orderedChapterIds.contains(chapter.getId())) {
                 chapter.setChapterIndex(index++);
                 updates.add(chapter);
             }
         }
-        return this.updateBatchById(updates);
+        boolean updated = this.updateBatchById(updates);
+        if (updated) {
+            contentCacheInvalidationService.evictNovel(novelId);
+        }
+        return updated;
     }
 
     @Override
     @Transactional
     public boolean removeByNovelId(Long novelId) {
-        return this.remove(new LambdaQueryWrapper<NovelChapter>()
+        boolean removed = this.remove(new LambdaQueryWrapper<NovelChapter>()
                 .eq(NovelChapter::getNovelId, novelId));
+        if (removed) {
+            contentCacheInvalidationService.evictNovel(novelId);
+        }
+        return removed;
     }
 
     @Override
@@ -123,7 +131,11 @@ public class NovelChapterServiceImpl extends ServiceImpl<NovelChapterMapper, Nov
         if (novelId == null) {
             return false;
         }
-        return SqlHelper.retBool(this.getBaseMapper().deletePhysicalByNovelId(novelId));
+        boolean removed = SqlHelper.retBool(this.getBaseMapper().deletePhysicalByNovelId(novelId));
+        if (removed) {
+            contentCacheInvalidationService.evictNovel(novelId);
+        }
+        return removed;
     }
 
     @Override
@@ -132,7 +144,16 @@ public class NovelChapterServiceImpl extends ServiceImpl<NovelChapterMapper, Nov
         if (chapterIds == null || chapterIds.isEmpty()) {
             return false;
         }
-        return SqlHelper.retBool(this.getBaseMapper().deletePhysicalByIds(chapterIds));
+        List<NovelChapter> chapters = this.listByIds(chapterIds);
+        boolean removed = SqlHelper.retBool(this.getBaseMapper().deletePhysicalByIds(chapterIds));
+        if (removed && chapters != null) {
+            chapters.stream()
+                    .map(NovelChapter::getNovelId)
+                    .filter(Objects::nonNull)
+                    .distinct()
+                    .forEach(contentCacheInvalidationService::evictNovel);
+        }
+        return removed;
     }
 
     @Override
@@ -141,10 +162,16 @@ public class NovelChapterServiceImpl extends ServiceImpl<NovelChapterMapper, Nov
         if (chapterId == null) {
             return false;
         }
-        // 删除章节内容
+        NovelChapter chapter = this.getById(chapterId);
+        if (chapter == null) {
+            return false;
+        }
         chapterContentService.removeByChapterIdForce(chapterId);
-        // 删除章节
-        return SqlHelper.retBool(this.getBaseMapper().deletePhysicalByIds(Collections.singletonList(chapterId)));
+        boolean removed = SqlHelper.retBool(this.getBaseMapper().deletePhysicalByIds(Collections.singletonList(chapterId)));
+        if (removed) {
+            contentCacheInvalidationService.evictNovel(chapter.getNovelId());
+        }
+        return removed;
     }
 
     @Override
@@ -153,10 +180,17 @@ public class NovelChapterServiceImpl extends ServiceImpl<NovelChapterMapper, Nov
         if (chapterIds == null || chapterIds.isEmpty()) {
             return false;
         }
-        // 删除章节内容
+        List<NovelChapter> chapters = this.listByIds(chapterIds);
         chapterContentService.removeByChapterIdsForce(chapterIds);
-        // 删除章节
-        return SqlHelper.retBool(this.getBaseMapper().deletePhysicalByIds(chapterIds));
+        boolean removed = SqlHelper.retBool(this.getBaseMapper().deletePhysicalByIds(chapterIds));
+        if (removed && chapters != null) {
+            chapters.stream()
+                    .map(NovelChapter::getNovelId)
+                    .filter(Objects::nonNull)
+                    .distinct()
+                    .forEach(contentCacheInvalidationService::evictNovel);
+        }
+        return removed;
     }
 
     @Override
@@ -170,7 +204,11 @@ public class NovelChapterServiceImpl extends ServiceImpl<NovelChapterMapper, Nov
             return false;
         }
         chapter.setPublishTime(LocalDateTime.now());
-        return this.updateById(chapter);
+        boolean updated = this.updateById(chapter);
+        if (updated) {
+            contentCacheInvalidationService.evictNovel(chapter.getNovelId());
+        }
+        return updated;
     }
 
     @Override
@@ -186,7 +224,11 @@ public class NovelChapterServiceImpl extends ServiceImpl<NovelChapterMapper, Nov
         LambdaUpdateWrapper<NovelChapter> updateWrapper = new LambdaUpdateWrapper<NovelChapter>()
                 .eq(NovelChapter::getId, chapterId)
                 .set(NovelChapter::getPublishTime, null);
-        return this.update(updateWrapper);
+        boolean updated = this.update(updateWrapper);
+        if (updated) {
+            contentCacheInvalidationService.evictNovel(chapter.getNovelId());
+        }
+        return updated;
     }
 
     @Override
@@ -204,12 +246,13 @@ public class NovelChapterServiceImpl extends ServiceImpl<NovelChapterMapper, Nov
                 .orElse(null);
         long count = computeWordCountFromContentText(contentText);
         chapter.setWordCount(count);
-        return this.updateById(chapter);
+        boolean updated = this.updateById(chapter);
+        if (updated) {
+            contentCacheInvalidationService.evictNovel(chapter.getNovelId());
+        }
+        return updated;
     }
 
-    /**
-     * 从章节正文计算字数（ strip "renderType=XXX\n" 前缀后按字符数计）
-     */
     static long computeWordCountFromContentText(String contentText) {
         if (contentText == null) {
             return 0L;

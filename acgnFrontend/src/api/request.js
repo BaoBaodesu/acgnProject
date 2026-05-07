@@ -69,6 +69,24 @@ const resolveAuthMode = (config) => {
   return AUTH_MODE.REQUIRED;
 };
 
+const shouldRetrySimpleGet = (error, config) => {
+  const method = String(config?.method || 'get').toLowerCase();
+  if (method !== 'get' || config?._simpleRetry || config?.skipSimpleRetry) {
+    return false;
+  }
+
+  const status = error?.response?.status;
+  if (status === 401) {
+    return false;
+  }
+  if (typeof status === 'number') {
+    return status >= 500;
+  }
+
+  const code = error?.code;
+  return code === 'ECONNABORTED' || code === 'ERR_NETWORK' || code === 'ETIMEDOUT' || !status;
+};
+
 const BASE = normalizeBaseUrl(API_BASE);
 
 const request = axios.create({
@@ -172,6 +190,11 @@ request.interceptors.response.use(
     const url = config?.url || '';
     const mode = resolveAuthMode(config);
     const backendMessage = error?.response?.data?.message;
+
+    if (shouldRetrySimpleGet(error, config)) {
+      config._simpleRetry = true;
+      return request(config);
+    }
 
     if (status === 401 && !isAdminRequest(url)) {
       const canRefresh = mode !== AUTH_MODE.NONE;

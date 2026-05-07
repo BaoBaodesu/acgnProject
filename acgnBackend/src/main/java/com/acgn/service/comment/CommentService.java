@@ -24,6 +24,11 @@ public interface CommentService {
 
     void deleteComment(Long userId, Long commentId);
 
+    /**
+     * 物理删除指定评论及其全部子回复，并清理举报、点赞/踩、分层计数等关联数据。
+     */
+    void physicalDeleteCommentTree(Long commentId);
+
     void likeComment(Long userId, Long commentId);
 
     void cancelLikeComment(Long userId, Long commentId);

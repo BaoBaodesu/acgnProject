@@ -27,8 +27,14 @@
     </button>
 
     <!-- 分享 -->
-    <button type="button" class="btn" @click="$emit('share')">
-      <img :src="icons.share" alt="share" class="icon" />
+    <button
+      type="button"
+      class="btn"
+      aria-label="分享本页"
+      :disabled="shareBusy"
+      @click="handleShare"
+    >
+      <img :src="icons.share" alt="" class="icon" role="presentation" />
       <span class="txt">分享</span>
     </button>
 
@@ -47,6 +53,7 @@
 
 <script setup>
 import { ref, watch } from 'vue'
+import { ElMessage } from 'element-plus'
 
 // 使用 import.meta.url 形式导入本地图片
 const icons = {
@@ -70,6 +77,12 @@ const props = defineProps({
   disliked: { type: Boolean, default: false },
   collected: { type: Boolean, default: false },
   subscribed: { type: Boolean, default: false },
+  /** 系统分享/复制用的标题，缺省为 document.title */
+  shareTitle: { type: String, default: '' },
+  /** 可选摘要，传给 navigator.share 的 text */
+  shareText: { type: String, default: '' },
+  /** 分享链接，缺省为当前页 location.href */
+  shareUrl: { type: String, default: '' },
 })
 
 const emit = defineEmits([
@@ -91,6 +104,7 @@ const liked = ref(props.liked)
 const disliked = ref(props.disliked)
 const collected = ref(props.collected)
 const subscribed = ref(props.subscribed)
+const shareBusy = ref(false)
 
 watch(
   () => props.like,
@@ -172,6 +186,74 @@ function toggleSubscribe() {
   emit('update:subscribed', next)
   emit('subscribe', next)
 }
+
+function resolveSharePayload() {
+  const url = (props.shareUrl && props.shareUrl.trim()) || (typeof window !== 'undefined' ? window.location.href : '')
+  const title =
+    (props.shareTitle && props.shareTitle.trim()) ||
+    (typeof document !== 'undefined' ? document.title : '') ||
+    '分享'
+  const text = (props.shareText && props.shareText.trim()) || ''
+  return { url, title, text }
+}
+
+function copyUrlFallback(url) {
+  try {
+    const ta = document.createElement('textarea')
+    ta.value = url
+    ta.setAttribute('readonly', '')
+    ta.style.position = 'fixed'
+    ta.style.left = '-9999px'
+    document.body.appendChild(ta)
+    ta.select()
+    const ok = document.execCommand('copy')
+    document.body.removeChild(ta)
+    return ok
+  } catch {
+    return false
+  }
+}
+
+async function handleShare() {
+  if (shareBusy.value) return
+  const { url, title, text } = resolveSharePayload()
+  if (!url) {
+    ElMessage.warning('当前无法获取页面链接')
+    return
+  }
+
+  shareBusy.value = true
+  emit('share', { url, title, text })
+
+  try {
+    if (typeof navigator !== 'undefined' && typeof navigator.share === 'function') {
+      try {
+        await navigator.share({ title, text: text || title, url })
+        return
+      } catch (e) {
+        if (e && e.name === 'AbortError') return
+      }
+    }
+
+    if (typeof navigator !== 'undefined' && navigator.clipboard?.writeText) {
+      try {
+        await navigator.clipboard.writeText(url)
+        ElMessage.success('链接已复制到剪贴板')
+        return
+      } catch {
+        /* fall through */
+      }
+    }
+
+    if (copyUrlFallback(url)) {
+      ElMessage.success('链接已复制到剪贴板')
+    } else {
+      ElMessage.info('请手动复制浏览器地址栏中的链接')
+    }
+  } finally {
+    shareBusy.value = false
+  }
+}
 </script>
 
 <style scoped>
@@ -197,10 +279,16 @@ function toggleSubscribe() {
   gap: 6px;
 }
 
-.btn:hover {
+.btn:hover:not(:disabled) {
   background: #f0f0f0;
   border-color: #999;
   transform: scale(1.05);
+}
+
+.btn:disabled {
+  opacity: 0.65;
+  cursor: not-allowed;
+  transform: none;
 }
 
 .icon {

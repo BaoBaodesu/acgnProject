@@ -2,8 +2,11 @@ package com.acgn.controller;
 
 import com.acgn.common.CustomResponse;
 import com.acgn.common.UnauthorizedException;
+import com.fasterxml.jackson.databind.ObjectMapper;
+import lombok.RequiredArgsConstructor;
 import lombok.extern.slf4j.Slf4j;
 import org.springframework.http.HttpStatus;
+import org.springframework.http.MediaType;
 import org.springframework.http.ResponseEntity;
 import org.springframework.security.access.AccessDeniedException;
 import org.springframework.http.converter.HttpMessageNotReadableException;
@@ -14,8 +17,10 @@ import org.springframework.validation.FieldError;
 import org.springframework.web.bind.MethodArgumentNotValidException;
 import org.springframework.web.bind.annotation.ExceptionHandler;
 import org.springframework.web.bind.annotation.RestControllerAdvice;
+import org.springframework.web.context.request.async.AsyncRequestTimeoutException;
 import org.springframework.web.multipart.MultipartException;
 
+import javax.servlet.http.HttpServletResponse;
 import javax.validation.ConstraintViolation;
 import javax.validation.ConstraintViolationException;
 import java.io.IOException;
@@ -24,7 +29,22 @@ import java.util.stream.Collectors;
 
 @Slf4j
 @RestControllerAdvice
+@RequiredArgsConstructor
 public class GlobalExceptionHandler {
+
+    private final ObjectMapper objectMapper;
+
+    /**
+     * SSE 等异步请求的 Accept 常为 text/event-stream，用 ResponseEntity 走协商会报 HttpMediaTypeNotAcceptableException，故直接写出 JSON。
+     */
+    @ExceptionHandler(AsyncRequestTimeoutException.class)
+    public void handleAsyncRequestTimeout(AsyncRequestTimeoutException ex, HttpServletResponse response) throws IOException {
+        log.debug("异步请求超时（多为长连接；前端可对 SSE 做重连）", ex);
+        response.setStatus(HttpStatus.REQUEST_TIMEOUT.value());
+        response.setCharacterEncoding("UTF-8");
+        response.setContentType(MediaType.APPLICATION_JSON_VALUE);
+        objectMapper.writeValue(response.getOutputStream(), CustomResponse.error(408, "请求超时"));
+    }
 
     @ExceptionHandler({MethodArgumentNotValidException.class, BindException.class})
     public CustomResponse<Void> handleValidation(Exception ex) {

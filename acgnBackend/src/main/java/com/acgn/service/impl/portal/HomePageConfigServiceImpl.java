@@ -25,6 +25,9 @@ import com.acgn.mapper.GameMapper;
 import com.acgn.mapper.MusicMapper;
 import com.acgn.entity.Game;
 import com.acgn.service.content.ContentService;
+import com.acgn.service.cache.ContentCacheInvalidationService;
+import com.acgn.service.cache.PortalCacheKey;
+import com.acgn.service.cache.PortalCacheService;
 import com.acgn.service.game.GameNewsPortalService;
 import com.acgn.service.portal.HomeCarouselService;
 import com.acgn.service.portal.HomePageConfigService;
@@ -39,6 +42,7 @@ import com.baomidou.mybatisplus.core.toolkit.Wrappers;
 import com.baomidou.mybatisplus.extension.plugins.pagination.Page;
 import com.fasterxml.jackson.core.type.TypeReference;
 import com.fasterxml.jackson.databind.ObjectMapper;
+import java.time.Duration;
 import java.time.LocalDateTime;
 import java.util.ArrayList;
 import java.util.Arrays;
@@ -67,6 +71,11 @@ public class HomePageConfigServiceImpl implements HomePageConfigService {
     private static final int STATUS_DRAFT = 0;
     private static final int STATUS_PUBLISHED = 1;
     private static final int CACHE_EXPIRE_HOURS = 24;
+    private static final Duration HOME_BASE_CACHE_TTL = Duration.ofSeconds(120);
+    private static final Duration NEGATIVE_CACHE_TTL = Duration.ofSeconds(30);
+    private static final List<String> HOME_SECTION_KEYS = Arrays.asList(
+            "carousel", "today-album", "fortune-date", "recommend", "latest",
+            "hot-anime", "hot-comic", "hot-novel", "game-center", "news", "ranking");
     private static final List<String> RECOMMEND_SECTION_KEYS = Arrays.asList(
             "recommend", "hot-anime", "hot-comic", "hot-novel", "game-center");
 
@@ -86,6 +95,8 @@ public class HomePageConfigServiceImpl implements HomePageConfigService {
     private final RankingService rankingService;
     private final LoginUserProvider loginUserProvider;
     private final LatestUpdateService latestUpdateService;
+    private final PortalCacheService portalCacheService;
+    private final ContentCacheInvalidationService contentCacheInvalidationService;
 
     @Override
     public HomeConfigDTO getPortalConfig() {
@@ -411,6 +422,7 @@ public class HomePageConfigServiceImpl implements HomePageConfigService {
         snapshot.setCacheData(writePayload(section));
         snapshot.setExpireAt(LocalDateTime.now().plusHours(CACHE_EXPIRE_HOURS));
         cacheSnapshotMapper.insert(snapshot);
+        contentCacheInvalidationService.evictHome();
     }
 
     @Override
@@ -435,6 +447,7 @@ public class HomePageConfigServiceImpl implements HomePageConfigService {
             snapshot.setExpireAt(expireAt);
             cacheSnapshotMapper.insert(snapshot);
         }
+        contentCacheInvalidationService.evictHome();
     }
 
     @Override
@@ -458,6 +471,28 @@ public class HomePageConfigServiceImpl implements HomePageConfigService {
         if (config == null) {
             return initConfig();
         }
+        final HomePageConfig resolvedConfig = config;
+
+        String cacheKey = PortalCacheKey.homeBase(resolvedConfig.getId());
+        Map<String, Object> payload = portalCacheService.getOrLoad(
+                cacheKey,
+                HOME_BASE_CACHE_TTL,
+                NEGATIVE_CACHE_TTL,
+                new TypeReference<Map<String, Object>>() {
+                },
+                () -> buildBasePayload(resolvedConfig)
+        );
+        if (payload == null) {
+            payload = buildBasePayload(resolvedConfig);
+        }
+        enrichRecommendSections(payload, resolvedConfig.getId(), typeMinimums, excludeRecommendIds, recommendNonce);
+        ensureSectionStructure(payload);
+        HomeConfigDTO dto = toDto(resolvedConfig, defaultPayload());
+        dto.setPayload(payload);
+        return dto;
+    }
+
+    private Map<String, Object> buildBasePayload(HomePageConfig config) {
         Map<String, Object> payload = readPayload(config.getPayloadJson(), defaultPayload());
         Map<String, Object> cachedSections = loadCachedSections(config.getId());
         if (!cachedSections.isEmpty()) {
@@ -468,14 +503,35 @@ public class HomePageConfigServiceImpl implements HomePageConfigService {
         }
         filterDisabledSectionItems(payload);
         injectCarouselSection(payload, config.getId());
-        enrichRecommendSections(payload, config.getId(), typeMinimums, excludeRecommendIds, recommendNonce);
         enrichLatestSection(payload);
         enrichRankingSection(payload);
         enrichContentMeta(payload);
         enrichGameCenter(payload);
-        HomeConfigDTO dto = toDto(config, defaultPayload());
-        dto.setPayload(payload);
-        return dto;
+        ensureSectionStructure(payload);
+        return payload;
+    }
+
+    @SuppressWarnings("unchecked")
+    private void ensureSectionStructure(Map<String, Object> payload) {
+        if (payload == null) {
+            return;
+        }
+        Object sectionsObj = payload.get("sections");
+        Map<String, Object> sections = sectionsObj instanceof Map
+                ? (Map<String, Object>) sectionsObj
+                : new HashMap<>();
+        for (String sectionKey : HOME_SECTION_KEYS) {
+            Object sectionObj = sections.get(sectionKey);
+            Map<String, Object> section = sectionObj instanceof Map
+                    ? (Map<String, Object>) sectionObj
+                    : createEmptySection();
+            Object itemsObj = section.get("items");
+            if (!(itemsObj instanceof List)) {
+                section.put("items", new ArrayList<>());
+            }
+            sections.put(sectionKey, section);
+        }
+        payload.put("sections", sections);
     }
 
     private void enrichGameCenter(Map<String, Object> payload) {

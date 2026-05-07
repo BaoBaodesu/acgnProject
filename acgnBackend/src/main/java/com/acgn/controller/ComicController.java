@@ -9,6 +9,8 @@ import com.acgn.entity.ComicPage;
 import com.acgn.entity.Content;
 import com.acgn.entity.ContentWeeklySchedule;
 import com.acgn.entity.Tag;
+import com.acgn.service.cache.PortalCacheKey;
+import com.acgn.service.cache.PortalCacheService;
 import com.acgn.service.comic.ComicChapterService;
 import com.acgn.service.comic.ComicPageService;
 import com.acgn.service.notify.ComicUpdateNotifyService;
@@ -49,6 +51,7 @@ import javax.validation.constraints.NotBlank;
 import javax.validation.constraints.NotEmpty;
 import javax.validation.constraints.NotNull;
 import java.io.IOException;
+import java.time.Duration;
 import java.time.Instant;
 import java.time.LocalDateTime;
 import java.util.ArrayList;
@@ -78,6 +81,8 @@ public class ComicController {
 
     private static final List<String> SUPPORTED_ARCHIVE_EXT =
             java.util.Arrays.asList("zip", "cbz", "rar", "cbr", "7z", "cb7");
+    private static final Duration COMIC_DETAIL_CACHE_TTL = Duration.ofSeconds(300);
+    private static final Duration NEGATIVE_CACHE_TTL = Duration.ofSeconds(30);
 
     private final ComicService comicService;
     private final ComicChapterService chapterService;
@@ -88,6 +93,7 @@ public class ComicController {
     private final ComicUpdateNotifyService comicUpdateNotifyService;
     private final ContentTagService contentTagService;
     private final ContentWeeklyScheduleService scheduleService;
+    private final PortalCacheService portalCacheService;
 
     private final ConcurrentMap<String, UploadTask> uploadTasks = new ConcurrentHashMap<>();
 
@@ -172,7 +178,25 @@ public class ComicController {
     @Operation(summary = "获取漫画详情")
     @GetMapping("/{comicId}")
     public CustomResponse<ComicDetailResponse> getComic(@PathVariable Long comicId) {
-        return CustomResponse.success(buildComicDetail(comicId));
+        ComicDetailResponse cached = portalCacheService.getOrLoad(
+                PortalCacheKey.comicDetail(comicId),
+                COMIC_DETAIL_CACHE_TTL,
+                NEGATIVE_CACHE_TTL,
+                ComicDetailResponse.class,
+                () -> buildComicDetailSafely(comicId)
+        );
+        if (cached == null) {
+            return CustomResponse.error("漫画不存在");
+        }
+        return CustomResponse.success(cached);
+    }
+
+    private ComicDetailResponse buildComicDetailSafely(Long comicId) {
+        try {
+            return buildComicDetail(comicId);
+        } catch (NoSuchElementException ex) {
+            return null;
+        }
     }
 
     @Operation(summary = "分页查询漫画")

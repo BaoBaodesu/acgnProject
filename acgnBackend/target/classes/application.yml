@@ -11,6 +11,10 @@ server:
       min-spare: 10
 
 spring:
+  # 与 SseEmitter 长连接一致；默认约 30s 会在 SSE 仍存活时触发 AsyncRequestTimeoutException
+  mvc:
+    async:
+      request-timeout: 30m
   devtools:
     restart:
       # 关闭自动重启，避免热重启时 ClassLoader 已停止导致 MyBatis 加载 mapper 报错；改代码后需手动停止再启动

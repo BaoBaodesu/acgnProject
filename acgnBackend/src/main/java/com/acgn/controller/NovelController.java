@@ -13,6 +13,7 @@ import com.acgn.entity.Tag;
 import com.acgn.mapper.NovelChapterMapper;
 import com.acgn.mapper.NovelImportTaskMapper;
 import com.acgn.mapper.NovelVolumeMapper;
+import com.acgn.service.cache.ContentCacheInvalidationService;
 import com.acgn.service.content.ContentService;
 import com.acgn.service.novel.NovelChapterService;
 import com.acgn.service.novel.NovelChapterContentService;
@@ -78,6 +79,7 @@ public class NovelController {
     private final NovelUpdateNotifyService novelUpdateNotifyService;
     private final ContentWeeklyScheduleService scheduleService;
     private final ContentService contentService;
+    private final ContentCacheInvalidationService contentCacheInvalidationService;
     private final StorageService storageService;
     private final TagService tagService;
     private final ContentTagService contentTagService;
@@ -188,7 +190,7 @@ public class NovelController {
                     "admin novel delete failed",
                     "{\"id\":" + id + ",\"removed\":false}"
             );
-            throw new IllegalArgumentException("删除失败：记录不存在或已删除（可能是前端ID精度丢失）");
+            throw new IllegalArgumentException("delete failed: record not found or already deleted (possible id precision loss)");
         }
         agentDebugLog835301(
                 "H5",
@@ -212,6 +214,9 @@ public class NovelController {
         boolean updated = chapterService.updateById(chapter);
         if (updated) {
             NovelChapter after = chapterService.getById(chapter.getId());
+            if (after != null && after.getNovelId() != null) {
+                contentCacheInvalidationService.evictNovel(after.getNovelId());
+            }
             if (after != null && after.getNovelId() != null && after.getChapterIndex() != null) {
                 java.util.Map<String, Object> extra = new java.util.LinkedHashMap<String, Object>();
                 extra.put("chapterIndex", after.getChapterIndex());
@@ -220,12 +225,15 @@ public class NovelController {
                         ContentType.NOVEL.getCode(),
                         after.getNovelId(),
                         "CH_" + after.getId(),
-                        "第" + after.getChapterIndex() + "章",
+                        "Chapter " + after.getChapterIndex(),
                         "/novel/" + after.getNovelId() + "?chapterId=" + after.getId(),
                         extra,
                         false
                 );
             }
+        }
+        if (updated && chapter.getNovelId() != null) {
+            contentCacheInvalidationService.evictNovel(chapter.getNovelId());
         }
         return CustomResponse.success("更新成功", updated);
     }
@@ -261,6 +269,7 @@ public class NovelController {
         if (!saved || chapter.getId() == null) {
             return CustomResponse.error("创建章节失败");
         }
+        contentCacheInvalidationService.evictNovel(chapter.getNovelId());
         return CustomResponse.success("创建成功", chapter.getId());
     }
 
@@ -280,7 +289,7 @@ public class NovelController {
         }
         NovelChapter chapter = chapterService.getById(chapterId);
         if (chapter == null) {
-            return CustomResponse.error("章节不存在");
+            return CustomResponse.error("chapter not found");
         }
         String contentText = payload == null || payload.getContentText() == null ? "" : payload.getContentText();
         com.acgn.entity.NovelChapterContent content = chapterContentService.findByChapterId(chapterId).orElse(null);
@@ -319,6 +328,9 @@ public class NovelController {
                     novelUpdateNotifyService.notifyChapterPublished(chapter.getNovelId(), chapter.getChapterIndex(), chapter.getTitle());
                 }
                 int rows = novelChapterMapper.publishScheduledById(chapterId);
+                if (rows > 0 && chapter.getNovelId() != null) {
+                    contentCacheInvalidationService.evictNovel(chapter.getNovelId());
+                }
                 return CustomResponse.success("上架成功", rows > 0);
             }
             return CustomResponse.error("上架失败：章节不存在");
@@ -331,6 +343,9 @@ public class NovelController {
             novelUpdateNotifyService.notifyChapterPublished(chapter.getNovelId(), chapter.getChapterIndex(), chapter.getTitle());
             chapter.setNotified(1);
             chapterService.updateById(chapter);
+            if (chapter.getNovelId() != null) {
+                contentCacheInvalidationService.evictNovel(chapter.getNovelId());
+            }
         }
         return CustomResponse.success("上架成功", updated);
     }
@@ -342,7 +357,7 @@ public class NovelController {
             chapter = novelChapterMapper.selectByIdIgnoreLogic(chapterId);
         }
         if (chapter == null) {
-            return CustomResponse.error("章节不存在");
+            return CustomResponse.error("chapter not found");
         }
         novelUpdateNotifyService.notifyChapterPublished(chapter.getNovelId(), chapter.getChapterIndex(), chapter.getTitle());
         return CustomResponse.success(true);
@@ -363,11 +378,11 @@ public class NovelController {
         return CustomResponse.success(result);
     }
 
-    /** 根据章节正文重新计算并更新所有章节字数及小说总字数 */
+    /** 根据章节正文重新计算并更新所有章节字数及小说总字�?*/
     @PostMapping("/{id:\\d+}/chapters/refresh-word-counts")
     public CustomResponse<Boolean> refreshChapterWordCounts(@PathVariable Long id) {
         if (!contentService.isTypeIn(id, ContentType.NOVEL)) {
-            return CustomResponse.error("小说不存在");
+            return CustomResponse.error("novel not found");
         }
         List<NovelChapter> chapters = chapterService.listByNovel(id);
         for (NovelChapter ch : chapters) {
@@ -376,7 +391,7 @@ public class NovelController {
             }
         }
         novelService.refreshNovelWordCount(id);
-        return CustomResponse.success("字数已刷新", true);
+        return CustomResponse.success("word count refreshed", true);
     }
 
     @Deprecated
@@ -405,7 +420,7 @@ public class NovelController {
     public CustomResponse<Boolean> saveWeeklySchedule(@PathVariable Long id,
                                                       @RequestBody WeeklyScheduleRequest request) {
         if (!contentService.isTypeIn(id, ContentType.NOVEL)) {
-            return CustomResponse.error("小说不存在");
+            return CustomResponse.error("novel not found");
         }
         boolean result = scheduleService.replaceSchedules(id, request == null ? null : request.getItems());
         return CustomResponse.success(result);
@@ -421,7 +436,7 @@ public class NovelController {
     public CustomResponse<Long> createVolume(@PathVariable Long id,
                                             @RequestBody VolumeUpdatePayload payload) {
         if (!contentService.isTypeIn(id, ContentType.NOVEL)) {
-            return CustomResponse.error("小说不存在");
+            return CustomResponse.error("novel not found");
         }
         String title = payload != null && StringUtils.hasText(payload.getTitle()) 
                 ? payload.getTitle().trim() 
@@ -456,7 +471,7 @@ public class NovelController {
             update.setIsDeleted(payload.getShelved() ? 0 : 1);
         }
         if (update.getTitle() == null && update.getIsDeleted() == null) {
-            return CustomResponse.error("标题或上架状态至少填一项");
+            return CustomResponse.error("title or delete status is required");
         }
         return CustomResponse.success(novelVolumeMapper.updateById(update) > 0);
     }
@@ -469,7 +484,7 @@ public class NovelController {
         if (existed == null) {
             return CustomResponse.error("卷不存在");
         }
-        // 1. 删除该卷下所有章节（含章节内容表）
+        // 1. 删除该卷下所有章节（含章节内容表�?
         List<NovelChapter> chapters = chapterService.listByVolume(id, vid);
         if (!chapters.isEmpty()) {
             List<Long> chapterIds = chapters.stream()
@@ -478,16 +493,16 @@ public class NovelController {
                     .collect(Collectors.toList());
             chapterService.deleteChapters(chapterIds);
         }
-        // 2. 物理删除卷记录
+        // 2. 物理删除卷记�?
         int deleted = novelVolumeMapper.deletePhysicalById(vid);
         if (deleted <= 0) {
-            return CustomResponse.error("删除卷记录失败");
+            return CustomResponse.error("failed to delete volume record");
         }
         // 3. 删除卷目录下的文件（raw/extract 等）
         try {
             storageService.deleteNovelVolume(id, vid);
         } catch (IOException e) {
-            log.warn("删除卷文件失败 novelId={} volumeId={}", id, vid, e);
+            log.warn("failed to delete novel volume files, novelId={}, volumeId={}", id, vid, e);
         }
         return CustomResponse.success("删除成功", true);
     }
@@ -646,7 +661,7 @@ public class NovelController {
             if (!StringUtils.hasText(error)) {
                 error = "导入失败";
             }
-            log.error("轻小说导入任务失败: taskId={}, novelId={}", taskId, task.getNovelId(), ex);
+            log.error("novel import task failed, taskId={}, novelId={}", taskId, task.getNovelId(), ex);
             failTask(task, error);
         } finally {
             deleteQuietly(tempFile);
@@ -840,7 +855,7 @@ public class NovelController {
         cleanupImportTasks();
         NovelImportTaskRecord task = getTaskByTaskId(taskId);
         if (task == null) {
-            return CustomResponse.error("任务不存在");
+            return CustomResponse.error("task not found");
         }
         return CustomResponse.success(toTaskStatus(task));
     }
@@ -922,7 +937,7 @@ public class NovelController {
     @Data
     public static class VolumeUpdatePayload {
         private String title;
-        /** 上架 true / 下架 false，下架为软删除（is_deleted=1） */
+        /** 上架 true / 下架 false，下架为软删除（is_deleted=1�?*/
         private Boolean shelved;
     }
 

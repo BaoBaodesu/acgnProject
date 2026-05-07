@@ -12,6 +12,7 @@ import com.acgn.entity.Tag;
 import com.acgn.mapper.ComicMapper;
 import com.acgn.service.comic.ComicChapterService;
 import com.acgn.service.comic.ComicService;
+import com.acgn.service.cache.ContentCacheInvalidationService;
 import com.acgn.service.content.ContentService;
 import com.acgn.service.content.ContentStatsService;
 import com.acgn.service.schedule.ContentWeeklyScheduleService;
@@ -44,6 +45,7 @@ public class ComicServiceImpl extends ServiceImpl<ComicMapper, Comic> implements
     private final TagService tagService;
     private final ContentTagService contentTagService;
     private final ContentWeeklyScheduleService scheduleService;
+    private final ContentCacheInvalidationService contentCacheInvalidationService;
 
     @Override
     @Transactional
@@ -82,6 +84,7 @@ public class ComicServiceImpl extends ServiceImpl<ComicMapper, Comic> implements
             applyPageDisplayMode(comic);
             this.save(comic);
             contentTagService.replaceTags(contentId, ContentType.COMIC.getCode(), resolvedTags);
+            contentCacheInvalidationService.evictComic(contentId);
             return contentId;
         }
 
@@ -110,6 +113,7 @@ public class ComicServiceImpl extends ServiceImpl<ComicMapper, Comic> implements
         applyPageDisplayMode(comic);
         this.save(comic);
         contentTagService.replaceTags(content.getId(), ContentType.COMIC.getCode(), resolvedTags);
+        contentCacheInvalidationService.evictComic(content.getId());
         return content.getId();
     }
 
@@ -142,6 +146,7 @@ public class ComicServiceImpl extends ServiceImpl<ComicMapper, Comic> implements
         boolean updated = this.updateById(comic);
         if (updated) {
             contentTagService.replaceTags(targetId, ContentType.COMIC.getCode(), resolvedTags);
+            contentCacheInvalidationService.evictComic(targetId);
         }
         return updated;
     }
@@ -197,7 +202,11 @@ public class ComicServiceImpl extends ServiceImpl<ComicMapper, Comic> implements
 
         contentService.removeByIdForce(id);
 
-        return this.removeById(id);
+        boolean removed = this.removeById(id);
+        if (removed) {
+            contentCacheInvalidationService.evictComic(id);
+        }
+        return removed;
     }
 
     private void applyPageDisplayMode(Comic comic) {

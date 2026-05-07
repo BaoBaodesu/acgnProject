@@ -8,6 +8,7 @@ import com.acgn.entity.ContentWeeklySchedule;
 import com.acgn.entity.Novel;
 import com.acgn.entity.NovelChapter;
 import com.acgn.mapper.NovelMapper;
+import com.acgn.service.cache.ContentCacheInvalidationService;
 import com.acgn.service.content.ContentService;
 import com.acgn.service.content.ContentStatsService;
 import com.acgn.service.novel.NovelChapterContentService;
@@ -44,6 +45,7 @@ public class NovelServiceImpl extends ServiceImpl<NovelMapper, Novel> implements
     private final ContentWeeklyScheduleService scheduleService;
     private final ContentTagService contentTagService;
     private final StorageService storageService;
+    private final ContentCacheInvalidationService contentCacheInvalidationService;
 
     @Override
     @Transactional
@@ -80,6 +82,7 @@ public class NovelServiceImpl extends ServiceImpl<NovelMapper, Novel> implements
             novel.setWordCount(0L);
         }
         this.save(novel);
+        contentCacheInvalidationService.evictNovel(content.getId());
         return content.getId();
     }
 
@@ -103,7 +106,11 @@ public class NovelServiceImpl extends ServiceImpl<NovelMapper, Novel> implements
             novel.setStatus(status);
         }
         contentService.updateById(update);
-        return this.updateById(novel);
+        boolean updated = this.updateById(novel);
+        if (updated) {
+            contentCacheInvalidationService.evictNovel(novel.getId());
+        }
+        return updated;
     }
 
     @Override
@@ -282,6 +289,7 @@ public class NovelServiceImpl extends ServiceImpl<NovelMapper, Novel> implements
             throw new RuntimeException("删除小说文件失败", e);
         }
 
+        contentCacheInvalidationService.evictNovel(id);
         return true;
     }
 
@@ -322,6 +330,7 @@ public class NovelServiceImpl extends ServiceImpl<NovelMapper, Novel> implements
         if (StringUtils.hasText(oldCoverUrl) && !oldCoverUrl.equals(newCoverUrl)) {
             storageService.deleteCoverByUrl(oldCoverUrl);
         }
+        contentCacheInvalidationService.evictNovel(novelId);
         return newCoverUrl;
     }
 
@@ -412,5 +421,6 @@ public class NovelServiceImpl extends ServiceImpl<NovelMapper, Novel> implements
         update.setId(novelId);
         update.setWordCount(total);
         this.updateById(update);
+        contentCacheInvalidationService.evictNovel(novelId);
     }
 }

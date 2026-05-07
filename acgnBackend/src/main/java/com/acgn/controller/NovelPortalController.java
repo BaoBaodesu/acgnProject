@@ -11,6 +11,8 @@ import com.acgn.entity.NovelChapterContent;
 import com.acgn.entity.Tag;
 import com.acgn.entity.NovelVolume;
 import com.acgn.mapper.NovelVolumeMapper;
+import com.acgn.service.cache.PortalCacheKey;
+import com.acgn.service.cache.PortalCacheService;
 import com.acgn.service.content.ContentService;
 import com.acgn.service.content.ContentStatsService;
 import com.acgn.service.novel.NovelChapterContentService;
@@ -38,6 +40,7 @@ import org.springframework.web.bind.annotation.RequestMapping;
 import org.springframework.web.bind.annotation.RequestParam;
 import org.springframework.web.bind.annotation.RestController;
 
+import java.time.Duration;
 import java.util.Collections;
 import java.nio.file.Path;
 import java.nio.file.Files;
@@ -54,6 +57,10 @@ import java.util.stream.Collectors;
 @RequiredArgsConstructor
 public class NovelPortalController {
 
+    private static final Duration NOVEL_DETAIL_CACHE_TTL = Duration.ofSeconds(300);
+    private static final Duration NOVEL_CHAPTERS_CACHE_TTL = Duration.ofSeconds(180);
+    private static final Duration NEGATIVE_CACHE_TTL = Duration.ofSeconds(30);
+
     private final NovelService novelService;
     private final NovelChapterService chapterService;
     private final NovelChapterContentService chapterContentService;
@@ -62,6 +69,7 @@ public class NovelPortalController {
     private final ContentTagService contentTagService;
     private final StorageService storageService;
     private final NovelVolumeMapper novelVolumeMapper;
+    private final PortalCacheService portalCacheService;
 
     @GetMapping("/page")
     public CustomResponse<IPage<NovelSummaryResponse>> page(@RequestParam(value = "page", required = false) Long page,
@@ -103,36 +111,66 @@ public class NovelPortalController {
     @GetMapping("/{id:\\d+}")
     public CustomResponse<NovelDetailResponse> detail(@PathVariable Long id) {
         if (id == null) {
-            return CustomResponse.error("缺少小说ID");
+            return CustomResponse.error("missing novel id");
         }
         Novel novel = novelService.getById(id);
         if (novel == null) {
-            return CustomResponse.error("小说不存在");
+            return CustomResponse.error("novel not found");
         }
         if (isOffShelf(novel)) {
-            return CustomResponse.error("小说已下架");
+            return CustomResponse.error("novel is off shelf");
         }
-        Content content = contentService.getById(id);
-        ContentStats stats = contentStatsService.getById(id);
-        List<Tag> tags = contentTagService.listTags(id, ContentType.NOVEL.getCode());
-        return CustomResponse.success(toDetail(novel, content, stats, tags));
+
+        NovelDetailResponse cached = portalCacheService.getOrLoad(
+                PortalCacheKey.novelDetail(id),
+                NOVEL_DETAIL_CACHE_TTL,
+                NEGATIVE_CACHE_TTL,
+                NovelDetailResponse.class,
+                () -> loadNovelDetail(novel)
+        );
+        if (cached == null) {
+            return CustomResponse.error("novel not found");
+        }
+        return CustomResponse.success(cached);
+    }
+
+    private NovelDetailResponse loadNovelDetail(Novel novel) {
+        if (novel == null || novel.getId() == null) {
+            return null;
+        }
+        Long novelId = novel.getId();
+        Content content = contentService.getById(novelId);
+        ContentStats stats = contentStatsService.getById(novelId);
+        List<Tag> tags = contentTagService.listTags(novelId, ContentType.NOVEL.getCode());
+        return toDetail(novel, content, stats, tags);
     }
 
     @GetMapping("/{id:\\d+}/chapters")
     public CustomResponse<List<NovelChapter>> chapters(@PathVariable Long id) {
         if (id == null) {
-            return CustomResponse.error("缺少小说ID");
+            return CustomResponse.error("missing novel id");
         }
         Novel novel = novelService.getById(id);
         if (novel == null) {
-            return CustomResponse.error("小说不存在");
+            return CustomResponse.error("novel not found");
         }
         if (isOffShelf(novel)) {
-            return CustomResponse.error("小说已下架");
+            return CustomResponse.error("novel is off shelf");
         }
-        return CustomResponse.success(chapterService.listByNovelPublished(id));
-    }
 
+        List<NovelChapter> cached = portalCacheService.getOrLoad(
+                PortalCacheKey.novelChapters(id),
+                NOVEL_CHAPTERS_CACHE_TTL,
+                NEGATIVE_CACHE_TTL,
+                new com.fasterxml.jackson.core.type.TypeReference<List<NovelChapter>>() {
+                },
+                () -> chapterService.listByNovelPublished(id)
+        );
+        if (cached == null) {
+            return CustomResponse.error("novel not found");
+        }
+        return CustomResponse.success(cached);
+    }
     @GetMapping("/{id:\\d+}/volumes")
     public CustomResponse<List<VolumeWithChaptersResponse>> volumes(@PathVariable Long id) {
         if (id == null) {

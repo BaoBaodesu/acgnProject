@@ -8,6 +8,7 @@ import com.acgn.entity.Content;
 import com.acgn.entity.Video;
 import com.acgn.entity.VideoEpisode;
 import com.acgn.entity.VideoMedia;
+import com.acgn.service.cache.ContentCacheInvalidationService;
 import com.acgn.service.video.VideoEpisodeService;
 import com.acgn.service.video.VideoMediaService;
 import com.acgn.service.video.VideoService;
@@ -40,6 +41,7 @@ public class VideoController {
     private final StorageService storageService;
     private final VideoTranscodeService transcodeService;
     private final AnimeUpdateNotifyService animeUpdateNotifyService;
+    private final ContentCacheInvalidationService contentCacheInvalidationService;
 
     @PostMapping
     public Long create(@RequestBody CreateVideoReq req) {
@@ -84,7 +86,7 @@ public class VideoController {
     @DeleteMapping("/{id:\\d+}")
     public boolean delete(@PathVariable Long id) { return videoService.removeAll(id); }
 
-    // -------- 分集 --------
+    // -------- 鍒嗛泦 --------
     @GetMapping("/{contentId:\\d+}/episodes")
     public List<VideoEpisode> listEpisodes(@PathVariable Long contentId) {
         return episodeService.lambdaQuery()
@@ -96,7 +98,7 @@ public class VideoController {
 
     @PostMapping("/{contentId:\\d+}/episodes")
     public boolean addEpisode(@PathVariable Long contentId, @RequestBody VideoEpisode ep) {
-        // 避免违反 (content_id, ep_no) 唯一约束：先检查是否已存在同集数分集
+        // 閬垮厤杩濆弽 (content_id, ep_no) 鍞竴绾︽潫锛氬厛妫€鏌ユ槸鍚﹀凡瀛樺湪鍚岄泦鏁板垎闆?
         Integer epNo = ep.getEpNo();
         if (epNo != null && epNo > 0) {
             VideoEpisode existing = episodeService.lambdaQuery()
@@ -104,7 +106,7 @@ public class VideoController {
                     .eq(VideoEpisode::getEpNo, epNo)
                     .one();
             if (existing != null) {
-                // 已存在则走更新逻辑，沿用统一的状态/通知处理
+                // 宸插瓨鍦ㄥ垯璧版洿鏂伴€昏緫锛屾部鐢ㄧ粺涓€鐨勭姸鎬?閫氱煡澶勭悊
                 return updateEpisode(existing.getId(), ep);
             }
         }
@@ -125,6 +127,9 @@ public class VideoController {
             animeUpdateNotifyService.onEpisodePublished(ep, false);
             ep.setNotified(1);
             episodeService.updateById(ep);
+        }
+        if (saved) {
+            contentCacheInvalidationService.evictAnime(contentId);
         }
         return saved;
     }
@@ -150,6 +155,12 @@ public class VideoController {
             after.setNotified(1);
             episodeService.updateById(after);
         }
+        Long beforeContentId = before == null ? null : before.getContentId();
+        Long afterContentId = after == null ? null : after.getContentId();
+        contentCacheInvalidationService.evictAnime(beforeContentId);
+        if (afterContentId != null && !afterContentId.equals(beforeContentId)) {
+            contentCacheInvalidationService.evictAnime(afterContentId);
+        }
         return true;
     }
 
@@ -160,7 +171,11 @@ public class VideoController {
             return false;
         }
         storageService.deleteVideosByEpisodeId(episodeId);
-        return episodeService.removeById(episodeId);
+        boolean removed = episodeService.removeById(episodeId);
+        if (removed) {
+            contentCacheInvalidationService.evictAnime(episode.getContentId());
+        }
+        return removed;
     }
 
     @PutMapping("/{contentId:\\d+}/episodes/order")
@@ -181,7 +196,7 @@ public class VideoController {
             return false;
         }
 
-        // 使用临时的 epNo 先占位，避免唯一索引冲突（content_id, ep_no）
+        // 浣跨敤涓存椂鐨?epNo 鍏堝崰浣嶏紝閬垮厤鍞竴绱㈠紩鍐茬獊锛坈ontent_id, ep_no锛?
         int maxEpNo = episodeService.lambdaQuery()
                 .eq(VideoEpisode::getContentId, contentId)
                 .orderByDesc(VideoEpisode::getEpNo)
@@ -209,11 +224,15 @@ public class VideoController {
             ep.setEpNo(item.getEpNo());
             finalUpdates.add(ep);
         }
-        return episodeService.updateBatchById(finalUpdates);
+        boolean reordered = episodeService.updateBatchById(finalUpdates);
+        if (reordered) {
+            contentCacheInvalidationService.evictAnime(contentId);
+        }
+        return reordered;
     }
 
 
-    // -------- 媒资 --------
+    // -------- 濯掕祫 --------
     @GetMapping("/{contentId:\\d+}/media")
     public List<VideoMedia> listMedia(@PathVariable Long contentId,
                                       @RequestParam(required = false) Long episodeId) {
@@ -221,10 +240,10 @@ public class VideoController {
                 new LambdaQueryWrapper<VideoMedia>()
                         .eq(VideoMedia::getContentId, contentId)
                         .eq(episodeId != null, VideoMedia::getEpisodeId, episodeId)
-                        .eq(VideoMedia::getStatus, 1)           // 只要生效的
-                        .orderByDesc(VideoMedia::getId)         // 新在前（或 create_time desc）
+                        .eq(VideoMedia::getStatus, 1)           // 鍙鐢熸晥鐨?
+                        .orderByDesc(VideoMedia::getId)         // 鏂板湪鍓嶏紙鎴?create_time desc锛?
         );
-        // 规范 URL（就地处理，免得前端拿到绝对磁盘路径）
+        // 瑙勮寖 URL锛堝氨鍦板鐞嗭紝鍏嶅緱鍓嶇鎷垮埌缁濆纾佺洏璺緞锛?
         Map<String, VideoMedia> uniqueMap = new LinkedHashMap<>();
         list.forEach(m -> {
             m.setUrl(toWebVideoPath(m.getUrl()));
@@ -325,12 +344,14 @@ public class VideoController {
         boolean saved = mediaService.save(m);
         if (saved) {
             normalizeMediaStatus(m);
+            contentCacheInvalidationService.evictAnime(contentId);
         }
         return saved;
     }
 
     @PutMapping("/media/{mediaId:\\d+}")
     public boolean updateMedia(@PathVariable Long mediaId, @RequestBody VideoMedia m) {
+        VideoMedia before = mediaService.getById(mediaId);
         m.setId(mediaId);
         if (m.getContentId() == null || m.getEpisodeId() == null || !StringUtils.hasText(m.getQuality()) || m.getStatus() == null) {
             VideoMedia db = mediaService.getById(mediaId);
@@ -344,16 +365,30 @@ public class VideoController {
         boolean updated = mediaService.updateById(m);
         if (updated) {
             normalizeMediaStatus(m);
+            Long beforeContentId = before == null ? null : before.getContentId();
+            Long afterContentId = m.getContentId();
+            contentCacheInvalidationService.evictAnime(beforeContentId);
+            if (afterContentId != null && !afterContentId.equals(beforeContentId)) {
+                contentCacheInvalidationService.evictAnime(afterContentId);
+            }
         }
         return updated;
     }
 
     @DeleteMapping("/media/{mediaId:\\d+}")
     public boolean deleteMedia(@PathVariable Long mediaId) {
-        return mediaService.removeById(mediaId);
+        VideoMedia media = mediaService.getById(mediaId);
+        if (media == null) {
+            return false;
+        }
+        boolean removed = mediaService.removeById(mediaId);
+        if (removed) {
+            contentCacheInvalidationService.evictAnime(media.getContentId());
+        }
+        return removed;
     }
 
-    // -------- 上传封面（新增）--------
+    // -------- 涓婁紶灏侀潰锛堟柊澧烇級--------
     @PostMapping("/upload/cover")
     public CustomResponse<String> uploadCover(@RequestPart("file") MultipartFile file,
                                               @RequestParam("category") String category,
@@ -370,7 +405,7 @@ public class VideoController {
         }
     }
 
-    // -------- 上传视频（增强：自动确保分集存在）--------
+    // -------- 涓婁紶瑙嗛锛堝寮猴細鑷姩纭繚鍒嗛泦瀛樺湪锛?-------
     @PostMapping("/upload/file")
     public CustomResponse<String> uploadVideo(@RequestParam("file") MultipartFile file,
                                               @RequestParam("animeId") Long animeId,
@@ -385,20 +420,20 @@ public class VideoController {
             return CustomResponse.error("关联番剧不存在");
         }
         try {
-            // 1) 自动确保分集存在（若不存在则补建）
+            // 1) 鑷姩纭繚鍒嗛泦瀛樺湪锛堣嫢涓嶅瓨鍦ㄥ垯琛ュ缓锛?
             ensureEpisodeExists(animeId, episodeNo, content.getTitle());
 
-            // 2) 调用存储服务：本地落盘 + 写入 video_media
+            // 2) 璋冪敤瀛樺偍鏈嶅姟锛氭湰鍦拌惤鐩?+ 鍐欏叆 video_media
             String title = StringUtils.hasText(content.getTitle()) ? content.getTitle() : "";
             String url = storageService.saveVideo(file, animeId, title, episodeNo, quality, durationSeconds);
-
+            contentCacheInvalidationService.evictAnime(animeId);
             return CustomResponse.success("上传成功", url);
         } catch (Exception e) {
             return CustomResponse.error("上传失败: " + e.getMessage());
         }
     }
 
-    /** 若 contentId + episodeNo 对应的分集不存在，则自动创建一条 */
+    /** 鑻?contentId + episodeNo 瀵瑰簲鐨勫垎闆嗕笉瀛樺湪锛屽垯鑷姩鍒涘缓涓€鏉?*/
     private void ensureEpisodeExists(Long contentId, Integer episodeNo, String contentTitle) {
         if (episodeNo == null || episodeNo < 1) episodeNo = 1;
         VideoEpisode exists = episodeService.lambdaQuery()
@@ -409,12 +444,12 @@ public class VideoController {
             VideoEpisode ep = new VideoEpisode();
             ep.setContentId(contentId);
             ep.setEpNo(episodeNo);
-            // 分集标题：内容标题优先，否则“第X集”
+            // 鍒嗛泦鏍囬锛氬唴瀹规爣棰樹紭鍏堬紝鍚﹀垯鈥滅X闆嗏€?
             String title = StringUtils.hasText(contentTitle)
                     ? contentTitle + " - 第" + episodeNo + "集"
                     : "第" + episodeNo + "集";
             ep.setTitle(title);
-            // 其他字段（durationSeconds/publishTime/status）可按需在前端或后续接口补充
+            // 鍏朵粬瀛楁锛坉urationSeconds/publishTime/status锛夊彲鎸夐渶鍦ㄥ墠绔垨鍚庣画鎺ュ彛琛ュ厖
             episodeService.save(ep);
         }
     }

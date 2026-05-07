@@ -307,7 +307,11 @@ function resetReportFilters() {
 
 async function changeCommentStatus(row, status) {
   try {
-    await ElMessageBox.confirm(`确认将该评论设为${commentStatusLabel(status)}吗？`, '提示', { type: 'warning' })
+    const tip =
+      status === 2
+        ? '确认永久删除该评论及其全部子回复吗？此操作不可恢复。'
+        : `确认将该评论设为${commentStatusLabel(status)}吗？`
+    await ElMessageBox.confirm(tip, '提示', { type: 'warning' })
     await updateAdminCommentStatus(row.id, status)
     ElMessage.success('评论状态已更新')
     await Promise.all([loadComments(), loadReports()])

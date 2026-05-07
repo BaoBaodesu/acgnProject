@@ -14,6 +14,7 @@ import com.acgn.common.ContentType;
 import com.acgn.mapper.AnimeDetailMapper;
 import com.acgn.mapper.AnimeMapper;
 import com.acgn.service.anime.AnimeService;
+import com.acgn.service.cache.ContentCacheInvalidationService;
 import com.acgn.service.content.ContentService;
 import com.acgn.service.content.ContentStatsService;
 import com.acgn.service.schedule.ContentWeeklyScheduleService;
@@ -43,6 +44,7 @@ public class AnimeServiceImpl extends ServiceImpl<AnimeMapper, Anime> implements
     private final TagService tagService;
     private final ContentTagService contentTagService;
     private final ContentWeeklyScheduleService scheduleService;
+    private final ContentCacheInvalidationService contentCacheInvalidationService;
 
     // 用于删除旧封面文件
     private final StorageService storageService;
@@ -80,6 +82,7 @@ public class AnimeServiceImpl extends ServiceImpl<AnimeMapper, Anime> implements
             detailMapper.insert(detail);
         }
         contentTagService.replaceTags(c.getId(), ContentType.ANIME.getCode(), resolvedTags);
+        contentCacheInvalidationService.evictAnime(c.getId());
         return c.getId();
     }
 
@@ -133,6 +136,7 @@ public class AnimeServiceImpl extends ServiceImpl<AnimeMapper, Anime> implements
                 });
             }
         }
+        contentCacheInvalidationService.evictAnime(id);
         return true;
     }
 
@@ -189,6 +193,7 @@ public class AnimeServiceImpl extends ServiceImpl<AnimeMapper, Anime> implements
         } else {
             contentService.markDeletedById(id);
         }
+        contentCacheInvalidationService.evictAnime(id);
         return true;
     }
 
@@ -257,6 +262,9 @@ public class AnimeServiceImpl extends ServiceImpl<AnimeMapper, Anime> implements
             }
         }
 
+        if (existed) {
+            contentCacheInvalidationService.evictAnime(id);
+        }
         return existed;
     }
 

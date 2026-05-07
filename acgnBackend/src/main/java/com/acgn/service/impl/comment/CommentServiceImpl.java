@@ -36,10 +36,12 @@ import com.acgn.mapper.VideoEpisodeMapper;
 import com.acgn.service.notify.NotificationService;
 import com.acgn.service.comment.CommentService;
 import com.baomidou.mybatisplus.core.conditions.query.LambdaQueryWrapper;
+import com.baomidou.mybatisplus.core.conditions.update.LambdaUpdateWrapper;
 import com.baomidou.mybatisplus.core.conditions.update.UpdateWrapper;
 import com.baomidou.mybatisplus.extension.plugins.pagination.Page;
 import lombok.RequiredArgsConstructor;
 import org.springframework.stereotype.Service;
+import org.springframework.transaction.annotation.Transactional;
 import org.springframework.util.CollectionUtils;
 import org.springframework.util.StringUtils;
 
@@ -48,11 +50,11 @@ import java.time.format.DateTimeFormatter;
 import java.util.ArrayList;
 import java.util.Collections;
 import java.util.HashMap;
+import java.util.HashSet;
 import java.util.List;
 import java.util.Map;
 import java.util.Objects;
 import java.util.Set;
-import java.util.HashSet;
 import java.util.function.Function;
 import java.util.stream.Collectors;
 
@@ -211,7 +213,7 @@ public class CommentServiceImpl implements CommentService {
     @Override
     public void deleteComment(Long userId, Long commentId) {
         Comment comment = commentMapper.selectById(commentId);
-        if (comment == null || Objects.equals(comment.getIsDeleted(), 1)) {
+        if (comment == null || !isPublicVisible(comment)) {
             throw new IllegalArgumentException("评论不存在或已删除");
         }
 
@@ -222,16 +224,63 @@ public class CommentServiceImpl implements CommentService {
             }
         }
 
-        Comment update = new Comment();
-        update.setId(commentId);
-        update.setIsDeleted(1);
-        update.setStatus(2);
-        update.setUpdateTime(LocalDateTime.now());
-        commentMapper.updateById(update);
-        TargetInfo targetInfo = resolveTargetInfo(comment.getTargetType(), comment.getTargetId());
-        if (targetInfo != null) {
-            incrementContentCommentCount(targetInfo, -1);
+        physicalDeleteCommentTree(commentId);
+    }
+
+    @Override
+    @Transactional(rollbackFor = Exception.class)
+    public void physicalDeleteCommentTree(Long commentId) {
+        List<Comment> subtree = loadCommentSubtree(commentId);
+        if (subtree.isEmpty()) {
+            throw new IllegalArgumentException("评论不存在");
         }
+        Comment root = subtree.get(0);
+        Set<Long> ids = subtree.stream().map(Comment::getId).collect(Collectors.toSet());
+        int visibleCount = 0;
+        for (Comment c : subtree) {
+            if (isPublicVisible(c)) {
+                visibleCount++;
+            }
+        }
+        TargetInfo targetInfo = resolveTargetInfo(root.getTargetType(), root.getTargetId());
+
+        userActionMapper.delete(new LambdaQueryWrapper<UserAction>()
+                .eq(UserAction::getContentType, COMMENT_CONTENT_TYPE)
+                .in(UserAction::getContentId, ids));
+        commentStatsMapper.deleteBatchIds(ids);
+        commentMapper.deleteBatchIds(ids);
+
+        if (targetInfo != null && visibleCount > 0) {
+            incrementContentCommentCount(targetInfo, -visibleCount);
+        }
+    }
+
+    private List<Comment> loadCommentSubtree(Long rootId) {
+        Comment root = commentMapper.selectById(rootId);
+        if (root == null) {
+            return Collections.emptyList();
+        }
+        List<Comment> out = new ArrayList<>();
+        List<Long> todo = new ArrayList<>();
+        todo.add(rootId);
+        for (int i = 0; i < todo.size(); i++) {
+            Long id = todo.get(i);
+            Comment node = Objects.equals(id, root.getId()) ? root : commentMapper.selectById(id);
+            if (node == null) {
+                continue;
+            }
+            out.add(node);
+            List<Comment> children = commentMapper.selectList(
+                    new LambdaQueryWrapper<Comment>().eq(Comment::getParentId, id));
+            for (Comment ch : children) {
+                todo.add(ch.getId());
+            }
+        }
+        return out;
+    }
+
+    private boolean isPublicVisible(Comment c) {
+        return c != null && Objects.equals(c.getStatus(), 0) && !Objects.equals(c.getIsDeleted(), 1);
     }
 
     @Override
@@ -328,6 +377,9 @@ public class CommentServiceImpl implements CommentService {
         }
         Comment parent = commentMapper.selectById(comment.getParentId());
         if (parent == null || parent.getUserId() == null || Objects.equals(parent.getUserId(), comment.getUserId())) {
+            return;
+        }
+        if (Objects.equals(parent.getIsDeleted(), 1) || !Objects.equals(parent.getStatus(), 0)) {
             return;
         }
         Long contentId = targetInfo != null ? targetInfo.getContentId() : comment.getTargetId();
@@ -474,7 +526,9 @@ public class CommentServiceImpl implements CommentService {
             Set<Long> parentIds = records.stream().map(Comment::getParentId).filter(Objects::nonNull).collect(Collectors.toSet());
             Map<Long, Comment> parentMap = Collections.emptyMap();
             if (!parentIds.isEmpty()) {
-                List<Comment> parents = commentMapper.selectBatchIds(parentIds);
+                List<Comment> parents = commentMapper.selectList(new LambdaQueryWrapper<Comment>()
+                        .in(Comment::getId, parentIds)
+                        .eq(Comment::getIsDeleted, 0));
                 parentMap = parents.stream().collect(Collectors.toMap(Comment::getId, Function.identity()));
                 Set<Long> parentUserIds = parents.stream().map(Comment::getUserId).filter(Objects::nonNull).collect(Collectors.toSet());
                 if (!parentUserIds.isEmpty()) {

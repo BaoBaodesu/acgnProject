@@ -8,6 +8,7 @@ import com.acgn.entity.NovelChapter;
 import com.acgn.entity.NovelChapterContent;
 import com.acgn.entity.NovelVolume;
 import com.acgn.mapper.NovelVolumeMapper;
+import com.acgn.service.cache.ContentCacheInvalidationService;
 import com.acgn.service.content.ContentService;
 import com.acgn.service.content.ContentStatsService;
 import com.acgn.service.novel.NovelChapterContentService;
@@ -71,6 +72,7 @@ public class NovelImportServiceImpl implements NovelImportService {
     private final NovelChapterContentService chapterContentService;
     private final ContentUpdateNotifyService contentUpdateNotifyService;
     private final NovelVolumeMapper novelVolumeMapper;
+    private final ContentCacheInvalidationService contentCacheInvalidationService;
 
     @Override
     @Transactional(rollbackFor = Exception.class)
@@ -809,6 +811,7 @@ public class NovelImportServiceImpl implements NovelImportService {
             update.setLatestUpdateTime(LocalDateTime.now());
         }
         novelService.updateById(update);
+        contentCacheInvalidationService.evictNovel(novelId);
     }
 
     private String getExt(String fileName) {

@@ -7,12 +7,15 @@ import com.acgn.entity.GameNewsContent;
 import com.acgn.mapper.ContentMapper;
 import com.acgn.mapper.GameNewsMapper;
 import com.acgn.mapper.GameNewsContentMapper;
+import com.acgn.service.cache.PortalCacheKey;
+import com.acgn.service.cache.PortalCacheService;
 import com.acgn.service.game.GameNewsPortalService;
 import com.acgn.vo.common.PageResponse;
 import com.acgn.vo.game.news.GameNewsPortalDetailVO;
 import com.acgn.vo.game.news.GameNewsPortalListItemVO;
 import com.baomidou.mybatisplus.core.conditions.query.LambdaQueryWrapper;
 import com.baomidou.mybatisplus.extension.plugins.pagination.Page;
+import java.time.Duration;
 import java.util.ArrayList;
 import java.util.Collections;
 import java.util.LinkedHashMap;
@@ -29,9 +32,13 @@ import org.springframework.util.StringUtils;
 @RequiredArgsConstructor
 public class GameNewsPortalServiceImpl implements GameNewsPortalService {
 
+    private static final Duration GAME_NEWS_DETAIL_CACHE_TTL = Duration.ofSeconds(300);
+    private static final Duration NEGATIVE_CACHE_TTL = Duration.ofSeconds(30);
+
     private final ContentMapper contentMapper;
     private final GameNewsMapper gameNewsMapper;
     private final GameNewsContentMapper gameNewsContentMapper;
+    private final PortalCacheService portalCacheService;
 
     @Override
     public PageResponse<GameNewsPortalListItemVO> page(int page, int size, String keyword) {
@@ -56,6 +63,16 @@ public class GameNewsPortalServiceImpl implements GameNewsPortalService {
 
     @Override
     public GameNewsPortalDetailVO detail(Long id) {
+        return portalCacheService.getOrLoad(
+                PortalCacheKey.gameNewsDetail(id),
+                GAME_NEWS_DETAIL_CACHE_TTL,
+                NEGATIVE_CACHE_TTL,
+                GameNewsPortalDetailVO.class,
+                () -> loadGameNewsDetail(id)
+        );
+    }
+
+    private GameNewsPortalDetailVO loadGameNewsDetail(Long id) {
         if (id == null) {
             return null;
         }

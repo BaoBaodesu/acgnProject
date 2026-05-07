@@ -11,6 +11,7 @@ import com.acgn.entity.game.GameNews;
 import com.acgn.mapper.ContentMapper;
 import com.acgn.mapper.GameNewsContentMapper;
 import com.acgn.mapper.GameNewsMapper;
+import com.acgn.service.cache.ContentCacheInvalidationService;
 import com.acgn.service.game.GameNewsAdminService;
 import com.acgn.util.FileUploadUtil;
 import com.acgn.vo.common.PageResponse;
@@ -49,6 +50,7 @@ public class GameNewsAdminServiceImpl implements GameNewsAdminService {
     private final GameNewsContentMapper gameNewsContentMapper;
     private final FileUploadUtil fileUploadUtil;
     private final StorageProperties storageProperties;
+    private final ContentCacheInvalidationService contentCacheInvalidationService;
 
     @Override
     public PageResponse<GameNewsAdminListItemVO> page(GameNewsAdminQueryRequest req) {
@@ -183,6 +185,7 @@ public class GameNewsAdminServiceImpl implements GameNewsAdminService {
         }
         gameNewsMapper.insert(news);
         syncHtmlContent(content.getId(), req.getContentHtml());
+        contentCacheInvalidationService.evictGameNews(content.getId());
         return content.getId();
     }
 
@@ -222,6 +225,7 @@ public class GameNewsAdminServiceImpl implements GameNewsAdminService {
 
         cleanupOldImage(oldCover, req.getCoverUrl());
         syncHtmlContent(req.getId(), req.getContentHtml());
+        contentCacheInvalidationService.evictGameNews(req.getId());
     }
 
     @Override
@@ -245,6 +249,7 @@ public class GameNewsAdminServiceImpl implements GameNewsAdminService {
         syncHtmlContent(id, req.getContentHtml());
         logJson("{\"sessionId\":\"875ada\",\"runId\":\"news-content-pre\",\"hypothesisId\":\"N1\",\"location\":\"GameNewsAdminServiceImpl.java:236\",\"message\":\"update_content_done\",\"data\":{\"id\":" 
                 + String.valueOf(id) + "},\"timestamp\":" + System.currentTimeMillis() + "}");
+        contentCacheInvalidationService.evictGameNews(id);
     }
 
     @Override
@@ -266,6 +271,7 @@ public class GameNewsAdminServiceImpl implements GameNewsAdminService {
                 gameNewsMapper.updateById(update);
             }
         }
+        contentCacheInvalidationService.evictGameNews(id);
     }
 
     @Override
@@ -283,6 +289,7 @@ public class GameNewsAdminServiceImpl implements GameNewsAdminService {
 
         // 额外清理该新闻下的所有图片目录：FileData/cover/game-news/{id}
         deleteGameNewsFolder(id);
+        contentCacheInvalidationService.evictGameNews(id);
     }
 
     /**

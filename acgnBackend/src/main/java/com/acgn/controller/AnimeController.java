@@ -12,15 +12,19 @@ import com.acgn.entity.Tag;
 import com.acgn.entity.VideoEpisode;
 import com.acgn.entity.VideoMedia;
 import com.acgn.service.anime.AnimeService;
+import com.acgn.service.cache.PortalCacheKey;
+import com.acgn.service.cache.PortalCacheService;
 import com.acgn.service.content.ContentService;
 import com.acgn.service.schedule.ContentWeeklyScheduleService;
 import com.acgn.service.video.VideoEpisodeService;
 import com.acgn.service.video.VideoMediaService;
+import com.fasterxml.jackson.core.type.TypeReference;
 import lombok.Data;
 import lombok.RequiredArgsConstructor;
 import org.springframework.web.bind.annotation.*;
 import com.baomidou.mybatisplus.core.conditions.query.LambdaQueryWrapper;
 
+import java.time.Duration;
 import java.time.LocalDateTime;
 import java.util.Collections;
 import java.util.List;
@@ -34,16 +38,21 @@ import java.util.stream.Collectors;
 @RequiredArgsConstructor
 public class AnimeController {
 
+    private static final Duration ANIME_DETAIL_CACHE_TTL = Duration.ofSeconds(300);
+    private static final Duration ANIME_EPISODES_CACHE_TTL = Duration.ofSeconds(180);
+    private static final Duration NEGATIVE_CACHE_TTL = Duration.ofSeconds(30);
+
     private final AnimeService animeService;
     private final VideoEpisodeService episodeService;
     private final VideoMediaService mediaService;
     private final ContentWeeklyScheduleService scheduleService;
     private final ContentService contentService;
+    private final PortalCacheService portalCacheService;
 
     @PostMapping
     public Long create(@RequestBody CreateAnimeReq req) {
         if (req.getAnime() == null || req.getDetail() == null) {
-            throw new IllegalArgumentException("anime/detail 不能为空");
+            throw new IllegalArgumentException("anime/detail cannot be empty");
         }
         return animeService.createWithContent(
                 req.getAnime(),
@@ -58,7 +67,7 @@ public class AnimeController {
     @PutMapping("/{id:\\d+}")
     public boolean update(@PathVariable Long id, @RequestBody UpdateAnimeReq req) {
         if (req.getAnime() == null || req.getDetail() == null) {
-            throw new IllegalArgumentException("anime/detail 不能为空");
+            throw new IllegalArgumentException("anime/detail cannot be empty");
         }
         Anime a = req.getAnime();
         a.setId(id);
@@ -77,9 +86,23 @@ public class AnimeController {
 
     @GetMapping("/{id:\\d+}")
     public AnimeWithDetail get(@PathVariable Long id) {
+        AnimeWithDetail cached = portalCacheService.getOrLoad(
+                PortalCacheKey.animeDetail(id),
+                ANIME_DETAIL_CACHE_TTL,
+                NEGATIVE_CACHE_TTL,
+                AnimeWithDetail.class,
+                () -> buildAnimeWithDetail(id)
+        );
+        if (cached == null) {
+            throw new NoSuchElementException("番剧不存在");
+        }
+        return cached;
+    }
+
+    private AnimeWithDetail buildAnimeWithDetail(Long id) {
         Anime base = animeService.getById(id);
         if (base == null) {
-            throw new NoSuchElementException("番剧不存在");
+            return null;
         }
         AnimeDetail detail = animeService.getDetail(id);
         AnimeWithDetail vo = new AnimeWithDetail();
@@ -131,10 +154,22 @@ public class AnimeController {
         return CustomResponse.success(result);
     }
 
-    // ============ Episodes / Media（原样保留） ============
+    // ============ Episodes / Media锛堝師鏍蜂繚鐣欙級 ============
 
     @GetMapping("/{id:\\d+}/episodes")
     public List<EpisodeWithSources> listEpisodes(@PathVariable Long id) {
+        List<EpisodeWithSources> cached = portalCacheService.getOrLoad(
+                PortalCacheKey.animeEpisodes(id),
+                ANIME_EPISODES_CACHE_TTL,
+                NEGATIVE_CACHE_TTL,
+                new TypeReference<List<EpisodeWithSources>>() {
+                },
+                () -> loadEpisodes(id)
+        );
+        return cached == null ? Collections.emptyList() : cached;
+    }
+
+    private List<EpisodeWithSources> loadEpisodes(Long id) {
         List<VideoEpisode> episodes = episodeService.lambdaQuery()
                 .eq(VideoEpisode::getContentId, id)
                 .eq(VideoEpisode::getStatus, 1)
@@ -144,12 +179,11 @@ public class AnimeController {
 
         List<Long> episodeIds = episodes.stream().map(VideoEpisode::getId).collect(Collectors.toList());
 
-        // 只取生效媒资，且“新文件在前”
         Map<Long, List<VideoMedia>> mediaMap = mediaService.list(
                 new LambdaQueryWrapper<VideoMedia>()
                         .in(VideoMedia::getEpisodeId, episodeIds)
-                        .eq(VideoMedia::getStatus, 1)        // 只要生效的
-                        .orderByDesc(VideoMedia::getId)      // 新在前（或改为 create_time desc）
+                        .eq(VideoMedia::getStatus, 1)
+                        .orderByDesc(VideoMedia::getId)
         ).stream().collect(Collectors.groupingBy(VideoMedia::getEpisodeId));
 
         return episodes.stream().map(ep -> {
@@ -162,10 +196,9 @@ public class AnimeController {
             dto.setPublishTime(ep.getPublishTime());
             dto.setStatus(ep.getStatus());
 
-            // 分组后再保序（最新在前）
             List<MediaInfo> mediaList = mediaMap.getOrDefault(ep.getId(), Collections.emptyList())
                     .stream()
-                    .sorted((a, b) -> Long.compare(b.getId(), a.getId()))   // 保险：再按 id 倒序
+                    .sorted((a, b) -> Long.compare(b.getId(), a.getId()))
                     .map(this::toMediaInfo)
                     .collect(Collectors.toList());
             dto.setSources(mediaList);
@@ -177,11 +210,11 @@ public class AnimeController {
         MediaInfo info = new MediaInfo();
         info.setId(media.getId());
         info.setEpisodeId(media.getEpisodeId());
-        // 质量统一大写，前端就不会因为大小写不一致匹配失败
-        info.setQuality(media.getQuality() == null ? "默认" : media.getQuality().toUpperCase());
+        // 璐ㄩ噺缁熶竴澶у啓锛屽墠绔氨涓嶄細鍥犱负澶у皬鍐欎笉涓€鑷村尮閰嶅け璐?
+        info.setQuality(media.getQuality() == null ? "DEFAULT" : media.getQuality().toUpperCase());
         info.setCodec(media.getCodec());
         info.setBitrateKbps(media.getBitrateKbps());
-        // URL 统一成 /video/... 的 Web 相对路径（避免历史绝对磁盘路径）
+        // URL 缁熶竴鎴?/video/... 鐨?Web 鐩稿璺緞锛堥伩鍏嶅巻鍙茬粷瀵圭鐩樿矾寰勶級
         info.setUrl(toWebVideoPath(media.getUrl()));
         info.setSizeBytes(media.getSizeBytes());
         info.setStatus(media.getStatus());
@@ -189,7 +222,7 @@ public class AnimeController {
         return info;
     }
 
-    /** 把历史里的磁盘路径统一裁成 /video/... 相对 Web 路径 */
+    /** 鎶婂巻鍙查噷鐨勭鐩樿矾寰勭粺涓€瑁佹垚 /video/... 鐩稿 Web 璺緞 */
     private String toWebVideoPath(String p) {
         if (p == null) return null;
         String s = p.replace("\\", "/");
@@ -222,11 +255,11 @@ public class AnimeController {
 
     @Data
     public static class CreateAnimeReq {
-        // Content 用
+        // Content 鐢?
         private String title;
         private String coverUrl;
         private Integer status;
-        // 关键：与前端保持一致的嵌套实体
+        // 鍏抽敭锛氫笌鍓嶇淇濇寔涓€鑷寸殑宓屽瀹炰綋
         private Anime anime;         // com.acgn.entity.Anime  (IdType.INPUT, releaseDate: LocalDate)
         private AnimeDetail detail;  // com.acgn.entity.AnimeDetail (PK: anime_id)
         private List<TagPayload> tags;

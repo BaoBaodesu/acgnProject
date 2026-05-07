@@ -32,12 +32,14 @@ import com.acgn.mapper.NovelMapper;
 import com.acgn.mapper.UserMapper;
 import com.acgn.mapper.VideoEpisodeMapper;
 import com.acgn.service.comment.AdminCommentModerationService;
+import com.acgn.service.comment.CommentService;
 import com.acgn.vo.comment.admin.AdminCommentDetailVO;
 import com.acgn.vo.comment.admin.AdminCommentListItemVO;
 import com.acgn.vo.comment.admin.AdminCommentReportDetailVO;
 import com.acgn.vo.comment.admin.AdminCommentReportItemVO;
 import com.acgn.vo.common.PageResponse;
 import com.baomidou.mybatisplus.core.conditions.query.LambdaQueryWrapper;
+import com.baomidou.mybatisplus.core.conditions.update.LambdaUpdateWrapper;
 import com.baomidou.mybatisplus.core.conditions.update.UpdateWrapper;
 import com.baomidou.mybatisplus.extension.plugins.pagination.Page;
 import java.time.LocalDateTime;
@@ -56,6 +58,7 @@ import java.util.stream.Collectors;
 import lombok.RequiredArgsConstructor;
 import org.springframework.jdbc.core.JdbcTemplate;
 import org.springframework.stereotype.Service;
+import org.springframework.transaction.annotation.Transactional;
 import org.springframework.util.CollectionUtils;
 import org.springframework.util.StringUtils;
 
@@ -66,6 +69,7 @@ public class AdminCommentModerationServiceImpl implements AdminCommentModeration
     private static final DateTimeFormatter TIME_FORMATTER = DateTimeFormatter.ofPattern("yyyy-MM-dd HH:mm");
 
     private final CommentMapper commentMapper;
+    private final CommentService commentService;
     private final CommentReportMapper commentReportMapper;
     private final UserMapper userMapper;
     private final ContentMapper contentMapper;
@@ -120,34 +124,55 @@ public class AdminCommentModerationServiceImpl implements AdminCommentModeration
     }
 
     @Override
+    @Transactional(rollbackFor = Exception.class)
     public void updateCommentStatus(Long operatorId, Long commentId, AdminCommentStatusUpdateRequest request) {
-        Comment comment = requireComment(commentId);
         Integer nextStatus = request == null ? null : request.getStatus();
         if (nextStatus == null || (nextStatus != 0 && nextStatus != 1 && nextStatus != 2)) {
             throw new IllegalArgumentException("评论状态不合法");
         }
-        if ((Objects.equals(comment.getStatus(), 2) || Objects.equals(comment.getIsDeleted(), 1)) && nextStatus != 2) {
-            throw new IllegalArgumentException("已删除评论不可恢复");
+        if (Objects.equals(nextStatus, 2)) {
+            markReportsProcessedByComment(operatorId, commentId, "评论已删除");
+            commentService.physicalDeleteCommentTree(commentId);
+            return;
         }
+
+        Comment comment = requireComment(commentId);
+        if (Objects.equals(nextStatus, 0)) {
+            if (isVisible(comment)) {
+                throw new IllegalArgumentException("评论已是正常状态");
+            }
+            LambdaUpdateWrapper<Comment> uw = new LambdaUpdateWrapper<>();
+            uw.eq(Comment::getId, commentId)
+                    .set(Comment::getStatus, 0)
+                    .set(Comment::getIsDeleted, 0)
+                    .set(Comment::getUpdateTime, LocalDateTime.now());
+            int rows = commentMapper.update(null, uw);
+            if (rows == 0) {
+                throw new IllegalArgumentException("评论不存在");
+            }
+            adjustContentCommentCount(comment, false, true);
+            return;
+        }
+
         boolean wasVisible = isVisible(comment);
-        Comment update = new Comment();
-        update.setId(commentId);
-        update.setStatus(nextStatus);
-        update.setIsDeleted(nextStatus == 2 ? 1 : 0);
-        update.setUpdateTime(LocalDateTime.now());
-        commentMapper.updateById(update);
-        boolean nowVisible = nextStatus == 0;
-        adjustContentCommentCount(comment, wasVisible, nowVisible);
-        if (nextStatus != 0) {
-            markReportsProcessedByComment(operatorId, commentId, "评论已处理");
+        LambdaUpdateWrapper<Comment> uw = new LambdaUpdateWrapper<>();
+        uw.eq(Comment::getId, commentId)
+                .set(Comment::getStatus, 1)
+                .set(Comment::getIsDeleted, 1)
+                .set(Comment::getUpdateTime, LocalDateTime.now());
+        int rows = commentMapper.update(null, uw);
+        if (rows == 0) {
+            throw new IllegalArgumentException("评论不存在");
         }
+        adjustContentCommentCount(comment, wasVisible, false);
+        markReportsProcessedByComment(operatorId, commentId, "评论已处理");
     }
 
     @Override
     public void updateCommentPin(Long commentId, AdminCommentPinRequest request) {
         Comment comment = requireComment(commentId);
-        if (Objects.equals(comment.getStatus(), 2) || Objects.equals(comment.getIsDeleted(), 1)) {
-            throw new IllegalArgumentException("已删除评论不可置顶");
+        if (!isVisible(comment)) {
+            throw new IllegalArgumentException("已隐藏的评论不可置顶");
         }
         boolean pinned = request != null && Boolean.TRUE.equals(request.getPinned());
         Comment update = new Comment();
@@ -359,7 +384,10 @@ public class AdminCommentModerationServiceImpl implements AdminCommentModeration
             return Collections.emptyMap();
         }
         Map<Long, Integer> result = new HashMap<>();
-        List<Comment> replies = commentMapper.selectList(new LambdaQueryWrapper<Comment>().in(Comment::getParentId, commentIds));
+        List<Comment> replies = commentMapper.selectList(new LambdaQueryWrapper<Comment>()
+                .in(Comment::getParentId, commentIds)
+                .eq(Comment::getIsDeleted, 0)
+                .eq(Comment::getStatus, 0));
         for (Comment reply : replies) {
             if (reply.getParentId() == null) {
                 continue;

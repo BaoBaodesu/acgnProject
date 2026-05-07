@@ -12,6 +12,7 @@ import com.acgn.entity.Video;
 import com.acgn.entity.VideoEpisode;
 import com.acgn.entity.VideoMedia;
 import com.acgn.mapper.VideoMapper;
+import com.acgn.service.cache.ContentCacheInvalidationService;
 import com.acgn.service.content.ContentService;
 import com.acgn.service.content.ContentStatsService;
 import com.acgn.service.impl.anime.TxCallbacks;
@@ -38,6 +39,7 @@ public class VideoServiceImpl extends ServiceImpl<VideoMapper, Video> implements
     private final VideoMediaService mediaService;
     private final StorageService storageService;
     private final TxCallbacks txCallbacks;
+    private final ContentCacheInvalidationService contentCacheInvalidationService;
 
     @Override
     @Transactional
@@ -70,6 +72,9 @@ public class VideoServiceImpl extends ServiceImpl<VideoMapper, Video> implements
             v.setId(contentId);
             v.setStatus(status);
             save(v);
+            if (Objects.equals(existing.getContentType(), ContentType.ANIME.getCode())) {
+                txCallbacks.runAfterCommit(() -> contentCacheInvalidationService.evictAnime(contentId));
+            }
             return contentId;
         }
 
@@ -136,6 +141,9 @@ public class VideoServiceImpl extends ServiceImpl<VideoMapper, Video> implements
             if (!stillReferenced) {
                 txCallbacks.runAfterCommit(() -> storageService.deleteCoverByUrl(oldCover));
             }
+        }
+        if (updated && existing != null && Objects.equals(existing.getContentType(), ContentType.ANIME.getCode())) {
+            txCallbacks.runAfterCommit(() -> contentCacheInvalidationService.evictAnime(targetId));
         }
 
         return updated;
@@ -212,6 +220,9 @@ public class VideoServiceImpl extends ServiceImpl<VideoMapper, Video> implements
 
         if (existed) {
             txCallbacks.runAfterCommit(() -> storageService.deleteVideosByContentId(id));
+            if (isAnimeContent) {
+                txCallbacks.runAfterCommit(() -> contentCacheInvalidationService.evictAnime(id));
+            }
         }
 
         return existed;

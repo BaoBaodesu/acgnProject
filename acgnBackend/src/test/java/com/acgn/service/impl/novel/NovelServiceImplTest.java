@@ -3,6 +3,7 @@ package com.acgn.service.impl.novel;
 import com.acgn.entity.Content;
 import com.acgn.entity.Novel;
 import com.acgn.mapper.NovelMapper;
+import com.acgn.service.cache.ContentCacheInvalidationService;
 import com.acgn.service.content.ContentService;
 import com.acgn.service.content.ContentStatsService;
 import com.acgn.service.novel.NovelChapterContentService;
@@ -45,6 +46,8 @@ class NovelServiceImplTest {
     @Mock
     private StorageService storageService;
     @Mock
+    private ContentCacheInvalidationService contentCacheInvalidationService;
+    @Mock
     private NovelMapper novelMapper;
 
     private NovelServiceImpl novelService;
@@ -59,7 +62,8 @@ class NovelServiceImplTest {
                 chapterContentService,
                 scheduleService,
                 contentTagService,
-                storageService
+                storageService,
+                contentCacheInvalidationService
         );
         ReflectionTestUtils.setField(novelService, "baseMapper", novelMapper);
     }

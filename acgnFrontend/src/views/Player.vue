@@ -38,13 +38,14 @@
                 :disliked="state.disliked"
                 :collected="state.collected"
                 :subscribed="state.subscribed"
+                :share-title="shareCardTitle"
+                :share-text="shareCardText"
                 @update:collected="state.collected = $event"
                 @update:subscribed="state.subscribed = $event"
                 @like="onToggleLikeAction"
                 @dislike="onToggleDislikeAction"
                 @collect="toggleCollect"
                 @subscribe="toggleSubscribe"
-                @share="share"
                 @download="openDownloadDialog"
             />
           </div>
@@ -366,6 +367,18 @@ const downloadTitle = computed(() => {
   const base = animeTitle.value || '番剧'
   const episodeNo = ep.value?.epNo
   return episodeNo ? `${base} 第${episodeNo}集` : base
+})
+
+const shareCardTitle = computed(() => {
+  const series = animeTitle.value
+  const epTitle = ep.value?.title
+  if (series && epTitle) return `${series} · ${epTitle}`
+  return series || epTitle || ''
+})
+
+const shareCardText = computed(() => {
+  const t = shareCardTitle.value
+  return t ? `推荐观看：${t}` : ''
 })
 const downloadQualityOptions = computed(() => {
   const opts = Array.isArray(qualityOptions.value) ? qualityOptions.value : []
@@ -1086,24 +1099,6 @@ async function toggleSubscribe(next){
     interactionLoading.value = false
   }
 }
-function share(){
-  try {
-    const shareData = {
-      title: animeTitle.value || document.title,
-      url: window.location.href
-    }
-    if (navigator.share) {
-      navigator.share(shareData)
-    } else if (navigator.clipboard?.writeText) {
-      navigator.clipboard.writeText(shareData.url)
-      ElMessage.success('已复制播放链接')
-    }
-  } catch (err) {
-    console.error(err?.response?.status, err?.response?.data || err)
-    ElMessage.info('分享功能不可用')
-  }
-}
-
 async function handlePostComment(text) {
   const content = typeof text === 'string' ? text.trim() : ''
   if (!content || !ep.value?.id) return

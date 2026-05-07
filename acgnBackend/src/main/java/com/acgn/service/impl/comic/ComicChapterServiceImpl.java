@@ -6,6 +6,7 @@ import com.acgn.entity.Comic;
 import com.acgn.entity.ComicChapter;
 import com.acgn.mapper.ComicChapterMapper;
 import com.acgn.mapper.ComicMapper;
+import com.acgn.service.cache.ContentCacheInvalidationService;
 import com.acgn.service.comic.ComicChapterService;
 import com.acgn.service.comic.ComicPageService;
 import com.baomidou.mybatisplus.extension.service.impl.ServiceImpl;
@@ -26,6 +27,7 @@ public class ComicChapterServiceImpl extends ServiceImpl<ComicChapterMapper, Com
 
     private final ComicMapper comicMapper;
     private final ComicPageService pageService;
+    private final ContentCacheInvalidationService contentCacheInvalidationService;
 
     @Override
     @Transactional
@@ -38,6 +40,7 @@ public class ComicChapterServiceImpl extends ServiceImpl<ComicChapterMapper, Com
         }
         this.save(chapter);
         refreshTotalChapters(chapter.getContentId());
+        contentCacheInvalidationService.evictComic(chapter.getContentId());
         return chapter;
     }
 
@@ -50,6 +53,7 @@ public class ComicChapterServiceImpl extends ServiceImpl<ComicChapterMapper, Com
         boolean updated = this.updateById(chapter);
         if (updated && chapter.getContentId() != null) {
             refreshTotalChapters(chapter.getContentId());
+            contentCacheInvalidationService.evictComic(chapter.getContentId());
         }
         return updated;
     }
@@ -67,6 +71,9 @@ public class ComicChapterServiceImpl extends ServiceImpl<ComicChapterMapper, Com
         pageService.removeByChapter(chapterId);
         boolean removed = this.removeById(chapterId);
         refreshTotalChapters(chapter.getContentId());
+        if (removed) {
+            contentCacheInvalidationService.evictComic(chapter.getContentId());
+        }
         return removed;
     }
 
@@ -115,6 +122,7 @@ public class ComicChapterServiceImpl extends ServiceImpl<ComicChapterMapper, Com
             this.updateBatchById(updates);
         }
         refreshTotalChapters(comicId);
+        contentCacheInvalidationService.evictComic(comicId);
         return true;
     }
 
@@ -136,6 +144,7 @@ public class ComicChapterServiceImpl extends ServiceImpl<ComicChapterMapper, Com
                 .collect(Collectors.toList());
         boolean removed = this.removeByIds(ids);
         refreshTotalChapters(comicId);
+        contentCacheInvalidationService.evictComic(comicId);
         return removed;
     }
 
