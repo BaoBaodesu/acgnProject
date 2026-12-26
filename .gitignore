@@ -21,3 +21,9 @@ debugLog/
 FileData/
 /.log/
 .log/
+node_modules/
+dist/
+*.sql
+*.zip
+acgnFrontend/public/videos/*.mp4
+.m2repo/
